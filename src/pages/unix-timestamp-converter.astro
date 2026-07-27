@@ -23,11 +23,11 @@ const explainer = {
     },
     {
       heading: "Leap seconds are quietly ignored",
-      body: "Unix time pretends every day is exactly 86,400 seconds long. Real UTC occasionally inserts a leap second, and rather than represent it, Unix time repeats or smears the value. This means the difference between two timestamps is not always the true elapsed time — usually irrelevant, and occasionally the reason a duration is off by a second in a system that measures precisely.",
+      body: "Unix time pretends every day is exactly 86,400 seconds long. Real UTC occasionally inserts a leap second, and rather than represent it, Unix time repeats or smears the value. This means the difference between two timestamps is not always the true elapsed time, usually irrelevant, and occasionally the reason a duration is off by a second in a system that measures precisely.",
     },
     {
       heading: "The timestamp has no timezone, the display does",
-      body: "A Unix timestamp is always UTC. Any local time you see is a rendering choice made at display time, which is why the same value shows two different clock times to two people. Storing local time instead of an epoch value is how you get bugs that only appear during daylight saving transitions — the hour that happens twice, and the hour that never happens at all.",
+      body: "A Unix timestamp is always UTC. Any local time you see is a rendering choice made at display time, which is why the same value shows two different clock times to two people. Storing local time instead of an epoch value is how you get bugs that only appear during daylight saving transitions: the hour that happens twice, and the hour that never happens at all.",
     },
   ],
 };

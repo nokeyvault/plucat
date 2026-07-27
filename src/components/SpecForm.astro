@@ -1,0 +1,162 @@
+---
+// Schema-driven form half for the generators. Markup only: behaviour comes
+// from mountFormGenerator() in src/lib/tools/generator.ts.
+//
+// This renders exactly the contract that engine expects, so a generator built
+// on it needs no engine changes:
+//
+//   - the form carries [data-generator-form] and every input has a `name`,
+//     because the engine reads state with new FormData(form);
+//   - every field is wrapped in [data-field="<name>"], because that is what
+//     syncVisibility toggles;
+//   - the output panel carries [data-generator-output], [data-generator-copy],
+//     [data-generator-download], [data-generator-validation] and
+//     [data-generator-notes].
+//
+// The four hand-written generator forms predate this and are left alone. See
+// src/lib/tools/spec-form.ts for why this exists.
+
+import type { SpecSection, SpecOption } from "../lib/tools/spec-form";
+
+interface Props {
+  sections: SpecSection[];
+  /** Shown as the output panel heading, e.g. "cronjob.yaml". */
+  filename: string;
+}
+
+const { sections, filename } = Astro.props;
+
+const field =
+  "w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+const labelClass = "block text-xs font-semibold text-ink-700";
+const hintClass = "mt-1 text-xs leading-relaxed text-ink-600";
+const section = "rounded-2xl border border-ink-200 bg-white p-5 shadow-sm";
+const legendClass = "text-sm font-bold text-ink-900";
+const check = "h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40";
+
+const normalise = (option: string | SpecOption): SpecOption =>
+  typeof option === "string" ? { value: option, label: option } : option;
+---
+
+<div data-generator class="mx-auto max-w-7xl px-6">
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <form data-generator-form class="flex flex-col gap-5" autocomplete="off">
+      {
+        sections.map((group) => (
+          <fieldset class={section}>
+            <legend class={legendClass}>{group.legend}</legend>
+            {group.hint && <p class="mt-1.5 text-xs leading-relaxed text-ink-600">{group.hint}</p>}
+
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+              {group.fields.map((item) => (
+                <div
+                  data-field={item.name}
+                  class={item.wide || item.type === "textarea" || item.type === "checkbox" ? "sm:col-span-2" : ""}
+                >
+                  {item.type === "checkbox" ? (
+                    <>
+                      <label class="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          name={item.name}
+                          checked={item.checked}
+                          class={check}
+                        />
+                        <span class="text-sm font-medium text-ink-900">{item.label}</span>
+                      </label>
+                      {item.hint && <p class="ml-7 mt-1 text-xs leading-relaxed text-ink-600">{item.hint}</p>}
+                    </>
+                  ) : (
+                    <label class="block">
+                      <span class={labelClass}>{item.label}</span>
+
+                      {item.type === "select" ? (
+                        <select name={item.name} class={`mt-1 ${field}`}>
+                          {(item.options ?? []).map((option) => {
+                            const opt = normalise(option);
+                            return (
+                              <option value={opt.value} selected={String(item.value) === opt.value}>
+                                {opt.label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      ) : item.type === "textarea" ? (
+                        <textarea
+                          name={item.name}
+                          rows={item.rows ?? 3}
+                          spellcheck="false"
+                          placeholder={item.placeholder}
+                          class={`mt-1 ${field} font-mono text-xs`}
+                          set:text={item.value === undefined ? "" : String(item.value)}
+                        />
+                      ) : (
+                        <input
+                          type={item.type ?? "text"}
+                          name={item.name}
+                          value={item.value === undefined ? "" : String(item.value)}
+                          placeholder={item.placeholder}
+                          min={item.min}
+                          max={item.max}
+                          step={item.step}
+                          class={`mt-1 ${field}`}
+                        />
+                      )}
+
+                      {item.hint && <span class={hintClass}>{item.hint}</span>}
+                    </label>
+                  )}
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        ))
+      }
+    </form>
+
+    <div class="lg:sticky lg:top-24 lg:self-start">
+      <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-bold text-ink-900">{filename}</h2>
+          <span class="text-[11px] font-medium text-ink-500">updates as you type</span>
+          <div class="ml-auto flex gap-2">
+            <button
+              type="button"
+              data-generator-copy
+              class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-ink-900 transition hover:bg-brand-400"
+            >
+              Copy
+            </button>
+            <button
+              type="button"
+              data-generator-download
+              class="rounded-2xl border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+            >
+              Download
+            </button>
+          </div>
+        </div>
+
+        <!-- Drawn to scale, above the YAML, for the generators whose output
+             is really a shape. renderDiagram hides this host when the
+             generator supplies no diagram, so every other generator is
+             unaffected and there is no empty bordered box. -->
+        <div data-generator-diagram hidden class="border-b border-ink-200 px-5 py-4"></div>
+
+        <pre
+          class="max-h-[36rem] overflow-auto bg-ink-50 p-5 font-mono text-[13px] leading-relaxed text-ink-900"><code data-generator-output></code></pre>
+
+        <!-- The output is run back through our own analyzer, so "these
+             defaults are good" is checked in front of the visitor rather
+             than asserted. -->
+        <div
+          data-generator-validation
+          class="flex items-center gap-2 border-t border-ink-200 px-5 py-3 text-xs font-semibold"
+        >
+        </div>
+      </div>
+
+      <ul data-generator-notes class="mt-4 flex flex-col gap-2"></ul>
+    </div>
+  </div>
+</div>

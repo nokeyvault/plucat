@@ -1,0 +1,189 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The sidecar that costs you Guaranteed",
+    body: "QoS is a property of the pod, not of a container. One container short of one limit demotes every container in the pod to Burstable, and the usual culprit is a logging agent or a mesh proxy that arrived from a webhook with no resources on it. The report names the container that did it and says what the rest of the pod would have been without it.",
+  },
+  {
+    title: "Init containers and native sidecars count",
+    body: "Both are included in the computation, and a native sidecar is an init container with restartPolicy: Always, so it counts twice over: for the class and for the pod's memory request while it runs. An unresourced init container demotes a pod whose app containers are all correct.",
+  },
+  {
+    title: "Where each pod sits in the eviction order",
+    body: "The class is not the sort key. Under node memory pressure the kubelet asks first whether a pod is using more memory than it requested, so a Burstable pod sitting under its request is safer than one over it, and a Burstable pod with no memory request at all is in the same group as every BestEffort pod. Each workload is placed in that order and the diagram draws the queue.",
+  },
+  {
+    title: "The values that count as unset",
+    body: "Only cpu and memory take part, and only above zero. A container whose sole resource entry is nvidia.com/gpu or ephemeral-storage is BestEffort, and a literal cpu: 0 counts for nothing. Requests you did not write are also filled in: the API server copies each limit into the matching request, which is why a limits-only container is Guaranteed rather than Burstable.",
+  },
+  {
+    title: "Quantities compared as numbers",
+    body: "The kubelet compares values, not strings. cpu: 1 and cpu: 1000m are equal and that pod is Guaranteed. 1Gi and 1G differ by 7.4% and that pod is Burstable. Both are parsed exactly, through the same code as the quantity converter on this site, so nothing here turns on a rounded double.",
+  },
+  {
+    title: "oom_score_adj, and what it is not",
+    body: "Eviction is the kubelet reclaiming memory in advance. A node-level OOM is the kernel choosing under pressure it did not see coming, and it chooses by oom_score_adj: -997 for Guaranteed, 1000 for BestEffort, and a value scaled by the container's own memory request in between. A container hitting its own memory limit is a third thing again, and the class has no say in it.",
+  },
+];
+
+const explainer = {
+  title: "What a QoS class is, and what it decides",
+  intro:
+    "Nobody writes a QoS class. The kubelet derives it from the requests and limits on every container in the pod, writes the answer to status.qosClass, and never changes it. It controls two things: which pods the kubelet evicts first when a node runs short of memory, and what oom_score_adj the container processes are given so the kernel knows who to kill. It controls nothing else, and in particular it has no effect on scheduling.",
+  sections: [
+    {
+      heading: "The three classes, stated exactly",
+      body: "Guaranteed needs every container in the pod, init containers included, to have both a CPU and a memory limit, with the request equal to the limit for both. BestEffort is the opposite end: no container sets any CPU or memory request or limit above zero. Burstable is everything in the middle, which is where most pods actually live. There is no partial credit and no per-container class.",
+      example: `Guaranteed   every container: cpu and memory limits set,
+                              request == limit for both
+
+BestEffort   no container sets any cpu or memory
+             request or limit above zero
+
+Burstable    anything else`,
+    },
+    {
+      heading: "One container decides for all of them",
+      body: "This is the case worth checking a manifest for. The app container is sized carefully, a sidecar is added later with no resources, and the pod that was meant to be Guaranteed is Burstable. Nothing warns about it: kubectl get pod does not print the class, the app container's own block still reads as correct, and the difference only appears as the wrong pod dying under memory pressure.",
+      example: `containers:
+  - name: app              cpu 500m/500m, memory 512Mi/512Mi
+  - name: istio-proxy      no resources at all
+
+pod QoS: Burstable
+
+the app container is unchanged and the whole pod
+moved class, because the class belongs to the pod`,
+    },
+    {
+      heading: "Requests you did not write are still there",
+      body: "When a request key is absent and the matching limit is set, the API server copies the limit into the request. It happens per key, so a container with a CPU request and both limits gets its memory request filled in from its memory limit. The consequence surprises people twice over: a limits-only container is Guaranteed, and it reserves its full limit on the node even though no request appears anywhere in the file.",
+      example: `written:            stored:
+  limits:             requests:
+    cpu: 1              cpu: 1
+    memory: 1Gi         memory: 1Gi
+                      limits:
+                        cpu: 1
+                        memory: 1Gi
+
+class: Guaranteed`,
+    },
+    {
+      heading: "Eviction order is about the request, not the class",
+      body: "When a node crosses a memory eviction threshold the kubelet sorts the pods on it. The first key is whether the pod is using more memory than it requested, then pod priority, then how far over the request it is. BestEffort pods come first because they have no request to be under, which also means a Burstable pod that never set a memory request is exactly as exposed. A Burstable pod comfortably under its request is not in that group at all, and sits with the Guaranteed pods in the second one.",
+      example: `evicted first
+  |  pods over their memory request,
+  |    lowest priority first,
+  |    then furthest over first
+  |
+  |  everything else, only if the node is
+  V    still over the threshold
+
+a Burstable pod whose memory limit equals its
+request cannot exceed it, so it never enters
+the first group at all`,
+    },
+    {
+      heading: "Three different ways a container dies",
+      body: "They are constantly confused and only one of them involves the QoS class. A container that hits its own memory limit is killed by the kernel against its cgroup, immediately, and no other pod is affected: the class is irrelevant. A node under memory pressure is handled by the kubelet, which evicts whole pods in the order above. A node that runs out faster than the kubelet reacts is handled by the kernel OOM killer, which picks a process by oom_score_adj, and that is where the class is the input.",
+      example: `container over its own memory limit
+  -> that container, OOMKilled, always
+
+node under the eviction threshold
+  -> kubelet evicts pods, by request-versus-usage
+
+node out of memory, no warning
+  -> kernel picks by oom_score_adj:
+       Guaranteed   -997
+       Burstable    1000 - 1000*memRequest/capacity
+                    clamped to at least 1000 + (-997)
+       BestEffort   1000`,
+    },
+    {
+      heading: "CPU throttles, memory kills",
+      body: "CPU is a compressible resource. A container over its CPU limit is throttled by the CFS scheduler for the rest of the 100ms period and continues, slower. Memory is not compressible: there is nothing to take back, so the only enforcement available is killing. That asymmetry is why a memory limit equal to the request is the safe setting and a tight CPU limit is a latency problem rather than a safety one.",
+      example: `cpu over limit      throttled, per 100ms period
+memory over limit   OOMKilled, immediately`,
+    },
+    {
+      heading: "What Guaranteed actually buys, and what it does not",
+      body: "The one real performance reason to want it: on a node started with --cpu-manager-policy=static, a Guaranteed pod whose CPU limits are whole numbers of cores gets exclusive cores, and nothing else is scheduled onto them. A fractional CPU limit anywhere in the pod disqualifies it. What Guaranteed does not do is help you get scheduled. The scheduler only ever looks at requests, so two pods with identical requests are placed identically whatever their classes are.",
+      example: `Guaranteed + integer cpu limits + static policy
+  -> exclusive cores, no other container on them
+
+Guaranteed + cpu: 500m
+  -> shared pool, same as everything else
+
+scheduling: requests only. QoS is not an input.`,
+    },
+    {
+      heading: "It is decided once",
+      body: "The class is computed at admission and written to status.qosClass. There is no field to patch, no annotation, and in-place resource resize refuses any change that would move the pod between classes. Changing the class means a new pod, which means editing the template and rolling the workload.",
+      example: `kubectl get pod api-7d4f -o jsonpath='{.status.qosClass}'
+Burstable
+
+kubectl patch ... status.qosClass   no such thing`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-qos-class-calculator">
+  <span slot="intro">
+    Paste your workloads and find out which QoS class the kubelet will give each
+    pod, which container decided it, and where that puts the pod in the eviction
+    queue when a node runs short of memory. One container missing one limit
+    demotes the whole pod, and nothing in kubectl tells you.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Pod or workload manifests"
+    placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 3\n  template:\n    spec:\n      initContainers:\n        - name: migrate\n          image: migrate:1\n      containers:\n        - name: app\n          image: api:1\n          resources:\n            requests:\n              cpu: 500m\n              memory: 512Mi\n            limits:\n              cpu: 500m\n              memory: 512Mi\n        - name: log-shipper\n          image: fluent-bit:2`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Classify"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      All of it comes from the manifest, which is the point: the class is only
+      visible on a running pod, and by then the workload is already in the
+      eviction queue you did not intend.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeQosClass } from "../lib/tools/k8s-qos";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes QoS Class Calculator",
+      analyze: analyzeQosClass,
+      exportName: "qos-class",
+    });
+  }
+</script>

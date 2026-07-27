@@ -1,0 +1,130 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The text comes back exactly as it went in",
+    body: "Every other splitter parses the YAML and dumps it out again, which deletes every comment, expands every anchor and rewrites the quoting. Here each document is the literal bytes between its separators. The parser still runs, but only to read each object's identity and to check that its idea of how many documents there are matches the split.",
+  },
+  {
+    title: "The same object defined twice",
+    body: "Same kind, same namespace, same name, twice in one bundle. kubectl applies them in order and the last one wins, with no warning and nothing in the diff. Editing the first copy then appears to do nothing at all, which is a long afternoon. Reported as critical, with the line numbers and which one currently takes effect.",
+  },
+  {
+    title: "Apply order, which kubectl does not fix for you",
+    body: "kubectl apply -f on a single file processes documents top to bottom and does not sort them. A Deployment written above the Namespace it lives in works on every cluster where someone already created that namespace, and fails on the first clean install. Files come out numbered in dependency order.",
+  },
+  {
+    title: "Lists, CRDs and documents that render to nothing",
+    body: "kubectl get -o yaml wraps everything in a List, which is one document containing many objects; it gets unwrapped. A CRD in the same bundle as a resource of that kind cannot apply in one pass and says so. Helm conditionals that rendered empty leave documents with no kind, and those are flagged rather than written to a file.",
+  },
+];
+
+const explainer = {
+  title: "Why a bundle is not just a file with --- in it",
+  intro:
+    "A multi-document manifest is the normal output of helm template, kustomize build and kubectl get. Splitting one is easy; the reason to do it carefully is that the separator carries ordering and identity information that nothing else in the file records.",
+  sections: [
+    {
+      heading: "The separator is a document boundary, not a delimiter",
+      body: "Three hyphens at the start of a line begins a new document. It has to be at column zero, and no scalar in block context can have a continuation line at column zero, so nothing inside a value can be mistaken for one. That is why a certificate chain in a ConfigMap splits correctly here and breaks a sed one-liner.",
+      example: `data:
+  chain: |
+    -----BEGIN CERTIFICATE-----     <- indented, so it is
+    AAAA                               content, not a
+    -----END CERTIFICATE-----          separator
+---                                 <- column zero, so it is`,
+    },
+    {
+      heading: "Order matters, and only inside a single file",
+      body: "Within one file, documents are applied in the order written. Across a directory, kubectl reads the files alphabetically. That is the entire ordering guarantee you get, and it is why generated bundles are numbered. There is no dependency resolution anywhere in kubectl apply.",
+      example: `01-namespace-prod.yaml        created first
+02-serviceaccount-api.yaml
+03-configmap-api.yaml
+10-deployment-api.yaml        by which point everything
+                              it references exists
+
+without the leading zero, 10- sorts before 2-`,
+    },
+    {
+      heading: "A duplicate is not an error",
+      body: "Two documents defining the same object is a valid file. kubectl sends both, in order, and the object ends up as whatever the second one said. There is no warning, and kubectl diff shows the net result, so the redundant copy is invisible in review as well as at apply time.",
+      example: `kubectl apply -f bundle.yaml
+
+configmap/app configured
+configmap/app configured    <- the same object, twice
+
+the second wins, and nothing says so`,
+    },
+    {
+      heading: "CRDs need two passes, always",
+      body: "A CustomResourceDefinition and a custom resource of that kind cannot be applied together. The API server has to register the new endpoint before it can validate a resource against it, and within one apply it has not done that yet. The error names the kind, so it reads like a typo rather than a timing problem.",
+      example: `kubectl apply -f bundle.yaml
+error: unable to recognize "bundle.yaml": no matches
+for kind "Certificate" in version "cert-manager.io/v1"
+
+kubectl apply -f 01-crd.yaml
+kubectl wait --for condition=established --timeout=60s \\
+  crd/certificates.cert-manager.io
+kubectl apply -f .`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-yaml-splitter">
+  <span slot="intro">
+    Paste a helm template render, a kustomize build, or any bundle with
+    separators in it. You get one file per object, named in apply order, with
+    the original text preserved and anything defined twice called out.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Multi-document manifest"
+    placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  replicas: 2\n---\napiVersion: v1\nkind: Namespace\nmetadata:\n  name: prod\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\n  namespace: prod`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it catches</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Splitting is the easy half. The rest is what a generated bundle hides
+      from you, and all of it is readable from the file itself.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { splitManifests } from "../lib/tools/k8s-split";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Multi-Document YAML Splitter",
+      analyze: splitManifests,
+      exportName: "manifest-split",
+    });
+  }
+</script>

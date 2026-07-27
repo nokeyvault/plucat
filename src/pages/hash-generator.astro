@@ -10,7 +10,7 @@ const explainer = {
   sections: [
     {
       heading: "Fixed output means information is destroyed",
-      body: "SHA-256 has 2 to the power of 256 possible outputs and an unlimited number of possible inputs, so infinitely many inputs map to each digest. Reversing one is not difficult, it is undefined — there is no single answer to return. Sites offering to decrypt a hash are doing something else entirely: hashing millions of common inputs in advance and checking whether yours is in the list, which works for password and fails for anything you actually chose.",
+      body: "SHA-256 has 2 to the power of 256 possible outputs and an unlimited number of possible inputs, so infinitely many inputs map to each digest. Reversing one is not difficult, it is undefined: there is no single answer to return. Sites offering to decrypt a hash are doing something else entirely: hashing millions of common inputs in advance and checking whether yours is in the list, which works for password and fails for anything you actually chose.",
       example: `""                          -> e3b0c44298fc1c149afbf4c8996fb924...
 "a"                         -> ca978112ca1d0dbf3d0d4d5d7d1b4b6f...
 a 4 GB disk image           -> 9f86d081884c7d659a2feaa0c55ad015...
@@ -19,7 +19,7 @@ every one of them is exactly 64 hex characters`,
     },
     {
       heading: "A one-bit change rewrites the whole digest",
-      body: "Good hash functions have the avalanche property: flipping a single bit of input changes roughly half the output bits. This is what makes a hash useful for integrity — there is no such thing as a nearly-matching digest, so you cannot tell from two hashes whether the files were similar. Comparison is all or nothing.",
+      body: "Good hash functions have the avalanche property: flipping a single bit of input changes roughly half the output bits. This is what makes a hash useful for integrity: there is no such thing as a nearly-matching digest, so you cannot tell from two hashes whether the files were similar. Comparison is all or nothing.",
       example: `"hello"   -> 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c...
 "hellp"   -> 7f2f8d1e1a5c2b8e9d3f4a6c8b0d2e4f6a8c0e2f...
 
@@ -31,11 +31,11 @@ one letter apart, nothing in common`,
     },
     {
       heading: "Why none of these should hash a password",
-      body: "SHA-256 is designed to be fast, and speed is exactly the wrong property here. A GPU tries billions of candidates a second against a stolen database, and because plain digests are unsalted, identical passwords produce identical hashes — so one crack unlocks every account that shared it. Password hashing needs a function that is deliberately slow and salted per user: bcrypt, scrypt or Argon2id. Every mainstream language ships one.",
+      body: "SHA-256 is designed to be fast, and speed is exactly the wrong property here. A GPU tries billions of candidates a second against a stolen database, and because plain digests are unsalted, identical passwords produce identical hashes, so one crack unlocks every account that shared it. Password hashing needs a function that is deliberately slow and salted per user: bcrypt, scrypt or Argon2id. Every mainstream language ships one.",
       example: `sha256("hunter2")   fast, unsalted, identical for every user
 bcrypt("hunter2")   slow by design, unique salt per hash
 
-$2b$12$Ke9Xy... the $12$ is the cost factor — raise it as hardware improves`,
+$2b$12$Ke9Xy... the $12$ is the cost factor: raise it as hardware improves`,
     },
   ],
 };

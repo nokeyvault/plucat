@@ -6,11 +6,11 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "What is a JWT, and what is actually inside one?",
   intro:
-    "A JSON Web Token is three chunks of base64url joined by dots. It carries a set of claims about who someone is, and a signature that lets a server check the claims have not been altered — without calling back to whoever issued them. That last part is the whole point, and it is also where every JWT design problem comes from.",
+    "A JSON Web Token is three chunks of base64url joined by dots. It carries a set of claims about who someone is, and a signature that lets a server check the claims have not been altered, without calling back to whoever issued them. That last part is the whole point, and it is also where every JWT design problem comes from.",
   sections: [
     {
       heading: "Three parts, separated by dots",
-      body: "The header names the signing algorithm. The payload holds the claims. The signature is computed over the first two parts together with a secret or a private key. Only the signature is genuinely opaque — the other two are ordinary JSON that anyone can read, which is what the tool above does.",
+      body: "The header names the signing algorithm. The payload holds the claims. The signature is computed over the first two parts together with a secret or a private key. Only the signature is genuinely opaque: the other two are ordinary JSON that anyone can read, which is what the tool above does.",
       example: `eyJhbGciOiJIUzI1NiJ9 . eyJzdWIiOiI0MiJ9 . 3rXNPl7ZgqLm...
 |__________________|   |______________|   |____________|
        header               payload          signature
@@ -24,7 +24,7 @@ payload  {"sub":"42","exp":1893456000}`,
     },
     {
       heading: "The signature proves integrity, not secrecy",
-      body: "A signature answers one question: has this token been altered since it was issued? It says nothing about whether the contents are private, because they are not. Verifying means recomputing the signature with the issuer's key and comparing — which is why verification belongs on your server, and why this page decodes but deliberately does not verify.",
+      body: "A signature answers one question: has this token been altered since it was issued? It says nothing about whether the contents are private, because they are not. Verifying means recomputing the signature with the issuer's key and comparing, which is why verification belongs on your server, and why this page decodes but deliberately does not verify.",
       example: `signature = HMAC-SHA256(
     base64url(header) + "." + base64url(payload),
     secret
@@ -34,9 +34,9 @@ change one character of the payload and the signature no longer matches`,
     },
     {
       heading: "The claims that carry the security",
-      body: "Seven claim names are registered in RFC 7519 and the rest are yours. Three of them are timestamps, given as NumericDate — seconds since the Unix epoch, as a JSON number. Emitting those in milliseconds is a common bug and pushes the expiry into the year 55000, which reads as 'never expires' to anything checking it.",
+      body: "Seven claim names are registered in RFC 7519 and the rest are yours. Three of them are timestamps, given as NumericDate: seconds since the Unix epoch, as a JSON number. Emitting those in milliseconds is a common bug and pushes the expiry into the year 55000, which reads as 'never expires' to anything checking it.",
       example: `iss   issuer            who minted it
-sub   subject           who it is about — usually the user id
+sub   subject           who it is about, usually the user id
 aud   audience          which service is allowed to accept it
 exp   expires at        seconds since 1970, NOT milliseconds
 nbf   not valid before  seconds since 1970
@@ -45,11 +45,11 @@ jti   token id          unique, for replay detection or a denylist`,
     },
     {
       heading: "Why you cannot revoke one",
-      body: "The reason a JWT scales is that the verifier never has to ask anyone whether it is still valid — the signature and the expiry are enough. That is also why logging someone out does not invalidate their token. Once issued, it is accepted until it expires, so the gap between iat and exp is the real blast radius of a leak. Short-lived access tokens with a refresh token behind them is the standard answer; a denylist keyed on jti works but gives back the statelessness you chose a JWT for.",
+      body: "The reason a JWT scales is that the verifier never has to ask anyone whether it is still valid: the signature and the expiry are enough. That is also why logging someone out does not invalidate their token. Once issued, it is accepted until it expires, so the gap between iat and exp is the real blast radius of a leak. Short-lived access tokens with a refresh token behind them is the standard answer; a denylist keyed on jti works but gives back the statelessness you chose a JWT for.",
     },
     {
       heading: "alg: none, and why verifiers pin the algorithm",
-      body: "The header names its own algorithm, which means an attacker gets to suggest how their token should be checked. Set alg to none, strip the signature, and a naive verifier that trusts the header will accept an edited payload. A related attack takes an RS256 public key — which is public — and submits a token signed HS256 using that key as the HMAC secret. Both are fixed the same way: decide server-side which algorithm you accept and refuse everything else.",
+      body: "The header names its own algorithm, which means an attacker gets to suggest how their token should be checked. Set alg to none, strip the signature, and a naive verifier that trusts the header will accept an edited payload. A related attack takes an RS256 public key, which is public, and submits a token signed HS256 using that key as the HMAC secret. Both are fixed the same way: decide server-side which algorithm you accept and refuse everything else.",
       example: `# what a verifier should do
 verify(token, key, algorithms=["RS256"])   # pinned
 
@@ -62,7 +62,7 @@ verify(token, key)                          # trusts header.alg`,
 const coverage = [
   {
     title: "Timestamps become dates",
-    body: "exp, nbf and iat are seconds since the epoch, which nobody can read at a glance. Each one is shown as an ISO date and as a plain phrase — expired two hours ago, valid for another six minutes — so the answer you came for is the first thing on the page.",
+    body: "exp, nbf and iat are seconds since the epoch, which nobody can read at a glance. Each one is shown as an ISO date and as a plain phrase: expired two hours ago, valid for another six minutes, so the answer you came for is the first thing on the page.",
   },
   {
     title: "It flags alg: none",
@@ -84,7 +84,7 @@ const coverage = [
   <span slot="intro">
     Paste a JWT to read its header and payload, with every timestamp turned into
     a date you can actually read. It runs in your tab, so the token is never
-    sent anywhere — which matters more here than on most pages, because a JWT
+    sent anywhere, which matters more here than on most pages, because a JWT
     usually is the credential.
   </span>
 

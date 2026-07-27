@@ -1,0 +1,142 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The labels people copy from the wrong block",
+    body: "A Service selects pods, and pod labels live at spec.template.metadata.labels. A Deployment also has its own metadata.labels, and the two are usually written to look identical. Copy the wrong one and you get a Service with no endpoints, no error from kubectl, and a connection refused that looks like the application is down. This is reported by name, not as a generic no-match.",
+  },
+  {
+    title: "Which key is wrong, not just that something is",
+    body: "A selector is an exact AND across every key, so one wrong value is the same as no match at all. When a workload satisfies three of four labels, the report says which key differs, what the pod has, and what the selector wanted.",
+  },
+  {
+    title: "Named ports, which fail hard",
+    body: "A numeric targetPort is informational and works whether or not a container declared it. A named one is resolved by the kubelet against the containers' port names, so a name nothing declares means the endpoint is never created. The two are treated differently because Kubernetes treats them differently.",
+  },
+  {
+    title: "Namespaces, and selectors that are too broad",
+    body: "A Service never selects pods in another namespace. If the only match is elsewhere, the report says so rather than reporting nothing. It also flags a selector matching two workloads at once, which is right for a blue/green cutover and a surprise the rest of the time.",
+  },
+];
+
+const explainer = {
+  title: "How a Service actually finds its pods",
+  intro:
+    "There is no link between a Service and a Deployment. They never reference each other, and nothing validates that they agree. The only connection is that both mention the same labels, and if they stop agreeing, the two objects carry on existing happily while no traffic flows between them.",
+  sections: [
+    {
+      heading: "Three label blocks, and only one of them matters here",
+      body: "A Deployment manifest contains labels in three places and they do different jobs. The Service selector matches the third one, the pod template. Copying from the first is the classic failure, and because the blocks are usually written with the same values, everything looks correct in review.",
+      example: `kind: Deployment
+metadata:
+  labels:            <- the Deployment's own labels. Not this one.
+    app: api
+spec:
+  selector:
+    matchLabels:     <- how the Deployment finds its ReplicaSet. Not this one.
+      app: api
+  template:
+    metadata:
+      labels:        <- the POD labels. A Service matches THIS.
+        app: api`,
+    },
+    {
+      heading: "The selector is an exact AND, with no expressions",
+      body: "Every key in the selector must be present on the pod with exactly that value. There is no partial match and no ordering, and unlike a Deployment's own selector there are no matchExpressions: a Service selector is equality-only. So adding one key to a selector without adding it to the pod template silently disconnects the Service.",
+      example: `selector:            pod labels:          result
+  app: api             app: api             match
+  tier: web            tier: web
+
+  app: api             app: api             no match
+  tier: web            tier: backend        (tier differs)
+
+  app: api             app: api             no match
+  version: v2                               (version absent)`,
+    },
+    {
+      heading: "What happens when nothing matches",
+      body: "Nothing. The Service is created, gets a ClusterIP, resolves in DNS, and appears in kubectl get svc looking exactly like a working one. It simply has no endpoints, so every connection to it is refused immediately. There is no warning at apply time and no event, which is why this is worth checking from the manifests rather than after deploying.",
+      example: `kubectl get endpoints api
+
+NAME   ENDPOINTS   AGE
+api    <none>      4m
+
+that <none> is the whole diagnosis, and nothing else shows it`,
+    },
+    {
+      heading: "port, targetPort and containerPort are three different numbers",
+      body: "port is what the Service listens on. targetPort is the port on the pod it forwards to, and defaults to the same value as port when omitted, which is a common source of surprise. containerPort is only documentation: a container can listen on a port it never declared, and traffic still arrives. That last point cuts both ways, because it means a wrong targetPort produces a connection refused that is indistinguishable from a selector problem.",
+      example: `spec:
+  ports:
+    - port: 80         clients connect here
+      targetPort: 8080 forwarded to this port on the pod
+
+targetPort omitted -> defaults to the value of port, not to
+                      whatever the container happens to declare`,
+    },
+    {
+      heading: "And it stops at the namespace boundary",
+      body: "A selector only ever considers pods in the Service's own namespace. There is no way to select across one. Reaching a service in another namespace is done through DNS, using the full name, or with an ExternalName Service as an alias.",
+      example: `api.other-namespace.svc.cluster.local`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-service-checker">
+  <span slot="intro">
+    Paste a Service and the workload it is meant to reach, and find out whether
+    it will actually have endpoints. A Service that selects nothing is accepted,
+    reports healthy, and refuses every connection, with no warning anywhere.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Service and workload manifests"
+    placeholder={`apiVersion: v1\nkind: Service\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80\n      targetPort: 8080\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n        - name: app\n          image: nginx\n          ports:\n            - containerPort: 8080`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Check wiring"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it catches</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      All of it is determinable from the manifests, which is why it is worth
+      knowing before you apply rather than after the pager goes off.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeServiceWiring } from "../lib/tools/k8s-service";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Service Checker",
+      analyze: analyzeServiceWiring,
+      exportName: "service-wiring",
+    });
+  }
+</script>

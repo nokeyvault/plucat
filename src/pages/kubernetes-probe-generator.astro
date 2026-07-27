@@ -1,0 +1,139 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { PROBE_SECTIONS } from "../lib/tools/k8s-probe";
+
+const explainer = {
+  title: "What the three probes actually do",
+  intro:
+    "They look interchangeable in the YAML and they are not. A startupProbe holds the other two off while the container boots. A readinessProbe decides whether the pod is in the Service endpoints. A livenessProbe restarts the container. None of them is validated against the others at apply time, so the wrong one in the wrong place applies cleanly and shows up later as a restart loop or an outage that spreads.",
+  sections: [
+    {
+      heading: "Liveness restarts, readiness only stops traffic",
+      body: "This is the mistake with the largest blast radius. A liveness endpoint that checks a database means that when the database has a blip, every replica fails the probe within the same few seconds and Kubernetes restarts all of them at once. The replicas that were still serving cached reads are now gone too, and the app cannot come back until the dependency does. Readiness is the probe that is allowed to know about dependencies, because failing it removes one pod from rotation and leaves the process alive.",
+      example: `livenessProbe   -> SIGTERM, then a restart
+readinessProbe  -> removed from the Service endpoints
+startupProbe    -> holds the other two off, then restarts
+
+# The endpoint each one should call:
+/healthz   liveness   "my event loop is not deadlocked"
+           no database, no cache, no downstream call
+/readyz    readiness  "I can serve a request right now"
+           connection pool filled, migrations done`,
+    },
+    {
+      heading: "The startup budget is failureThreshold times periodSeconds",
+      body: "That product is the whole answer to how long a container gets to boot, and it is the number nobody computes. Setting initialDelaySeconds on the liveness probe instead is the common workaround and a worse one: it is dead time in which the probe learns nothing, it is paid in full on every restart even when the app was ready in two seconds, and once it expires the app still only gets failureThreshold periods. A startupProbe stops at the first success, so a generous threshold costs nothing on a fast boot.",
+      example: `startupProbe:
+  periodSeconds: 5
+  failureThreshold: 30     -> 150s to boot
+
+# Same intent, written the wrong way:
+livenessProbe:
+  initialDelaySeconds: 150 -> 150s of not looking,
+  periodSeconds: 10           then 30s of patience
+  failureThreshold: 3         and 150s lost on every
+                              restart of a crash loop`,
+    },
+    {
+      heading: "Removing a pod from a Service is not instant",
+      body: "Failing a readiness probe updates the EndpointSlice, and that change then has to reach kube-proxy, or the equivalent dataplane, on every node in the cluster before those nodes stop forwarding to the pod. Until they do, requests keep arriving at a pod that Kubernetes already considers unready. The same gap exists on shutdown, in the other direction, which is why a preStop sleep keeps the container serving for a few seconds after it has been told to go.",
+      example: `t+0s   readiness fails for the third time
+t+0s   kubelet marks the pod NotReady
+t+0s   endpoints controller updates the EndpointSlice
+t+?s   every node's kube-proxy observes the change
+       ^ this is the window where traffic still lands
+
+lifecycle:
+  preStop:
+    exec:
+      command: ["sleep", "5"]   # cover the window`,
+    },
+    {
+      heading: "The defaults are tighter than they read",
+      body: "timeoutSeconds is 1 second unless you say otherwise, and a timeout is a failure exactly like a 500 is. One second is generous for a handler that returns a constant and short for a JVM in a GC pause, or for any container against a CPU limit it is being throttled at. successThreshold must be 1 on the liveness and startup probes, and the API server rejects anything else, so only readiness may raise it.",
+      example: `initialDelaySeconds: 0
+periodSeconds: 10
+timeoutSeconds: 1     <- the one that bites
+failureThreshold: 3
+successThreshold: 1   <- must be 1 for
+                         liveness and startup
+
+# probe-level grace period, Kubernetes 1.25+:
+livenessProbe:
+  terminationGracePeriodSeconds: 10
+  # kill a hung process fast without shortening
+  # the grace period for normal shutdowns`,
+    },
+    {
+      heading: "Where the probe connects from, and what counts as healthy",
+      body: "An httpGet probe is made by the kubelet on the node, to the pod IP. It is not localhost and it does not go through the Service, so an app bound to 127.0.0.1 fails every probe while working perfectly from inside the container. Any 2xx or 3xx is a success, so an endpoint that redirects to a login page passes. An exec probe is the opposite: it runs inside the container, where 127.0.0.1 is the app, and it forks a process on every period in every replica.",
+      example: `httpGet   kubelet -> 10.42.3.17:8080/healthz
+          pod IP, not the Service, not localhost
+          200-399 = healthy, including a 302
+
+tcpSocket connect, then close
+          proves a listener is bound, nothing more
+          most frameworks bind before they can serve
+
+exec      forks in the container every period
+          period 5s x 3 probes x 20 replicas
+          = 720 processes a minute`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-probe-generator">
+  <span slot="intro">
+    Build startup, readiness and liveness probes on a Deployment that applies as
+    it stands, and find out how many seconds your container actually gets to
+    boot before something restarts it. Tell it how long your app takes to come
+    up and it draws the two against each other.
+  </span>
+
+  <SpecForm slot="tool" sections={PROBE_SECTIONS} filename="probes.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeKubernetes } from "../lib/tools/kubernetes";
+  import {
+    readProbeSpec,
+    generateProbe,
+    probeNotes,
+    probeDiagram,
+  } from "../lib/tools/k8s-probe";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readProbeSpec(data),
+      generate: generateProbe,
+      notes: probeNotes,
+      diagram: probeDiagram,
+      validate: (output) => {
+        const r = analyzeKubernetes(output);
+        return { ok: r.verdict.ok, findings: r.findings.length };
+      },
+      checkedBy: "Checked by our Kubernetes validator",
+      filename: (spec) => `${spec.name || "probes"}.yaml`,
+      syncVisibility: (spec, show) => {
+        show("scheme", spec.handler === "httpGet");
+        show("startupPath", spec.handler === "httpGet" && spec.startup);
+        show("livenessPath", spec.handler === "httpGet" && spec.liveness);
+        show("readinessPath", spec.handler === "httpGet" && spec.readiness);
+        show("execCommand", spec.handler === "exec");
+        show("probePort", spec.handler !== "exec");
+      },
+    });
+  }
+</script>

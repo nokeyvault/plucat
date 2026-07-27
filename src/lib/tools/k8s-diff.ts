@@ -3,9 +3,9 @@
 // `diff` on two YAML files is nearly useless here and everyone knows it. Key
 // order is not meaningful, so a round trip through any tool reshuffles the file
 // and every line shows as changed. Worse, anything pulled back with
-// `kubectl get` carries a large amount of material the cluster added itself —
+// `kubectl get` carries a large amount of material the cluster added itself:
 // status, resourceVersion, managedFields, and a long tail of defaulted fields
-// nobody wrote — which buries the one line that actually differs.
+// nobody wrote, which buries the one line that actually differs.
 //
 // So this compares objects rather than text: match by kind, namespace and name,
 // walk the trees, and report field paths. The noise list below is what makes
@@ -110,7 +110,7 @@ const walk = (
   }
 
   if (Array.isArray(before) && Array.isArray(after)) {
-    // Lists of named things — containers, ports, env — are matched by name so
+    // Lists of named things: containers, ports, env: are matched by name so
     // that reordering them is not reported as every element changing.
     const named =
       before.every((v) => v && typeof v === "object" && "name" in (v as object)) &&
@@ -281,7 +281,7 @@ export const diffManifests = (beforeSrc: string, afterSrc: string): AnalysisResu
         title: `${key} is removed`,
         resource: key,
         detail:
-          "It exists on the left and not on the right. Applying the right-hand set will not delete it — kubectl apply does not remove objects that are simply absent — so it will linger unless pruned or deleted explicitly.",
+          "It exists on the left and not on the right. Applying the right-hand set will not delete it: kubectl apply does not remove objects that are simply absent, so it will linger unless pruned or deleted explicitly.",
         fix: "Delete it deliberately, or use kubectl apply --prune or a GitOps tool that tracks ownership.",
       });
       continue;
@@ -346,13 +346,13 @@ export const diffManifests = (beforeSrc: string, afterSrc: string): AnalysisResu
       detail:
         changedCount === 0
           ? `All ${keys.length} object${keys.length === 1 ? " is" : "s are"} equivalent once key order and cluster-managed fields are set aside. A text diff may still show differences; none of them mean anything.`
-          : `${identical} unchanged. Objects are matched by kind, namespace and name, and lists of named things — containers, ports, env vars — are matched by name so reordering them is not reported as a change.${defaultedTotal > 0 ? ` ${defaultedTotal} field${defaultedTotal === 1 ? "" : "s"} the API server fills in ${defaultedTotal === 1 ? "was" : "were"} ignored.` : ""}`,
+          : `${identical} unchanged. Objects are matched by kind, namespace and name, and lists of named things: containers, ports, env vars: are matched by name so reordering them is not reported as a change.${defaultedTotal > 0 ? ` ${defaultedTotal} field${defaultedTotal === 1 ? "" : "s"} the API server fills in ${defaultedTotal === 1 ? "was" : "were"} ignored.` : ""}`,
     },
     findings,
     formatted: lines.join("\n").trimEnd() || "No differences.",
     formattedLabel: "Differences",
     formattedNote:
-      "status, resourceVersion, uid, generation and managedFields are always ignored — the cluster writes those, not you. Fields the API server defaults are counted but not listed, so a file-versus-cluster comparison stays readable.",
+      "status, resourceVersion, uid, generation and managedFields are always ignored: the cluster writes those, not you. Fields the API server defaults are counted but not listed, so a file-versus-cluster comparison stays readable.",
     formattedApply: false,
   };
 };

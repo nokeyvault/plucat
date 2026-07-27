@@ -20,14 +20,14 @@ quote them and every one of these stays a string`,
     },
     {
       heading: "The Norway problem",
-      body: "In YAML 1.1, the country code NO parses as the boolean false. A list of country codes therefore silently turns one entry into a boolean, and the file is perfectly valid. YAML 1.2 narrowed the boolean set to true and false only, but plenty of parsers still run 1.1 semantics — including some in wide use — so the behaviour depends on the library, not on your file.",
+      body: "In YAML 1.1, the country code NO parses as the boolean false. A list of country codes therefore silently turns one entry into a boolean, and the file is perfectly valid. YAML 1.2 narrowed the boolean set to true and false only, but plenty of parsers still run 1.1 semantics, including some in wide use, so the behaviour depends on the library, not on your file.",
       example: `countries: [DK, NO, SE]   ->  ["DK", false, "SE"] under YAML 1.1
 
 countries: ["DK", "NO", "SE"]   correct under every version`,
     },
     {
       heading: "Tabs are illegal, and the error says something else",
-      body: "YAML forbids tabs for indentation entirely. Editors that helpfully convert leading spaces to tabs produce a file that fails to parse with a message about a mapping value or an unexpected token, pointing at a line that looks fine. The rule is simple — spaces only — but the diagnostics rarely say so, which is why this tool reports the tab and its exact position instead.",
+      body: "YAML forbids tabs for indentation entirely. Editors that helpfully convert leading spaces to tabs produce a file that fails to parse with a message about a mapping value or an unexpected token, pointing at a line that looks fine. The rule is simple: spaces only, but the diagnostics rarely say so, which is why this tool reports the tab and its exact position instead.",
     },
     {
       heading: "The three multi-line forms are not interchangeable",

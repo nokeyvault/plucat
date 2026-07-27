@@ -1,0 +1,88 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { EXIT_CODE_GROUPS } from "../data/exit-codes";
+
+const explainer = {
+  title: "How to read a container exit code",
+  intro:
+    "Two rules cover almost every case. Anything below 128 is the application's own exit code and means nothing to Kubernetes. Anything at or above 128 is 128 plus a signal number, which means the process did not choose to stop.",
+  sections: [
+    {
+      heading: "137 is not a synonym for OOMKilled",
+      body: "This is the one worth knowing, because nearly every search result gets it wrong. 137 is SIGKILL, and the kubelet sends SIGKILL for two unrelated reasons: the memory limit was hit, or the container was still running when its termination grace period expired. Raising the memory limit on the second one does nothing at all, and the symptom is identical.",
+      example: `kubectl get pod api-7d9f \\
+  -o jsonpath='{.status.containerStatuses[0].lastState.terminated}'
+
+{"exitCode":137,"reason":"OOMKilled",...}
+  -> the memory limit. Raise it or fix the leak.
+
+{"exitCode":137,"reason":"Error",...}
+  -> SIGTERM was ignored for the whole grace period
+     and the kubelet escalated. The bug is that
+     nothing handles SIGTERM.`,
+    },
+    {
+      heading: "Why a container ignores SIGTERM",
+      body: "Almost always because it is not PID 1, or because PID 1 is a shell that does not forward signals. A shell-form CMD runs your process as a child of /bin/sh, and sh does not pass SIGTERM on, so the application never hears it and is killed 30 seconds later. Exec form makes your process PID 1 and the signal arrives.",
+      example: `CMD npm start                 shell form
+  -> /bin/sh -c "npm start"
+  -> sh is PID 1, node is a child
+  -> SIGTERM goes to sh, node never sees it
+  -> 30 seconds later: SIGKILL, exit 137
+
+CMD ["node", "server.js"]     exec form
+  -> node is PID 1 and receives SIGTERM directly`,
+    },
+    {
+      heading: "The logs you want are from the previous container",
+      body: "On a crash-looping pod, kubectl logs shows the container that is running now, which has usually not printed anything yet. The output that explains the crash belongs to the instance that already died, and it is one flag away.",
+      example: `kubectl logs api-7d9f              the new one, empty
+kubectl logs api-7d9f --previous   the one that crashed
+
+# and once the pod is gone entirely, neither works:
+kubectl get events -A --sort-by=.lastTimestamp`,
+    },
+    {
+      heading: "Exit code 0 still restarts a Deployment",
+      body: "A Deployment's pod template is required to use restartPolicy: Always, so a container that finishes successfully is started again immediately. Repeat that a few times and the pod reports CrashLoopBackOff even though nothing ever failed. A workload that is meant to finish is a Job.",
+      example: `kubectl get pod
+NAME       READY   STATUS             RESTARTS
+report-x   0/1     CrashLoopBackOff   5
+
+kubectl logs report-x --previous
+Report generated successfully.
+
+# exit 0, restarted, backed off. It is a Job.`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-exit-code-reference">
+  <span slot="intro">
+    What a container exit code actually means, and how to tell the two causes
+    of 137 apart. Filter by the number, the signal name or the message. Runs
+    entirely in your browser.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={EXIT_CODE_GROUPS}
+    searchPlaceholder="137, OOMKilled, SIGTERM, command not found"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountReference } from "../lib/tools/reference";
+
+  const root = document.querySelector<HTMLElement>("[data-reference]");
+  if (root) mountReference({ root });
+</script>

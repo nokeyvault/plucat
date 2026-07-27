@@ -5,7 +5,7 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "Which Kubernetes objects does a service actually need?",
   intro:
-    "A running workload is rarely one object. The Deployment keeps pods alive, a Service gives them a stable address, an Ingress puts them on a hostname, and a handful of others handle scaling, disruption and storage. Knowing which of them you need — and which defaults are quietly wrong — is most of what this generator encodes.",
+    "A running workload is rarely one object. The Deployment keeps pods alive, a Service gives them a stable address, an Ingress puts them on a hostname, and a handful of others handle scaling, disruption and storage. Knowing which of them you need, and which defaults are quietly wrong: is most of what this generator encodes.",
   sections: [
     {
       heading: "The objects and what each one is for",
@@ -28,11 +28,11 @@ Ingress  ------ routes to -----> Service`,
     },
     {
       heading: "Two defaults that break things quietly",
-      body: "A read-only root filesystem is the right hardening default and it kills any container that writes a temp file, so it needs an emptyDir mounted at /tmp alongside it. And setting spec.replicas while an HPA also manages the same Deployment makes the two fight on every apply, each undoing the other. The generator handles both — it mounts the emptyDir automatically, and omits replicas whenever an HPA is generated.",
+      body: "A read-only root filesystem is the right hardening default and it kills any container that writes a temp file, so it needs an emptyDir mounted at /tmp alongside it. And setting spec.replicas while an HPA also manages the same Deployment makes the two fight on every apply, each undoing the other. The generator handles both: it mounts the emptyDir automatically, and omits replicas whenever an HPA is generated.",
     },
     {
       heading: "Why no Secret is generated",
-      body: "Ask for a secret-backed environment variable and this emits a secretKeyRef pointing at a Secret, and no Secret object. Generating one would mean writing the value into a manifest, which is the exact thing the validator on this site flags — a Secret in a manifest is a credential in your Git history. Create it with kubectl, or with a sealed or external secret, and reference it from here.",
+      body: "Ask for a secret-backed environment variable and this emits a secretKeyRef pointing at a Secret, and no Secret object. Generating one would mean writing the value into a manifest, which is the exact thing the validator on this site flags: a Secret in a manifest is a credential in your Git history. Create it with kubectl, or with a sealed or external secret, and reference it from here.",
       example: `env:
   - name: DB_PASSWORD
     valueFrom:

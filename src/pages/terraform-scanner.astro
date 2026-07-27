@@ -10,7 +10,7 @@ const explainer = {
   sections: [
     {
       heading: "Blocks and arguments, and nothing else",
-      body: "A block starts with its type, takes zero or more quoted labels, and holds a body in braces. An argument is a name, an equals sign and an expression. Blocks nest. That is the entire grammar — the complexity in a Terraform file comes from the provider schema, not from the language.",
+      body: "A block starts with its type, takes zero or more quoted labels, and holds a body in braces. An argument is a name, an equals sign and an expression. Blocks nest. That is the entire grammar: the complexity in a Terraform file comes from the provider schema, not from the language.",
       example: `resource "aws_s3_bucket" "logs" {
 |        |                |     |
 |        |                |     +-- body
@@ -27,7 +27,7 @@ const explainer = {
     },
     {
       heading: "Parsing is not validation, and neither is planning",
-      body: "There are three separate questions and they fail at three different times. Does the file parse — that is syntax, and it is what this page answers. Do the arguments match what the provider expects — that is terraform validate, and it needs the provider schemas downloaded by terraform init. Will the change work against your real infrastructure — that is terraform plan, and it needs credentials. A file can sail through the first and fail the second.",
+      body: "There are three separate questions and they fail at three different times. Does the file parse, that is syntax, and it is what this page answers. Do the arguments match what the provider expects, that is terraform validate, and it needs the provider schemas downloaded by terraform init. Will the change work against your real infrastructure, that is terraform plan, and it needs credentials. A file can sail through the first and fail the second.",
       example: `parse      braces, quotes, heredocs      here, instantly
 validate   argument names and types      needs terraform init
 plan       against real state            needs credentials`,
@@ -45,7 +45,7 @@ resource "x" "y" {        resource "x" "y" {
     },
     {
       heading: "Why a heredoc is where syntax errors hide",
-      body: "A heredoc opens with two angle brackets and a marker, and runs until that marker appears alone on a line. The indented form uses a dash and allows the closing marker to be indented. Get the marker wrong, or leave trailing whitespace after it, and the parser swallows the rest of the file as string content — so the error is reported hundreds of lines later, at the point where the file finally stops making sense rather than where the mistake is.",
+      body: "A heredoc opens with two angle brackets and a marker, and runs until that marker appears alone on a line. The indented form uses a dash and allows the closing marker to be indented. Get the marker wrong, or leave trailing whitespace after it, and the parser swallows the rest of the file as string content, so the error is reported hundreds of lines later, at the point where the file finally stops making sense rather than where the mistake is.",
       example: `policy = <<-EOT
   {"Version": "2012-10-17"}
 EOT

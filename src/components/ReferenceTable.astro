@@ -1,0 +1,124 @@
+---
+// The reference pages: a filter box over a set of entries.
+//
+// Markup only. Filtering is mountReference() in src/lib/tools/reference.ts,
+// wired through data-reference-* attributes, the same split every other tool
+// on this site uses.
+//
+// Rendered as a definition list of cards rather than a <table> on purpose.
+// These entries have one short key and two or three paragraphs of prose, and
+// a table with a 60-character cell and a 400-character cell next to it is
+// unreadable at every width. Cards also collapse to one column on a phone
+// without a horizontal scroll, which a table cannot do without hiding data.
+
+export interface ReferenceEntry {
+  /** The thing people search for: "137", "CrashLoopBackOff", "Evicted". */
+  code: string;
+  /** Short human name, when the code is not self-describing. */
+  name?: string;
+  /** What it actually means. */
+  meaning: string;
+  /** What to do about it. Concrete. */
+  action?: string;
+  /** The command that shows the evidence. */
+  command?: string;
+}
+
+export interface ReferenceGroup {
+  title: string;
+  blurb?: string;
+  entries: ReferenceEntry[];
+}
+
+interface Props {
+  groups: ReferenceGroup[];
+  searchPlaceholder: string;
+}
+
+const { groups, searchPlaceholder } = Astro.props;
+const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
+---
+
+<div data-reference class="mx-auto max-w-5xl px-6">
+  <div class="sticky top-0 z-10 -mx-6 bg-white/90 px-6 py-4 backdrop-blur">
+    <label class="relative block">
+      <span class="sr-only">Filter entries</span>
+      <svg
+        class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-600"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+      <input
+        type="search"
+        data-reference-search
+        placeholder={searchPlaceholder}
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        class="w-full rounded-xl border border-ink-300 bg-white py-3 pl-11 pr-4 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+      />
+    </label>
+    <p data-reference-count class="mt-2 text-xs font-medium text-ink-600">
+      {total} entries
+    </p>
+  </div>
+
+  <div class="mt-4 flex flex-col gap-10">
+    {
+      groups.map((group) => (
+        <section data-reference-group>
+          <h2 class="text-xl font-semibold tracking-tight text-ink-900">{group.title}</h2>
+          {group.blurb && (
+            <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-600">{group.blurb}</p>
+          )}
+
+          <div class="mt-5 flex flex-col gap-3">
+            {group.entries.map((entry) => (
+              <article
+                data-reference-row
+                id={entry.code}
+                class="scroll-mt-28 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm"
+              >
+                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h3 class="font-mono text-sm font-bold text-brand-700">{entry.code}</h3>
+                  {entry.name && (
+                    <p class="text-sm font-semibold text-ink-900">{entry.name}</p>
+                  )}
+                </div>
+
+                <p class="mt-2 text-sm leading-relaxed text-ink-600">{entry.meaning}</p>
+
+                {entry.action && (
+                  <p class="mt-2 text-sm leading-relaxed text-ink-700">
+                    <span class="font-semibold text-ink-900">What to do: </span>
+                    {entry.action}
+                  </p>
+                )}
+
+                {entry.command && (
+                  <pre class="mt-3 overflow-x-auto rounded-lg bg-ink-50 px-4 py-3 font-mono text-xs leading-relaxed text-ink-800"><code>{entry.command}</code></pre>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      ))
+    }
+  </div>
+
+  <p
+    data-reference-empty
+    hidden
+    class="mt-8 rounded-xl border border-ink-200 bg-ink-50 p-6 text-sm text-ink-700"
+  >
+    Nothing matches that. Try the number on its own, or a single word from the
+    message.
+  </p>
+</div>

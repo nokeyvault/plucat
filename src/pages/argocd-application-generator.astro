@@ -1,0 +1,130 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { ARGO_APP_SECTIONS } from "../lib/tools/argocd-app";
+
+const explainer = {
+  title: "The Argo CD defaults that are the opposite of what people assume",
+  intro:
+    "An Application is a short manifest and most of its interesting behaviour is off unless you turn it on. Nothing warns you, because none of these are errors: they are a system doing exactly what it was configured to do, which happens not to be what anyone expected.",
+  sections: [
+    {
+      heading: "The Application lives in Argo CD's namespace",
+      body: "Not in the namespace it deploys to. Argo CD watches its own namespace for Application objects, and one created anywhere else is stored by the API server without complaint and never reconciled. There is no error, no event and no entry in the UI, because as far as Argo CD is concerned the object does not exist.",
+      example: `metadata:
+  name: api
+  namespace: argocd          <- where Argo CD runs
+
+spec:
+  destination:
+    namespace: production    <- where the app goes
+
+# these are different namespaces and the first one is
+# the one that decides whether anything happens at all.`,
+    },
+    {
+      heading: "prune is false, so deleting from git deletes nothing",
+      body: "Removing a manifest from the repository does not remove the resource from the cluster. It keeps running, and the Application still reports Synced, because Argo CD compares what git declares against what exists and a resource git no longer mentions is simply not compared. Orphaned Services, PVCs and LoadBalancers build up this way for months.",
+      example: `syncPolicy:
+  automated:
+    prune: true      <- not the default
+
+# without it:
+#   delete service.yaml from git
+#   -> Application: Synced, Healthy
+#   -> the Service, and its cloud load balancer,
+#      are still there and still billed`,
+    },
+    {
+      heading: "selfHeal is false, so a manual edit sticks",
+      body: "Without it, a kubectl edit against a managed resource is not reverted. The Application reads OutOfSync, which on most dashboards is a colour rather than a page. So a fix applied by hand at 3am quietly becomes the running configuration until someone syncs, at which point it disappears with no warning and the incident repeats.",
+      example: `selfHeal: false   (default)
+  kubectl edit deploy/api    -> change persists
+  Application status         -> OutOfSync
+  next manual sync           -> silently reverted
+
+selfHeal: true
+  the change is reverted within a couple of minutes,
+  which is the point, and it means emergency fixes
+  must go through git.`,
+    },
+    {
+      heading: "Without the finalizer, deleting the Application orphans everything",
+      body: "Deleting an Application deletes the Application. Every Deployment, Service, PVC and cloud load balancer it created keeps running, unmanaged, with nothing pointing at them any more. The cascade only happens if the finalizer is present, and it has to be there before the delete, not added afterwards.",
+      example: `metadata:
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+# with it:    delete the Application -> resources go
+# without it: delete the Application -> resources stay,
+#             now owned by nobody and invisible to
+#             every GitOps dashboard you have`,
+    },
+    {
+      heading: "Synced is not Healthy, and alerting on the wrong one is common",
+      body: "Synced means the cluster matches git. That is all it means. A sync that applies perfectly is Synced even if every pod then crash-loops on startup, because the manifests were written successfully. Health is a separate status computed from the resources themselves, and a pipeline that gates on Synced reports a successful deploy for a completely broken release.",
+      example: `argocd app get api
+
+Health Status:  Degraded
+Sync Status:    Synced          <- both are true
+
+# Synced  = the YAML in the cluster matches the YAML
+#           in git
+# Healthy = the things that YAML created are working`,
+    },
+  ],
+};
+---
+
+<Tool slug="argocd-application-generator">
+  <span slot="intro">
+    Build an Argo CD Application with the options that are off by default
+    turned on deliberately: pruning, self-healing, namespace creation and the
+    finalizer that makes a delete actually delete. Each one is explained
+    beside the output.
+  </span>
+
+  <SpecForm slot="tool" sections={ARGO_APP_SECTIONS} filename="application.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeYamlDocument } from "../lib/tools/yaml-tools";
+  import {
+    readArgoAppSpec,
+    generateArgoApp,
+    argoAppNotes,
+  } from "../lib/tools/argocd-app";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readArgoAppSpec(data),
+      generate: generateArgoApp,
+      notes: argoAppNotes,
+      // An Application is a custom resource, so our Kubernetes rules have
+      // nothing to say about it: they know Deployments and Services, not
+      // argoproj.io kinds. Claiming it was checked by them would be a lie,
+      // so it is checked for what we can honestly check, which is that the
+      // YAML we generated parses.
+      validate: (output) => {
+        const result = analyzeYamlDocument(output);
+        return { ok: result.verdict.ok, findings: 0 };
+      },
+      checkedBy: "Checked by our YAML validator",
+      filename: (spec) => `${spec.name || "application"}.yaml`,
+      syncVisibility: (spec, show) => {
+        show("prune", spec.automated);
+        show("selfHeal", spec.automated);
+      },
+    });
+  }
+</script>

@@ -1,0 +1,138 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The keys envFrom throws away without telling you",
+    body: "envFrom turns every key in a ConfigMap into an environment variable, and a variable name has to match [A-Za-z_][A-Za-z0-9_]*. A key with a dot or a dash in it does not, so the kubelet skips it, writes an InvalidVariableNames event nobody reads, and starts the container anyway. The application sees the variable as unset and falls back to a default. Spring and Symfony .env files are full of dotted keys.",
+  },
+  {
+    title: "Credentials separated from configuration",
+    body: "Keys and values that look like credentials go into a Secret and the rest into a ConfigMap, with the reason for each move reported. A ConfigMap is readable by anything with get on ConfigMaps in the namespace and is dumped by default in most debug tooling, so the split is worth making at conversion time rather than never.",
+  },
+  {
+    title: "The values that make the apply fail",
+    body: "ConfigMap and Secret data are both string maps. PORT=8080 written unquoted becomes a YAML integer and the API server rejects the object with a Go unmarshalling error that never names the key. So does DEBUG=true, and so does anything YAML reads as a boolean, which includes no, off and y. Every value in the output is quoted, so the whole class is gone.",
+  },
+  {
+    title: "dotenv quoting, done the way dotenv does it",
+    body: "Escape sequences are interpreted inside double quotes and not inside single ones, which is what makes single quotes right for Windows paths. An unquoted hash starts a comment and a quoted one does not. Multi-line quoted values, which is how a PEM key ends up in a .env, are read to their closing quote and emitted as a block scalar.",
+  },
+];
+
+const explainer = {
+  title: "What happens to these values once they are in the cluster",
+  intro:
+    "A .env file is read by the application at startup. A ConfigMap is read by the kubelet, at container start, and the difference in when and how often matters more than the difference in format.",
+  sections: [
+    {
+      heading: "envFrom takes everything, env takes one and can rename it",
+      body: "envFrom is the direct equivalent of an .env file and is what most people want. It is also where the silent key-skipping happens. Referencing a key explicitly with configMapKeyRef has no naming restriction at all, so it is the escape hatch for a key you cannot rename.",
+      example: `envFrom:                      # every key, names unchanged
+  - configMapRef:
+      name: app-config
+  - secretRef:
+      name: app-secrets
+
+env:                          # one key, renamed on the way
+  - name: DATABASE_URL
+    valueFrom:
+      configMapKeyRef:
+        name: app-config
+        key: spring.datasource.url   # dots are fine here`,
+    },
+    {
+      heading: "Changing a ConfigMap does not restart anything",
+      body: "This is the single most surprising part. A ConfigMap consumed through env or envFrom is read once, when the container starts. Edit it afterwards and every running pod keeps the old values indefinitely, because nothing triggers a restart. Mounted as a volume it does update in place, after a delay of up to the kubelet sync period, but the process still has to notice the file changed.",
+      example: `kubectl edit configmap app-config     # takes effect: never
+
+kubectl rollout restart deploy/api    # takes effect: now
+
+# or make the change force a rollout, by putting a hash
+# of the config in the pod template annotations`,
+    },
+    {
+      heading: "A Secret is RBAC, not cryptography",
+      body: "Secret data is base64, which is an encoding. Anyone who can read the Secret can read the value, and by default that is anyone with get on Secrets in the namespace, plus every ServiceAccount token that grants it. What actually protects a Secret is RBAC, and encryption at rest if the cluster has it turned on. Neither of those is a property of the file this tool gives you.",
+      example: `# what is in the manifest either way:
+stringData:
+  DB_PASSWORD: hunter2        <- plain text
+
+data:
+  DB_PASSWORD: aHVudGVyMg==   <- also plain text,
+                                 with extra steps
+
+# so do not commit either. Sealed Secrets, the External
+# Secrets Operator and SOPS all exist for this.`,
+    },
+    {
+      heading: "Kubernetes expands $(VAR) inside env values",
+      body: "Before the container starts, Kubernetes substitutes $(OTHER_VAR) in env values using the other variables in the same container. A password containing that sequence is rewritten, and if the name does not resolve the text is left alone, so the same value behaves differently depending on what else happens to be set.",
+      example: `PASSWORD=abc$(def)ghi
+
+  ->  if DEF is set:    abc<value of DEF>ghi
+  ->  if it is not:     abc$(def)ghi
+
+escape it as $$(, or mount the value as a file,
+where no substitution happens at all`,
+    },
+  ],
+};
+---
+
+<Tool slug="env-to-configmap">
+  <span slot="intro">
+    Paste a .env file and get a ConfigMap and a Secret, with the credentials
+    separated out and the keys that will not survive envFrom named. It runs in
+    this tab, which is the only sane place to paste a file full of passwords.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label=".env file"
+    placeholder={`# application\nAPP_NAME=api\nPORT=8080\nDEBUG=true\nLOG_LEVEL=info\n\n# credentials\nDB_PASSWORD=hunter2\nDATABASE_URL=postgres://api:hunter2@db:5432/app\n\n# the one envFrom will drop\nspring.datasource.url=jdbc:postgresql://db/app`}
+    accept=".env,.txt,text/plain"
+    runLabel="Convert"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it catches</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      The conversion is four lines of sed. What is not is everything that goes
+      wrong after the ConfigMap is applied and appears to have worked.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertEnvFile } from "../lib/tools/env-configmap";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: ".env to ConfigMap & Secret",
+      analyze: convertEnvFile,
+      exportName: "env-conversion",
+    });
+  }
+</script>

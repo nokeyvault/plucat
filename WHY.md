@@ -67,7 +67,7 @@ catch.
 compromise but takes the cost of coupling without the benefit: subdomains do
 not share ranking strength the way a subfolder does, and there is little
 authority on a young marketing site to inherit anyway. Meanwhile it forfeits
-the two reasons that matter most above — forums, wikis and answer sites link to
+the two reasons that matter most above: forums, wikis and answer sites link to
 a neutral tool domain far more readily than to a vendor subdomain, and a dead
 subdomain stays attached to the brand. If the tools ever should be coupled to
 the product, the honest form is the subfolder they came from, not a subdomain.
@@ -79,7 +79,7 @@ the product, the honest form is the subfolder they came from, not a subdomain.
 **Plucat, at `plucat.com`.** Deliberately not descriptive: a keyword domain
 would date the moment the tool mix changes, and the tools have to be findable
 by their own page titles regardless. It ends in `cat`, which quietly echoes the
-Unix command on a site whose core action is pasting a file to read it — a nod
+Unix command on a site whose core action is pasting a file to read it: a nod
 the audience catches without anyone explaining it, and which costs nothing if
 missed. It also has no search competition, so it owns its own name immediately.
 

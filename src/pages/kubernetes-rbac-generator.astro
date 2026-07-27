@@ -1,0 +1,122 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { RBAC_SECTIONS } from "../lib/tools/k8s-rbac-generate";
+
+const explainer = {
+  title: "Reading an RBAC rule for what it actually grants",
+  intro:
+    "RBAC is purely additive. There are no deny rules, no ordering and no precedence: a subject can do something if any binding says so. That makes each rule easy to read and the total effect hard to see, which is where the surprises live.",
+  sections: [
+    {
+      heading: 'The core group is the empty string, and "core" grants nothing',
+      body: "Pods, Services, Secrets, ConfigMaps and Nodes are all in the group with no name. In YAML that is two quote characters. Writing core, or v1, or omitting the field is not an error: the API server stores the rule and it matches nothing, so the role grants no access and reports no problem. This is the most common reason a Role that looks right does not work.",
+      example: `rules:
+  - apiGroups: [""]              core: pods, services,
+                                 secrets, configmaps
+    resources: ["pods"]
+    verbs: ["get", "list"]
+
+  - apiGroups: ["apps"]          deployments, statefulsets
+  - apiGroups: ["core"]          matches NOTHING
+  - apiGroups: ["v1"]            also matches nothing`,
+    },
+    {
+      heading: "A ClusterRole bound by a RoleBinding is namespaced",
+      body: "The role's scope comes from the binding, not from the role. This is the intended way to define a permission set once and apply it in many namespaces, and because it reads like a mistake, people write near-identical Roles in every namespace instead. The reverse does not work: a Role cannot be referenced by a ClusterRoleBinding at all.",
+      example: `ClusterRole + ClusterRoleBinding   everywhere
+ClusterRole + RoleBinding          one namespace
+Role        + RoleBinding          one namespace
+Role        + ClusterRoleBinding   rejected
+
+# and there is no way to narrow a ClusterRoleBinding
+# afterwards. It has no namespace field.`,
+    },
+    {
+      heading: "Three verbs that are cluster-admin with extra steps",
+      body: "escalate, bind and impersonate each let the holder end up with more than the role appears to grant, and none of them show up when you audit who is bound to cluster-admin. They exist for legitimate reasons, and a role carrying one should be a deliberate decision rather than something copied from a controller's manifest.",
+      example: `escalate    on roles/clusterroles:
+              write yourself a cluster-admin role
+
+bind        on roles/clusterroles:
+              bind yourself to cluster-admin without
+              holding those permissions first
+
+impersonate on users/groups:
+              kubectl --as=... anyone, including
+              system:masters`,
+    },
+    {
+      heading: "Reading Secrets is reading credentials",
+      body: "A ServiceAccount's token is a Secret, or is obtainable through the TokenRequest API by anything that can create pods. So get or list on secrets in a namespace is the union of what every ServiceAccount in that namespace can do, and create on pods is at least the most privileged ServiceAccount there. Neither reads like an escalation in the rule.",
+      example: `resources: ["secrets"]
+verbs: ["get", "list"]
+  -> every ServiceAccount token in the namespace
+  -> and therefore everything they can each do
+
+resources: ["pods"]
+verbs: ["create"]
+  -> mount any ServiceAccount in the namespace
+  -> without a policy engine, also hostPath the node`,
+    },
+    {
+      heading: "resourceNames does not restrict list or watch",
+      body: "It looks like the way to scope a rule to one object, and for get, update, patch and delete it is. For list and watch the name is not known until the response has already been assembled, so the API server cannot filter by it and grants the verb over everything of that type. The rule reads as restricted and is not.",
+      example: `- apiGroups: [""]
+  resources: ["configmaps"]
+  resourceNames: ["my-config"]
+  verbs: ["get", "list"]
+
+  get   -> only my-config          restricted
+  list  -> every configmap         NOT restricted
+
+# split them: resourceNames with get/update/delete in
+# one rule, and no list verb at all.`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-rbac-generator">
+  <span slot="intro">
+    Build a Role or ClusterRole with its binding, and see what it actually
+    grants. The output runs through our own RBAC analyzer as you type, so
+    picking an escalating verb reports the escalation path here rather than in
+    your cluster.
+  </span>
+
+  <SpecForm slot="tool" sections={RBAC_SECTIONS} filename="rbac.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeRbac } from "../lib/tools/rbac";
+  import {
+    readRbacSpec,
+    generateRbac,
+    rbacNotes,
+  } from "../lib/tools/k8s-rbac-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readRbacSpec(data),
+      generate: generateRbac,
+      notes: rbacNotes,
+      validate: (output) => {
+        const result = analyzeRbac(output);
+        return { ok: result.verdict.ok, findings: result.findings.length };
+      },
+      checkedBy: "Checked by our RBAC analyzer",
+      filename: (spec) => `${spec.name || "rbac"}.yaml`,
+    });
+  }
+</script>

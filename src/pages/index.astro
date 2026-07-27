@@ -5,6 +5,38 @@ import { TOOLS, TOOLS_BY_CATEGORY } from "../data/tools";
 
 const live = TOOLS.filter((t) => t.status === "live");
 
+/**
+ * How many tools each category shows on the hub before deferring to its own
+ * page. Six fills two rows of the three-column grid exactly, so a category
+ * never ends on a ragged single card.
+ *
+ * The hub used to render every tool in every category. That was fine at
+ * twenty and stopped working at sixty: Kubernetes alone is now forty-four
+ * cards, so the categories below it were several screens down and effectively
+ * invisible. Capping restores the hub's actual job, which is to show what
+ * kinds of thing are here.
+ *
+ * The six are the first six in registry order, which is curated rather than
+ * alphabetical. Reordering a category in src/data/tools.ts is therefore how
+ * you choose what the hub leads with, and no separate "featured" flag has to
+ * be kept in sync.
+ *
+ * A category over the limit gets two links to its page, which looks redundant
+ * on a wide screen and is not. Six cards is two rows on desktop and six full
+ * screens-worth stacked on a phone, so by the time the last card is read the
+ * heading link is long gone. They are worded differently for that reason: the
+ * one by the heading is for scanning past, the one underneath is for someone
+ * who has just read all six and wants the rest.
+ */
+const HUB_LIMIT = 6;
+
+const groups = TOOLS_BY_CATEGORY.map((group) => ({
+  ...group,
+  shown: group.tools.slice(0, HUB_LIMIT),
+  liveCount: group.tools.filter((tool) => tool.status === "live").length,
+  hasMore: group.tools.length > HUB_LIMIT,
+}));
+
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "ItemList",
@@ -46,17 +78,26 @@ const jsonLd = {
   </section>
 
   {
-    TOOLS_BY_CATEGORY.map((group) => (
+    groups.map((group) => (
       <section class="mx-auto max-w-7xl px-6 py-10">
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <h2 class="text-2xl font-semibold tracking-tight text-ink-900">
             {group.name}
           </h2>
           <p class="text-sm text-ink-600">{group.blurb}</p>
+          {group.hasMore && (
+            <a
+              href={`/category/${group.key}/`}
+              class="ml-auto text-sm font-medium text-brand-600 transition hover:text-brand-700"
+            >
+              View all {group.liveCount}
+              <span aria-hidden="true"> &rarr;</span>
+            </a>
+          )}
         </div>
 
         <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {group.tools.map((tool) =>
+          {group.shown.map((tool) =>
             tool.status === "live" ? (
               <a
                 href={`/${tool.slug}/`}
@@ -89,6 +130,16 @@ const jsonLd = {
             ),
           )}
         </div>
+
+        {group.hasMore && (
+          <a
+            href={`/category/${group.key}/`}
+            class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700"
+          >
+            {group.liveCount - group.shown.length} more {group.name.toLowerCase()} tools
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        )}
       </section>
     ))
   }

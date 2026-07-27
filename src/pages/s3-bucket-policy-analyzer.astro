@@ -6,11 +6,11 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "What makes an S3 bucket public?",
   intro:
-    "A bucket policy is a resource policy: it is attached to the bucket and names who may do what to it. A bucket becomes public when that policy grants an action to a principal of \"*\" without a condition that meaningfully narrows it — and the word meaningfully is doing a lot of work, because several conditions that look like boundaries are not.",
+    "A bucket policy is a resource policy: it is attached to the bucket and names who may do what to it. A bucket becomes public when that policy grants an action to a principal of \"*\" without a condition that meaningfully narrows it, and the word meaningfully is doing a lot of work, because several conditions that look like boundaries are not.",
   sections: [
     {
       heading: "Principal \"*\" means the entire internet",
-      body: "Not every AWS account, not authenticated users: anyone at all, with no credentials. A statement with that principal and no narrowing condition grants its actions to the world. Which actions matters as much as the fact — read, write, list and policy-control are four different problems, and public list combined with public read is worse than either alone because it turns a bucket you have to guess the keys of into a directory anyone can walk.",
+      body: "Not every AWS account, not authenticated users: anyone at all, with no credentials. A statement with that principal and no narrowing condition grants its actions to the world. Which actions matters as much as the fact: read, write, list and policy-control are four different problems, and public list combined with public read is worse than either alone because it turns a bucket you have to guess the keys of into a directory anyone can walk.",
       example: `{
   "Effect": "Allow",
   "Principal": "*",
@@ -18,7 +18,7 @@ const explainer = {
   "Resource": "arn:aws:s3:::my-bucket/*"
 }
 
-anonymous read of every object — the standard public-website policy,
+anonymous read of every object: the standard public-website policy,
 and a data breach if the bucket was not meant to be one`,
     },
     {
@@ -33,7 +33,7 @@ arn:aws:s3:::my-bucket/*      the objects  -> s3:GetObject`,
     },
     {
       heading: "The conditions that are not boundaries",
-      body: "aws:SourceIp looks like a restriction and is not a reliable one: an IP condition does not apply to requests arriving over a VPC endpoint, so it can be bypassed rather than merely narrowed. The CloudFront service principal without an aws:SourceArn condition is the subtler one — without it, any CloudFront distribution in any AWS account can read the bucket, and the policy reads as perfectly reasonable in review. Conditions that do narrow a wildcard properly are aws:PrincipalOrgID, aws:SourceVpce and aws:SourceArn.",
+      body: "aws:SourceIp looks like a restriction and is not a reliable one: an IP condition does not apply to requests arriving over a VPC endpoint, so it can be bypassed rather than merely narrowed. The CloudFront service principal without an aws:SourceArn condition is the subtler one, without it, any CloudFront distribution in any AWS account can read the bucket, and the policy reads as perfectly reasonable in review. Conditions that do narrow a wildcard properly are aws:PrincipalOrgID, aws:SourceVpce and aws:SourceArn.",
       example: `"Condition": {
   "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::111122223333:distribution/E1234" }
 }

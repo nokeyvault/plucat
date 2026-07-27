@@ -1,0 +1,133 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { PDB_SECTIONS } from "../lib/tools/k8s-pdb";
+
+const explainer = {
+  title: "What a PodDisruptionBudget does, and what it does not",
+  intro:
+    "A PDB constrains voluntary disruption only. That means the eviction API, which is what kubectl drain and the cluster autoscaler use. A node crashing, a kubelet dying or a container being OOMKilled ignores it entirely. It is an upgrade-safety object, not an availability guarantee, and reading it as the latter is how people end up with one that cannot be satisfied.",
+  sections: [
+    {
+      heading: "The deadlock: a budget nothing can ever satisfy",
+      body: "If the budget requires every replica to stay up, no pod can ever be evicted, so no node running one can ever be drained. kubectl drain does not fail: it retries, indefinitely, printing that it cannot evict. A cluster upgrade stops on that node and a scale-down never completes. The object applies cleanly and the problem surfaces weeks later, to somebody else.",
+      example: `replicas: 3, minAvailable: 3   -> 0 evictable
+replicas: 3, maxUnavailable: 0 -> 0 evictable
+replicas: 1, minAvailable: 1   -> 0 evictable
+
+kubectl drain node-1
+evicting pod default/api-7d9f
+error when evicting pod "api-7d9f" (will retry):
+Cannot evict pod as it would violate the budget.
+... forever`,
+    },
+    {
+      heading: "minAvailable does not scale, maxUnavailable does",
+      body: "A fixed minAvailable is a number, not a ratio. Scale the Deployment down later and the budget silently becomes a drain block without anyone touching the PDB. maxUnavailable is expressed relative to the current replica count, so it keeps meaning the same thing as the workload changes.",
+      example: `minAvailable: 2
+  replicas 5  -> 3 may go down
+  replicas 3  -> 1 may go down
+  replicas 2  -> 0 may go down   deadlock, silently
+
+maxUnavailable: 1
+  replicas 5  -> 1 may go down
+  replicas 2  -> 1 may go down
+  replicas 1  -> 1 may go down   still drainable`,
+    },
+    {
+      heading: "Percentages round towards availability, both ways",
+      body: "minAvailable percentages round up and maxUnavailable percentages round down. Both directions make the budget stricter than the arithmetic suggests, which is the safe choice and a surprise if you sized it by dividing.",
+      example: `replicas: 3
+
+minAvailable: 50%    -> ceil(1.5) = 2 must stay up
+                        so only 1 may be evicted
+maxUnavailable: 50%  -> floor(1.5) = 1 may go down
+                        same result, different route
+
+replicas: 4
+minAvailable: 75%    -> ceil(3) = 3 must stay up`,
+    },
+    {
+      heading: "A crash-looping pod can block its own replacement",
+      body: "By default a pod that is running but not Ready cannot be evicted while the budget is unmet, because evicting it would take the count further below the minimum. So a workload stuck in CrashLoopBackOff wedges the drain of the node it is on, which is exactly the moment you want to move it. unhealthyPodEvictionPolicy: AlwaysAllow fixes this, and needs Kubernetes 1.27.",
+      example: `spec:
+  minAvailable: 2
+  unhealthyPodEvictionPolicy: AlwaysAllow
+
+# IfHealthyBudget (the default):
+#   unready pods are protected too, so a broken
+#   deployment blocks node maintenance
+# AlwaysAllow:
+#   unready pods can always be evicted, because
+#   they were not serving traffic anyway`,
+    },
+    {
+      heading: "It matches pod labels, and an empty selector is not empty",
+      body: "The selector must match spec.template.metadata.labels on the workload, not the Deployment's own metadata.labels, which are usually written to look identical. A PDB matching nothing is created without complaint and protects nothing. An empty selector is the opposite problem: under policy/v1 it matches every pod in the namespace, where under the old policy/v1beta1 it matched none.",
+      example: `kubectl get pdb
+NAME     MIN AVAILABLE   ALLOWED DISRUPTIONS   AGE
+api-pdb  2               0                     5m
+                         ^ this is the number
+                           that tells you it is
+                           about to block a drain
+
+# ALLOWED DISRUPTIONS of 0 on a healthy workload
+# means the budget is already unsatisfiable.`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-pdb-generator">
+  <span slot="intro">
+    Build a PodDisruptionBudget and find out whether it can actually be
+    satisfied. Give it your replica count and it works out how many pods are
+    evictable, and says so plainly when the answer is none.
+  </span>
+
+  <SpecForm slot="tool" sections={PDB_SECTIONS} filename="poddisruptionbudget.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeKubernetes } from "../lib/tools/kubernetes";
+  import {
+    readPdbSpec,
+    generatePdb,
+    pdbNotes,
+    pdbDiagram,
+    requiredAvailable,
+  } from "../lib/tools/k8s-pdb";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readPdbSpec(data),
+      generate: generatePdb,
+      notes: pdbNotes,
+      diagram: pdbDiagram,
+      validate: (output, spec) => {
+        const result = analyzeKubernetes(output);
+        // A budget nothing can satisfy is valid YAML and a valid object, so
+        // the YAML validator will not object to it. It is still the failure
+        // this page exists to catch, so it counts against the strip.
+        const required = requiredAvailable(spec);
+        const deadlocked = required !== null && spec.replicas - required <= 0;
+        return {
+          ok: result.verdict.ok,
+          findings: result.findings.length + (deadlocked ? 1 : 0),
+        };
+      },
+      checkedBy: "Checked by our Kubernetes validator",
+      filename: (spec) => `${spec.name || "poddisruptionbudget"}.yaml`,
+    });
+  }
+</script>

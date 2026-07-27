@@ -25,7 +25,7 @@ const coverage = [
 const explainer = {
   title: "How a Dockerfile becomes an image",
   intro:
-    "Each instruction produces a layer, and layers are stacked and cached. Almost every Dockerfile problem worth knowing about follows from that one fact — including why deleting a file does not shrink the image, and why the order of your instructions decides how long your builds take.",
+    "Each instruction produces a layer, and layers are stacked and cached. Almost every Dockerfile problem worth knowing about follows from that one fact, including why deleting a file does not shrink the image, and why the order of your instructions decides how long your builds take.",
   sections: [
     {
       heading: "Layers are immutable and additive",
@@ -58,7 +58,7 @@ variable expansion needs a shell; if you need both, use an init like tini`,
     },
     {
       heading: "Multi-stage builds exist to leave things behind",
-      body: "A second FROM starts a new stage with a clean filesystem, and you COPY only the artefacts you want out of the previous one. Compilers, build tools, source code and package caches stay behind. This is the difference between shipping a 1.2 GB image containing your entire toolchain and a 40 MB one containing a binary — and it is also a security boundary, since what is not in the image cannot be exploited in it.",
+      body: "A second FROM starts a new stage with a clean filesystem, and you COPY only the artefacts you want out of the previous one. Compilers, build tools, source code and package caches stay behind. This is the difference between shipping a 1.2 GB image containing your entire toolchain and a 40 MB one containing a binary, and it is also a security boundary, since what is not in the image cannot be exploited in it.",
       example: `FROM golang:1.23 AS build
 WORKDIR /src
 COPY . .

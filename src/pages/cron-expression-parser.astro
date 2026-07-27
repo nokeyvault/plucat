@@ -10,7 +10,7 @@ const explainer = {
   sections: [
     {
       heading: "Five fields, smallest unit first",
-      body: "Each field says which values of that unit the job should run on. An asterisk means every value. A job runs when all five fields match the current time — with one exception, covered below, that is responsible for most cron surprises.",
+      body: "Each field says which values of that unit the job should run on. An asterisk means every value. A job runs when all five fields match the current time: with one exception, covered below, that is responsible for most cron surprises.",
       example: `  *  *  *  *  *
   |  |  |  |  |
   |  |  |  |  +---- day of week    0-6   (Sunday is 0, and 7 is also Sunday)
@@ -21,7 +21,7 @@ const explainer = {
     },
     {
       heading: "Four operators, and that is all there is",
-      body: "There is no syntax beyond these. Anything more complicated is expressed by combining them, or by writing two schedules — which is usually the clearer answer when an expression starts needing a comment.",
+      body: "There is no syntax beyond these. Anything more complicated is expressed by combining them, or by writing two schedules, which is usually the clearer answer when an expression starts needing a comment.",
       example: `*         every value        * * * * *       every minute
 5         exactly that      5 * * * *       at :05 past every hour
 9-17      a range           0 9-17 * * *    hourly from 09:00 to 17:00
@@ -56,7 +56,7 @@ restricted means anything other than *
 @weekly              0 0 * * 0
 @daily, @midnight    0 0 * * *
 @hourly              0 * * * *
-@reboot              on startup — not a time, not supported by Kubernetes`,
+@reboot              on startup, not a time, not supported by Kubernetes`,
     },
   ],
 };

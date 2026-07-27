@@ -6,46 +6,113 @@ here at all; this file is about **what to build next and in what order**.
 The source list mixed three different kinds of thing, and separating them is
 the point of this document:
 
-1. **Tools we can build** — a browser can do the whole job.
-2. **Other people's hosted services** — they need a server, a registry, a CVE
+1. **Tools we can build**: a browser can do the whole job.
+2. **Other people's hosted services**: they need a server, a registry, a CVE
    database or a live cloud account. A browser tab cannot do these, and
    pretending otherwise would break the one promise this site makes.
-3. **Existing CLIs and products** — reference points and competitors. Worth
+3. **Existing CLIs and products**: reference points and competitors. Worth
    knowing, worth writing about, not worth reimplementing.
 
 ---
 
-## Built (27)
+## Built (67)
 
 | Tool | Category |
 |---|---|
-| Dockerfile Linter | Docker |
-| CSP Evaluator | Web security |
-| JWT Decoder & Inspector | Encode & decode |
-| Hash Generator | Encode & decode |
-| UUID Generator | Identifiers |
-| IAM Policy Evaluator | AWS |
-| Kubernetes Network Policy Viewer | Kubernetes |
+| .env to ConfigMap & Secret | Kubernetes |
+| Argo CD Application Generator | Kubernetes |
+| cert-manager Certificate Generator | Kubernetes |
+| CrashLoopBackOff Guide | Kubernetes |
+| Flux HelmRelease Generator | Kubernetes |
+| Helm Chart Scaffold Generator | Kubernetes |
+| imagePullSecret Generator | Kubernetes |
+| Kubeconfig Viewer | Kubernetes |
+| Kubernetes API Deprecation Checker | Kubernetes |
+| Kubernetes CronJob Generator | Kubernetes |
+| Kubernetes Deployment Generator | Kubernetes |
+| Kubernetes HPA Generator | Kubernetes |
+| Kubernetes Ingress Generator | Kubernetes |
 | Kubernetes Manifest Diff | Kubernetes |
+| Kubernetes Network Policy Viewer | Kubernetes |
+| Kubernetes NetworkPolicy Generator | Kubernetes |
+| Kubernetes PodDisruptionBudget Generator | Kubernetes |
+| Kubernetes Probe Generator | Kubernetes |
+| Kubernetes PVC Generator | Kubernetes |
+| Kubernetes Quantity Parser | Kubernetes |
+| Kubernetes RBAC Generator | Kubernetes |
 | Kubernetes RBAC Viewer | Kubernetes |
 | Kubernetes Resource Calculator | Kubernetes |
-| Kubernetes YAML Validator | Kubernetes |
-| Kubernetes YAML Generator | Kubernetes |
+| Kubernetes ResourceQuota Generator | Kubernetes |
+| Kubernetes Rollout & Probe Timing | Kubernetes |
 | Kubernetes Secret Decoder | Kubernetes |
+| Kubernetes SecurityContext Generator | Kubernetes |
+| Kubernetes Service Checker | Kubernetes |
+| Kubernetes Service Generator | Kubernetes |
+| Kubernetes StatefulSet Generator | Kubernetes |
+| Kubernetes YAML Generator | Kubernetes |
+| Kubernetes YAML Validator | Kubernetes |
+| Label & Annotation Validator | Kubernetes |
+| Label Selector Tester | Kubernetes |
+| Max Pods per Node Calculator | Kubernetes |
+| Multi-Document YAML Splitter | Kubernetes |
+| Node Capacity Planner | Kubernetes |
+| Pod Exit Code Reference | Kubernetes |
+| Pod Status Reference | Kubernetes |
+| QoS Class Calculator | Kubernetes |
+| Resource Name Validator | Kubernetes |
+| ServiceAccount Token Decoder | Kubernetes |
+| Taint & Toleration Tester | Kubernetes |
+| TLS Certificate Decoder | Kubernetes |
 | Terraform Validator & Formatter | Terraform |
+| Container Image Reference Parser | Docker |
+| docker run to Kubernetes YAML | Docker |
+| Dockerfile Linter | Docker |
+| CSP Evaluator | Web security |
+| AWS ARN Decoder | AWS |
+| IAM Policy Evaluator | AWS |
 | IAM Policy Validator & Analyzer | AWS |
 | S3 Bucket Policy Analyzer | AWS |
 | S3 Bucket Policy Generator | AWS |
-| AWS ARN Decoder | AWS |
 | JSON Validator & Formatter | Data formats |
-| YAML Validator | Data formats |
 | YAML to JSON Converter | Data formats |
+| YAML Validator | Data formats |
 | Base64 Encoder & Decoder | Encode & decode |
+| JWT Decoder & Inspector | Encode & decode |
 | Unix Timestamp Converter | Encode & decode |
-| VPC Subnet & CIDR Calculator | Networking |
-| VPC Subnet Planner | Networking |
-| Cron Expression Explainer | Scheduling |
-| Cron Expression Generator | Scheduling |
+| Hash Generator | Cryptography |
+| Which Algorithm Should I Use? | Cryptography |
+| UUID Generator | Identifiers |
+| Cron Expression Explainer | Networking & scheduling |
+| Cron Expression Generator | Networking & scheduling |
+| VPC Subnet & CIDR Calculator | Networking & scheduling |
+| VPC Subnet Planner | Networking & scheduling |
+
+Derived from `src/data/tools.ts`, which is the only place this list is
+authoritative. It was hand-maintained and drifted seventeen tools short of the
+truth, which is the failure this note exists to prevent: a name list rots
+invisibly, because nothing about a stale row looks stale. Regenerate it rather
+than editing a row by hand, and the two cannot disagree for long:
+
+```bash
+# prints the heading and every row, live tools only, in registry category order
+cat > src/lib/tools/__built.ts <<'EOF'
+import { TOOLS, TOOL_CATEGORIES } from "../../data/tools";
+const label = new Map(TOOL_CATEGORIES.map((c) => [c.key, c.name]));
+const order = TOOL_CATEGORIES.map((c) => c.key);
+const live = TOOLS.filter((t) => t.status === "live").sort(
+  (a, b) =>
+    order.indexOf(a.category) - order.indexOf(b.category) ||
+    a.name.localeCompare(b.name),
+);
+console.log(`## Built (${live.length})\n\n| Tool | Category |\n|---|---|`);
+for (const t of live) console.log(`| ${t.name} | ${label.get(t.category)} |`);
+EOF
+npx esbuild src/lib/tools/__built.ts --bundle --platform=node --format=esm \
+  --define:import.meta.env='{}' --outfile="$TEMP/built.mjs" \
+  && node "$TEMP/built.mjs"
+rm src/lib/tools/__built.ts
+```
+
 
 ---
 
@@ -92,6 +159,112 @@ Bigger builds, each solving something that has no good free browser answer.
 
 ---
 
+## The Kubernetes candidate list (added 2026-07-27)
+
+A ~70 item list, triaged. The test is the one in the engine README: is there a
+specific thing we get right that the existing options get wrong. Items that
+fail it are not cheap wins, they are pages that dilute the site.
+
+### Tier A: build these
+
+Highest value per unit of effort, in rough order. Six shipped on 2026-07-27
+and are struck through.
+
+| Tool | Slug | Why |
+|---|---|---|
+| Pod Exit Code Reference | `/kubernetes-exit-code-reference/` | 137, 143, OOMKilled. Enormous search volume, static content, an afternoon of work |
+| CrashLoopBackOff Guide | `/crashloopbackoff-guide/` | The single most searched Kubernetes failure. Reference page, no parsing needed |
+| Pod Status Reference | `/kubernetes-pod-status-reference/` | Pending, ImagePullBackOff, Evicted, and what each actually means |
+| ~~.env to ConfigMap / Secret~~ | `/env-to-configmap/` | **Shipped.** The value turned out to be the envFrom C_IDENTIFIER rule, which silently drops any key with a dot in it |
+| Docker Compose to Kubernetes | `/docker-compose-to-kubernetes/` | Very high intent. kompose is a CLI; nothing good runs in a browser. The docker run converter below is most of the translation layer already |
+| ~~docker run to Kubernetes YAML~~ | `/docker-run-to-kubernetes/` | **Shipped.** Parses one command line, and names the flags with no equivalent rather than dropping them |
+| Ingress to Gateway API | `/ingress-to-gateway-api/` | Gateway API is GA and this migration is a live 2026 task with no free converter |
+| ~~Kubeconfig Viewer~~ | `/kubeconfig-viewer/` | **Shipped.** Parses the client certificate to read its expiry and its RBAC groups, which is the part nothing else does |
+| ~~API Deprecation Checker~~ | `/kubernetes-api-deprecation-checker/` | **Shipped.** Removal table through 1.32 plus the field changes an apiVersion bump does not fix |
+| Manifest Topology Visualizer | `/kubernetes-manifest-visualizer/` | Draws the object graph. The most visual thing left, and the diagram primitives exist |
+| ~~Resource Quantity Parser~~ | `/kubernetes-quantity-parser/` | **Shipped.** Absorbed the CPU millicore and memory unit converters, as argued. `memory: 500m` is the headline finding |
+| ~~Multi-Document YAML Splitter~~ | `/kubernetes-yaml-splitter/` | **Shipped.** Splits textually so comments survive, and reports duplicate objects and apply order |
+| Node Capacity Planner | `/kubernetes-node-capacity-calculator/` | Extends the resource calculator with bin packing and the EKS max-pods-per-node ENI limits |
+| TLS / Certificate Decoder | `/kubernetes-tls-certificate-decoder/` | Already on the roadmap as the X.509 decoder. **`src/lib/tools/x509.ts` now exists**, written for the kubeconfig viewer and verified against OpenSSL, so this is mostly a page |
+| JSONPath Tester | `/kubectl-jsonpath-tester/` | `-o jsonpath` is genuinely fiddly and browser-feasible |
+| Strategic Merge / JSON Patch Tester | `/kubernetes-patch-tester/` | Confusing, no good free tool, and Kustomize patch testing falls out of it |
+| Container Image Reference Parser | `/container-image-reference-parser/` | Small, but the docker.io/library defaulting and digest-versus-tag confusion is real |
+
+### Tier B: worth building, after Tier A
+
+Generators for objects the existing combined generator does **not** emit:
+NetworkPolicy, RBAC Role and binding, SecurityContext, probes, ResourceQuota
+and LimitRange. Each is fiddly enough to justify a page.
+
+Then: Argo CD Application generator, cert-manager Certificate generator, taint
+and toleration tester, node affinity tester, label selector tester, Helm
+`values.yaml` diff, the well-known labels and API version references, and a
+Kubernetes-specific pod and service CIDR calculator.
+
+### Tier C: conflicts with a decision already recorded
+
+Not rejected outright, but each contradicts something written down. Needs an
+explicit call before building.
+
+| Item | The conflict |
+|---|---|
+| Secret Encoder | The engine README states the Secret decoder deliberately does not encode: "Encoding a value to paste into a manifest is the workflow worth breaking rather than smoothing" |
+| Schema Validator per API version | Listed under "Deliberately absent": it means shipping megabytes of OpenAPI schema and being wrong about the visitor's cluster version |
+| Go Template Tester | Needs Go templates plus Sprig, the same infeasibility that rules out Helm template rendering |
+| Cluster Cost Estimator | Requires a bundled price table, which is a documented trap in this project |
+| kubectl Cheat Sheet | The official one dominates the query. Commodity by the test above |
+| Helm Chart Scaffold | `helm create` already does exactly this |
+| imagePullSecret Generator | Same objection as the Secret encoder, though there is no alternative workflow, so this one is arguably worth an exception |
+
+### Tier D: already covered, or too thin to stand alone
+
+Shipped already: YAML/JSON converter, QoS class (inside the resource
+calculator), rolling update surge (inside the rollout timing tool), cron
+builder, and the security linter rules (inside the YAML validator).
+
+Covered by the existing combined generator: Deployment, Service, Ingress,
+CronJob, StatefulSet, HPA, PDB and PVC generators. Separate pages for each
+would be SEO-driven fragmentation of one good tool into eight thin ones.
+
+Too thin alone, fold into something larger: multi-document YAML splitter,
+DNS-1123 name validator, label and annotation validator, CPU and memory unit
+converters, Kustomize patch tester, ServiceAccount token decoder (the JWT
+decoder already does it), Kubernetes YAML to Kustomize (a base is the YAML plus
+a `kustomization.yaml`). Owner reference tree needs live cluster data.
+
+### Sub-category pages, proposed 2026-07-27
+
+Suggested shape: `/kubernetes/calculators/`, `/kubernetes/testers/`,
+`/kubernetes/analyzers/` and so on. A second axis, tool type, underneath the
+existing platform axis.
+
+**The idea is right and the timing is early.** Kubernetes has nine tools today
+and the slices would be 1 to 4 tools each; a page listing one tool is worse
+than no page. It becomes correct at roughly four tools per slice, which Tier A
+would comfortably pass.
+
+Three things worth deciding before then, two of which are cheap now:
+
+1. **Add a `type` field to the registry** (`validator`, `generator`,
+   `calculator`, `analyzer`, `converter`, `decoder`, `reference`). Cheap now,
+   and every later page generates from it.
+2. **Move `/category/<key>/` to `/<key>/`** while nothing is live. `/kubernetes/`
+   reads better than `/category/kubernetes/` and is the natural parent for
+   `/kubernetes/calculators/`. After launch this costs redirects. Tools stay at
+   the root: the docs are explicit that on a tools site the tools are the site.
+3. **Generate sub-pages on a threshold**, not by hand. Emit a page for any
+   (category, type) pair with three or more live tools, so pages appear as the
+   count grows and never exist while thin. Same registry-driven pattern as the
+   category pages themselves.
+
+Note this does not reintroduce the grouping-by-verb mistake. That error was
+splitting the Kubernetes validator and generator across the menu so neither
+could be found beside the other. Here the platform page still lists everything,
+and the type pages are an extra slice on top.
+
+
+---
+
 ## Deliberately not building
 
 Decided 2026-07-27. These are all technically easy and none of them can win.
@@ -100,7 +273,7 @@ Decided 2026-07-27. These are all technically easy and none of them can win.
 |---|---|
 | **Regex Tester** | regex101 and regexr are excellent, a decade old, and have authority this site will not match for years. Ours would be a worse copy on a page nobody finds. |
 | **Password Generator** | Built, then removed. 1Password, Bitwarden and every browser ship one, and a search for a password generator does not reach a page like this. The correct implementation details (rejection sampling, `crypto.getRandomValues`) are preserved in the Hash Generator's explainer, where they are actually load-bearing. |
-| **Anything with a dozen equally good free versions** | Base64, JSON and YAML validators were worth building because they had a real angle — UTF-8 handling, named parse errors, the values YAML silently changes. A commodity tool with no angle is a page that dilutes the site rather than adding to it. |
+| **Anything with a dozen equally good free versions** | Base64, JSON and YAML validators were worth building because they had a real angle: UTF-8 handling, named parse errors, the values YAML silently changes. A commodity tool with no angle is a page that dilutes the site rather than adding to it. |
 
 The test before building: **is there a specific thing this gets right that the
 existing options get wrong?** If the honest answer is no, the tool is not worth
@@ -113,7 +286,7 @@ a page here, however cheap it is to write.
 | Tool | Notes |
 |---|---|
 | **Cloud Waste Calculator** | Spend plus a workload profile in, likely waste by category out. Chosen over a price calculator deliberately: no vendor price table to keep current. |
-| **CIS Benchmark Explorer** | Browsable controls with a self-assessment tick list and a gap export. **It is a checklist, not a checker** — a browser cannot assess an account, and the naming must keep saying so. |
+| **CIS Benchmark Explorer** | Browsable controls with a self-assessment tick list and a gap export. **It is a checklist, not a checker**: a browser cannot assess an account, and the naming must keep saying so. |
 
 ---
 
@@ -179,8 +352,14 @@ page whose selling point is that it loads instantly. Not worth it.
 5. ~~Kubernetes tier.~~ Complete as of 2026-07-27: RBAC Viewer, Resource
    Calculator, Manifest Diff and Network Policy Viewer, alongside the three
    that already existed. Kustomize Build and the Helm Chart Validator are the
-   only Kubernetes items left and both are weak — see their notes above.
-6. **Then**: an algorithm explainer and the X.509 Certificate Decoder.
+   only Kubernetes items left and both are weak: see their notes above.
+6. **Algorithm chooser.** Done 2026-07-27 as a fully static reference page,
+   no mount and no script, every answer in the HTML. It opened a Cryptography
+   category and the hash generator moved into it. The slug is
+   `/which-cryptography-algorithm/`: "chooser" and "explainer" are words we
+   invented and nobody searches, and "crypto" now reads as cryptocurrency.
+7. **Next**: the X.509 Certificate Decoder, which brings the PEM parser with
+   it.
 6. **Everything else**, driven by what the search data says once there is any.
 
 **Do not build ahead of measurement forever.** There is no analytics on the site

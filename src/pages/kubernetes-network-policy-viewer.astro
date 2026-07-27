@@ -6,7 +6,7 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const coverage = [
   {
     title: "The DNS trap, called out as critical",
-    body: "The moment any policy applies Egress to a pod, everything not explicitly allowed is dropped — including UDP 53 to kube-dns. Every outbound connection then fails at name resolution rather than at connect, so the errors point at your application rather than at the policy. This is the most common way a NetworkPolicy takes down a working service, and it is reported before anything else.",
+    body: "The moment any policy applies Egress to a pod, everything not explicitly allowed is dropped, including UDP 53 to kube-dns. Every outbound connection then fails at name resolution rather than at connect, so the errors point at your application rather than at the policy. This is the most common way a NetworkPolicy takes down a working service, and it is reported before anything else.",
   },
   {
     title: "policyTypes inference, done properly",
@@ -18,7 +18,7 @@ const coverage = [
   },
   {
     title: "Egress to the metadata endpoint",
-    body: "169.254.169.254 serves instance credentials on AWS, Azure and GCP. A broad egress CIDR usually includes it, and a pod that can reach it can often assume the node's role — which is far more privileged than the workload. Flagged, with the except entry to add.",
+    body: "169.254.169.254 serves instance credentials on AWS, Azure and GCP. A broad egress CIDR usually includes it, and a pod that can reach it can often assume the node's role, which is far more privileged than the workload. Flagged, with the except entry to add.",
   },
 ];
 
@@ -29,7 +29,7 @@ const explainer = {
   sections: [
     {
       heading: "They are allow-only, with no deny",
-      body: "There is no deny rule. A policy can only permit traffic, so you never reason about precedence or ordering the way you would with a firewall or with IAM. What you reason about instead is the union of everything permitted — which sounds simpler and is harder, because no single document contains the answer.",
+      body: "There is no deny rule. A policy can only permit traffic, so you never reason about precedence or ordering the way you would with a firewall or with IAM. What you reason about instead is the union of everything permitted, which sounds simpler and is harder, because no single document contains the answer.",
     },
     {
       heading: "Selecting a pod flips it from allow-all to deny-all",
@@ -43,7 +43,7 @@ add a policy allowing ingress from the gateway
     },
     {
       heading: "And they are additive across every policy",
-      body: "Several policies can select the same pod, and the effect is the union of all their allowances. This is why reading one policy tells you nothing definitive: another document elsewhere in the namespace may permit the traffic you think is blocked. It also means you cannot revoke access by editing one policy — you have to find every policy that grants it.",
+      body: "Several policies can select the same pod, and the effect is the union of all their allowances. This is why reading one policy tells you nothing definitive: another document elsewhere in the namespace may permit the traffic you think is blocked. It also means you cannot revoke access by editing one policy: you have to find every policy that grants it.",
     },
     {
       heading: "Default-deny egress breaks DNS first",
@@ -61,7 +61,7 @@ add a policy allowing ingress from the gateway
     },
     {
       heading: "And none of it works without a CNI that enforces it",
-      body: "NetworkPolicy is an API, not an implementation. The API server stores your policy whatever the cluster is running, and if the CNI plugin does not implement enforcement, nothing happens — no error, no warning, no traffic blocked. Calico, Cilium, Weave and Antrea enforce it; the AWS VPC CNI does not on its own, and flannel does not at all. Confirm enforcement before trusting any of this.",
+      body: "NetworkPolicy is an API, not an implementation. The API server stores your policy whatever the cluster is running, and if the CNI plugin does not implement enforcement, nothing happens, no error, no warning, no traffic blocked. Calico, Cilium, Weave and Antrea enforce it; the AWS VPC CNI does not on its own, and flannel does not at all. Confirm enforcement before trusting any of this.",
     },
   ],
 };

@@ -6,7 +6,7 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "What JSON actually allows, and what it does not",
   intro:
-    "JSON's grammar fits on a postcard, which is its great strength and the source of nearly every error people hit. Most invalid JSON is invalid because the author wrote something JavaScript would accept — and JSON, despite the name, is not a subset of anything you can just write from memory.",
+    "JSON's grammar fits on a postcard, which is its great strength and the source of nearly every error people hit. Most invalid JSON is invalid because the author wrote something JavaScript would accept, and JSON, despite the name, is not a subset of anything you can just write from memory.",
   sections: [
     {
       heading: "The four things that are not allowed",
@@ -20,7 +20,7 @@ const explainer = {
     },
     {
       heading: "Numbers have no integer type",
-      body: "JSON has one number type and the specification puts no limit on its size, but almost every parser reads numbers into a 64-bit float. That gives exact integers only up to 2 to the power of 53. A larger value — a Twitter-style snowflake id, a Postgres bigint, a nanosecond timestamp — is silently rounded, and the failure appears much later as an id that does not match anything.",
+      body: "JSON has one number type and the specification puts no limit on its size, but almost every parser reads numbers into a 64-bit float. That gives exact integers only up to 2 to the power of 53. A larger value: a Twitter-style snowflake id, a Postgres bigint, a nanosecond timestamp: is silently rounded, and the failure appears much later as an id that does not match anything.",
       example: `{"id": 9007199254740993}
 
   parses to  9007199254740992    the last digit is gone
@@ -29,11 +29,11 @@ send large ids as strings: {"id": "9007199254740993"}`,
     },
     {
       heading: "Duplicate keys are undefined behaviour",
-      body: "The specification says object keys should be unique but does not say what to do when they are not. Parsers differ: most keep the last value, some keep the first, a few error. A config file with a repeated key is therefore valid JSON whose meaning depends on which library reads it — the kind of difference that shows up as an environment behaving differently for no visible reason.",
+      body: "The specification says object keys should be unique but does not say what to do when they are not. Parsers differ: most keep the last value, some keep the first, a few error. A config file with a repeated key is therefore valid JSON whose meaning depends on which library reads it: the kind of difference that shows up as an environment behaving differently for no visible reason.",
     },
     {
       heading: "The relaxed variants, and where each is accepted",
-      body: "JSON5 and JSONC add the comments and trailing commas people keep reaching for, and NDJSON puts one document per line for streaming. They are genuinely useful and they are not JSON — an API expecting JSON will reject them. Worth knowing which one a given file is, since a .json extension says nothing about it: tsconfig.json and VS Code's settings are JSONC and would fail a strict parse.",
+      body: "JSON5 and JSONC add the comments and trailing commas people keep reaching for, and NDJSON puts one document per line for streaming. They are genuinely useful and they are not JSON: an API expecting JSON will reject them. Worth knowing which one a given file is, since a .json extension says nothing about it: tsconfig.json and VS Code's settings are JSONC and would fail a strict parse.",
       example: `JSON    strict, what an API expects
 JSONC   JSON + comments        tsconfig.json, .vscode/settings.json
 JSON5   + trailing commas, unquoted keys, single quotes

@@ -1,0 +1,125 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "How long the container has to start",
+    body: "initialDelaySeconds plus failureThreshold times periodSeconds is the budget before the liveness probe kills it. An app needing 45 seconds under a probe that allows 20 restarts forever, and the logs show a clean startup every single time, which is what makes it so hard to diagnose.",
+  },
+  {
+    title: "maxSurge rounds up, maxUnavailable rounds down",
+    body: "That asymmetry is Kubernetes' own and it catches people. 25% of 3 replicas is 0.75, which becomes 1 extra pod of surge and 0 unavailable. So the setting you thought limited disruption often does nothing at all until the replica count grows.",
+  },
+  {
+    title: "PodDisruptionBudgets that block a drain forever",
+    body: "minAvailable equal to the replica count means no pod may ever be evicted. kubectl drain does not fail, it retries indefinitely, so a cluster upgrade or an autoscaler scale-down hangs with nothing explaining why. The arithmetic is resolved against the actual replica count, including percentages.",
+  },
+  {
+    title: "The requests dropped on every deploy",
+    body: "Endpoint removal and SIGTERM happen in parallel, not in order, so traffic keeps arriving at a pod that has already started shutting down until every kube-proxy notices. Without a preStop sleep those requests fail, on every rollout, and it looks like random flakiness.",
+  },
+];
+
+const explainer = {
+  title: "The three clocks in a pod lifecycle",
+  intro:
+    "Startup, rollout and shutdown each have their own timers, spread across fields that do not sit near each other in the manifest. None of them produce an error when set wrongly. They produce restart loops, capacity dips and dropped connections instead.",
+  sections: [
+    {
+      heading: "Startup: the probe that should be doing the waiting",
+      body: "A liveness probe answers whether a running container is still healthy. It is not for waiting on a slow boot, but with no startupProbe present its clock starts when the container does, so it ends up doing that job badly. The startupProbe exists precisely to separate the two: give it a generous failureThreshold, and the liveness probe does not begin until startup has succeeded, so you can keep its threshold tight without punishing a slow start.",
+      example: `startupProbe:
+  failureThreshold: 30
+  periodSeconds: 5      allows 150s to boot
+
+livenessProbe:
+  failureThreshold: 3
+  periodSeconds: 5      then kills after 15s of failures
+
+without the startupProbe, that liveness probe kills at 15s
+whatever the application is doing`,
+    },
+    {
+      heading: "Rollout: two numbers, rounded in opposite directions",
+      body: "maxSurge is how many extra pods may exist above the replica count, and it rounds up. maxUnavailable is how many may be missing, and it rounds down. Both default to 25%. The rounding is what makes small replica counts behave unexpectedly, and it is why maxSurge 1 with maxUnavailable 0 is the usual answer for anything that matters: it costs one extra pod during the rollout and loses no capacity at all.",
+      example: `3 replicas, both at 25%
+
+  maxSurge        0.75 -> rounds UP   -> 1
+  maxUnavailable  0.75 -> rounds DOWN -> 0
+
+  between 3 and 4 pods exist during the rollout`,
+    },
+    {
+      heading: "Disruption budgets protect drains, not rollouts",
+      body: "A rollout is already governed by maxUnavailable. A PodDisruptionBudget governs voluntary eviction, which is node drains, cluster upgrades and autoscaler scale-downs. They are separate mechanisms and a workload wants both. The failure mode is specific: set minAvailable to the replica count and the eviction API refuses every request, drain retries in a loop, and the upgrade never finishes.",
+    },
+    {
+      heading: "Shutdown is not ordered, which is the whole problem",
+      body: "When a pod is deleted, Kubernetes sends SIGTERM and removes the pod from the Service endpoints at the same time. Endpoint removal then has to propagate to every node's kube-proxy, which takes a moment. During that moment traffic is still being sent to a pod that has begun shutting down. A preStop hook that sleeps for a few seconds fixes it, because the container keeps serving normally while the sleep runs and the endpoint removal catches up.",
+      example: `lifecycle:
+  preStop:
+    exec:
+      command: ["sleep", "5"]
+
+terminationGracePeriodSeconds: 45   covers the sleep AND the drain`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-rollout-timing">
+  <span slot="intro">
+    Work out what your probe, rollout and shutdown settings actually do: how
+    long a container has to start before it is killed, how much capacity a
+    deploy removes, and whether a node drain can complete at all.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Workload and PodDisruptionBudget manifests"
+    placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 3\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n  template:\n    spec:\n      containers:\n        - name: app\n          image: nginx\n          livenessProbe:\n            httpGet: { path: /healthz, port: 8080 }\n            initialDelaySeconds: 5\n            periodSeconds: 5\n\nInclude the PodDisruptionBudget too, if there is one.`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Work it out"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      None of these settings produce an error when they are wrong. They produce
+      a restart loop, a capacity dip, or an upgrade that never finishes.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeK8sTiming } from "../lib/tools/k8s-timing";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Rollout & Probe Timing",
+      analyze: analyzeK8sTiming,
+      exportName: "rollout-timing",
+    });
+  }
+</script>

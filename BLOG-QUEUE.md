@@ -2,7 +2,7 @@
 
 Raw material, not posts. These were the per-tool FAQ entries, removed from
 the tool pages on 2026-07-27 because an accordion entry cannot rank for the
-query it answers — Google dropped FAQ rich results for non-government sites
+query it answers. Google dropped FAQ rich results for non-government sites
 in August 2023, and a three-sentence answer buried on a tool page does not
 compete with an established thread.
 
@@ -131,7 +131,7 @@ Because a host allowlist is not what stops XSS. If 'unsafe-inline' is present, a
 
 **What is a nonce and why is it better than a domain list?**
 
-A random value generated per response, put in the header and on each script tag you intend to run. An injected script cannot guess it, so it does not execute — which holds no matter which origin the attacker controls. It has to be genuinely random and genuinely per-request; a nonce reused across responses is the same as no nonce.
+A random value generated per response, put in the header and on each script tag you intend to run. An injected script cannot guess it, so it does not execute, which holds no matter which origin the attacker controls. It has to be genuinely random and genuinely per-request; a nonce reused across responses is the same as no nonce.
 
 **Should I use report-only first?**
 
@@ -149,7 +149,7 @@ No, evaluation runs in this tab. A CSP names your CDNs, analytics vendors and in
 
 **Is this Hadolint?**
 
-No. Hadolint is written in Haskell and does not run in a browser, so these rules are our own. They are chosen on one criterion: does getting this wrong cost real time or real money later. That means no style opinions about instruction order, and a lot of attention to the handful of mistakes that produce a container which cannot be stopped cleanly or an image with a credential in it. Run Hadolint in CI as well — it catches more, and it can see your whole repository.
+No. Hadolint is written in Haskell and does not run in a browser, so these rules are our own. They are chosen on one criterion: does getting this wrong cost real time or real money later. That means no style opinions about instruction order, and a lot of attention to the handful of mistakes that produce a container which cannot be stopped cleanly or an image with a credential in it. Run Hadolint in CI as well, it catches more, and it can see your whole repository.
 
 **Why does it care about shell form so much?**
 
@@ -157,7 +157,7 @@ Because the symptom is so far from the cause. A container that takes exactly thi
 
 **Does it understand multi-stage builds?**
 
-Yes. Stages are parsed separately and the rules about the shipped image — USER, CMD, HEALTHCHECK — are applied only to the final stage, since nothing from an earlier one survives except what you COPY out of it. Base image pinning is checked on every stage, because a build stage that drifts still changes your output.
+Yes. Stages are parsed separately and the rules about the shipped image, USER, CMD and HEALTHCHECK, are applied only to the final stage, since nothing from an earlier one survives except what you COPY out of it. Base image pinning is checked on every stage, because a build stage that drifts still changes your output.
 
 **Is my Dockerfile uploaded?**
 
@@ -223,15 +223,15 @@ The simulator evaluates against your real account: it reads the policies actuall
 
 **Is it accurate?**
 
-For the evaluation logic, yes: deny precedence, NotAction and NotResource, wildcards, SCPs, permissions boundaries and the cross-account rule are all implemented as AWS documents them, and each is covered by a test. What it cannot know is your account — resource ownership, session policies, service-specific quirks like S3 ACLs or KMS grants, and organisation structure. Treat a denied result as reliable and an allowed result as 'nothing in these documents prevents it'.
+For the evaluation logic, yes: deny precedence, NotAction and NotResource, wildcards, SCPs, permissions boundaries and the cross-account rule are all implemented as AWS documents them, and each is covered by a test. What it cannot know is your account: resource ownership, session policies, service-specific quirks like S3 ACLs or KMS grants, and organisation structure. Treat a denied result as reliable and an allowed result as 'nothing in these documents prevents it'.
 
 **Why did it say conditional instead of allowed?**
 
-Because a statement that matched has a condition it could not resolve — either you did not supply a value for the context key, or the operator is one it does not implement. Add the key under condition context and you get a definite answer. This is deliberate: silently treating an unresolvable condition as satisfied would turn a maybe into a confident yes.
+Because a statement that matched has a condition it could not resolve: either you did not supply a value for the context key, or the operator is one it does not implement. Add the key under condition context and you get a definite answer. This is deliberate: silently treating an unresolvable condition as satisfied would turn a maybe into a confident yes.
 
 **Do I need to fill in every policy box?**
 
-No. Most questions need only the identity policy. Add a resource policy when the resource has one, which for S3, KMS, SQS and SNS it usually does. Add an SCP or a permissions boundary only if one applies — leaving them blank means they are not considered, rather than being treated as denying everything.
+No. Most questions need only the identity policy. Add a resource policy when the resource has one, which for S3, KMS, SQS and SNS it usually does. Add an SCP or a permissions boundary only if one applies. Leaving them blank means they are not considered, rather than being treated as denying everything.
 
 **Are my policies uploaded?**
 
@@ -271,7 +271,7 @@ Usually clock skew, or exp emitted in milliseconds instead of seconds. Both are 
 
 **Is a JWT encrypted?**
 
-No. A signed JWT is protected against tampering, not against reading. If you need the contents hidden, that is JWE, which has five segments instead of three and cannot be decoded without the key — this page will tell you when you paste one.
+No. A signed JWT is protected against tampering, not against reading. If you need the contents hidden, that is JWE, which has five segments instead of three and cannot be decoded without the key: this page will tell you when you paste one.
 
 **Why can I not revoke a JWT?**
 
@@ -285,7 +285,7 @@ Roles, ClusterRoles, RoleBindings and ClusterRoleBindings together, separated by
 
 **Why does it say a binding references something it cannot find?**
 
-Because the role is not in what you pasted. Usually that is a built-in like cluster-admin, edit or view, which exist in every cluster and are not in your manifests. Paste the built-in too if you want its rules resolved. It can also mean the reference is broken, in which case the binding grants nothing — and note that roleRef is immutable, so fixing a typo means deleting and recreating the binding.
+Because the role is not in what you pasted. Usually that is a built-in like cluster-admin, edit or view, which exist in every cluster and are not in your manifests. Paste the built-in too if you want its rules resolved. It can also mean the reference is broken, in which case the binding grants nothing, and note that roleRef is immutable, so fixing a typo means deleting and recreating the binding.
 
 **Does this see everything a subject can do?**
 
@@ -307,7 +307,7 @@ Because the scheduler places pods by their requests, not by what they use. If yo
 
 **Should I set CPU limits at all?**
 
-It is genuinely contested. Limits protect neighbours from a runaway container, and they also throttle a well-behaved one that briefly needs headroom. Many teams run with CPU requests and no CPU limits, relying on requests for fair scheduling, and reserve limits for workloads they do not trust. Memory is different — it is not compressible, so there is no throttling, only killing, and a memory limit is worth having.
+It is genuinely contested. Limits protect neighbours from a runaway container, and they also throttle a well-behaved one that briefly needs headroom. Many teams run with CPU requests and no CPU limits, relying on requests for fair scheduling, and reserve limits for workloads they do not trust. Memory is different: it is not compressible, so there is no throttling, only killing, and a memory limit is worth having.
 
 **What should the request be?**
 

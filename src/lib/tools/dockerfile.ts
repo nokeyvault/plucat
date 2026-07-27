@@ -354,7 +354,7 @@ export const analyzeDockerfile = (src: string): AnalysisResult => {
         resource: key,
         line: instruction.line,
         detail:
-          "Every layer is kept, so a value set here is readable with docker history by anyone who can pull the image — and deleting it in a later layer does not remove it. ARG is no safer than ENV for this: it is recorded in the image metadata.",
+          "Every layer is kept, so a value set here is readable with docker history by anyone who can pull the image, and deleting it in a later layer does not remove it. ARG is no safer than ENV for this: it is recorded in the image metadata.",
         fix: "Pass it at runtime, or use RUN --mount=type=secret for a build-time credential so it never enters a layer. Treat any value already pushed as leaked and rotate it.",
         evidence: `${instruction.name} ${key}=<redacted>`,
       });

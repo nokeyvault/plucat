@@ -481,7 +481,7 @@ const buildCidrDiagram = (parsed: Cidr[]): Diagram | undefined => {
         size: cidr.broadcast - cidr.network + 1,
         tone: containsAnother[index] ? ("violet" as const) : ("sky" as const),
         title: `${toIp(cidr.network)} to ${toIp(cidr.broadcast)}${
-          containsAnother[index] ? " — contains another block on this list" : ""
+          containsAnother[index] ? ": contains another block on this list" : ""
         }`,
       },
     ],

@@ -1,0 +1,110 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { POD_STATUS_GROUPS } from "../data/pod-status";
+
+const explainer = {
+  title: "What the STATUS column is actually showing you",
+  intro:
+    "Kubernetes defines five pod phases: Pending, Running, Succeeded, Failed and Unknown. That is the whole list. Every other word you have seen in kubectl get pod, from CrashLoopBackOff to Terminating to Evicted, is a string kubectl builds for display out of container statuses, the deletion timestamp and status.reason. Knowing which one you are looking at decides where you go next.",
+  sections: [
+    {
+      heading: "There is no CrashLoopBackOff phase",
+      body: "CrashLoopBackOff, ImagePullBackOff, ContainerCreating and Init:0/2 are container waiting reasons. Terminating is a deletion timestamp. Evicted, NodeAffinity and UnexpectedAdmissionError are values of status.reason on a pod whose phase is Failed. None of them are phases, which is why a field selector on them matches nothing and looks like a broken query.",
+      example: `kubectl get pod api-7d9f
+NAME       READY   STATUS             RESTARTS   AGE
+api-7d9f   0/1     CrashLoopBackOff   6          14m
+
+kubectl get pod api-7d9f -o jsonpath='{.status.phase}'
+Running
+
+# and so this returns nothing, correctly:
+kubectl get pods --field-selector status.phase=CrashLoopBackOff`,
+    },
+    {
+      heading: "The order kubectl resolves the string in",
+      body: "The printer works down a fixed list and stops at the first thing that applies. Knowing the order explains the surprises: why a deleted crash-looping pod stops saying CrashLoopBackOff, and why a pod on a lost node says Unknown rather than Terminating even though it is being deleted.",
+      example: `1. status.reason, if set     Evicted, NodeAffinity,
+                             UnexpectedAdmissionError
+2. init containers           Init:0/2, Init:Error,
+                             Init:CrashLoopBackOff
+3. a container waiting       ContainerCreating, CrashLoopBackOff,
+                             ImagePullBackOff, PodInitializing
+4. a container terminated    Completed, Error, OOMKilled
+5. the phase                 Pending, Running, Succeeded, Failed
+
+then, overriding all of it:
+   deletionTimestamp set  -> Terminating
+   deletionTimestamp set
+   and reason NodeLost    -> Unknown`,
+    },
+    {
+      heading: "Running is not Ready, and READY counts containers",
+      body: "Readiness controls Service membership and nothing else: a failing readiness probe never restarts anything, so a pod stays Running and 0/1 indefinitely while receiving no traffic. The READY column is ready containers over total containers in that one pod, so 1/2 is a sidecar that is not ready, not one pod out of two.",
+      example: `NAME       READY   STATUS    RESTARTS   AGE
+api-7d9f   0/1     Running   0          3h12m
+
+# up for three hours, in no Service, restarted zero times.
+kubectl describe pod api-7d9f | grep -i unhealthy
+  Warning  Unhealthy  readiness probe failed: HTTP 503
+
+# liveness would have restarted it. Readiness does not.`,
+    },
+    {
+      heading: "Pending with no events means nobody has answered yet",
+      body: "An empty event list on a Pending pod is not a dead end, it is the absence of a scheduling decision. The real answer lives on the PodScheduled condition, whose message enumerates why each node was rejected with counts. Events are also garbage collected after about an hour, so a pod that has been Pending overnight has none left regardless.",
+      example: `kubectl describe pod worker-0 | sed -n '/Events:/,$p'
+Events:  <none>
+
+kubectl get pod worker-0 \\
+  -o jsonpath='{.status.conditions[?(@.type=="PodScheduled")].message}'
+
+0/6 nodes are available: 3 Insufficient cpu,
+2 node(s) had untolerated taint {dedicated: gpu},
+1 node(s) had volume node affinity conflict.`,
+    },
+    {
+      heading: "Terminating forever is a finalizer, and force is dangerous",
+      body: "Deletion is SIGTERM, then terminationGracePeriodSeconds, then SIGKILL. Past that window the pod is not shutting down slowly, it is blocked on a finalizer that some controller has not cleared. Force deletion removes the API object without the kubelet ever confirming the container stopped, so on an unreachable node the process is very likely still running with its volume mounted, and the StatefulSet replacement then writes to the same disk.",
+      example: `kubectl get pod db-0 -o jsonpath='{.metadata.finalizers}'
+["kubernetes.io/pvc-protection"]
+
+# the fix is to unblock the finalizer's owner, or,
+# when the node itself is gone:
+kubectl delete node node-17
+
+# this removes the object, not the container:
+kubectl delete pod db-0 --force --grace-period=0`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-pod-status-reference">
+  <span slot="intro">
+    Every status kubectl get pod can print, what it means, and what to run
+    next. The five real phases, the strings kubectl synthesises, and the
+    conditions where the reason actually lives. Filter by the status or by a
+    word from the message. Runs entirely in your browser.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={POD_STATUS_GROUPS}
+    searchPlaceholder="Pending, ContainerCreating, Terminating, Evicted"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountReference } from "../lib/tools/reference";
+
+  const root = document.querySelector<HTMLElement>("[data-reference]");
+  if (root) mountReference({ root });
+</script>

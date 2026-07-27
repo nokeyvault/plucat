@@ -296,7 +296,7 @@ export const subnetPlanDiagram = (spec: SubnetPlanSpec): Diagram | null => {
   // magnified one is added underneath it.
   if (usedShare < 25) {
     diagram.zoom = {
-      label: `Allocated region magnified — ${toIp(plan.vpcNetwork)} to ${toIp(plan.nextFree - 1)}, which is ${usedShare < 1 ? "under 1" : Math.round(usedShare)}% of the VPC above`,
+      label: `Allocated region magnified: ${toIp(plan.vpcNetwork)} to ${toIp(plan.nextFree - 1)}, which is ${usedShare < 1 ? "under 1" : Math.round(usedShare)}% of the VPC above`,
       segments: segments.filter((segment) => segment.tone !== "free"),
     };
   }

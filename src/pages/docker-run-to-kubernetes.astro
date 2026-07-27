@@ -1,0 +1,157 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "-m 512m is not memory: 512m",
+    body: "Docker's m is mebibytes. Kubernetes' m is milli, one thousandth. Copied across as written, the manifest asks for half a byte, the API server accepts it without comment, and the container is OOMKilled on its first allocation. The conversion is done here and the finding is critical, because this one is silent at every stage where anyone would look.",
+  },
+  {
+    title: "There is no host port to translate",
+    body: "-p 8080:80 maps a port on your machine, and a cluster has no equivalent. A Service is a different object with a different job, and a NodePort cannot be 8080 because the range starts at 30000. The honest translation for local work is kubectl port-forward, which is what the finding says instead of quietly emitting a NodePort that will not apply.",
+  },
+  {
+    title: "Trailing words are args, not command",
+    body: "Words after the image replace the image's CMD and are still passed to its ENTRYPOINT. In Kubernetes, command replaces ENTRYPOINT and args replaces CMD, so args is the faithful mapping. Nearly every converter for this gets it backwards, and the result is a working image that starts exiting immediately or cannot find a binary that is definitely present.",
+  },
+  {
+    title: "The flags with no equivalent at all",
+    body: "--restart=no and --rm cannot be expressed by a Deployment, whose pod template is required to use restartPolicy: Always; that workload is a Job. --ulimit has no field anywhere in the pod spec. --memory-swap has nothing to configure because Kubernetes disables swap. Each is named as a gap rather than dropped silently.",
+  },
+];
+
+const explainer = {
+  title: "Where the two models stop lining up",
+  intro:
+    "docker run starts one container on the machine you typed it on. A Deployment describes a workload that a scheduler places somewhere, replicates, restarts and moves. Most flags have a direct equivalent. The ones that do not are the ones worth reading, because they are where an apparently faithful translation changes behaviour.",
+  sections: [
+    {
+      heading: "The container is not on your machine any more",
+      body: "This is the root of most of the differences. A bind mount assumes a filesystem that follows the container, and a pod can be scheduled onto any node. A published port assumes a host that clients can reach, and a pod's node is an implementation detail. Both translate literally, and both are usually the wrong answer.",
+      example: `docker                    kubernetes
+-v /data:/data            hostPath: needs that exact path
+                          on whichever node it lands on
+
+-v mydata:/data           PVC: follows the pod, which is
+                          what the docker volume did
+
+-p 8080:80                Service: a name and an address
+                          inside the cluster. Getting in
+                          from outside is a separate call`,
+    },
+    {
+      heading: "ENTRYPOINT, CMD, command and args",
+      body: "Four names for two slots. Kubernetes command overrides the image's ENTRYPOINT and args overrides its CMD, and each overrides independently. Docker's trailing words replace CMD only, which is why they belong in args. Putting them in command instead discards the entrypoint the image was built around.",
+      example: `docker run myimage foo bar
+  ENTRYPOINT stays, CMD becomes [foo bar]
+
+args: ["foo", "bar"]          correct
+command: ["foo", "bar"]       wipes the ENTRYPOINT
+
+docker run --entrypoint /bin/sh myimage -c 'x'
+  command: ["/bin/sh"]
+  args: ["-c", "x"]`,
+    },
+    {
+      heading: "Limits, requests, and the class you land in",
+      body: "A docker flag is a ceiling and there is nothing else to set. Kubernetes needs a request as well, which is what the scheduler reserves and what decides the QoS class. Requests are set equal to limits here, making the pod Guaranteed: predictable, and the last thing evicted under node pressure. Lowering the request makes it Burstable, able to use spare capacity and evictable before Guaranteed pods.",
+      example: `docker run -m 512m --cpus 0.5
+
+resources:
+  requests:            <- new concept. What the
+    cpu: 500m             scheduler sets aside
+    memory: 512Mi
+  limits:              <- what docker gave you
+    cpu: 500m
+    memory: 512Mi
+
+requests == limits         Guaranteed
+requests <  limits         Burstable
+nothing set                BestEffort, evicted first`,
+    },
+    {
+      heading: "The image's HEALTHCHECK is ignored completely",
+      body: "A HEALTHCHECK baked into a Dockerfile has no effect in Kubernetes. The kubelet does not read it and never has. Without probes, a pod is considered ready the moment its process starts, so traffic arrives before the application can serve it, and a process that hangs without exiting is never restarted.",
+      example: `HEALTHCHECK CMD curl -f http://localhost/   # ignored
+
+readinessProbe:   should traffic go here yet
+livenessProbe:    is it wedged, restart it
+startupProbe:     hold the other two off until
+                  a slow start finishes
+
+--health-cmd is converted. A HEALTHCHECK inside the
+image is not visible from a command line, so it is not.`,
+    },
+    {
+      heading: "--network host needs one more line than you think",
+      body: "hostNetwork: true is the direct translation, and on its own it breaks DNS. A pod in the host network namespace resolves against the node's resolver, so no in-cluster Service name works. dnsPolicy: ClusterFirstWithHostNet is what fixes it, and leaving it out is the most common mistake with hostNetwork by a distance.",
+      example: `spec:
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet   <- not optional
+
+# without the second line, every Service lookup fails
+# and the pod otherwise looks completely healthy`,
+    },
+  ],
+};
+---
+
+<Tool slug="docker-run-to-kubernetes">
+  <span slot="intro">
+    Paste a docker run command, line continuations and all, and get a
+    Deployment and a Service. The flags that mean something different in
+    Kubernetes, and the ones with no equivalent, are reported rather than
+    quietly dropped.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="docker run command"
+    placeholder={`docker run -d \\\n  --name my_app \\\n  -p 8080:80 \\\n  -m 512m --cpus 0.5 \\\n  -e LOG_LEVEL=info \\\n  -e DB_PASSWORD=hunter2 \\\n  -v appdata:/var/lib/app \\\n  --restart unless-stopped \\\n  nginx:1.25`}
+    accept=".sh,.txt,text/plain"
+    runLabel="Convert"
+    layout="split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it catches</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Most of a docker run maps across without comment. These are the parts
+      where a literal translation is accepted by the cluster and behaves
+      differently.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeDockerRun } from "../lib/tools/docker-run";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "docker run to Kubernetes YAML",
+      analyze: analyzeDockerRun,
+      exportName: "docker-run-conversion",
+    });
+  }
+</script>

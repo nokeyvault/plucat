@@ -21,7 +21,7 @@ interface Directive {
 /**
  * Directives that fall back to default-src when they are absent. Anything not
  * in this set is simply unrestricted if you leave it out, whatever default-src
- * says — which is the single most common misunderstanding about CSP.
+ * says, which is the single most common misunderstanding about CSP.
  */
 const FALLS_BACK_TO_DEFAULT = new Set([
   "script-src", "style-src", "img-src", "connect-src", "font-src",
@@ -41,7 +41,7 @@ const KNOWN = new Set([
 const DEPRECATED: Record<string, string> = {
   "report-uri": "report-to, though report-uri is still worth keeping alongside it for older browsers",
   "block-all-mixed-content": "upgrade-insecure-requests",
-  "plugin-types": "nothing — plugins are gone, use object-src 'none'",
+  "plugin-types": "nothing: plugins are gone, use object-src 'none'",
   "referrer": "the Referrer-Policy header",
 };
 
@@ -177,7 +177,7 @@ export const analyzeCsp = (src: string): AnalysisResult => {
       title: "base-uri is missing, and it does not fall back to default-src",
       resource: "base-uri",
       detail:
-        "Without it, an attacker who can inject a single <base> tag changes where every relative script URL resolves to — pointing your own script tags at their server, while the page's script-src still appears to be satisfied. This is the gap most often left open by policies that otherwise look strict.",
+        "Without it, an attacker who can inject a single <base> tag changes where every relative script URL resolves to: pointing your own script tags at their server, while the page's script-src still appears to be satisfied. This is the gap most often left open by policies that otherwise look strict.",
       fix: "Add base-uri 'none' if the page has no <base> tag, or base-uri 'self'.",
     });
   }
@@ -265,7 +265,7 @@ export const analyzeCsp = (src: string): AnalysisResult => {
           resource: name,
           detail:
             "Allows eval, new Function and string arguments to setTimeout. It turns any injected string that reaches one of those into script execution, and it is usually present because of a templating library rather than deliberate choice.",
-          fix: "Find what needs it — often a legacy template engine or a bundler in development mode — and use a build that does not.",
+          fix: "Find what needs it, often a legacy template engine or a bundler in development mode, and use a build that does not.",
         });
       }
 

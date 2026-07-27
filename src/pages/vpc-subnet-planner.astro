@@ -10,7 +10,7 @@ const explainer = {
   sections: [
     {
       heading: "One subnet per tier per availability zone",
-      body: "The standard shape is three tiers — public, private and database — across two or three availability zones, giving six or nine subnets. Public subnets hold load balancers and NAT gateways, never workloads. Private subnets hold the workloads and route outbound through NAT. The database tier gets no route to the internet at all, and RDS needs at least two of them in different zones before it will accept a subnet group.",
+      body: "The standard shape is three tiers: public, private and database: across two or three availability zones, giving six or nine subnets. Public subnets hold load balancers and NAT gateways, never workloads. Private subnets hold the workloads and route outbound through NAT. The database tier gets no route to the internet at all, and RDS needs at least two of them in different zones before it will accept a subnet group.",
       example: `                 eu-west-1a   eu-west-1b   eu-west-1c
 
 public           10.42.0.0/20  10.42.16.0/20  10.42.32.0/20
@@ -23,7 +23,7 @@ database         10.42.96.0/20 10.42.112.0/20 10.42.128.0/20`,
     },
     {
       heading: "Leave space on purpose",
-      body: "A plan that fits the VPC exactly has nowhere to put a fourth availability zone, an EKS cluster that wants its own subnets, or a tier nobody has thought of yet. Deliberate headroom costs nothing — private address space is free and a VPC is not billed by size — and it is the difference between adding a subnet and rebuilding a network. The planner above leaves the tail unallocated for exactly this and shows you how much.",
+      body: "A plan that fits the VPC exactly has nowhere to put a fourth availability zone, an EKS cluster that wants its own subnets, or a tier nobody has thought of yet. Deliberate headroom costs nothing: private address space is free and a VPC is not billed by size, and it is the difference between adding a subnet and rebuilding a network. The planner above leaves the tail unallocated for exactly this and shows you how much.",
     },
     {
       heading: "Size for pods, not for instances",

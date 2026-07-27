@@ -1,0 +1,206 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CAPACITY_SECTIONS } from "../lib/tools/k8s-capacity";
+
+const explainer = {
+  title: "Why a node hands the scheduler less than it advertises",
+  intro:
+    "The size on the instance type page is a billing figure. The number the scheduler places pods against is allocatable, which is that figure less what the kubelet holds back for itself, less what it holds back for the operating system, less the hard eviction threshold. Then the DaemonSets take their share on every node before your workload gets any of it. Every step is published arithmetic, and it is invisible until you put the instance type and kubectl describe node side by side.",
+  sections: [
+    {
+      heading: "Capacity is what you pay for, allocatable is what can be scheduled",
+      body: "kubectl describe node prints both blocks, one under the other, and they are different numbers. Allocatable is capacity less kube-reserved, less system-reserved, less the hard eviction threshold. Nothing in that subtraction is visible on the instance type page, so a sizing exercise done from the instance list is wrong before it starts. The share grows as the node shrinks: on the regressive schedule GKE publishes, the first 4Gi of any node is reserved at 25%, so a 4Gi node hands over a quarter of its memory before the eviction threshold comes off as well.",
+      example: `16Gi node, EKS, --max-pods=110
+
+capacity           16384Mi
+kube-reserved      -1465Mi   255 + 11 x 110
+hard eviction       -100Mi   memory.available<100Mi
+                   --------
+allocatable        14819Mi   what the scheduler sees
+
+kubectl describe node prints Capacity and
+Allocatable as two separate blocks. The instance
+type page prints only the first one.`,
+    },
+    {
+      heading: "The reservation formula is per provider, and on EKS it moves with --max-pods",
+      body: "EKS reserves memory per pod slot rather than per gibibyte: the AMI bootstrap script uses 255MiB plus 11MiB for every pod in --max-pods. That couples the two questions, so lowering the pod ceiling gives memory back to your workload and raising it with prefix delegation takes memory away. GKE reserves on a regressive schedule and AKS moved to one, which means small nodes lose a much larger share than big ones. A self-managed kubelet with none of the flags set reserves nothing at all, which is how a node ends up with sshd competing with pods for memory. CPU is the same regressive schedule on all three and is rarely what the reservation costs you.",
+      example: `EKS      255MiB + 11MiB per pod slot
+           110 pods ->  1465Mi
+            58 pods ->   893Mi   lower ceiling,
+                                 more for pods
+           250 pods ->  3005Mi   prefix delegation,
+                                 paid for in memory
+
+GKE, AKS   25% of the first 4Gi
+           20% of the next 4Gi
+           10% of the next 8Gi
+            6% of the next 112Gi
+            2% of everything above 128Gi
+
+CPU        6% of core 1, 1% of core 2, 0.5% of
+           cores 3 and 4, 0.25% above four
+           4 vCPU -> 80m
+
+The published tables are written in decimal units
+while a kubelet measures in binary, so a boundary
+value can land a percent or two either side.`,
+    },
+    {
+      heading: "The eviction threshold is capacity that can never hold a pod",
+      body: "The hard eviction threshold is subtracted from allocatable, not held in reserve behind it. The kubelet default is memory.available<100Mi, so 100Mi of every node is paid for and unschedulable by design. Raising it to protect the node against a spike costs allocatable one for one. The other default, nodefs.available<10%, is about disk: it does not appear in the memory arithmetic at all, and it is what evicts pods on a node whose image cache has filled up.",
+      example: `--eviction-hard=memory.available<100Mi   default
+--eviction-hard=memory.available<500Mi   -400Mi
+                                         of
+                                         allocatable
+
+nodefs.available<10%   disk, not memory. Evicts
+                       pods on a node with a full
+                       image cache, and does not
+                       change the numbers above.`,
+    },
+    {
+      heading: "DaemonSets come off every node, and they take pod slots too",
+      body: "A DaemonSet is subtracted once per node, not once per cluster, and it is scheduled before your workload and tolerates most taints, so the capacity is gone whether or not anything else lands there. The usual set is a CNI agent, kube-proxy, a log shipper, a node exporter and a CSI node plugin. Sum their requests rather than their usage, because requests are what the scheduler subtracts. Leaving them out is the single most common reason a sizing exercise comes out one node short.",
+      example: `per node   300m   500Mi   6 pods
+
+3 nodes    900m  1500Mi  18 of the 330 pod slots,
+                         gone before your workload
+                         gets any of it
+
+They are also the reason a node that looks empty
+in kubectl top has no room left in
+kubectl describe node.`,
+    },
+    {
+      heading: "Pods per node is the lowest of three ceilings",
+      body: "The answer is the smallest of three floor divisions: what fits by CPU, what fits by memory, and what is left of --max-pods after the DaemonSet pods. A request of zero does not constrain anything, so a BestEffort pod is limited only by the slot count. Which of the three binds is the useful part, because it names the lever: CPU or memory means a different instance shape, and pod slots means the node is too large for the pods on it.",
+      example: `allocatable less DaemonSets   3620m   14319Mi
+one pod requests               500m    1024Mi
+
+by CPU         floor(3620 / 500)     =   7
+by memory      floor(14319 / 1024)   =  13
+by pod slots   110 - 6               = 104
+                                       ---
+pods per node                            7
+                                bound by CPU
+
+stranded       120m and 7151Mi: schedulable,
+               billed, and too small to hold
+               another pod of this shape`,
+    },
+    {
+      heading: "The scheduler packs by requests, and this packing is an upper bound",
+      body: "The scheduler never looks at what a container consumes. A cluster can report every node as full while the metrics show 20% CPU, and both are true at once, because the requests are the reservation and the reservation is what gets subtracted. Everything above is also an upper bound on placement: pod anti-affinity, topology spread constraints, taints, node affinity and PVC zone binding all reduce the set of nodes a given pod may actually land on. A cluster that fits on paper and not in practice is usually a spread constraint rather than a capacity problem. And none of this is a measurement: it is arithmetic on numbers typed into a form, so the node itself is the only authority on the node.",
+      example: `allocatable   3920m   14819Mi
+
+kubectl describe node ip-10-0-1-23
+Allocated resources:
+  Resource   Requests      Limits
+  cpu        3800m (96%)   6 (153%)
+  memory     14336Mi (96%) 20Gi
+
+kubectl top node ip-10-0-1-23
+  CPU 21%   MEMORY 34%
+
+Both are correct at the same time. Only the first
+one decides whether the next pod is scheduled.`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-node-capacity-calculator">
+  <span slot="intro">
+    Work out what a node can actually schedule. Give it the advertised size, the
+    reservation formula your provider uses and the pod you want to pack onto it,
+    and it subtracts kube-reserved, system-reserved, the eviction threshold and
+    your DaemonSets, then bin packs what is left and shows the stranded
+    remainder. It is arithmetic on the numbers you type, not a measurement of a
+    cluster.
+  </span>
+
+  <SpecForm slot="tool" sections={CAPACITY_SECTIONS} filename="node-capacity.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readCapacitySpec,
+    generateCapacityReport,
+    capacityDiagram,
+    capacityNotes,
+  } from "../lib/tools/k8s-capacity";
+
+  // What the validation strip honestly means on this page.
+  //
+  // Every other generator here runs its output back through a sibling analyzer,
+  // which is the house rule. There is no analyzer to run this through: the
+  // output is a worked calculation, not a manifest, and nothing on this site
+  // parses a capacity report. Inventing one, or feeding the report to the YAML
+  // validator because it happens to start with `#`, would put a green tick on
+  // the page for a question nobody asked. The rule for that case is the one the
+  // value generators follow: do not manufacture a check, show the maths.
+  //
+  // So the strip reports the one thing the arithmetic can settle, which is
+  // whether the plan described in the form works. `checkedBy` says the check is
+  // against the numbers typed in and not against a cluster, because a tick here
+  // must not be read as "we looked at your node".
+  //
+  // The three conditions are read out of the report's own marker lines rather
+  // than recomputed here. Recomputing them would mean a second copy of the
+  // reservation formulas on this page, and two copies of arithmetic diverge
+  // silently, which is the failure this strip exists to catch. The cost is a
+  // coupling to the wording in generateCapacityReport, and
+  // src/lib/tools/__check-capacity.ts asserts that each marker still fires.
+  const FINDINGS = [
+    // A quantity that could not be read. The report calculates nothing at all
+    // in this case and names the field, and capacityNotes repeats the reason.
+    "# Nothing was calculated",
+    // Not one pod fits, so the pods stay Pending with FailedScheduling.
+    "Not one of these pods fits on this node",
+    // The pod ceiling binds before CPU or memory do, which means CPU and memory
+    // are being paid for on a node that cannot be given any more pods.
+    "bound by pod slots",
+  ];
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readCapacitySpec(data),
+      generate: generateCapacityReport,
+      notes: capacityNotes,
+      diagram: capacityDiagram,
+      validate: (output) => ({
+        // False only when no report came back, which would be a bug on our side
+        // and is exactly what that branch of the strip says. An unreadable
+        // quantity is the visitor's typo rather than our bug, so it counts as a
+        // finding instead.
+        ok: output.trim() !== "",
+        findings: FINDINGS.filter((marker) => output.includes(marker)).length,
+      }),
+      checkedBy: "Checked against the numbers you typed, not against a cluster",
+      filename: () => "node-capacity.txt",
+      syncVisibility: (spec, show) => {
+        // The four figures from kubectl describe node are read only by the
+        // manual option, so leaving them visible implies they are still doing
+        // something. The section keeps the formula select and the eviction
+        // threshold, so hiding them cannot leave an empty fieldset behind.
+        const manual = spec.reservation === "manual";
+        show("kubeReservedCpu", manual);
+        show("kubeReservedMemory", manual);
+        show("systemReservedCpu", manual);
+        show("systemReservedMemory", manual);
+      },
+    });
+  }
+</script>

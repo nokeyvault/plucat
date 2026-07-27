@@ -1,0 +1,172 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { REMOVAL_VERSIONS, TABLE_COVERS_THROUGH } from "../lib/tools/k8s-deprecations";
+
+const coverage = [
+  {
+    title: "Already broken, and breaks later, are different problems",
+    body: "Pick a target version and the report separates the objects that cannot be created on it from the ones that still work and stop working on a later upgrade. The first is a failed deploy today; the second is a planned piece of work. Reporting them at the same severity is how the urgent one gets lost.",
+  },
+  {
+    title: "The field changes an apiVersion bump does not fix",
+    body: "Moving an Ingress to networking.k8s.io/v1 also means pathType on every path and a backend under service.name, or the object is rejected. An HPA needs its metric targets restructured. A CertificateSigningRequest needs a signerName. Each is checked separately, because a one-line change that leaves a manifest unapplyable is worse than no change.",
+  },
+  {
+    title: "The migration that changes behaviour without changing a line",
+    body: "A PodDisruptionBudget with an empty selector matched no pods under policy/v1beta1 and matches every pod in the namespace under policy/v1. The same three characters go from inert to blocking every node drain in that namespace. Nothing about the migration flags it, and the first symptom is an upgrade that will not finish.",
+  },
+  {
+    title: "What it cannot see, said out loud",
+    body: "This reads apiVersion and kind pairs plus a fixed list of fields, annotations and renamed node labels. It is not schema validation, it does not know your cluster version, and it covers removals through " + TABLE_COVERS_THROUGH + ". kubent and pluto read a live cluster and Helm release history, which catches what is running but not in your repository, and the report says so.",
+  },
+];
+
+const explainer = {
+  title: "How an API removal actually reaches you",
+  intro:
+    "Nothing warns you at the moment it matters. A removed API is not a deprecation notice on apply, it is an object the API server has never heard of, and the error reads like a typo.",
+  sections: [
+    {
+      heading: "The error names the kind, not the version",
+      body: "This is why an upgrade breaks a deploy that has not been touched in two years and the message sends people looking for a spelling mistake. The API server is not refusing the object, it is refusing the group and version, and it says so in a way that puts the kind first.",
+      example: `kubectl apply -f cronjob.yaml
+
+error: unable to recognize "cronjob.yaml": no matches for
+kind "CronJob" in version "batch/v1beta1"
+
+the manifest is fine. batch/v1beta1 went in 1.25.`,
+    },
+    {
+      heading: "Deprecated and removed are years apart",
+      body: "An API is deprecated for at least three releases before it is removed, and during that window everything works normally. Beta APIs get a deprecation warning in the kubectl output, which is exactly where nobody reads it in CI. The gap is long enough that whoever wrote the manifest has usually moved on.",
+      example: `batch/v1beta1 CronJob
+  deprecated  1.21   April 2021
+  removed     1.25   August 2022
+
+policy/v1beta1 PodSecurityPolicy
+  deprecated  1.21
+  removed     1.25   and nothing replaced it`,
+    },
+    {
+      heading: "The apiVersion line is rarely the whole change",
+      body: "Some migrations are one line. Several are not, and the ones that are not fail after the change rather than before it, which is the worse order. An Ingress is the common case: four separate things moved between the beta and v1.",
+      example: `# extensions/v1beta1
+spec:
+  backend:                    -> spec.defaultBackend
+  rules:
+    - http:
+        paths:
+          - path: /
+                                -> pathType now required
+            backend:
+              serviceName: api  -> backend.service.name
+              servicePort: 80   -> backend.service.port.number`,
+    },
+    {
+      heading: "Storage version, and why an old object can still be there",
+      body: "Changing your manifest does not change what is stored. Objects created under an old version stay written in etcd under it until something rewrites them, which is why an upgrade can fail on an object nobody has applied for years. Reading and re-applying every affected object is the step people skip.",
+      example: `kubectl get <kind> -A -o yaml | kubectl apply -f -
+
+# or, more carefully, one kind at a time. This is what
+# kubent and pluto find that a repo scan cannot: objects
+# that exist in the cluster and in no file you have.`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-api-deprecation-checker">
+  <span slot="intro">
+    Paste your manifests, pick the version you are upgrading to, and see what
+    stops working. Removed APIs, the field changes that come with them, and the
+    renamed labels that leave a pod Pending with no useful event.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-7xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <label for="target-version" class="text-sm font-semibold text-ink-900">
+          Target Kubernetes version
+        </label>
+        <select
+          id="target-version"
+          data-target-version
+          class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        >
+          <option value="any">Any version (show everything)</option>
+          {
+            REMOVAL_VERSIONS.map((version) => (
+              <option value={version}>{version}</option>
+            ))
+          }
+        </select>
+        <p class="text-xs leading-relaxed text-ink-600">
+          Only the versions where something was actually removed are listed.
+          The table covers removals through {TABLE_COVERS_THROUGH}.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Kubernetes manifests"
+      placeholder={`apiVersion: batch/v1beta1\nkind: CronJob\nmetadata:\n  name: report\nspec:\n  schedule: "0 3 * * *"\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: api\n  annotations:\n    kubernetes.io/ingress.class: nginx\nspec:\n  rules:\n    - http:\n        paths:\n          - path: /\n            backend:\n              serviceName: api\n              servicePort: 80`}
+      accept=".yaml,.yml,text/yaml,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it catches</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      All of it is readable from the manifests. None of it is reported by
+      anything at the point you would want to hear it.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkDeprecations } from "../lib/tools/k8s-deprecations";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const version = document.querySelector<HTMLSelectElement>("[data-target-version]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes API Deprecation Checker",
+      analyze: (input) => checkDeprecations(input, version?.value ?? "any"),
+      exportName: "api-deprecations",
+    });
+
+    // Changing the target re-runs the check, so the selector behaves like part
+    // of the input rather than a setting that needs a second click to apply.
+    version?.addEventListener("change", () => {
+      const input = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (input && input.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

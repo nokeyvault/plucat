@@ -14,7 +14,7 @@ const coverage = [
   },
   {
     title: "QoS class per workload",
-    body: "Guaranteed, Burstable or BestEffort, using Kubernetes' own rules — Guaranteed needs request to equal limit for both CPU and memory on every container. This is what decides which pods get killed first when a node runs out of memory, and BestEffort pods go first.",
+    body: "Guaranteed, Burstable or BestEffort, using Kubernetes' own rules: Guaranteed needs request to equal limit for both CPU and memory on every container. This is what decides which pods get killed first when a node runs out of memory, and BestEffort pods go first.",
   },
   {
     title: "CPU limits and the throttling trap",
@@ -29,7 +29,7 @@ const explainer = {
   sections: [
     {
       heading: "A request is a reservation",
-      body: "The scheduler subtracts every pod's request from a node's allocatable capacity and will not place a pod that does not fit. That reservation is held whether the container uses it or not, which means requests decide how many nodes you run — and therefore what you pay. Nothing else in Kubernetes affects the bill as directly.",
+      body: "The scheduler subtracts every pod's request from a node's allocatable capacity and will not place a pod that does not fit. That reservation is held whether the container uses it or not, which means requests decide how many nodes you run, and therefore what you pay. Nothing else in Kubernetes affects the bill as directly.",
       example: `node: 4 CPU allocatable
 
 pod A requests 1 CPU, uses 0.1   -> 1 CPU reserved
@@ -41,11 +41,11 @@ node is full. actual usage: 0.4 CPU out of 4.`,
     },
     {
       heading: "A limit is a ceiling, enforced differently for each resource",
-      body: "CPU is compressible, so exceeding a CPU limit throttles the container — it keeps running, more slowly. Memory is not compressible, so exceeding a memory limit kills it: the container is OOMKilled and restarted, mid-request. That asymmetry is why a memory limit should almost always equal the memory request, and why a CPU limit is a more debatable choice.",
+      body: "CPU is compressible, so exceeding a CPU limit throttles the container: it keeps running, more slowly. Memory is not compressible, so exceeding a memory limit kills it: the container is OOMKilled and restarted, mid-request. That asymmetry is why a memory limit should almost always equal the memory request, and why a CPU limit is a more debatable choice.",
     },
     {
       heading: "QoS decides who dies first",
-      body: "Kubernetes classifies every pod from its requests and limits, and uses that class when a node runs out of memory. Guaranteed pods are evicted last, BestEffort first. This is not configurable directly — you get the class your numbers imply, which is why a pod you consider critical can be first in the queue simply because nobody set its requests.",
+      body: "Kubernetes classifies every pod from its requests and limits, and uses that class when a node runs out of memory. Guaranteed pods are evicted last, BestEffort first. This is not configurable directly: you get the class your numbers imply, which is why a pod you consider critical can be first in the queue simply because nobody set its requests.",
       example: `Guaranteed   every container sets both, and request == limit
 Burstable    something is set, but not matching
 BestEffort   nothing set at all
@@ -59,7 +59,7 @@ then Guaranteed`,
     },
     {
       heading: "Init containers reserve, but do not add",
-      body: "Init containers run one at a time and finish before the app containers start. A pod's effective request is therefore the larger of the biggest init container and the sum of the running containers — not the total of both. A migration init container asking for 2 CPU sets the floor for scheduling that pod, but does not permanently reserve 2 CPU on top of the app.",
+      body: "Init containers run one at a time and finish before the app containers start. A pod's effective request is therefore the larger of the biggest init container and the sum of the running containers, not the total of both. A migration init container asking for 2 CPU sets the floor for scheduling that pod, but does not permanently reserve 2 CPU on top of the app.",
     },
   ],
 };

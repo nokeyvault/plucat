@@ -3,7 +3,7 @@
 // SHA-1, SHA-256, SHA-384 and SHA-512 come from WebCrypto. MD5 does not:
 // `crypto.subtle` has never supported it and never will, deliberately, so the
 // implementation below is bundled. It is here because real work still runs into
-// MD5 constantly — S3 ETags, Docker layer digests, ancient checksum files — and
+// MD5 constantly: S3 ETags, Docker layer digests, ancient checksum files, and
 // a tool that refuses to show it just sends people to a worse site.
 //
 // The roadmap said SHA-1 needed bundling too. It does not: WebCrypto exposes

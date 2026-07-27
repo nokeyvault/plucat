@@ -6,7 +6,7 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const coverage = [
   {
     title: "The real precedence, not a guess",
-    body: "An explicit Deny beats every Allow, in any policy, however specific — and that is the rule most people get backwards. A service control policy and a permissions boundary are ceilings that must each permit the call independently. What is left is the implicit deny everything starts from. The answer names the exact statement that decided it.",
+    body: "An explicit Deny beats every Allow, in any policy, however specific, and that is the rule most people get backwards. A service control policy and a permissions boundary are ceilings that must each permit the call independently. What is left is the implicit deny everything starts from. The answer names the exact statement that decided it.",
   },
   {
     title: "Conditions are evaluated, or reported honestly",
@@ -25,7 +25,7 @@ const coverage = [
 const explainer = {
   title: "How AWS decides whether a request is allowed",
   intro:
-    "Every API call is evaluated against every policy that applies to it, in a fixed order. Specificity plays no part. Once the order is clear, most 'why is this denied' questions answer themselves — and so do the more worrying 'why is this allowed' ones.",
+    "Every API call is evaluated against every policy that applies to it, in a fixed order. Specificity plays no part. Once the order is clear, most 'why is this denied' questions answer themselves, and so do the more worrying 'why is this allowed' ones.",
   sections: [
     {
       heading: "The order, in full",
@@ -38,7 +38,7 @@ const explainer = {
     },
     {
       heading: "Specificity is irrelevant",
-      body: "This is the assumption that causes the most confusion, because it holds in almost every other permission system. A Deny on Action \"*\" and Resource \"*\" beats an Allow naming one exact object ARN. There is no most-specific-wins tiebreak and no ordering within a document — a Deny anywhere in any attached policy ends the evaluation.",
+      body: "This is the assumption that causes the most confusion, because it holds in almost every other permission system. A Deny on Action \"*\" and Resource \"*\" beats an Allow naming one exact object ARN. There is no most-specific-wins tiebreak and no ordering within a document: a Deny anywhere in any attached policy ends the evaluation.",
       example: `Allow  s3:GetObject  on arn:aws:s3:::bucket/exact-file.csv
 Deny   s3:*          on *
 
@@ -46,7 +46,7 @@ result: denied`,
     },
     {
       heading: "Ceilings do not grant anything",
-      body: "A service control policy and a permissions boundary can only take permissions away. An SCP allowing Action \"*\" grants nobody anything — it merely declines to remove anything. Permissions still have to come from an identity or resource policy underneath. This catches people who attach a permissive SCP and expect access to appear.",
+      body: "A service control policy and a permissions boundary can only take permissions away. An SCP allowing Action \"*\" grants nobody anything: it merely declines to remove anything. Permissions still have to come from an identity or resource policy underneath. This catches people who attach a permissive SCP and expect access to appear.",
     },
     {
       heading: "Within an account, either side is enough",
@@ -56,13 +56,12 @@ cross-account      identity Allow  AND resource Allow`,
     },
     {
       heading: "Conditions decide whether a statement applies at all",
-      body: "A condition is not a separate check bolted on afterwards — a statement whose condition is not met simply does not apply, as though it were not there. That is why a Deny guarded by a condition is safe when the condition is false, and why the IfExists suffix matters so much: it makes the condition pass when the key is absent, which quietly turns a restriction into a no-op for any caller who does not send the key.",
+      body: "A condition is not a separate check bolted on afterwards: a statement whose condition is not met simply does not apply, as though it were not there. That is why a Deny guarded by a condition is safe when the condition is false, and why the IfExists suffix matters so much: it makes the condition pass when the key is absent, which quietly turns a restriction into a no-op for any caller who does not send the key.",
       example: `"Condition": {
   "BoolIfExists": { "aws:MultiFactorAuthPresent": "false" }
 }
 
-fires when MFA is absent OR the key is missing entirely —
-which is not the same as "when MFA was not used"`,
+fires when MFA is absent OR the key is missing entirely, which is not the same as "when MFA was not used"`,
     },
   ],
 };

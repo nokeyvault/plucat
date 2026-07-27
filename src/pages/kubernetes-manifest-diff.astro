@@ -10,7 +10,7 @@ const coverage = [
   },
   {
     title: "Containers matched by name",
-    body: "Lists of named things — containers, ports, environment variables, volumes — are matched on their name rather than their position. Moving a sidecar above the app container is not a change to either of them, and a text diff insists it is a change to both.",
+    body: "Lists of named things: containers, ports, environment variables, volumes: are matched on their name rather than their position. Moving a sidecar above the app container is not a change to either of them, and a text diff insists it is a change to both.",
   },
   {
     title: "Cluster-written fields ignored",
@@ -25,11 +25,11 @@ const coverage = [
 const explainer = {
   title: "Why a text diff of two manifests is nearly useless",
   intro:
-    "Comparing Kubernetes manifests looks like a solved problem — they are text files, and diff exists. In practice a line-by-line comparison of two manifests that mean the same thing routinely shows dozens of differences, and one that hides a real change shows it among a hundred lines of noise.",
+    "Comparing Kubernetes manifests looks like a solved problem: they are text files, and diff exists. In practice a line-by-line comparison of two manifests that mean the same thing routinely shows dozens of differences, and one that hides a real change shows it among a hundred lines of noise.",
   sections: [
     {
       heading: "YAML mappings have no order",
-      body: "A mapping is a set of key-value pairs and the specification attaches no meaning to their sequence. Every library that parses and re-emits YAML picks its own order — alphabetical, insertion, or whatever the internal map produced. So a manifest that has been through Helm, Kustomize, or kubectl comes back semantically identical and textually unrecognisable.",
+      body: "A mapping is a set of key-value pairs and the specification attaches no meaning to their sequence. Every library that parses and re-emits YAML picks its own order: alphabetical, insertion, or whatever the internal map produced. So a manifest that has been through Helm, Kustomize, or kubectl comes back semantically identical and textually unrecognisable.",
       example: `these two are the same object
 
 metadata:              spec:
@@ -41,7 +41,7 @@ diff reports every line changed`,
     },
     {
       heading: "Lists are ordered, but not all of them meaningfully",
-      body: "Sequences do have order in YAML, and sometimes it matters — init containers run in sequence, and command arguments obviously do. For containers, ports, env vars and volumes it does not: Kubernetes matches those by name. A diff that compares them by index reports a reordering as every element having changed into a different element.",
+      body: "Sequences do have order in YAML, and sometimes it matters: init containers run in sequence, and command arguments obviously do. For containers, ports, env vars and volumes it does not: Kubernetes matches those by name. A diff that compares them by index reports a reordering as every element having changed into a different element.",
     },
     {
       heading: "Half of a live object was never written by you",

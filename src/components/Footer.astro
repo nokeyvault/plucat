@@ -1,35 +1,55 @@
 ---
 import { SITE_NAME, PARENT_NAME, PARENT_URL, PARENT_BLURB } from "../consts";
-import { TOOLS_BY_CATEGORY } from "../data/tools";
+import { TOOLS_BY_CATEGORY, LIVE_TOOLS } from "../data/tools";
 const year = new Date().getFullYear();
+
+// Categories, not the tools themselves.
+//
+// The footer listed every tool for a while. At sixty entries that is a wall
+// on every page of the site, it pushes the real content up out of view on a
+// phone, and it repeats the hub rather than adding to it. Each category page
+// at /category/<key>/ already lists its tools and is a better landing page
+// for "kubernetes tools" than a footer link ever was.
+//
+// Counts are live tools only, because a count that includes the two unbuilt
+// ones would be a promise the link does not keep.
+const categories = TOOLS_BY_CATEGORY.map((group) => ({
+  ...group,
+  liveCount: group.tools.filter((tool) => tool.status === "live").length,
+})).filter((group) => group.liveCount > 0);
 ---
 
 <footer class="mt-24 border-t border-ink-200 bg-ink-50">
   <div class="mx-auto max-w-7xl px-6 py-14">
-    <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="flex flex-wrap items-baseline justify-between gap-3">
+      <h2 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+        Browse by category
+      </h2>
+      <a
+        href="/"
+        class="text-sm font-medium text-brand-600 transition hover:text-brand-700"
+      >
+        All {LIVE_TOOLS.length} tools
+      </a>
+    </div>
+
+    <ul class="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
       {
-        TOOLS_BY_CATEGORY.map((group) => (
-          <div>
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
-              {group.name}
-            </h2>
-            <ul class="mt-3 space-y-1.5">
-              {group.tools.map((tool) => (
-                <li>
-                  {tool.status === "live" ? (
-                    <a href={`/${tool.slug}/`} class="text-sm text-ink-600 transition hover:text-ink-900">
-                      {tool.name}
-                    </a>
-                  ) : (
-                    <span class="text-sm text-ink-500">{tool.name}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+        categories.map((group) => (
+          <li>
+            <a href={`/category/${group.key}/`} class="group block">
+              <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700">
+                {group.name}
+                <span class="ml-1.5 font-normal text-ink-500">{group.liveCount}</span>
+              </span>
+              <span class="mt-0.5 block text-xs leading-relaxed text-ink-600">
+                {group.blurb}
+              </span>
+            </a>
+          </li>
         ))
       }
-    </div>
+    </ul>
 
     <div class="mt-12 flex flex-col gap-4 border-t border-ink-200 pt-6 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between">
       <p>

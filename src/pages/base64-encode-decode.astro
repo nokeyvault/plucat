@@ -10,17 +10,17 @@ const explainer = {
   sections: [
     {
       heading: "Three bytes in, four characters out",
-      body: "The encoder takes 24 bits at a time and splits them into four 6-bit groups, because 2 to the power of 6 is 64 — one character per group. That is the entire algorithm, and it is why base64 always costs about a third more size than the input. When the input does not divide into three, the last group is padded with = so the length stays a multiple of four.",
+      body: "The encoder takes 24 bits at a time and splits them into four 6-bit groups, because 2 to the power of 6 is 64: one character per group. That is the entire algorithm, and it is why base64 always costs about a third more size than the input. When the input does not divide into three, the last group is padded with = so the length stays a multiple of four.",
       example: `"Man"  ->  01001101 01100001 01101110    3 bytes, 24 bits
            ->  010011 010110 000101 101110  4 groups of 6
            ->     19     22      5     46   as numbers
            ->      T      W      F      u   via the alphabet
 
-"Man" encodes to TWFu — 3 bytes became 4 characters`,
+"Man" encodes to TWFu: 3 bytes became 4 characters`,
     },
     {
       heading: "It is not encryption, and it is not a hash",
-      body: "There is no key and no secret. Anyone can decode it, as this page demonstrates in one click. A base64 string in a config file, an environment variable or a Kubernetes Secret protects nothing at all — it only stops the bytes from breaking the format they are sitting in. If a value needs to be secret, it needs encryption or a secret manager; encoding is not a security control in any sense.",
+      body: "There is no key and no secret. Anyone can decode it, as this page demonstrates in one click. A base64 string in a config file, an environment variable or a Kubernetes Secret protects nothing at all: it only stops the bytes from breaking the format they are sitting in. If a value needs to be secret, it needs encryption or a secret manager; encoding is not a security control in any sense.",
     },
     {
       heading: "Two alphabets, and why decoders disagree",
@@ -32,7 +32,7 @@ same bytes, and a strict decoder accepts only one of them`,
     },
     {
       heading: "Where the UTF-8 bug comes from",
-      body: "Base64 operates on bytes, but the browser's built-in btoa takes a string and throws on any character above U+00FF. Tools built directly on it fail on accented text, and naive decoders turn café into cafÃ©. The fix is to convert text to UTF-8 bytes before encoding and decode strictly afterwards, which is what this page does — so a round trip returns exactly what you put in.",
+      body: "Base64 operates on bytes, but the browser's built-in btoa takes a string and throws on any character above U+00FF. Tools built directly on it fail on accented text, and naive decoders turn café into cafÃ©. The fix is to convert text to UTF-8 bytes before encoding and decode strictly afterwards, which is what this page does, so a round trip returns exactly what you put in.",
     },
   ],
 };

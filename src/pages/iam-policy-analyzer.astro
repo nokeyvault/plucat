@@ -6,11 +6,11 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "How does AWS decide whether a request is allowed?",
   intro:
-    "Every API call is evaluated against every policy that applies to it, and the result comes from a fixed order of precedence rather than from whichever policy is most specific. Once you know the order, most 'why is this denied' questions answer themselves — and so do the more alarming 'why is this allowed' ones.",
+    "Every API call is evaluated against every policy that applies to it, and the result comes from a fixed order of precedence rather than from whichever policy is most specific. Once you know the order, most 'why is this denied' questions answer themselves, and so do the more alarming 'why is this allowed' ones.",
   sections: [
     {
       heading: "Deny wins, then allow, then deny again",
-      body: "Evaluation starts from an implicit deny: with no policy at all, nothing is permitted. An explicit Allow anywhere flips that. An explicit Deny anywhere flips it back, permanently — there is no policy that can override a Deny, no matter how specific or how privileged the principal. This is what makes a Deny in a service control policy or a permissions boundary an absolute ceiling.",
+      body: "Evaluation starts from an implicit deny: with no policy at all, nothing is permitted. An explicit Allow anywhere flips that. An explicit Deny anywhere flips it back, permanently: there is no policy that can override a Deny, no matter how specific or how privileged the principal. This is what makes a Deny in a service control policy or a permissions boundary an absolute ceiling.",
       example: `1. explicit Deny        -> denied, and nothing can override it
 2. explicit Allow       -> allowed, if no Deny matched
 3. nothing matched      -> denied (the implicit default)
@@ -19,7 +19,7 @@ specificity is irrelevant: a Deny on * beats an Allow on an exact ARN`,
     },
     {
       heading: "The parts of a statement",
-      body: "Effect is Allow or Deny. Action is what can be done, Resource is what it can be done to, and Principal is who can do it — present in resource policies, absent in identity policies where the principal is whoever the policy is attached to. Condition narrows the whole statement and is the only part that can make a wildcard safe.",
+      body: "Effect is Allow or Deny. Action is what can be done, Resource is what it can be done to, and Principal is who can do it: present in resource policies, absent in identity policies where the principal is whoever the policy is attached to. Condition narrows the whole statement and is the only part that can make a wildcard safe.",
       example: `{
   "Effect": "Allow",
   "Action": "s3:GetObject",
@@ -31,11 +31,11 @@ specificity is irrelevant: a Deny on * beats an Allow on an exact ARN`,
     },
     {
       heading: "Identity policies and resource policies are different questions",
-      body: "An identity policy is attached to a user, group or role and says what that principal may do. A resource policy is attached to the thing itself — a bucket, a queue, a KMS key — and says who may touch it. Within one account, an Allow in either is usually enough. Across accounts you need both: the resource policy in the owning account and an identity policy in the calling one. A trust policy is a resource policy on a role, which is why it has a Principal and no Resource.",
+      body: "An identity policy is attached to a user, group or role and says what that principal may do. A resource policy is attached to the thing itself: a bucket, a queue, a KMS key, and says who may touch it. Within one account, an Allow in either is usually enough. Across accounts you need both: the resource policy in the owning account and an identity policy in the calling one. A trust policy is a resource policy on a role, which is why it has a Principal and no Resource.",
     },
     {
       heading: "Why a wildcard is worse than it looks",
-      body: "Action: \"*\" with Resource: \"*\" is administrator access however it is labelled. Less obvious is that s3:* includes s3:PutBucketPolicy, which lets the holder rewrite the very policy restricting them, and that iam:PassRole without a Resource constraint lets someone attach any role to a service they can launch — which is a straight path to privilege escalation. Those are the patterns worth finding before they ship, and what the analyzer above grades.",
+      body: "Action: \"*\" with Resource: \"*\" is administrator access however it is labelled. Less obvious is that s3:* includes s3:PutBucketPolicy, which lets the holder rewrite the very policy restricting them, and that iam:PassRole without a Resource constraint lets someone attach any role to a service they can launch, which is a straight path to privilege escalation. Those are the patterns worth finding before they ship, and what the analyzer above grades.",
       example: `"Action": "iam:PassRole", "Resource": "*"
 
   lets the holder pass the admin role to a new EC2 instance

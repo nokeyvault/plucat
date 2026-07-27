@@ -1,0 +1,121 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { STATEFULSET_SECTIONS } from "../lib/tools/k8s-workload-generate";
+
+const explainer = {
+  title: "What a StatefulSet gives you that a Deployment does not",
+  intro:
+    "Stable identity. Each pod gets an ordinal that survives rescheduling, a DNS name that goes with it, and its own volume that follows it. That is the whole feature, and each part of it has a cost that is not obvious until it bites.",
+  sections: [
+    {
+      heading: "The headless Service is not optional, and nothing creates it",
+      body: "spec.serviceName names a Service that must already exist with clusterIP: None. Nothing validates the reference. Get it wrong and the pods still start and look healthy, but the per-pod DNS names never resolve, which is the entire reason to use a StatefulSet rather than a Deployment.",
+      example: `apiVersion: v1
+kind: Service
+metadata:
+  name: api-headless
+spec:
+  clusterIP: None          <- headless. Required.
+  selector:
+    app.kubernetes.io/name: api
+  ports:
+    - port: 8080
+
+# then each pod resolves at:
+# api-0.api-headless.default.svc.cluster.local`,
+    },
+    {
+      heading: "The volumes outlive everything, on purpose",
+      body: "volumeClaimTemplates creates one PVC per replica. Scaling down does not delete them. Deleting the StatefulSet does not delete them. That is the safe default, because the data is the point, and it is a recurring surprise on the cloud bill months later.",
+      example: `scale 3 -> 10   creates data-api-3 .. data-api-9
+scale 10 -> 3   pods go, seven PVCs stay, still billed
+scale 3 -> 10   the old PVCs are reattached, with
+                their old data
+
+kubectl delete sts api   PVCs still there
+
+# 1.27+ has persistentVolumeClaimRetentionPolicy to
+# opt into deletion. It is not the default.`,
+    },
+    {
+      heading: "OrderedReady means one bad pod blocks everything after it",
+      body: "By default pod N+1 is not created until pod N is Ready. A pod that can never become Ready therefore stops the entire set from progressing, indefinitely, and scaling up appears to do nothing at all. Parallel starts them all at once and is right whenever the workload does not need ordered startup.",
+      example: `podManagementPolicy: OrderedReady   (default)
+  api-0 Ready -> create api-1 -> Ready -> api-2 ...
+  api-1 CrashLoopBackOff -> api-2 never created
+
+podManagementPolicy: Parallel
+  all pods created at once
+
+# this field is immutable after creation.`,
+    },
+    {
+      heading: "Rolling updates go backwards, and partition is the canary",
+      body: "Updates proceed from the highest ordinal down to zero, one pod at a time, waiting for each to become Ready. partition stops that descent: only pods at or above the partition are updated. Lower it gradually to roll out, and a forgotten partition looks exactly like a rollout that stalled halfway.",
+      example: `replicas: 5, partition: 4
+  only api-4 is updated. api-0 to api-3 keep the
+  old spec indefinitely.
+
+partition: 0   the full rollout, 4 then 3 then 2...
+
+# nothing warns that a partition is still set.`,
+    },
+    {
+      heading: "The volume size is immutable in the template",
+      body: "Changing storage in volumeClaimTemplates on an existing StatefulSet is rejected. Growing the volumes means editing each PVC directly, if the StorageClass has allowVolumeExpansion. Shrinking is never possible. And with a StorageClass using Immediate binding, a volume can be created in a zone the pod cannot reach, leaving it Pending forever.",
+      example: `# growing, one PVC at a time:
+kubectl patch pvc data-api-0 -p \\
+  '{"spec":{"resources":{"requests":{"storage":"20Gi"}}}}'
+
+# check first:
+kubectl get storageclass -o custom-columns=\\
+NAME:.metadata.name,EXPAND:.allowVolumeExpansion,\\
+BINDING:.volumeBindingMode`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-statefulset-generator">
+  <span slot="intro">
+    Build a StatefulSet with its volume claim template and the headless Service
+    reference it needs. The parts that are immutable, and the volumes that are
+    never deleted, are called out beside the output.
+  </span>
+
+  <SpecForm slot="tool" sections={STATEFULSET_SECTIONS} filename="statefulset.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeKubernetes } from "../lib/tools/kubernetes";
+  import {
+    readWorkloadSpec,
+    generateWorkload,
+    statefulSetNotes,
+  } from "../lib/tools/k8s-workload-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readWorkloadSpec(data, "StatefulSet"),
+      generate: generateWorkload,
+      notes: statefulSetNotes,
+      validate: (output) => {
+        const result = analyzeKubernetes(output);
+        return { ok: result.verdict.ok, findings: result.findings.length };
+      },
+      checkedBy: "Checked by our Kubernetes validator",
+      filename: (spec) => `${spec.name || "statefulset"}.yaml`,
+    });
+  }
+</script>

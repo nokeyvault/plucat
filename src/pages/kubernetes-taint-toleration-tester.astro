@@ -1,0 +1,227 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "A toleration permits, it does not attract",
+    body: "This is the misunderstanding the page exists for. A pod that tolerates the taint on your GPU nodes is allowed there, and it is equally allowed on every untainted node, so the scheduler puts it wherever its scoring lands and the dedicated nodes sit idle. When a pod tolerates a tainted node, has no nodeSelector and no nodeAffinity of either kind, and could equally land on an untainted node in the same input, that is reported with a nodeSelector suggested from the tainted node's own labels. DaemonSet pods are exempt, because the controller places them.",
+  },
+  {
+    title: "Two gates, both of which have to pass",
+    body: "Tolerating every taint on a node is half the question. nodeSelector and required nodeAffinity are separate gates evaluated against the node's labels, and a pod that clears the taints and fails the labels is just as Pending. Each node is reported as SCHEDULES or BLOCKED with the reason, and when a pod has nowhere to go the report names the node it came closest on and says which of the two gates closed.",
+  },
+  {
+    title: "The three effects do different things",
+    body: "NoSchedule keeps new pods off and leaves running ones alone, which is why tainting a node does not drain it. PreferNoSchedule makes a node a last resort rather than a refusal, so it never blocks. NoExecute is the only effect that removes pods that are already running, so a pod pinned with spec.nodeName to a node whose NoExecute taint it does not tolerate is reported as evicted now, with no grace period, and the same pod against a NoSchedule taint is reported as staying put.",
+  },
+  {
+    title: "The tolerations and taints you did not write",
+    body: "Kubernetes adds tolerations behind your back and they change the answer. Every pod gets not-ready and unreachable at NoExecute with tolerationSeconds: 300 from the DefaultTolerationSeconds plugin, which is the five minute wait before a pod moves off a dead node. A DaemonSet gets six more from its controller, plus network-unavailable when hostNetwork is set. spec.unschedulable: true is counted as the node.kubernetes.io/unschedulable taint that a cordon really adds. Each one is labelled in the report as added rather than written.",
+  },
+  {
+    title: "The validity rules that reject the object",
+    body: "operator Exists with a value set. An empty key with the default Equal operator, when an empty key is only legal with Exists. tolerationSeconds on anything but NoExecute. A taint with no effect, which has no default and is not ignored. An operator other than Equal or Exists. Keys are checked as qualified names on both sides. These fail at apply time, and on a Deployment the failure surfaces as an event on the ReplicaSet rather than anywhere obvious.",
+  },
+  {
+    title: "The toleration to add, written out",
+    body: "When a pod cannot schedule anywhere, the fix carries the exact YAML for the closest node's blocking taints, with operator Exists for a valueless taint and Equal with the value for the rest. When the label constraints are what failed instead, the fix says so and says a toleration will not help. A blanket toleration and a control plane toleration are both called out, including the case where only one of the two spellings of the control plane taint is tolerated.",
+  },
+];
+
+const explainer = {
+  title: "What a taint is, and why a toleration is not a magnet",
+  intro:
+    "A taint is a refusal that lives on the node. A toleration is a waiver that lives on the pod. Together they answer one question: is this pod allowed here. They never answer the other question, which is where should this pod go, and the gap between the two is where most confusion about node dedication comes from. Adding a toleration to a pod does not move it anywhere. It only stops one particular node from turning it away.",
+  sections: [
+    {
+      heading: "The shape of both objects",
+      body: "A taint is a key, an optional value and one of three effects. The effect is required and has no default. A toleration is a key, an operator, a value, an effect and optionally tolerationSeconds, and almost every field is optional in a way that widens what it covers rather than narrowing it.",
+      example: `node:
+  spec:
+    taints:
+      - key: dedicated
+        value: gpu
+        effect: NoSchedule
+
+pod:
+  spec:
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: gpu
+        effect: NoSchedule`,
+    },
+    {
+      heading: "Permission is not placement",
+      body: "This is the whole point. A taint keeps other pods off a node. It does nothing to bring your pod on. The pod that should run on those nodes needs a toleration so it is allowed, and a nodeSelector or nodeAffinity so it is sent. With only the toleration the pod is allowed on the tainted nodes and on all the ordinary ones, and the ordinary ones usually win because there are more of them.",
+      example: `taint on the node        keeps everything else off
+toleration on the pod    lets this pod through
+nodeSelector on the pod  sends this pod there
+
+the dedicated node pattern needs all three:
+
+  spec:
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: gpu
+        effect: NoSchedule
+    nodeSelector:
+      node-pool: gpu`,
+    },
+    {
+      heading: "The three effects, and which pods they touch",
+      body: "The distinction that matters is placement against eviction. NoSchedule and PreferNoSchedule are consulted when the scheduler is choosing a node and never again, so a pod already running on the node stays running. NoExecute is checked continuously, so applying it removes the pods that do not tolerate it. This is why cordoning a node, which adds a NoSchedule taint, does not empty it, and why drain is a separate command that deletes the pods itself.",
+      example: `NoSchedule         no new pods, existing pods stay
+PreferNoSchedule   last resort, never a refusal
+NoExecute          no new pods, and existing pods
+                   without a toleration are evicted
+
+kubectl cordon  ->  NoSchedule taint, node keeps
+                    running what it has
+kubectl drain   ->  cordon, then evict the pods`,
+    },
+    {
+      heading: "The matching rules people misremember",
+      body: "Three of them, and each one widens the toleration. An empty effect matches all three effects for that key, not none of them. An empty key with operator Exists matches every taint that exists or ever will. An absent operator is Equal rather than Exists, so a toleration written with just a key and a value still compares the value, and a toleration with just a key and no value only tolerates a taint whose value is also empty.",
+      example: `key: dedicated
+operator: Exists
+                    any value, any effect,
+                    for that one key
+
+operator: Exists    (no key at all)
+                    every taint on every node
+
+key: dedicated
+value: gpu          operator defaults to Equal,
+                    so the value must be "gpu"
+
+key: dedicated      value defaults to "",
+                    so this matches only a taint
+                    with no value`,
+    },
+    {
+      heading: "tolerationSeconds, and the five minutes nobody configured",
+      body: "tolerationSeconds only exists for NoExecute, because it counts down an eviction, and the API server rejects it on any other effect. Omitting it means tolerate forever. Setting it to zero means evict immediately, which is not the same thing as omitting it. The reason it matters on pods that never mention it: the DefaultTolerationSeconds admission plugin adds two tolerations with a 300 second timer to every pod that does not already cover those keys.",
+      example: `added to your pod on admission:
+
+  - key: node.kubernetes.io/not-ready
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: 300
+  - key: node.kubernetes.io/unreachable
+    operator: Exists
+    effect: NoExecute
+    tolerationSeconds: 300
+
+a node stops answering at t=0
+the pod is evicted at t=300
+nothing is stuck, that is the default holding it`,
+    },
+    {
+      heading: "The taints Kubernetes applies itself",
+      body: "Most taints in a real cluster were not written by anyone. The node lifecycle controller and the kubelet add them from node conditions, a cordon adds one, and the control plane carries one from installation. A pod that cannot schedule anywhere because of one of these is a different problem from one blocked by a taint you chose, so it helps to know which is which.",
+      example: `node.kubernetes.io/not-ready
+node.kubernetes.io/unreachable
+node.kubernetes.io/memory-pressure
+node.kubernetes.io/disk-pressure
+node.kubernetes.io/pid-pressure
+node.kubernetes.io/unschedulable      cordon
+node.kubernetes.io/network-unavailable
+node-role.kubernetes.io/control-plane`,
+    },
+    {
+      heading: "The control plane taint has two spellings",
+      body: "It was node-role.kubernetes.io/master before 1.24 and node-role.kubernetes.io/control-plane after it. A cluster built before that release and upgraded through it can have nodes carrying either one, so a toleration for a single spelling silently stops applying on half the nodes and the symptom is a pod that schedules on some control plane nodes and not others. Tolerate both until every node is known to carry the new key.",
+      example: `- key: node-role.kubernetes.io/control-plane
+  operator: Exists
+  effect: NoSchedule
+- key: node-role.kubernetes.io/master
+  operator: Exists
+  effect: NoSchedule`,
+    },
+    {
+      heading: "Why a blanket toleration is worse than it looks",
+      body: "An empty key with operator Exists and no effect is three widenings at once and it covers every taint that will ever be invented. It is the normal way to run a node agent as a DaemonSet, and it is a placement policy with no boundary anywhere else. Two consequences are easy to miss: it puts the pod on the control plane nodes, and it cancels the 300 second not-ready toleration, so the pod is never evicted from a node that has stopped answering.",
+      example: `tolerations:
+  - operator: "Exists"
+
+  covers control-plane, not-ready, unreachable,
+  every pressure taint, a cordon, and anything
+  a future version adds`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-taint-toleration-tester">
+  <span slot="intro">
+    Paste your Nodes and your pods together and find out which pods can land on
+    which nodes, which taint blocked the rest, and the exact toleration that
+    would let them through. A toleration only ever permits: getting a pod onto a
+    node is nodeSelector or nodeAffinity, and both gates are checked here.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Node and pod manifests"
+    placeholder={`apiVersion: v1\nkind: Node\nmetadata:\n  name: gpu-1\n  labels:\n    node-pool: gpu\nspec:\n  taints:\n    - key: dedicated\n      value: gpu\n      effect: NoSchedule\n---\napiVersion: v1\nkind: Node\nmetadata:\n  name: worker-1\n  labels:\n    node-pool: general\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: trainer\n  namespace: prod\nspec:\n  tolerations:\n    - key: dedicated\n      operator: Equal\n      value: gpu\n      effect: NoSchedule\n  containers:\n    - name: train\n      image: trainer:1\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n        - name: app\n          image: api:1`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Check placement"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Taints come from any object with kind: Node, tolerations from a Pod,
+      Deployment, StatefulSet, DaemonSet, ReplicaSet, Job or CronJob. The
+      matching follows the Kubernetes source: Toleration.ToleratesTaint for the
+      taints, and the label selector matcher for nodeSelector and node affinity.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+    <p class="mt-8 max-w-2xl text-sm leading-relaxed text-ink-500">
+      What a green verdict does not say: this answers taints and label
+      constraints against the nodes you pasted, and nothing else. A pod can
+      still stay Pending because the node has no CPU or memory left, because a
+      pod affinity or anti-affinity rule fails, or because a topology spread
+      constraint is unsatisfiable, and none of that is read here. Preferred node
+      affinity is not scored, since it cannot make a node ineligible. A
+      matchFields key other than metadata.name is left undecided rather than
+      guessed at, and a toleration that no pasted node needs is reported as
+      unused at low severity, because the nodes in a paste are rarely the whole
+      cluster.
+    </p>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testTaintTolerations } from "../lib/tools/k8s-scheduling";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Taint & Toleration Tester",
+      analyze: testTaintTolerations,
+      exportName: "taint-toleration",
+    });
+  }
+</script>

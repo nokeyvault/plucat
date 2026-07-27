@@ -168,7 +168,7 @@ export const mountPolicyEvaluator = (root: HTMLElement): void => {
         const note = CONDITION_NOTE[trace.condition];
         reasons.textContent = [trace.reasons.join(", "), note]
           .filter(Boolean)
-          .join(" — ");
+          .join(": ");
 
         li.append(head, reasons);
 

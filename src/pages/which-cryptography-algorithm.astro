@@ -1,0 +1,135 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CHOICES } from "../data/crypto-choices";
+
+// Deliberately static. Every answer is in the HTML rather than rendered by
+// script, because the whole value of this page is that a search engine and a
+// person in a hurry can both read it without running anything.
+
+const explainer = {
+  title: "The three questions that decide almost every choice",
+  intro:
+    "Most cryptographic decisions collapse once you answer these. Nearly every wrong answer above comes from getting one of them backwards rather than from picking a weak algorithm.",
+  sections: [
+    {
+      heading: "Did a human choose the secret?",
+      body: "This single question decides whether you need a slow hash or a fast one. A human-chosen password has perhaps 20 to 40 bits of real entropy, so an attacker guesses candidates from a dictionary and your only defence is making each guess expensive: Argon2id, bcrypt, scrypt. A value you generated has 128 bits or more of true randomness, so there is nothing to guess and a fast SHA-256 is completely sufficient. Applying a slow hash there costs you real CPU on every request and buys nothing.",
+      example: `human chose it    ->  slow, memory-hard  ->  Argon2id, bcrypt
+you generated it  ->  fast                ->  SHA-256`,
+    },
+    {
+      heading: "Does it need to be secret, or just unmodified?",
+      body: "Confidentiality and integrity are separate properties and need separate tools, which is why the modern answer is usually a construction that provides both. If you only need to know a message was not altered, that is a MAC or a signature and not encryption. If you need both, use authenticated encryption: AES-GCM or ChaCha20-Poly1305, rather than bolting a MAC onto a cipher yourself, which is where padding oracles come from.",
+    },
+    {
+      heading: "Does the verifier need to be able to sign?",
+      body: "If one party issues and many verify, symmetric is the wrong shape, with HMAC the verification key is the signing key, so every verifier can forge. Asymmetric signing gives verifiers only the public key. If issuing and verifying happen in the same trust boundary: one service checking its own session tokens, symmetric is simpler and fine.",
+      example: `one service, both roles     ->  HMAC-SHA256 is fine
+many verifiers              ->  EdDSA or ES256
+third parties verify        ->  asymmetric, always`,
+    },
+    {
+      heading: "And the rule underneath all of them",
+      body: "Use the construction your language's standard library or a well-reviewed package already provides, with its defaults. Almost every real-world break is an implementation mistake: a reused nonce, a non-constant-time comparison, a missing authentication step, a home-made scheme, rather than a broken primitive. AES is not what fails. The code around it is.",
+    },
+  ],
+};
+---
+
+<Tool slug="which-cryptography-algorithm">
+  <span slot="intro">
+    Which algorithm for which job, with concrete parameters and the wrong
+    answers people actually reach for. Two of the entries here are cases where
+    the usual advice is applied too hard rather than not hard enough.
+  </span>
+
+  <div slot="tool" class="mx-auto max-w-5xl px-6">
+    <nav aria-label="Jump to a task" class="flex flex-wrap gap-2">
+      {
+        CHOICES.map((choice) => (
+          <a
+            href={`#${choice.key}`}
+            class="rounded-full border border-ink-200 bg-white px-3.5 py-1.5 text-sm font-medium text-ink-700 shadow-sm transition hover:border-brand-300 hover,text-brand-700"
+          >
+            {choice.label}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="mt-8 flex flex-col gap-6">
+      {
+        CHOICES.map((choice) => (
+          <section
+            id={choice.key}
+            class="scroll-mt-24 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm"
+          >
+            <div class="border-b border-ink-200 px-6 py-5">
+              <p class="text-xs font-semibold uppercase tracking-wider text-ink-500">
+                {choice.task}
+              </p>
+              <h2 class="mt-2 text-2xl font-semibold tracking-tight text-ink-900">
+                {choice.answer}
+              </h2>
+              {choice.params && (
+                <p class="mt-2 font-mono text-[12.5px] leading-relaxed text-brand-700">
+                  {choice.params}
+                </p>
+              )}
+            </div>
+
+            <div class="px-6 py-5">
+              <p class="text-sm leading-relaxed text-ink-600">{choice.why}</p>
+
+              <h3 class="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-500">
+                Not this
+              </h3>
+              <ul class="mt-3 flex flex-col gap-3">
+                {choice.wrong.map((wrong) => (
+                  <li class="border-l-2 border-red-200 pl-4">
+                    <p class="text-sm font-semibold text-ink-900">{wrong.what}</p>
+                    <p class="mt-0.5 text-sm leading-relaxed text-ink-600">{wrong.why}</p>
+                  </li>
+                ))}
+              </ul>
+
+              {choice.note && (
+                <p class="mt-6 rounded-lg border border-ink-200 bg-ink-50 px-4 py-3 text-xs leading-relaxed text-ink-700">
+                  {choice.note}
+                </p>
+              )}
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+
+  <section class="mx-auto max-w-3xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">
+      What this page will not do
+    </h2>
+    <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+      <p>
+        It will not tell you to implement any of this yourself. Every
+        recommendation above assumes you are calling a reviewed library with its
+        defaults: libsodium, your language's standard crypto module, the
+        platform keystore. The algorithm is the easy part.
+      </p>
+      <p>
+        It also will not cover key management, which is where most real systems
+        actually fail. Choosing AES-256-GCM is a five-minute decision. Deciding
+        where the key lives, who can read it, how it rotates and what happens
+        when someone leaves is the rest of the work, and no page of algorithm
+        recommendations substitutes for it.
+      </p>
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

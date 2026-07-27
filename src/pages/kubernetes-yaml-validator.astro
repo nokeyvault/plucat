@@ -6,7 +6,7 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "What is in a Kubernetes manifest?",
   intro:
-    "Every Kubernetes object, whatever it is, has the same four top-level keys. Once that shape is clear, the difference between a Deployment and a CronJob is only what goes inside spec — and most manifest errors turn out to be one of a small set of structural mistakes rather than anything to do with the workload itself.",
+    "Every Kubernetes object, whatever it is, has the same four top-level keys. Once that shape is clear, the difference between a Deployment and a CronJob is only what goes inside spec, and most manifest errors turn out to be one of a small set of structural mistakes rather than anything to do with the workload itself.",
   sections: [
     {
       heading: "Four keys, always the same four",
@@ -15,7 +15,7 @@ const explainer = {
 kind: Deployment           what type of object
 metadata:                  name, namespace, labels, annotations
   name: api
-spec:                      desired state — shape depends on kind
+spec:                      desired state: shape depends on kind
   replicas: 2`,
     },
     {
@@ -24,11 +24,11 @@ spec:                      desired state — shape depends on kind
       example: `apps/v1                  Deployment, StatefulSet, DaemonSet
 batch/v1                 Job, CronJob
 networking.k8s.io/v1     Ingress, NetworkPolicy
-v1                       Pod, Service, ConfigMap, Secret — core group`,
+v1                       Pod, Service, ConfigMap, Secret: core group`,
     },
     {
       heading: "Selectors and labels have to agree",
-      body: "A Deployment does not own its Pods directly. It creates a ReplicaSet, which finds Pods by matching labels, and the link between them is spec.selector.matchLabels matching spec.template.metadata.labels exactly. Get them out of step and the Deployment either creates Pods it does not recognise and keeps making more, or is rejected outright — and on an existing Deployment the selector is immutable, so the fix is to delete and recreate it.",
+      body: "A Deployment does not own its Pods directly. It creates a ReplicaSet, which finds Pods by matching labels, and the link between them is spec.selector.matchLabels matching spec.template.metadata.labels exactly. Get them out of step and the Deployment either creates Pods it does not recognise and keeps making more, or is rejected outright, and on an existing Deployment the selector is immutable, so the fix is to delete and recreate it.",
       example: `spec:
   selector:
     matchLabels:
@@ -40,7 +40,7 @@ v1                       Pod, Service, ConfigMap, Secret — core group`,
     },
     {
       heading: "Multiple documents in one file",
-      body: "Three dashes on their own line separate documents, which is how a Deployment, a Service and an Ingress travel together in one file. The separator is YAML, not Kubernetes, so each document is parsed independently — a syntax error in the third one does not stop the first two from being read, and a stray separator produces an empty document that some tools reject and others silently skip.",
+      body: "Three dashes on their own line separate documents, which is how a Deployment, a Service and an Ingress travel together in one file. The separator is YAML, not Kubernetes, so each document is parsed independently: a syntax error in the third one does not stop the first two from being read, and a stray separator produces an empty document that some tools reject and others silently skip.",
     },
   ],
 };

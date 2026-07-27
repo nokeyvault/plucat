@@ -294,14 +294,36 @@ const parseStatements = (
     return [];
   }
 
-  const doc = parsed as { Statement?: Statement | Statement[] };
-  const list = Array.isArray(doc.Statement)
+  // JSON `null` and a bare array both parse, and neither has a Statement.
+  const doc = (parsed && typeof parsed === "object" && !Array.isArray(parsed)
+    ? parsed
+    : {}) as { Statement?: Statement | Statement[] };
+
+  const written = Array.isArray(doc.Statement)
     ? doc.Statement
     : doc.Statement
       ? [doc.Statement]
       : [];
 
-  if (list.length === 0) {
+  // Statements that are not objects carry no Effect and cannot be evaluated.
+  // Unlike the analyzers, this one reports them rather than dropping them
+  // quietly: an unreadable statement might have been the Deny that decides the
+  // answer, and silently skipping it would turn a denied verdict into an
+  // allowed one. The whole claim this page makes is that a denial is reliable.
+  const list = written.filter(
+    (s): s is Statement => !!s && typeof s === "object" && !Array.isArray(s),
+  );
+
+  const skipped = written.length - list.length;
+  if (skipped > 0) {
+    errors.push(
+      `${POLICY_LABEL[input.kind]} has ${skipped} statement${
+        skipped === 1 ? "" : "s"
+      } that ${skipped === 1 ? "is" : "are"} not an object and could not be evaluated. If any of them denies this call, the result below is wrong.`,
+    );
+  }
+
+  if (list.length === 0 && skipped === 0) {
     errors.push(`${POLICY_LABEL[input.kind]} has no Statement array.`);
   }
   return list;
@@ -367,7 +389,7 @@ export const evaluate = (
     return {
       outcome: "denied",
       headline: "Denied by an explicit Deny",
-      detail: `${POLICY_LABEL[firmDeny.kind]} statement "${firmDeny.sid}" denies this call. An explicit Deny cannot be overridden by any Allow, in any policy, however specific — so nothing else in this evaluation can change the answer.`,
+      detail: `${POLICY_LABEL[firmDeny.kind]} statement "${firmDeny.sid}" denies this call. An explicit Deny cannot be overridden by any Allow, in any policy, however specific, so nothing else in this evaluation can change the answer.`,
       traces,
       errors,
     };
@@ -453,7 +475,7 @@ export const evaluate = (
       outcome: "denied",
       headline: "Denied: only one side of a cross-account call allows it",
       detail: identityAllow
-        ? "The identity policy allows it but no resource policy does. Across account boundaries both are required — the caller's account must permit the call and the resource's account must permit the caller."
+        ? "The identity policy allows it but no resource policy does. Across account boundaries both are required: the caller's account must permit the call and the resource's account must permit the caller."
         : "The resource policy allows it but the caller's identity policy does not. Across accounts both are required.",
       traces,
       errors,
@@ -464,7 +486,7 @@ export const evaluate = (
     outcome: "denied",
     headline: "Denied by the implicit deny",
     detail:
-      "No statement in any supplied policy allows this action on this resource. IAM denies by default, so an action nothing explicitly permits is refused — no error, just an AccessDenied.",
+      "No statement in any supplied policy allows this action on this resource. IAM denies by default, so an action nothing explicitly permits is refused, no error, just an AccessDenied.",
     traces,
     errors,
   };

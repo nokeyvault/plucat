@@ -1,4 +1,4 @@
-# HANDOFF — Plucat state (updated 2026-07-27)
+# HANDOFF: Plucat state (updated 2026-07-27)
 
 Point-in-time snapshot so this can be picked up cold. Purpose and strategy are
 in [WHY.md](WHY.md); how to run it is in [README.md](README.md); the rule
@@ -32,35 +32,78 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-Twenty-seven tools, at the **root** of the site rather than under `/tools/`,
-because here the tools are the site. 41 pages total, including one page per
-category under `/category/<key>/`, including the hub,
-blog, about and sitemap.
+**Sixty-seven live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **82 built pages**: 67 tool
+pages, the hub, about, the blog index, one blog post, and 11 category pages
+under `/category/<key>/`. `src/data/tools.ts` holds **69 entries: 67 `live` and
+2 `soon`**, and `src/lib/tools/` holds **72 analysis modules** plus the
+harnesses.
 
-| Category | Tools |
-|---|---|
-| Kubernetes | YAML validator, YAML generator, Secret decoder, RBAC viewer, resource calculator, manifest diff, **network policy viewer** |
-| Terraform | Validator and `terraform fmt` formatter |
-| Docker | Dockerfile linter |
-| Web security | CSP evaluator |
-| AWS | IAM policy validator, **IAM policy evaluator**, S3 bucket policy analyzer, S3 bucket policy generator, ARN decoder |
-| Data formats | JSON validator, YAML validator, YAML/JSON converter |
-| Encode & decode | Base64, Unix timestamp converter, JWT decoder, hash generator |
-| Identifiers | UUID generator |
-| Networking & scheduling | VPC/CIDR calculator, VPC subnet planner, cron explainer, cron generator |
+Live tools per category, which is what a reader picking this up cold needs
+before the names:
 
-Two more are listed as "In progress" in the nav and on the hub, rendered
+| Category | Live | Notes |
+|---|---|---|
+| Kubernetes | 44 | Two thirds of the site. Validators, generators, calculators, testers and three reference pages |
+| AWS | 5 | Including the IAM Policy Evaluator, the strongest tool here |
+| Networking & scheduling | 4 | CIDR calculator, subnet planner, cron explainer, cron generator |
+| Docker | 3 | Dockerfile linter, docker run converter, image reference parser |
+| Data formats | 3 | JSON validator, YAML validator, YAML/JSON converter |
+| Encode & decode | 3 | Base64, timestamp converter, JWT decoder |
+| Cryptography | 2 | Hash generator, algorithm chooser |
+| Terraform | 1 | Validator and `terraform fmt` formatter |
+| Web security | 1 | CSP evaluator |
+| Identifiers | 1 | UUID generator |
+| Cost & compliance | 0 | Both entries are `soon` |
+
+**The full list of tool names lives in [README.md](README.md) and in the
+registry, not here.** It used to be repeated in this file, and repeating
+forty-four names in a second place is how both copies ended up seventeen tools
+short of the truth. A count per category rots visibly; a name list rots
+invisibly.
+
+Two entries are listed as "In progress" in the nav and on the hub, rendered
 unlinked so they set expectation without producing a 404: **Cloud Waste
 Calculator** and **CIS Benchmark Explorer**.
 
 `src/data/tools.ts` is the registry. It drives the nav dropdown, the hub, the
-footer, the category pages and the sitemap, so adding a tool is one entry plus
-one page file.
+footer, the category pages, the sitemap and the hub's search box, so adding a
+tool is one entry plus one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu. Each category links to `/category/<key>/`,
-which is generated from the registry and also targets the "kubernetes tools"
-kind of search that the hub, covering everything, was never going to answer.
+become a wall rather than a menu; a flat list would be sixty-seven entries now,
+so the decision has only got more right. Each category links to
+`/category/<key>/`, which is generated from the registry and also targets the
+"kubernetes tools" kind of search that the hub, covering everything, was never
+going to answer.
+
+**The hub does not have a search box.** This file said it did, and it does not:
+`tool-search.ts` is written and finished and **nothing calls it**. None of the
+seven `data-search-*` attributes it queries exist in any component or page, and
+the built `dist/index.html` contains none of them, so it tree-shakes out and
+ships zero bytes.
+
+The design it implements is still the right one, which is why it is an open
+decision below rather than a deletion. The hub shows six tools per category and
+defers the rest to the category pages, which is right for browsing and wrong for
+someone who arrived knowing what they want. No index and no library: a linear
+scan over sixty-nine pre-normalised strings is microseconds. It needs wiring up
+or removing, and until one of those happens this paragraph is the honest version.
+
+### What happened after the split
+
+Worth knowing, because it is the reason to distrust any number in these docs
+that nobody re-derived. The site launched at fifty tools. A later session added
+roughly 30 pages and 36 library modules and did not survive to update the
+documentation, so `README.md`, this file, `TOOLS-ROADMAP.md` and the engine
+README all sat on stale counts at once, exactly as the engine README's own
+"known gaps" note predicted. Every count in this file was re-derived from
+`src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
+the 82 HTML files in `dist/`.
+
+The new work is not evenly finished. The pages and the modules are there and
+the site builds; **assertion coverage did not keep up**. See "Verifying a
+change" below.
 
 ## Theme
 
@@ -115,10 +158,14 @@ this site exists to send.
 There is no test runner. The analyzers are pure functions, so:
 
 ```bash
-# write a scratch harness that imports them, then:
+# write a harness that imports them, then:
 npx esbuild src/lib/tools/__check.ts --bundle --platform=node --format=esm \
-  --define:import.meta.env='{}' --outfile=/tmp/check.mjs && node /tmp/check.mjs
+  --define:import.meta.env='{}' --outfile="$TEMP/check.mjs" && node "$TEMP/check.mjs"
 ```
+
+**This is a Windows project**, so the output goes to `$TEMP` rather than `/tmp`.
+Every harness in the tree writes there. Under PowerShell the same variable is
+`$env:TEMP`.
 
 **Use `esm` and the `--define`, not `cjs`.** Anything importing a value from
 `findings.ts` pulls in `src/consts.ts`, which reads `import.meta.env`. That is
@@ -127,8 +174,119 @@ with a confusing `Cannot read properties of undefined` before a single check
 runs.
 
 The four assertions worth keeping, each of which caught a real bug during the
-original build, are listed in `src/lib/tools/README.md`. Delete the harness
-afterwards.
+original build, are listed in `src/lib/tools/README.md`.
+
+**Coverage is the open engineering gap**, and it is narrower than it was. As of
+2026-07-27 there are **five** `__check-*.ts` harnesses committed in
+`src/lib/tools/`, against 72 modules:
+
+| Harness | Covers | Checks |
+|---|---|---|
+| `__check.ts` | The original four assertions, selectors, taints | all pass |
+| `__check-names.ts` | Per-kind name rules, derived limits, `generateName` | all pass |
+| `__check-capacity.ts` | Both capacity calculators, from their own schemas | 23,777 |
+| `__check-contract.ts` | Every analyzer returns a verdict, never throws | 28 |
+| `__check-x509.ts` | The certificate century traps, vs OpenSSL and Node | 27 |
+
+The last two are new. `__check-x509.ts` restores the coverage the engine README
+had been describing in the present tense for weeks while the file did not exist:
+following the "delete the harness afterwards" rule is what removed it, and
+because the parser was correct at the time, nothing failed and nobody noticed.
+Whether harnesses become permanent files is recorded below as an open decision,
+not settled here.
+
+**One caveat on the house-style check.** The em dash sweep,
+`grep -rnE "[–—]" src/`, is byte-broken under this shell: the character class
+matches any multi-byte character whose first byte is `0xE2`, so every `↗` and `→`
+in the tree reports as a hit. It is a false positive, not damage. A correct check
+needs a UTF-8-aware pass; the ` ,` sweep beside it is sound and is the one that
+actually catches em dash removal damage.
+
+## Open decisions waiting on the owner
+
+Recorded 2026-07-27 so they are not silently dropped.
+
+- **`dist/` is committed.** 188 files and 8.8 MB as of 2026-07-27, and
+  `.gitignore` still holds only `node_modules/` and `.env`. Every build rewrites
+  all 82 HTML files, so each commit carries thousands of lines of generated diff
+  that bury the source change. This has got worse in exact proportion to the
+  site: it was 97 files, 4.1 MB and 45 HTML files when the decision was first
+  recorded. Fix: `echo "dist/" >> .gitignore` then `git rm -r --cached dist`.
+  Deliberately not done, because changing what a pushed repo tracks is the
+  owner's call.
+- **`tool-search.ts`: wire it up, or delete it.** 168 lines of finished,
+  unreachable code, described above. The navigation gap it was written to close
+  is real and got worse as the site grew: the hub shows six tools per category
+  out of sixty-seven, so someone who arrived knowing they want the CronJob
+  generator has to guess a category first. Wiring it up is a component plus a
+  JSON script tag of the registry. Deleting it is one file. What is not tenable
+  is leaving it, because it reads as a built feature to anyone scanning the
+  directory, which is how this file came to claim the search box exists.
+- **Whether harnesses are permanent files.** `src/lib/tools/README.md` says
+  "Delete the harness afterwards; it is not part of the build". **Five
+  `__check-*.ts` files are committed today against 72 modules, so practice has
+  moved further away from the written rule.** The x509 harness is the argument:
+  the same README described it in the present tense for weeks after somebody
+  followed the delete rule and removed it, and because the parser it covered was
+  correct the whole time, nothing failed. It has now been rebuilt as
+  `__check-x509.ts`. Two readings are still defensible: scratch harnesses keep
+  the repo honest about having no test runner, and permanent ones keep the
+  assertions that caught real bugs from being lost. **The rule has still not been
+  changed**, and a note beside it in the engine README now lists what exists and
+  points here. Deciding it also settles whether `__check-*.ts` belongs in
+  `.gitignore` or in the build.
+- **Kustomize Build and Helm Chart Validator.** The last two Kubernetes items
+  on the original roadmap. Both were argued against: only simple Kustomize
+  overlays are feasible, and Helm linting cannot render templates, so neither
+  answers the question people actually have. No decision taken. Note that the
+  Helm Chart **Scaffold** Generator shipping does not resolve this: scaffolding
+  writes a chart, validating reads one, and the objection was about rendering.
+- **Tier C of the candidate list** in TOOLS-ROADMAP.md. Four of the seven items
+  are still open: the per-API-version schema validator, the Go template tester,
+  the cluster cost estimator and the kubectl cheat sheet. The Secret Encoder was
+  decided against and is under "Decisions taken" below. The imagePullSecret
+  Generator and the Helm Chart Scaffold Generator have both since been **built**,
+  which resolves them by action rather than by argument, and the roadmap now says
+  so on both rows.
+- **Sub-category pages** (`/kubernetes/calculators/` and similar). Proposed and
+  recorded in the roadmap. The registry `type` field and the
+  `/category/<key>/` to `/<key>/` move are both cheap now and expensive after
+  launch. **The stated timing objection has expired**: the roadmap deferred this
+  because Kubernetes had nine tools and the slices would have been one to four
+  tools each, and Kubernetes now has forty-four. The threshold it named has been
+  passed, so this is now a decision about whether, not when.
+
+
+## Decisions taken
+
+Recorded 2026-07-27 so they are not reopened by the next person reading the
+candidate list and seeing them missing.
+
+- **No standalone Kubernetes Secret encoder.** It was on the candidate list and
+  it is not being built. It contradicts the documented choice that the Secret
+  decoder does not encode, `kubectl create secret generic --dry-run=client -o
+  yaml` already does the job honestly, and a page that smooths writing
+  credentials into a manifest works against the one promise this site makes.
+  The legitimate half of that search is the imagePullSecret case, which is a
+  different tool with a different set of things to get right, and it stays on
+  the list.
+- **One quantity page, not three.** The candidate list had a CPU millicore
+  converter and a memory unit converter as separate pages. They are the same
+  arithmetic asked twice, and three thin pages splitting one answer is what
+  this site exists to be an alternative to. `/kubernetes-quantity-parser/`
+  covers both and targets both searches.
+- **The footer lists categories, not tools.** It has been all three ways now,
+  and this is the settled one. Grouped-by-category headings with every tool
+  under them became eleven unreadable fragments; a flat alphabetical index of
+  every tool became a sixty-entry wall on every page of the site, pushing the
+  real content out of view on a phone and repeating the hub rather than adding
+  to it. Categories link to `/category/<key>/`, which already lists its tools
+  and is the better landing page for a "kubernetes tools" search. One link to
+  the hub covers the complete index.
+
+  A category whose tools are all still unbuilt is filtered out, so Cost &
+  compliance does not appear. A footer link to a page of nothing but "in
+  progress" cards is a promise the link does not keep.
 
 ## Known gaps
 
@@ -136,6 +294,13 @@ afterwards.
 - No OG image; social shares render as plain text cards.
 - No RSS feed for the blog.
 - The blog has one post.
-- Tool counts are hand-maintained in three places — the table in `README.md`,
+- Tool counts are hand-maintained in three places: the table in `README.md`,
   the one here, and the built list in `TOOLS-ROADMAP.md`. Adding a tool means
-  updating all three; nothing derives them from `src/data/tools.ts`.
+  updating all three; nothing derives them from `src/data/tools.ts` at build
+  time. `TOOLS-ROADMAP.md` no longer relies on that: its Built table had drifted
+  seventeen tools short, and it now carries the command that regenerates it from
+  the registry. The other two are still hand-kept.
+- The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and is now
+  all 72. Nothing enforces that, so a new module can still be added without a
+  row. The pairing is cheap to re-check: compare the row labels against
+  `ls src/lib/tools/*.ts`.

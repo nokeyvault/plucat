@@ -6,11 +6,11 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "What is an ARN, and what are its parts?",
   intro:
-    "An Amazon Resource Name uniquely identifies one thing in AWS. It is six colon-separated fields, and the reason it is worth explaining is that two of those fields are legitimately empty for some services — so a correct ARN often has a double colon in it, and an incorrect one usually does too.",
+    "An Amazon Resource Name uniquely identifies one thing in AWS. It is six colon-separated fields, and the reason it is worth explaining is that two of those fields are legitimately empty for some services, so a correct ARN often has a double colon in it, and an incorrect one usually does too.",
   sections: [
     {
       heading: "Six fields, always in this order",
-      body: "The prefix is always the literal arn. The partition is aws for commercial regions, and differs in China and GovCloud. Service, region and account id do what they say. The last field is service-specific and is the part with no fixed shape — sometimes a name, sometimes a type and a name, sometimes a path.",
+      body: "The prefix is always the literal arn. The partition is aws for commercial regions, and differs in China and GovCloud. Service, region and account id do what they say. The last field is service-specific and is the part with no fixed shape, sometimes a name, sometimes a type and a name, sometimes a path.",
       example: `arn:aws:iam::123456789012:role/deploy
 |   |   |    |  |            |
 |   |   |    |  |            +-- resource      role/deploy
@@ -22,7 +22,7 @@ const explainer = {
     },
     {
       heading: "The empty fields are usually correct",
-      body: "IAM, Route 53, CloudFront and S3 are global services, so their ARNs carry no region and you see a double colon. S3 goes further and omits the account id too, because bucket names are globally unique and identify the bucket on their own. A region on an IAM role, or an account id on an S3 bucket, is the error — not the empty field.",
+      body: "IAM, Route 53, CloudFront and S3 are global services, so their ARNs carry no region and you see a double colon. S3 goes further and omits the account id too, because bucket names are globally unique and identify the bucket on their own. A region on an IAM role, or an account id on an S3 bucket, is the error, not the empty field.",
       example: `arn:aws:iam::123456789012:user/ada        no region      correct
 arn:aws:s3:::my-bucket/path/file.txt      neither        correct
 arn:aws:ec2:eu-west-1:123456789012:vpc/vpc-0abc  both    correct
@@ -31,14 +31,14 @@ arn:aws:s3:eu-west-1::my-bucket           region on S3   wrong`,
     },
     {
       heading: "The partition is not always aws",
-      body: "China uses aws-cn and GovCloud uses aws-us-gov. Getting this wrong is quiet: the ARN is syntactically valid, IAM parses it happily, and the policy simply matches nothing — so access is denied with no explanation of why. The same failure happens when the partition is right but the region belongs to a different one.",
+      body: "China uses aws-cn and GovCloud uses aws-us-gov. Getting this wrong is quiet: the ARN is syntactically valid, IAM parses it happily, and the policy simply matches nothing, so access is denied with no explanation of why. The same failure happens when the partition is right but the region belongs to a different one.",
       example: `aws          commercial regions
 aws-cn       cn-north-1, cn-northwest-1
 aws-us-gov   us-gov-west-1, us-gov-east-1`,
     },
     {
       heading: "Why a wrong ARN fails silently",
-      body: "IAM policies match ARNs as strings, with wildcards. There is no existence check when a policy is written, so an ARN with a typo, the wrong partition or a short account id is a perfectly valid policy that grants access to nothing. Nothing warns you, and the failure appears later as an access denied on an action you thought you had allowed — which is exactly why checking the shape of an ARN before it ships is worth doing.",
+      body: "IAM policies match ARNs as strings, with wildcards. There is no existence check when a policy is written, so an ARN with a typo, the wrong partition or a short account id is a perfectly valid policy that grants access to nothing. Nothing warns you, and the failure appears later as an access denied on an action you thought you had allowed, which is exactly why checking the shape of an ARN before it ships is worth doing.",
     },
   ],
 };

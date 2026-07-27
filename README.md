@@ -18,20 +18,33 @@ npm run build    # -> dist/, upload as static files
 
 ## What is here
 
-Twenty-seven tools, at the root of the site rather than under a `/tools/`
-prefix, because on a tools site the tools *are* the site:
+Sixty-seven tools, at the root of the site rather than under a `/tools/`
+prefix, because on a tools site the tools *are* the site. The build emits 82
+HTML pages: 67 tool pages, the hub, about, the blog index, one post, and 11
+category pages.
+
+`src/data/tools.ts` is the source of truth, not this table. It holds 69
+entries, 67 `live` and 2 `soon`. The per-category counts below are here so a
+table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
 |---|---|
-| Kubernetes | YAML validator, YAML generator, Secret decoder, RBAC viewer, resource calculator, manifest diff, **network policy viewer** |
-| Terraform | Validator and `terraform fmt` formatter |
-| Docker | Dockerfile linter |
-| Web security | CSP evaluator |
-| AWS | IAM policy validator, **IAM policy evaluator**, S3 bucket policy analyzer, S3 bucket policy generator, ARN decoder |
-| Data formats | JSON validator, YAML validator, YAML/JSON converter |
-| Encode & decode | Base64, Unix timestamp converter, JWT decoder, hash generator |
-| Identifiers | UUID generator |
-| Networking & scheduling | VPC/CIDR calculator, VPC subnet planner, cron explainer, cron generator |
+| Kubernetes (44) | YAML validator, YAML generator, Secret decoder, RBAC viewer, resource calculator, manifest diff, network policy viewer, service checker, rollout timing, quantity parser, YAML splitter, .env converter, API deprecation checker, kubeconfig viewer, QoS class calculator, node capacity planner, max pods per node calculator, label selector tester, taint and toleration tester, resource name validator, label and annotation validator, pod status reference, CrashLoopBackOff guide, pod exit code reference, TLS certificate decoder, ServiceAccount token decoder, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deployment generator, Service generator, StatefulSet generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, imagePullSecret generator, cert-manager Certificate generator, Flux HelmRelease generator, Helm chart scaffold generator, Argo CD Application generator |
+| Terraform (1) | Validator and `terraform fmt` formatter |
+| Docker (3) | Dockerfile linter, docker run converter, container image reference parser |
+| Web security (1) | CSP evaluator |
+| AWS (5) | IAM policy validator, IAM policy evaluator, S3 bucket policy analyzer, S3 bucket policy generator, ARN decoder |
+| Data formats (3) | JSON validator, YAML validator, YAML/JSON converter |
+| Encode & decode (3) | Base64, Unix timestamp converter, JWT decoder |
+| Cryptography (2) | Hash generator, algorithm chooser |
+| Identifiers (1) | UUID generator |
+| Networking & scheduling (4) | VPC/CIDR calculator, VPC subnet planner, cron explainer, cron generator |
+| Cost & compliance (0 live) | Cloud Waste Calculator and CIS Benchmark Explorer, the two `soon` entries, rendered unlinked |
+
+Bold-marking the newest arrivals was dropped from this table. It was useful
+when a handful had been added since the split and it is noise at forty-four in
+one row, which is also the point at which "what is new" stopped being a
+question this file can answer.
 
 ### The docs
 
@@ -75,16 +88,36 @@ is the outbound link configured by `PARENT_URL` in `src/consts.ts`.
 
 ```
 src/
-  components/     Nav, Footer, and the tool UI (workbench + 4 generator forms)
+  components/     Nav, Footer, and the tool UI (13 components, see below)
   data/tools.ts   Registry: drives nav, homepage, footer and sitemap
   layouts/        Base, Tool, BlogPost
-  lib/tools/      All the analysis and generation logic (see its README)
+  lib/tools/      All the analysis and generation logic (72 modules, see its README)
   pages/
     index.astro   The tools hub, which is the homepage
     <slug>.astro  One per tool
+    category/     [category].astro, one page per registry category
     blog/         Markdown posts, frontmatter drives the index and sitemap
   styles/         global.css: brand (orange) + ink (neutral) theme tokens
 ```
+
+**Four input shells carry most of the site.** `ToolWorkbench.astro` is the
+paste-and-check surface and backs 36 pages. `SpecForm.astro` backs 20: it
+renders a `SpecSection[]` schema declared in the tool's own library module, so a
+generator is a schema rather than a form, and it emits exactly the contract
+`mountFormGenerator` already expected, which is why adding it changed no engine
+code. `ReferenceTable.astro` is a filter box over a static table, for the three
+pages whose content is a lookup rather than an analysis. `ToolExplainer.astro`
+is the "what is this thing" block, on 64 of the 67 tool pages.
+
+The four hand-written generator forms that predate `SpecForm` are
+`ToolGenerator.astro`, `CronGenerator.astro`, `S3PolicyGenerator.astro` and
+`SubnetPlanner.astro`, one page each, and they are deliberately not being
+migrated: rewriting four working pages to prove a point is risk with no return.
+`ValueGenerator.astro`, `PolicyEvaluator.astro` and `ManifestDiff.astro` are the
+remaining one-off shells, for a tool that produces values from options, one that
+answers a request rather than reading a document, and one that takes two inputs.
+The reasoning behind the schema switch is in
+[`src/lib/tools/README.md`](src/lib/tools/README.md).
 
 ## Theme
 
@@ -116,11 +149,16 @@ is about 2:1 and unusable for text.
 The full candidate list, triaged by whether a browser can actually do the job,
 is in **[TOOLS-ROADMAP.md](TOOLS-ROADMAP.md)**. Short version:
 
-- **Next**: an algorithm explainer, then the X.509 Certificate Decoder. The
-  Kubernetes tier is complete.
+- **Next**: the five Tier A items still open. Twelve of the seventeen have
+  shipped, including the three reference pages (exit codes, CrashLoopBackOff,
+  pod status), the node capacity planner and the TLS certificate decoder, which
+  is the X.509 decoder wearing the name people search for. What is left needs
+  real work rather than an afternoon: Docker Compose to Kubernetes, Ingress to
+  Gateway API, the manifest topology visualizer, the JSONPath tester and the
+  patch tester.
 - **Done, and it was the prize**: the IAM Policy Evaluator answers "is this
   allowed" locally, which AWS's own simulator cannot do without an account.
-- **Deliberately not building** commodity tools — the regex tester was dropped
+- **Deliberately not building** commodity tools: the regex tester was dropped
   and the password generator was removed after shipping. The test is whether
   there is a specific thing we get right that the existing options get wrong;
   if not, the page dilutes the site rather than adding to it. The roadmap has

@@ -3,7 +3,7 @@
 // Requests are what you pay for and limits are what you are throttled or killed
 // at, and conflating the two is the most expensive misunderstanding in a
 // Kubernetes bill. A cluster is sized by the sum of requests, so a workload
-// requesting 2 CPU and using 0.2 has reserved — and is charged for — ten times
+// requesting 2 CPU and using 0.2 has reserved, and is charged for, ten times
 // what it needs, on every replica, permanently. Nothing in kubectl shows that
 // gap; it only shows up as nodes that are "full" at 15% utilisation.
 //
@@ -87,6 +87,28 @@ const podSpecOf = (doc: Record<string, any>): Record<string, any> | null => {
   return doc.spec?.template?.spec ?? null;
 };
 
+const isRecord = (value: unknown): value is Record<string, any> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * The entries of a container list that are actually objects.
+ *
+ * A bare `- ` under `containers:` parses to null, and a Helm conditional whose
+ * branch is false renders exactly that, so it turns up in files people paste.
+ * Guarding the list with Array.isArray and then reading `.resources` off the
+ * elements is what threw here.
+ *
+ * The null is dropped rather than turned into an unnamed container. Coercing it
+ * to `{}` instead would put a container with no requests and no limits into the
+ * pod, which demotes a Guaranteed pod to Burstable in classify() below: a wrong
+ * answer to the headline question, produced from a line that declares nothing.
+ * Dropping it leaves the totals unchanged, because a null entry asks for no CPU
+ * and no memory. It is not reported, because a `- ` that a template produced is
+ * not a cost or reliability problem, which is what this page is about.
+ */
+const containerRecords = (value: unknown): Record<string, any>[] =>
+  Array.isArray(value) ? value.filter(isRecord) : [];
+
 /**
  * Kubernetes' own QoS rules. Guaranteed needs every container to set both
  * requests and limits for both resources, with request equal to limit.
@@ -155,9 +177,8 @@ export const analyzeK8sResources = (src: string): AnalysisResult => {
         : 1;
 
     const collect = (list: unknown, init: boolean): ContainerTotals[] =>
-      (Array.isArray(list) ? list : []).map((raw) => {
-        const c = raw as Record<string, any>;
-        const res = c.resources ?? {};
+      containerRecords(list).map((c) => {
+        const res = isRecord(c.resources) ? c.resources : {};
         return {
           workload: `${kind}/${name}`,
           container: String(c.name ?? "(unnamed)"),
@@ -232,7 +253,7 @@ export const analyzeK8sResources = (src: string): AnalysisResult => {
           resource: where,
           detail:
             "The scheduler places pods by their requests, so a container without one is assumed to need nothing and can be packed onto a node that is already full. It is also the first thing evicted when that node runs short.",
-          fix: "Set a request from observed usage — roughly the p90 of what it actually uses — rather than a guess.",
+          fix: "Set a request from observed usage: roughly the p90 of what it actually uses, rather than a guess.",
         });
       }
 
@@ -261,7 +282,7 @@ export const analyzeK8sResources = (src: string): AnalysisResult => {
           lens: "reliability",
           title: `${where} can use more memory than it reserved`,
           resource: where,
-          detail: `It requests ${formatMemory(container.memRequest)} and may grow to ${formatMemory(container.memLimit)}. The extra is not reserved, so it depends on the node having spare memory at that moment — and if it does not, this pod is a candidate for eviction before pods that stayed inside their request.`,
+          detail: `It requests ${formatMemory(container.memRequest)} and may grow to ${formatMemory(container.memLimit)}. The extra is not reserved, so it depends on the node having spare memory at that moment, and if it does not, this pod is a candidate for eviction before pods that stayed inside their request.`,
           fix: "For anything you care about, set the memory limit equal to the request. That is what makes the pod Guaranteed.",
         });
       }
@@ -311,7 +332,7 @@ export const analyzeK8sResources = (src: string): AnalysisResult => {
     `    memory  ${formatMemory(memRequested)}`,
     "",
     "  CEILING (what they may burst to, not reserved)",
-    `    cpu     ${cpuLimited > 0 ? formatCpu(cpuLimited) : "unbounded — at least one container has no CPU limit"}`,
+    `    cpu     ${cpuLimited > 0 ? formatCpu(cpuLimited) : "unbounded: at least one container has no CPU limit"}`,
     `    memory  ${memLimited > 0 ? formatMemory(memLimited) : "unbounded"}`,
     "",
     "  per workload",

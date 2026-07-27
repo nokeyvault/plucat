@@ -1,0 +1,118 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { DEPLOYMENT_SECTIONS } from "../lib/tools/k8s-workload-generate";
+
+const explainer = {
+  title: "What a Deployment does during a deploy",
+  intro:
+    "A Deployment is a controller that manages ReplicaSets, and a rollout is one ReplicaSet scaling up while another scales down. Everything that goes wrong during a deploy is one of the numbers governing how fast that happens.",
+  sections: [
+    {
+      heading: "maxSurge and maxUnavailable round in opposite directions",
+      body: "Both accept a number or a percentage, and the rounding is not symmetric: maxSurge rounds up so there is always a spare slot, maxUnavailable rounds down so the dip is never bigger than asked for. Both directions protect availability, and reading them as the same rule is how 25% on three replicas surprises people.",
+      example: `replicas: 3, maxSurge: 25%, maxUnavailable: 25%
+
+  maxSurge       ceil(0.75) = 1 extra pod
+  maxUnavailable floor(0.75) = 0 may be down
+
+  so capacity during the deploy: 3 to 4, never below 3
+
+replicas: 10, both 25%
+  surge 3, unavailable 2  -> capacity 8 to 13`,
+    },
+    {
+      heading: "spec.selector is immutable, and that is a one-way door",
+      body: "It is required, and once the Deployment exists it cannot be changed. Adding or renaming a label in the selector means deleting and recreating the Deployment, which means downtime unless you plan around it. This is why the selector should be one stable label, not a copy of every label on the pod.",
+      example: `selector:
+  matchLabels:
+    app.kubernetes.io/name: api    <- pick one, keep it
+
+# not this:
+selector:
+  matchLabels:
+    app: api
+    version: v1.2.3    <- now every release needs a
+                          delete and recreate`,
+    },
+    {
+      heading: "A failed rollout does not roll back",
+      body: "progressDeadlineSeconds decides when a stalled rollout is marked Failed. That is all it does. The Deployment sits with both ReplicaSets present, the old pods still serving, and the new ones still crashing, until a person runs kubectl rollout undo. Nothing is automatic, and nothing alerts.",
+      example: `kubectl rollout status deploy/api
+error: deployment "api" exceeded its progress deadline
+
+kubectl rollout undo deploy/api    # the manual step
+
+# CI that runs \`rollout status\` and fails the build is
+# what turns this into something you find out about.`,
+    },
+    {
+      heading: "minReadySeconds is what catches a pod that lies",
+      body: "Without it, a pod counts as available the instant its readiness probe passes once. A container that starts, passes one probe and then crashes still lets the rollout move on to the next pod, so a broken build can roll all the way out. minReadySeconds makes the rollout wait and watch.",
+      example: `minReadySeconds: 10
+
+# the pod has to stay Ready for 10 seconds before it
+# counts. A crash at t+3 stops the rollout with most
+# of the old ReplicaSet still up and serving.`,
+    },
+    {
+      heading: "Replica count is not availability",
+      body: "Nothing stops the scheduler placing every replica on one node. Three replicas on one node is one node failure away from zero. A topology spread constraint fixes it, and the strict form leaves pods Pending forever on a single-zone cluster, so ScheduleAnyway is the safer default.",
+      example: `topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector: {matchLabels: {...}}
+
+# DoNotSchedule is stricter and correct in production
+# across real zones. On a one-zone test cluster it
+# leaves pods Pending with an unhelpful event.`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-deployment-generator">
+  <span slot="intro">
+    Build a Deployment and see the capacity envelope your rollout settings
+    actually produce, drawn to scale. The output is checked by our own
+    validator as you type.
+  </span>
+
+  <SpecForm slot="tool" sections={DEPLOYMENT_SECTIONS} filename="deployment.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeKubernetes } from "../lib/tools/kubernetes";
+  import {
+    readWorkloadSpec,
+    generateWorkload,
+    deploymentNotes,
+    deploymentDiagram,
+  } from "../lib/tools/k8s-workload-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readWorkloadSpec(data, "Deployment"),
+      generate: generateWorkload,
+      notes: deploymentNotes,
+      diagram: deploymentDiagram,
+      validate: (output) => {
+        const result = analyzeKubernetes(output);
+        return { ok: result.verdict.ok, findings: result.findings.length };
+      },
+      checkedBy: "Checked by our Kubernetes validator",
+      filename: (spec) => `${spec.name || "deployment"}.yaml`,
+    });
+  }
+</script>

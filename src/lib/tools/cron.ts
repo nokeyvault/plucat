@@ -283,7 +283,7 @@ const formatUtc = (date: Date): string =>
 
 // --- entry point -----------------------------------------------------------
 
-/** "45 minutes", "3 hours", "1.5 days" — for describing a gap between runs. */
+/** "45 minutes", "3 hours", "1.5 days": for describing a gap between runs. */
 const humanGap = (ms: number): string => {
   const minutes = Math.round(ms / 60_000);
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;

@@ -1,0 +1,129 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "memory: 500m, which is half a byte",
+    body: "In Kubernetes m is milli. In Docker, in free -m, and in most of the tooling anyone used that week, m is mega. A memory value written with it is accepted by the API server, the pod is scheduled, and it is OOMKilled on the first allocation with nothing anywhere naming the cause. This is reported as a critical finding with the value it actually resolves to.",
+  },
+  {
+    title: "The suffixes that are refused outright",
+    body: "MB, GB and B are not Kubernetes suffixes and neither is uppercase K, which is a trap because it is the only suffix in the set that is lowercase. None of these round down to something workable: the API server rejects the object, and rejecting one field rejects the whole apply.",
+  },
+  {
+    title: "Exact arithmetic, not floating point",
+    body: "1Ei is 1152921504606846976 bytes, which is past the point where a double stops holding integers exactly. Values here are carried as an integer of digits with a decimal scale, and every conversion is a multiply by a power of two or ten, so the byte count for a Pi or Ei value is the real one rather than the nearest representable one.",
+  },
+  {
+    title: "The gap between Mi and M, as a number",
+    body: "1G is 6.9% less memory than 1Gi, and 1T is 9.1% less than 1Ti. Neither is wrong, but a limit set in decimal units next to a JVM flag set in binary ones is a container that gets killed at what looks like well under its limit. The difference is stated rather than left as folklore.",
+  },
+];
+
+const explainer = {
+  title: "How Kubernetes reads a quantity",
+  intro:
+    "Every resource number in Kubernetes goes through one parser, which is why the same rules apply to CPU, memory, ephemeral storage and any extended resource a device plugin adds. It accepts three families of suffix, and the trouble comes from the two that look alike.",
+  sections: [
+    {
+      heading: "Three families, and only one of them is a power of two",
+      body: "Binary suffixes end in i and are powers of 1024. Decimal suffixes have no i and are powers of 1000. A scientific exponent is a third form that people rarely write by hand but templating tools emit constantly. Note that the kilo suffix is the only lowercase one, and that there is no suffix at all for bytes.",
+      example: `binary    Ki  Mi  Gi  Ti  Pi  Ei      1Ki = 1024
+decimal   k   M   G   T   P   E       1k  = 1000
+tiny      n   u   m                   1m  = 0.001
+exponent  1e3 1.5e6 2E-3               1e3 = 1000
+
+no suffix at all means bytes:  memory: 134217728`,
+    },
+    {
+      heading: "m is milli, and this is the one that costs money",
+      body: "For CPU it is what everyone expects: 100m is a tenth of a core, and it is the normal way to write CPU. For memory the same suffix means the same thing, one thousandth, and it is almost never what was meant. The manifest is valid, so nothing warns you.",
+      example: `cpu: 100m      0.1 of a core          correct and idiomatic
+memory: 500m   0.5 of a BYTE          valid, accepted, fatal
+memory: 500Mi  524288000 bytes        what was meant
+memory: 500M   500000000 bytes        also plausible, 4.6% less
+
+docker run -m 512m   ->  512 mebibytes
+kubernetes 512m      ->  0.512 bytes`,
+    },
+    {
+      heading: "CPU is quantised to 1m, and finer values are refused",
+      body: "One millicore is the smallest unit of CPU that exists. A value with more precision than that is not rounded to the nearest millicore, it is rejected. This catches anyone converting from a percentage or dividing a core count in a template.",
+      example: `cpu: 0.5      -> 500m    fine
+cpu: 0.001    -> 1m      fine, and the floor
+cpu: 0.0005   -> rejected: more precise than 1m
+
+and in practice, anything under about 10m starts so
+slowly under CFS throttling that the pod looks hung`,
+    },
+    {
+      heading: "What the API server stores is not always what you wrote",
+      body: "Quantities are canonicalised on the way in. A fractional byte count is rounded up to a whole byte, and the value is re-serialised in the suffix family it was written in. This is why a value you set can come back out of kubectl get -o yaml looking different, which reads like something changed it.",
+      example: `written        stored
+1024Mi         1Gi
+1000000        1M
+0.5            500m
+1.5            1500m
+1e3            1k`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-quantity-parser">
+  <span slot="intro">
+    Paste one quantity per line, or a whole resources block straight out of a
+    manifest. Every value is converted exactly, and the ones the API server
+    would refuse are named with the reason. Nothing is uploaded.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Resource quantities"
+    placeholder={`cpu: 100m\nmemory: 512Mi\ncpu: 0.5\nmemory: 500m\nephemeral-storage: 2Gi\n512MB\n1e3`}
+    accept=".yaml,.yml,.txt,text/plain"
+    runLabel="Convert"
+    layout="split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it catches</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      A quantity is four characters long and there is no schema to check it
+      against, which is why these mistakes reach production rather than review.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeQuantities } from "../lib/tools/k8s-quantity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Quantity Parser",
+      analyze: analyzeQuantities,
+      exportName: "quantities",
+    });
+  }
+</script>

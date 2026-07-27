@@ -5,7 +5,7 @@
 // you reason about unions rather than rules in order. They are additive across
 // every policy that selects a pod, so no single document tells you the answer.
 // And the moment any policy selects a pod, that pod flips from allow-all to
-// deny-all for that direction — which means adding a policy to permit one thing
+// deny-all for that direction, which means adding a policy to permit one thing
 // silently forbids everything else.
 //
 // That last property is why a NetworkPolicy so often takes down a service that
@@ -41,9 +41,30 @@ interface Policy {
   egress: RuleSet[];
 }
 
+const isRecord = (value: unknown): value is Record<string, any> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * The entries of a list that are actually objects.
+ *
+ * A bare `- ` under `ingress:`, `from:` or `ports:` parses to null, which is
+ * what a Helm conditional renders when its branch is false, so it reaches this
+ * analyzer from real charts. Guarding the list with Array.isArray and then
+ * reading fields off the elements is what threw here. A null entry names no
+ * peer and no port, so it is dropped rather than reported: the question this
+ * page answers is what can reach what, and an entry that names nothing neither
+ * allows nor denies anything.
+ */
+const records = (value: unknown): Record<string, any>[] =>
+  Array.isArray(value) ? value.filter(isRecord) : [];
+
+/** Only the string entries. `except: "x"` is not a CIDR list, and nor is [7]. */
+const strList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+
 const describeSelector = (selector: Selector | undefined): string => {
   if (selector === undefined) return "(absent)";
-  const labels = selector.matchLabels ?? {};
+  const labels = isRecord(selector.matchLabels) ? selector.matchLabels : {};
   const keys = Object.keys(labels);
   const expressions = Array.isArray(selector.matchExpressions)
     ? selector.matchExpressions.length
@@ -56,11 +77,11 @@ const describeSelector = (selector: Selector | undefined): string => {
 };
 
 const describePeer = (peer: Peer): string => {
-  if (peer.ipBlock?.cidr) {
-    const except = peer.ipBlock.except?.length
-      ? ` except ${peer.ipBlock.except.join(", ")}`
-      : "";
-    return `IPs ${peer.ipBlock.cidr}${except}`;
+  const ipBlock = isRecord(peer.ipBlock) ? peer.ipBlock : undefined;
+  if (typeof ipBlock?.cidr === "string" && ipBlock.cidr !== "") {
+    const excepted = strList(ipBlock.except);
+    const except = excepted.length > 0 ? ` except ${excepted.join(", ")}` : "";
+    return `IPs ${ipBlock.cidr}${except}`;
   }
 
   const pod = peer.podSelector ? describeSelector(peer.podSelector) : null;
@@ -74,15 +95,25 @@ const describePeer = (peer: Peer): string => {
   return "nothing (empty peer)";
 };
 
-const describePorts = (ports: RuleSet["ports"]): string => {
-  if (!ports || ports.length === 0) return "all ports";
-  return ports
-    .map((p) => {
-      const proto = (p.protocol ?? "TCP").toUpperCase();
-      const port = p.port === undefined ? "any" : String(p.port);
-      return p.endPort ? `${proto} ${port}-${p.endPort}` : `${proto} ${port}`;
-    })
-    .join(", ");
+/**
+ * `ports` is unknown rather than the typed shape because this reads a parsed
+ * manifest, where it may be a scalar or hold nulls. Anything that is not a
+ * usable port entry falls back to "all ports", which is what the absent field
+ * means: the entry is left out rather than guessed at, and `protocol` goes
+ * through String() because a bare `protocol: 7` has no toUpperCase.
+ */
+const describePorts = (ports: unknown): string => {
+  const entries = records(ports);
+  if (entries.length === 0) return "all ports";
+  return (
+    entries
+      .map((p) => {
+        const proto = String(p.protocol ?? "TCP").toUpperCase();
+        const port = p.port === undefined ? "any" : String(p.port);
+        return p.endPort ? `${proto} ${port}-${String(p.endPort)}` : `${proto} ${port}`;
+      })
+      .join(", ") || "all ports"
+  );
 };
 
 export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
@@ -92,7 +123,7 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
         ok: false,
         title: "Nothing to resolve",
         detail:
-          "Paste your NetworkPolicies. Because they are additive, paste every policy in the namespace rather than one — a single document cannot tell you what a pod can reach.",
+          "Paste your NetworkPolicies. Because they are additive, paste every policy in the namespace rather than one: a single document cannot tell you what a pod can reach.",
       },
       findings: [],
     };
@@ -190,10 +221,23 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
       }
 
       for (const rule of rules) {
-        const peers = (rule[key] ?? []) as Peer[];
+        // A rule that is not an object declares no peers and no ports. It is
+        // skipped here rather than filtered out of `rules` above, because an
+        // empty rule list is the deliberate default-deny pattern and is
+        // reported as such: filtering would turn `ingress: [- ]` into
+        // NETPOL_DENY_ALL, a confident verdict about a policy the API server
+        // will not accept at all.
+        if (!isRecord(rule)) continue;
+
+        const written = rule[key];
+        // Absent means every source, which is the finding below. Present but not
+        // a list is neither that nor a peer set, so the rule is left out rather
+        // than reported as an allow-all that the manifest does not say.
+        if (written !== undefined && !Array.isArray(written)) continue;
+        const peers = records(written);
         const ports = describePorts(rule.ports);
 
-        if (peers.length === 0) {
+        if (Array.isArray(written) ? written.length === 0 : true) {
           lines.push(`  ${direction.toLowerCase()}: from ANYWHERE on ${ports}`, "");
           findings.push({
             id: "NETPOL_ALLOW_ALL_PEERS",
@@ -218,7 +262,7 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
               title: `${id} allows ${direction.toLowerCase()} to or from 0.0.0.0/0`,
               resource: id,
               detail:
-                "That is the whole internet, and for egress it also covers the cluster's own pod and node networks and the cloud metadata endpoint at 169.254.169.254 — which is a credential source on every major provider.",
+                "That is the whole internet, and for egress it also covers the cluster's own pod and node networks and the cloud metadata endpoint at 169.254.169.254, which is a credential source on every major provider.",
               fix: "Narrow the CIDR, and at minimum add 169.254.169.254/32 to the except list.",
             });
           }
@@ -252,7 +296,7 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
               title: `${id} allows ${direction.toLowerCase()} from every namespace`,
               resource: id,
               detail:
-                "An empty namespaceSelector matches all namespaces, which is easy to confuse with an absent one — and an absent namespaceSelector means only the policy's own namespace. The two look almost identical and mean opposite things.",
+                "An empty namespaceSelector matches all namespaces, which is easy to confuse with an absent one, and an absent namespaceSelector means only the policy's own namespace. The two look almost identical and mean opposite things.",
               fix: "Name the namespaces with matchLabels, using the kubernetes.io/metadata.name label that every namespace carries.",
             });
           }
@@ -285,7 +329,7 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
         title: `Namespace ${namespace} restricts egress but nothing allows DNS`,
         resource: namespace,
         detail:
-          "Once any policy applies Egress to a pod, everything not explicitly allowed is dropped — including UDP 53 to kube-dns. Name resolution fails, so every outbound connection fails at lookup rather than at connect, and the errors point at the application rather than at the policy. This is the most common way a NetworkPolicy breaks a working service.",
+          "Once any policy applies Egress to a pod, everything not explicitly allowed is dropped, including UDP 53 to kube-dns. Name resolution fails, so every outbound connection fails at lookup rather than at connect, and the errors point at the application rather than at the policy. This is the most common way a NetworkPolicy breaks a working service.",
         fix: "Add an egress rule allowing UDP and TCP port 53 to the kube-system namespace, or to pods labelled k8s-app=kube-dns.",
       });
     }
@@ -348,7 +392,7 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
       { label: "Default deny", tone: "violet" },
     ],
     caption:
-      "One lane per policy, showing which directions it governs. A pod is denied in a direction as soon as any policy selecting it declares that type — so a gap here is not an absence of restriction, it is an absence of allowance.",
+      "One lane per policy, showing which directions it governs. A pod is denied in a direction as soon as any policy selecting it declares that type, so a gap here is not an absence of restriction, it is an absence of allowance.",
   };
 
   const critical = findings.filter((f) => f.severity === "critical").length;
@@ -360,7 +404,7 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
       detail:
         critical > 0
           ? "At least one of these will break traffic that currently works. NetworkPolicies are additive and allow-only, so the effect of a set is the union of its allowances and nothing else."
-          : "Resolved from what you pasted. Because policies are additive, a pod's real reachability is the union of every policy selecting it — including any not in this input.",
+          : "Resolved from what you pasted. Because policies are additive, a pod's real reachability is the union of every policy selecting it, including any not in this input.",
     },
     findings,
     diagram,

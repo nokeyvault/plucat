@@ -50,9 +50,21 @@ interface Grant {
 const asList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 
-/** A rule matches when the verb and the resource are both covered. */
-const covers = (values: string[] | undefined, wanted: string): boolean =>
-  (values ?? []).some((v) => v === "*" || v.toLowerCase() === wanted.toLowerCase());
+const isRecord = (value: unknown): value is Record<string, any> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * A rule matches when the verb and the resource are both covered.
+ *
+ * `values` is unknown rather than `string[]` because this reads a parsed
+ * manifest, not a validated one. `verbs: get` is a scalar, a bare `- ` under
+ * verbs is a null entry, and a Helm conditional whose branch is false renders
+ * exactly that, so both arrive here from charts people paste. asList keeps only
+ * the strings, so an entry that names no verb matches nothing rather than
+ * throwing on toLowerCase.
+ */
+const covers = (values: unknown, wanted: string): boolean =>
+  asList(values).some((v) => v === "*" || v.toLowerCase() === wanted.toLowerCase());
 
 const subjectKey = (s: SubjectRef): string =>
   s.kind === "ServiceAccount"
@@ -80,7 +92,7 @@ const any = (rules: Rule[], resource: string, ...verbs: string[]): boolean =>
       covers(r.resources, resource) &&
       verbs.some((v) => covers(r.verbs, v)) &&
       // A rule narrowed to named objects is a different, much smaller grant.
-      (r.resourceNames ?? []).length === 0,
+      asList(r.resourceNames).length === 0,
   );
 
 const ESCALATION_PATHS: Path[] = [
@@ -140,7 +152,7 @@ const ESCALATION_PATHS: Path[] = [
     severity: "critical",
     title: "the escalate or bind verb on roles",
     detail:
-      "Kubernetes normally stops you granting permissions you do not hold yourself. escalate removes that check, and bind lets the holder attach an existing role — including cluster-admin — to anyone. Either one turns a limited account into an unlimited one in a single API call.",
+      "Kubernetes normally stops you granting permissions you do not hold yourself. escalate removes that check, and bind lets the holder attach an existing role, cluster-admin included, to anyone. Either one turns a limited account into an unlimited one in a single API call.",
     fix: "Remove both. They exist so controllers can manage RBAC and are almost never right for a human or an application.",
     test: (rules) =>
       rules.some(
@@ -186,7 +198,7 @@ const ESCALATION_PATHS: Path[] = [
     severity: "high",
     title: "create workloads that create pods",
     detail:
-      "Deployments, StatefulSets, DaemonSets, Jobs and CronJobs all create pods, so anything that can create one inherits everything that creating a pod allows — including choosing the service account and mounting Secrets. Denying pod creation while allowing Deployments achieves nothing.",
+      "Deployments, StatefulSets, DaemonSets, Jobs and CronJobs all create pods, so anything that can create one inherits everything that creating a pod allows, including choosing the service account and mounting Secrets. Denying pod creation while allowing Deployments achieves nothing.",
     fix: "Treat workload creation as equivalent to pod creation when reasoning about blast radius, and use admission control to constrain what those pods may be.",
     test: (rules) =>
       ["deployments", "statefulsets", "daemonsets", "jobs", "cronjobs", "replicasets"].some(
@@ -260,7 +272,12 @@ const parseRbac = (src: string): { parsed: Parsed; error?: string } => {
         kind,
         name,
         namespace,
-        rules: Array.isArray(doc.rules) ? (doc.rules as Rule[]) : [],
+        // Only the entries that are objects. A bare `- ` under rules parses to
+        // null and reaches every escalation test below, which read verbs and
+        // resources off it. Dropping it does not change what the role grants,
+        // because a rule that names no verb and no resource grants nothing, so
+        // the permission set is identical and the rule count stays honest.
+        rules: Array.isArray(doc.rules) ? (doc.rules.filter(isRecord) as Rule[]) : [],
       });
     } else if (kind === "RoleBinding" || kind === "ClusterRoleBinding") {
       bindings.push(doc);
@@ -297,7 +314,14 @@ const parseRbac = (src: string): { parsed: Parsed; error?: string } => {
       continue;
     }
 
-    for (const subject of Array.isArray(binding.subjects) ? binding.subjects : []) {
+    // A null entry in subjects names nobody, so it produces no grant. It is
+    // dropped rather than recorded as an Unknown subject, because an escalation
+    // finding attributed to a subject the manifest never named is worse than a
+    // finding that is absent: it sends somebody looking for an identity that
+    // does not exist.
+    for (const subject of (Array.isArray(binding.subjects) ? binding.subjects : []).filter(
+      isRecord,
+    )) {
       grants.push({
         subject: {
           kind: String(subject.kind ?? "Unknown"),
@@ -405,7 +429,7 @@ export const analyzeRbac = (src: string): AnalysisResult => {
       title: `${binding} references ${role}, which is not in this input`,
       resource: binding,
       detail:
-        "The binding grants whatever that role contains, and it could not be resolved here. Either the role lives elsewhere — a built-in like cluster-admin or edit, for instance — or the reference is broken and the binding grants nothing.",
+        "The binding grants whatever that role contains, and it could not be resolved here. Either the role lives elsewhere, a built-in like cluster-admin or edit being the usual case, or the reference is broken and the binding grants nothing.",
       fix: "Paste the role alongside the binding to see the effective permissions. Note that roleRef is immutable: a typo means deleting and recreating the binding.",
     });
   }

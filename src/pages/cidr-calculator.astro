@@ -6,7 +6,7 @@ import ToolExplainer from "../components/ToolExplainer.astro";
 const explainer = {
   title: "What is CIDR, and how is a block calculated?",
   intro:
-    "CIDR — Classless Inter-Domain Routing — replaced the old class A, B and C networks in 1993. The idea behind it is small: instead of fixed-size networks, you say how many bits at the front of the address are fixed, and everything after them is yours to hand out.",
+    "CIDR: Classless Inter-Domain Routing: replaced the old class A, B and C networks in 1993. The idea behind it is small: instead of fixed-size networks, you say how many bits at the front of the address are fixed, and everything after them is yours to hand out.",
   sections: [
     {
       heading: "The slash is a count of fixed bits",
@@ -21,7 +21,7 @@ const explainer = {
     },
     {
       heading: "Working out the range",
-      body: "Set every host bit to zero and you have the network address, which is the first address in the block. Set every host bit to one and you have the broadcast address, the last one. That is the entire calculation — there is no lookup table and nothing to memorise, which is why the same arithmetic works for any prefix length.",
+      body: "Set every host bit to zero and you have the network address, which is the first address in the block. Set every host bit to one and you have the broadcast address, the last one. That is the entire calculation: there is no lookup table and nothing to memorise, which is why the same arithmetic works for any prefix length.",
       example: `10.0.0.0/20
 
   netmask      255.255.240.0     20 ones, then 12 zeros
@@ -44,7 +44,7 @@ const explainer = {
     },
     {
       heading: "Why two blocks can never partly overlap",
-      body: "Because the network address has zeros in every host bit, a block always begins on a multiple of its own size, and its length is always a power of two. Two ranges shaped like that either miss each other completely or one sits wholly inside the other. A partial overlap is arithmetically impossible, which is why the checker above reports containment rather than a percentage — and why a subnet inside its VPC is the only kind of intersection there is.",
+      body: "Because the network address has zeros in every host bit, a block always begins on a multiple of its own size, and its length is always a power of two. Two ranges shaped like that either miss each other completely or one sits wholly inside the other. A partial overlap is arithmetically impossible, which is why the checker above reports containment rather than a percentage, and why a subnet inside its VPC is the only kind of intersection there is.",
       example: `10.0.0.0/16      covers  10.0.0.0    to  10.0.255.255
 10.0.1.0/24      covers  10.0.1.0    to  10.0.1.255
                          entirely inside the /16 above
@@ -56,7 +56,7 @@ there is no third case`,
     },
     {
       heading: "Choosing a size in the cloud",
-      body: "A VPC is usually a /16. That is not because it is needed — it is 65,536 addresses — but because the space costs nothing in private ranges and renumbering a running VPC means rebuilding it. Subnets are commonly a /24 per tier per availability zone. Go smaller only on purpose: EKS assigns pod IPs from the subnet, so one busy node can exhaust a /28 by itself. AWS accepts VPC prefixes from /16 to /28 and nothing either side of that.",
+      body: "A VPC is usually a /16. That is not because it is needed: it is 65,536 addresses, but because the space costs nothing in private ranges and renumbering a running VPC means rebuilding it. Subnets are commonly a /24 per tier per availability zone. Go smaller only on purpose: EKS assigns pod IPs from the subnet, so one busy node can exhaust a /28 by itself. AWS accepts VPC prefixes from /16 to /28 and nothing either side of that.",
     },
   ],
 };

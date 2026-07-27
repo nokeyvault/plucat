@@ -18,7 +18,7 @@ const coverage = [
   },
   {
     title: "It does not invent findings",
-    body: "A rule narrowed with resourceNames is a materially smaller grant and is not reported as reading every Secret. A role nothing binds raises no security finding at all, because it grants nobody anything — it is reported as unbound instead, which is usually a missing binding or dead config.",
+    body: "A rule narrowed with resourceNames is a materially smaller grant and is not reported as reading every Secret. A role nothing binds raises no security finding at all, because it grants nobody anything: it is reported as unbound instead, which is usually a missing binding or dead config.",
   },
 ];
 
@@ -37,22 +37,22 @@ ClusterRoleBinding -> Role           not allowed`,
     },
     {
       heading: "Permissions are purely additive",
-      body: "There is no deny rule in Kubernetes RBAC. A subject's permissions are the union of every binding that names them, and nothing subtracts. This is the opposite of AWS IAM, and it means you cannot fix an over-broad grant by adding a narrower one — the broad one has to be removed or replaced.",
+      body: "There is no deny rule in Kubernetes RBAC. A subject's permissions are the union of every binding that names them, and nothing subtracts. This is the opposite of AWS IAM, and it means you cannot fix an over-broad grant by adding a narrower one: the broad one has to be removed or replaced.",
     },
     {
       heading: "Subresources are separate resources",
-      body: "pods/exec, pods/log, pods/portforward and serviceaccounts/token are resources in their own right, not verbs on their parent. Granting get on pods does not grant pods/log, and — much more importantly — a rule written as resources: [\"pods\"] with verbs: [\"*\"] does not include exec. This cuts both ways: it is why least-privilege roles need subresources listed explicitly, and why a wildcard on resources is so much broader than it looks.",
+      body: "pods/exec, pods/log, pods/portforward and serviceaccounts/token are resources in their own right, not verbs on their parent. Granting get on pods does not grant pods/log, and: much more importantly: a rule written as resources: [\"pods\"] with verbs: [\"*\"] does not include exec. This cuts both ways: it is why least-privilege roles need subresources listed explicitly, and why a wildcard on resources is so much broader than it looks.",
       example: `resources: ["pods"]        verbs: ["*"]   -> no exec
 resources: ["pods/exec"]   verbs: ["create"] -> exec
 resources: ["*"]           verbs: ["*"]   -> everything, including exec`,
     },
     {
       heading: "The escalation prevention, and the two verbs that remove it",
-      body: "The API server normally refuses to let you create a role granting permissions you do not hold yourself, which stops a limited account writing itself an admin role. The escalate verb turns that check off. The bind verb lets the holder attach an existing role — cluster-admin included — to any subject. Either one converts a limited account into an unlimited one in a single call, and both exist mainly so that controllers can manage RBAC on your behalf.",
+      body: "The API server normally refuses to let you create a role granting permissions you do not hold yourself, which stops a limited account writing itself an admin role. The escalate verb turns that check off. The bind verb lets the holder attach an existing role: cluster-admin included: to any subject. Either one converts a limited account into an unlimited one in a single call, and both exist mainly so that controllers can manage RBAC on your behalf.",
     },
     {
       heading: "Why an empty apiGroup means core",
-      body: "The core API group — Pods, Services, Secrets, ConfigMaps, ServiceAccounts — has an empty string as its name. A rule listing resources without apiGroups: [\"\"] silently matches nothing, which produces a role that looks correct in review and grants nothing at runtime. It is the most common reason a hand-written role appears not to work.",
+      body: "The core API group: Pods, Services, Secrets, ConfigMaps, ServiceAccounts: has an empty string as its name. A rule listing resources without apiGroups: [\"\"] silently matches nothing, which produces a role that looks correct in review and grants nothing at runtime. It is the most common reason a hand-written role appears not to work.",
       example: `- apiGroups: [""]                          core: pods, secrets, services
   resources: ["secrets"]
   verbs: ["get"]

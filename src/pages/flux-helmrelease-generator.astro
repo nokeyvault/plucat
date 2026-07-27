@@ -1,0 +1,164 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { FLUX_SECTIONS } from "../lib/tools/flux-helmrelease";
+
+const explainer = {
+  title: "What breaks a Flux HelmRelease, and why none of it looks broken",
+  intro:
+    "A HelmRelease is short and it depends on a second object that is usually written by somebody else, in a different namespace, months earlier. Most of the ways it fails produce a condition on an object nobody is looking at rather than an error anyone sees, so the symptom is that a deploy did not happen and nothing says why.",
+  sections: [
+    {
+      heading: "sourceRef.namespace defaults to the HelmRelease's namespace",
+      body: "The source is almost always in flux-system. The HelmRelease is almost never in flux-system. Leave the namespace out of sourceRef and it resolves against the HelmRelease's own namespace, finds nothing, and reports a missing source rather than a missing namespace. Every name in the file is correct, which is why this one takes so long to spot.",
+      example: `# HelmRepository:  namespace flux-system
+# HelmRelease:     namespace apps
+
+spec:
+  chart:
+    spec:
+      sourceRef:
+        kind: HelmRepository
+        name: podinfo
+        # no namespace -> looked up in "apps"
+        #              -> not found
+        namespace: flux-system   <- the fix
+
+# kubectl describe helmrelease podinfo -n apps
+#   HelmChart 'apps/apps-podinfo' is not ready`,
+    },
+    {
+      heading: "Two intervals, and they are not the same clock",
+      body: "spec.interval is how often the release is reconciled: values re-applied, drift looked at, state compared. chart.spec.interval is how often the source is checked for a chart version matching the range. With an HTTP HelmRepository there is a third one, the repository's own interval, which is how often index.yaml is re-fetched. A version that is not in the cached index cannot be chosen however short the chart interval is.",
+      example: `HelmRepository.spec.interval: 1h
+  -> index.yaml re-fetched hourly
+
+HelmRelease.spec.chart.spec.interval: 5m
+  -> version re-resolved against that index
+
+HelmRelease.spec.interval: 10m
+  -> the release itself reconciled
+
+# new chart published at 12:01
+# visible to Flux:  13:00 at the earliest
+# upgraded:         the next reconcile after that`,
+    },
+    {
+      heading: "version is a range, so a release can upgrade itself",
+      body: "chart.spec.version is a semver expression, not a version. Anything the source publishes that satisfies it is installed on the next chart reconcile, with no commit, no review and no record in git of what changed. Omit the field and the default is *. This is the intended behaviour for a development environment and it is how a production chart moves two minor versions overnight.",
+      example: `version: ">=6.0.0"   any 6.x, 7.x, 8.x as published
+version: "6.x"       any 6.x
+version: "~6.9.0"    6.9.x only
+version: "6.9.2"     this chart, and only this chart
+
+# for a chart from a GitRepository the field is
+# ignored entirely: the chart is whatever the branch
+# contains, and reconcileStrategy decides whether a
+# commit that leaves Chart.yaml alone is even noticed.`,
+    },
+    {
+      heading: "Without remediation, a failed upgrade stays failed forever",
+      body: "install.remediation.retries and upgrade.remediation.retries both default to 0. A failed upgrade is not rolled back and not retried differently: the release stays failed and helm-controller attempts the same upgrade on every interval indefinitely. Setting a rollback strategy needs a previous successful release to return to, which does not exist when the failure was the first install.",
+      example: `upgrade:
+  remediation:
+    retries: 3
+    strategy: rollback     # or uninstall
+
+# strategy: rollback
+#   needs a stored previous revision, capped by
+#   maxHistory (default 5)
+# strategy: uninstall
+#   removes the release, and its PVCs with it
+# retries: 0 (the default)
+#   failed, retried, failed, retried, ...`,
+    },
+    {
+      heading: "Three namespaces on one object, and drift detection is off",
+      body: "metadata.namespace is where the HelmRelease lives. targetNamespace is where the chart's resources go, and setting it renames the Helm release to targetNamespace-name unless releaseName is set. storageNamespace is where the release Secret is kept, and it does not follow targetNamespace. Separately, driftDetection is disabled by default, which is Flux's equivalent of Argo CD selfHeal: a manual edit to a chart-installed resource is neither reverted nor reported.",
+      example: `metadata:
+  namespace: apps          <- kubectl -n apps
+spec:
+  targetNamespace: prod    <- resources land here
+  storageNamespace: apps   <- sh.helm.release.v1...
+  driftDetection:
+    mode: enabled          <- not the default
+
+# deleting the release Secret by hand orphans
+# everything the chart installed: helm-controller
+# sees no release, installs, and fails on objects
+# that already exist.`,
+    },
+  ],
+};
+---
+
+<Tool slug="flux-helmrelease-generator">
+  <span slot="intro">
+    Build a Flux HelmRelease together with the source it needs, because one
+    without the other does nothing. The namespace rules, the two reconcile
+    clocks, the semver range and the remediation defaults are all explained
+    beside the output.
+  </span>
+
+  <SpecForm slot="tool" sections={FLUX_SECTIONS} filename="helmrelease.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeYamlDocument } from "../lib/tools/yaml-tools";
+  import {
+    readFluxReleaseSpec,
+    generateFluxRelease,
+    fluxReleaseNotes,
+  } from "../lib/tools/flux-helmrelease";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readFluxReleaseSpec(data),
+      generate: generateFluxRelease,
+      notes: fluxReleaseNotes,
+      // HelmRelease and the source kinds are custom resources, so our
+      // Kubernetes rules have nothing to say about them: they know
+      // Deployments and Services, not fluxcd.io kinds. Claiming they were
+      // checked by those rules would be a lie, so the honest check is that
+      // the multi-document YAML we generated parses.
+      //
+      // The one thing we can judge ourselves is the failure this page exists
+      // for. An unqualified sourceRef against a source in another namespace
+      // is valid YAML, a valid object, and a release that never resolves a
+      // chart, so it counts against the strip in the same way the PDB
+      // generator counts a budget nothing can satisfy.
+      validate: (output, spec) => {
+        const result = analyzeYamlDocument(output);
+        const unresolvable =
+          !spec.qualifySourceRef &&
+          spec.sourceNamespace.trim() !== spec.namespace.trim();
+        return { ok: result.verdict.ok, findings: unresolvable ? 1 : 0 };
+      },
+      checkedBy: "Checked by our YAML validator",
+      filename: (spec) => `${spec.name || "helmrelease"}.yaml`,
+      syncVisibility: (spec, show) => {
+        const git = spec.sourceKind === "GitRepository";
+        const chartRef = spec.sourceKind === "OCIRepository";
+        show("gitBranch", git);
+        show("ociRef", chartRef);
+        // Both are absent from the output for these sources, and a field that
+        // does nothing is worse than a missing one: version is ignored for a
+        // chart from git, and an OCIRepository carries its own version and
+        // its own interval.
+        show("version", !git && !chartRef);
+        show("chart", !chartRef);
+        show("chartInterval", !chartRef);
+      },
+    });
+  }
+</script>
