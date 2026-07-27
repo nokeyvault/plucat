@@ -1,0 +1,237 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The defaults changed under you in 3.0",
+    body: "enable.idempotence became true by default, and it pulls acks to all and retries to Integer.MAX_VALUE with it. So an unspecified acks means 1 on a 2.x client and all on a 3.x one, and the same file describes two different durability profiles. Where the answer depends on the client version, the finding says so instead of picking one.",
+  },
+  {
+    title: "Startup failures, separated from opinions",
+    body: "enable.idempotence=true with acks=1 is not a warning: the KafkaProducer constructor throws ConfigException and the process does not start. Same for retries=0 with idempotence, for more than five requests in flight with it, and for a delivery.timeout.ms below linger.ms plus request.timeout.ms. Those come first, before anything about durability.",
+  },
+  {
+    title: "The config that starts on 2.8 and refuses to start on 3.0",
+    body: "max.in.flight.requests.per.connection above 5 is rejected whenever idempotence is on, and from 3.0 it is on unless you turned it off. Nothing else has to change for a working producer to stop starting after a client upgrade, and the exception names the in-flight setting rather than the default that turned on.",
+  },
+  {
+    title: "Silent reordering, which nobody expects",
+    body: "Without idempotence, more than one request in flight plus a retry reorders records within a partition: batch one fails, batch two lands, batch one is retried behind it. Partitioning by key does not save you. It guarantees the records go to the same partition, not the order they arrive in it, and there is no error and no log line when it happens.",
+  },
+  {
+    title: "retries is not the bound, delivery.timeout.ms is",
+    body: "Since 2.1 the producer gives up when delivery.timeout.ms expires, whichever comes first, and that clock covers waiting for metadata and sitting in the accumulator as well as retries. So retries=0 does not make a send fail fast, a large retries value does not mean the attempts happen, and lowering retries no longer shortens the time to a failed callback.",
+  },
+  {
+    title: "Throughput settings that cancel each other",
+    body: "batch.size is a ceiling, not a target, so raising it while linger.ms stays at 0 changes nothing: the producer sends as soon as a sender thread is free. Compression works per batch for the same reason, so linger.ms=0 also weakens it. Both are reported as the pair they are rather than as two independent settings.",
+  },
+  {
+    title: "send() is not as asynchronous as it reads",
+    body: "It returns a Future, so it looks non-blocking. When buffer.memory is full or the topic metadata has not arrived, the calling thread blocks for up to max.block.ms, 60 seconds by default, and then throws TimeoutException. On a request-handling thread pool that turns producer backpressure into a stalled service.",
+  },
+  {
+    title: "The limits that live on the broker",
+    body: "max.request.size is checked against the broker's message.max.bytes and the topic's max.message.bytes, and only the client side is in this file. Raising one of the three turns a local rejection into a RecordTooLargeException from the broker that looks like a client bug. Those settings are named where they matter rather than checked, because a config file cannot show them.",
+  },
+];
+
+const explainer = {
+  title: "What a producer config actually decides",
+  intro:
+    "Fifteen lines of properties decide whether a record survives a broker failure, whether two records for the same key stay in order, and how many requests per second your cluster has to serve for the same bytes. None of that is visible in the file, and most of it is a relationship between two settings rather than a value in one.",
+  sections: [
+    {
+      heading: "acks is a count of copies, not a boolean",
+      body: "acks=0 means the producer treats a successful socket write as success: it does not wait for the leader, and the send callback has nothing to report because no answer was expected. acks=1 waits for the leader's own log and no further, so a leader failure in the replication window loses a record that was already reported as sent. acks=all waits for every replica currently in sync, which is where min.insync.replicas comes in: it is a broker or topic setting, and at its default of 1 a lone in-sync leader satisfies acks=all on its own.",
+      example: `acks=0     leader never asked            loss is invisible
+acks=1     leader's log only             loss on leader failure
+acks=all   every in-sync replica         loss only if the ISR shrank to one
+
+acks=all + min.insync.replicas=1  ->  one copy can be enough
+acks=all + min.insync.replicas=2  ->  writes fail rather than under-replicate
+                                      replication.factor=3 keeps them possible`,
+    },
+    {
+      heading: "The 3.0 idempotence default, and how it fails quietly",
+      body: "From Kafka 3.0 enable.idempotence defaults to true, which implies acks=all and retries=Integer.MAX_VALUE. The validation that follows behaves differently depending on whether you wrote enable.idempotence yourself. If you did, a contradiction throws. If you did not, the client backs down: it turns idempotence off and logs one INFO line. That second path is why a config can be upgraded to 3.x, keep working, and quietly not have the guarantee the upgrade advertised.",
+      example: `enable.idempotence=true
+acks=1                     ConfigException, the producer does not start
+
+acks=1
+(enable.idempotence unset)  3.0+: idempotence turned off, INFO log, starts
+                            2.x : already off, nothing to log
+
+max.in.flight.requests.per.connection=10
+(enable.idempotence unset)  3.0+: ConfigException, does not start
+                            2.x : starts, and can reorder on retry`,
+    },
+    {
+      heading: "Ordering is a property of the retry path",
+      body: "Kafka guarantees the order of a partition's log, not the order your sends reach it. With several requests in flight to one partition and a retry, the failed batch is re-sent after the batches behind it were already accepted, and the log order is now different from the send order. The idempotent producer fixes this properly: each batch carries a sequence number and the broker refuses one that arrives out of sequence, which is why five in flight is safe with idempotence and unsafe without it.",
+      example: `enable.idempotence=false
+max.in.flight.requests.per.connection=5
+
+  send A -> in flight        A fails, will be retried
+  send B -> in flight        B is accepted, appended
+  retry A                    A is appended after B
+
+  log order: B, A            same key, wrong order, no error anywhere
+
+enable.idempotence=true
+max.in.flight.requests.per.connection=5    order preserved by sequence number`,
+    },
+    {
+      heading: "delivery.timeout.ms is the clock that matters",
+      body: "KIP-91 replaced the retry count with a deadline. delivery.timeout.ms, 120000 by default, bounds the whole time from send() returning to the callback firing: waiting for metadata, sitting in the accumulator, every attempt and every backoff. request.timeout.ms bounds one attempt inside that. The client also validates the relationship, and how it validates depends on whether you set the deadline yourself.",
+      example: `delivery.timeout.ms  >=  linger.ms + request.timeout.ms
+
+set explicitly and smaller   ConfigException at construction
+left unset and smaller       raised for you to the sum, WARN logged
+
+retries=0 with the default deadline
+  a callback can still take up to 120 s, for example while the
+  partition leader is unknown. "fail fast" is delivery.timeout.ms,
+  not retries.`,
+    },
+    {
+      heading: "Batching, compression and the request rate",
+      body: "The producer accumulates records per partition and sends a batch when it reaches batch.size or when linger.ms elapses, whichever comes first. At linger.ms=0 there is no waiting, so under anything short of saturation the batches are tiny: the byte count is the same and the request count is many times higher, which is broker CPU rather than bandwidth. Compression is applied per batch and the brokers store the batch compressed, so a batch of one record compresses to roughly nothing saved.",
+      example: `linger.ms=0    batch.size=1048576     batches stay small anyway
+linger.ms=20   batch.size=65536       up to 20 ms of records per request
+
+compression.type=none   the default, and rarely the right answer for text
+compression.type=lz4    cheap CPU, works everywhere
+compression.type=zstd   best ratio, needs brokers and consumers on 2.1+`,
+    },
+    {
+      heading: "Where a producer blocks, and where it throws",
+      body: "buffer.memory, 32 MiB by default, is the pool records wait in before they are sent. When it is full, send() blocks the calling thread for up to max.block.ms and then throws TimeoutException, and the same happens while the metadata for a topic is still being fetched. Everything after that point is asynchronous and reaches you through the callback, which is why a failed send and a failed delivery are two different pieces of error handling.",
+      example: `send()  ->  metadata known?      no: block, up to max.block.ms
+        ->  buffer space?        no: block, up to max.block.ms
+        ->  appended to a batch      returns a Future here
+        ->  sent, retried, timed out  callback, up to delivery.timeout.ms
+
+max.block.ms default 60000     a request thread can stall for a minute
+buffer.memory default 33554432 must exceed batch.size and max.request.size`,
+    },
+  ],
+};
+
+const faq = [
+  {
+    q: "Does this send my config anywhere?",
+    a: "No. There is no fetch, no upload and no storage in this page: the rules run in your browser tab and the results are built in the DOM. That is why it is safe to paste a file containing sasl.jaas.config, and it is also why a credential in the file is reported without its value ever being printed back to you.",
+  },
+  {
+    q: "Which Kafka client version does it assume?",
+    a: "Neither, deliberately. Where a default changed, most importantly enable.idempotence in 3.0, the finding names both behaviours and says the file is ambiguous. Picking a version would produce a confident answer that is wrong for half the visitors, and durability is the wrong thing to be confidently wrong about.",
+  },
+  {
+    q: "Can it tell me whether acks=all is enough?",
+    a: "Not on its own, and it says so. acks=all waits for the replicas currently in sync, so the durability it buys is decided by min.insync.replicas and replication.factor, which live on the broker and the topic. The tool names them next to the finding rather than implying it checked them.",
+  },
+  {
+    q: "What about a consumer config, or a topic config?",
+    a: "This page reads producer settings only. A consumer or broker key in the file is reported as being in the wrong place, because a producer does not reject an unknown key: it logs one line at WARN and uses the default, which is how a setting can look configured and behave as though it was never written.",
+  },
+  {
+    q: "Is this the same as validating against my cluster?",
+    a: "No. It reads the file and the relationships between settings. Whether the brokers exist, whether the ACLs allow you to write, and whether the topic's max.message.bytes fits your records are all questions that need the cluster, and kafka-configs.sh with your own credentials is the right tool for those.",
+  },
+];
+---
+
+<Tool slug="kafka-producer-config-linter" faq={faq}>
+  <span slot="intro">
+    Paste a producer <code class="font-mono text-[0.95em]">.properties</code> file
+    and get the durability, ordering and throughput problems named with the exact
+    line: the settings that stop the client starting, the reordering that happens
+    with no error at all, and the defaults that changed in Kafka 3.0 so that the
+    same file now means two different things.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Producer properties"
+    placeholder={`bootstrap.servers=kafka-1:9092,kafka-2:9092\nkey.serializer=org.apache.kafka.common.serialization.StringSerializer\nvalue.serializer=org.apache.kafka.common.serialization.StringSerializer\nacks=1\nlinger.ms=0\nbatch.size=1048576\nmax.in.flight.requests.per.connection=10\n\nPaste your producer config, or drop the file onto this panel.`}
+    accept=".properties,.conf,.cfg,.txt,text/plain"
+    runLabel="Lint"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it checks</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Validity first: whether the client starts at all. Then the pitfalls, which
+      are almost all relationships between two settings rather than one wrong
+      value.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-semibold tracking-tight text-ink-900">
+        Your producer config has a password in it. It stays in this tab.
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          A real producer file usually carries
+          <code class="font-mono text-[0.95em]">sasl.jaas.config</code> with an
+          inline password, or a keystore password, or both. That is exactly the
+          kind of file nobody should paste into a stranger's backend, so this
+          page does not have one. There is no network request of any kind: the
+          parser and every rule are JavaScript in your browser, the file is
+          never uploaded, and nothing is written to storage. Close the tab and
+          there is nothing left to delete.
+        </p>
+        <p>
+          The credential is reported, because a password sitting in a file that
+          is probably in git is worth knowing about. It is reported without its
+          value: not in the finding, not in the copied report, and not in the
+          source excerpt, which is why the excerpts here show a single line
+          rather than the usual few lines of context. A tool that prints the
+          password back to prove it found one has just copied it into the page,
+          the clipboard and any screenshot of the result.
+        </p>
+        <p>
+          If a credential is in the file and the file has been committed
+          anywhere, deleting the line is not the fix. Rotate the credential, and
+          inject it at startup from a secret store or the environment instead.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaProducerConfig } from "../lib/tools/kafka-producer-lint";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Producer Config Linter",
+      analyze: analyzeKafkaProducerConfig,
+      exportName: "kafka-producer-report",
+    });
+  }
+</script>

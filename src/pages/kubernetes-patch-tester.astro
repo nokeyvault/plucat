@@ -1,0 +1,290 @@
+---
+// The Kubernetes patch tester.
+//
+// The two-pane markup is inline rather than a component. ManifestDiff.astro is
+// the closest existing shell and it does not fit unchanged: it takes no props,
+// its panes are labelled "Current" and "Proposed" with hints about
+// kubectl get -o yaml, it offers a Swap sides button that means nothing for an
+// original and a patch, and it has nowhere to put the --type selector, which is
+// the control the whole page turns on. Changing it would change the manifest
+// diff, so the markup lives here and the behaviour is mountPatchTester() in
+// src/lib/tools/k8s-patch.ts, wired through data-patch-* attributes. The class
+// strings are the ones from ManifestDiff.astro, so the two pages look identical.
+
+import Tool from "../layouts/Tool.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const area =
+  "mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40";
+const panel = "rounded-2xl border border-ink-200 bg-white p-5 shadow-sm";
+const legend = "text-sm font-bold text-ink-900";
+const hint = "mt-1 block text-xs leading-relaxed text-ink-600";
+const select =
+  "mt-2 w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+
+const coverage = [
+  {
+    title: "The merge keys are Go struct tags",
+    body: "Strategic merge knows containers merge on name and ports merge on containerPort because those strings are written into patchMergeKey tags on the API server's own types. They are not in the OpenAPI schema and they are not derivable from your object. Where a path is outside the table used here, this page says so rather than inventing a key.",
+  },
+  {
+    title: "A custom resource has no such tags",
+    body: "kubectl patch with the default type against a CustomResource comes back UnsupportedMediaType and changes nothing. kubectl apply and Kustomize fall back to JSON merge patch on the same object, so every list is replaced. Same field names, same YAML, opposite result, and nothing on the object hints at it.",
+  },
+  {
+    title: "Atomic lists that look mergeable",
+    body: "tolerations, command, args, envFrom, Ingress rules, Role rules and RoleBinding subjects carry no merge key, so even the strategic default replaces them wholesale. Patching one toleration onto a Deployment discards the ones already there.",
+  },
+  {
+    title: "finalizers go the other way",
+    body: "metadata.finalizers is patchStrategy merge on a list of plain strings, which means strategic merge unions the two lists and can only ever add. That is why patching finalizers to [] appears to succeed and leaves the namespace stuck, and why the answer is --type=merge.",
+  },
+  {
+    title: "JSON Pointer eats your annotation keys",
+    body: "RFC 6901 uses / as its separator, so kubernetes.io/ingress.class has to be written kubernetes.io~1ingress.class. Unescaped, the pointer splits into two segments and the operation fails as a missing path. When that happens here, the corrected pointer is printed.",
+  },
+  {
+    title: "Rejected means nothing applied",
+    body: "A JSON Patch is atomic. A remove on a path that is not there, an index past the end of a list, or a failing test aborts the whole request, including the operations before it that would have worked on their own. The verdict names the operation and the reason.",
+  },
+];
+
+const explainer = {
+  title: "kubectl patch has three algorithms and picks the dangerous one by default",
+  intro:
+    "kubectl patch --type takes strategic, merge or json. They agree on almost everything and disagree on lists, which is the only part anyone actually patches. The difference is not a preference: one of them will delete every container except the one you named.",
+  sections: [
+    {
+      heading: "JSON Merge Patch replaces lists, always",
+      body: "RFC 7386 is four rules long. Mappings merge recursively, a null value deletes a key, and anything else replaces what is there. A list is anything else. So a patch naming one container by name does not update that container: it replaces the containers array with a one-element array, and everything that was in the others is gone, along with every field of the named one that the patch did not restate.",
+      example: `original                        --type=merge -p
+containers:                     containers:
+  - name: app                     - name: app
+    image: nginx:1.25               image: nginx:1.27
+    env: [LOG_LEVEL=info]
+  - name: metrics               result
+    image: statsd:v0.26           containers:
+                                    - name: app
+                                        image: nginx:1.27
+
+env gone. metrics gone. Exit code 0.`,
+    },
+    {
+      heading: "Strategic merge merges lists by a key you cannot see",
+      body: "The Kubernetes-aware type reads patchStrategy and patchMergeKey struct tags off the Go types compiled into the API server. containers, initContainers, volumes and imagePullSecrets merge on name; ports on containerPort; env on name; volumeMounts on mountPath; hostAliases on ip; ownerReferences on uid. The same patch that destroyed the list above updates one container and leaves the rest untouched. This is the default for kubectl patch, and it is what kubectl apply and Kustomize use.",
+      example: `Container.Ports  patchMergeKey:"containerPort"
+ServiceSpec.Ports  patchMergeKey:"port"
+
+Both are called "ports". Merging a Service port
+list on containerPort matches nothing and appends
+a duplicate entry instead.`,
+    },
+    {
+      heading: "Which lists do not merge, and it is not obvious",
+      body: "A field with no patchStrategy tag is atomic: strategic merge replaces it like a merge patch would. tolerations, command, args, envFrom, capabilities.add, Ingress rules and tls, Role rules, RoleBinding subjects and HPA metrics are all in this group. Meanwhile metadata.finalizers is tagged merge on a list of strings, which unions rather than replaces, so a strategic patch can add a finalizer and can never remove one.",
+      example: `kubectl patch ns stuck -p '{"metadata":{"finalizers":[]}}'
+namespace/stuck patched            <- and unchanged
+
+kubectl patch ns stuck --type=merge -p '{"metadata":{"finalizers":[]}}'
+namespace/stuck patched            <- actually empty`,
+    },
+    {
+      heading: "JSON Patch is precise, positional and brittle",
+      body: "RFC 6902 is a list of operations: add, remove, replace, move, copy and test, each addressing a location by JSON Pointer. It is the only type that can remove one element from a list without restating the rest. The cost is that /spec/template/spec/containers/0 means whichever container is first today, so a patch stored in a repository breaks the moment a sidecar is injected ahead of it. add with an index inserts rather than overwrites, and the whole patch is rejected atomically if any operation misses.",
+      example: `- op: test           guard against a concurrent change
+  path: /spec/replicas
+  value: 2
+- op: replace
+  path: /spec/template/spec/containers/0/image
+  value: nginx:1.27
+
+test fails  ->  nothing is applied, exit 1`,
+    },
+    {
+      heading: "JSON Pointer escaping, which is where Kubernetes patches actually fail",
+      body: "In RFC 6901 a pointer segment escapes / as ~1 and ~ as ~0, and nothing else. Almost every annotation and label key in Kubernetes contains a slash, so almost every pointer at one needs escaping. Unescaped, the pointer splits into two segments and the operation reports the field as missing, which reads like the annotation is not there rather than like a syntax error. Expand ~1 before ~0 when decoding, or ~01 comes back as a slash instead of as the literal ~1 it means.",
+      example: `wrong  /metadata/annotations/kubernetes.io/ingress.class
+right  /metadata/annotations/kubernetes.io~1ingress.class
+
+wrong  /metadata/labels/app.kubernetes.io/name
+right  /metadata/labels/app.kubernetes.io~1name`,
+    },
+    {
+      heading: "And none of it applies to a custom resource",
+      body: "Strategic merge exists only for kinds whose Go types are compiled into the API server. A CustomResource has no such type, so the API server refuses a strategic patch with UnsupportedMediaType and kubectl patch fails outright. Client-side kubectl apply and Kustomize fall back to JSON merge patch for the same reason, which means a Kustomize patch against an Argo CD Application or a Prometheus behaves like the destructive column above while the identical patch against a Deployment behaves like the safe one. Server-side apply is the exception: it reads listType and listMapKey markers out of the CRD's own schema, so it does merge lists on a custom resource.",
+      example: `kubectl patch prometheus main -p '{"spec":{"replicas":3}}'
+Error from server (UnsupportedMediaType): the body of the
+request was in an unknown format
+
+kubectl patch prometheus main --type=merge -p '...'   works
+kubectl patch prometheus main --type=json -p '...'    works
+kubectl apply --server-side -f ...                    merges lists`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-patch-tester">
+  <span slot="intro">
+    Paste an object and a patch, pick the <code class="font-mono">--type</code>
+    you would pass to <code class="font-mono">kubectl patch</code>, and see the
+    object you would end up with. The three types disagree about lists: switch
+    between them on the same patch and the difference is the answer.
+  </span>
+
+  <div slot="tool" data-patch class="mx-auto max-w-7xl px-6">
+    <div class="grid gap-6 lg:grid-cols-2">
+      <div class={panel}>
+        <label>
+          <span class={legend}>Original object</span>
+          <span class={hint}>
+            The object as it is now. One document, not a bundle:
+            <code class="font-mono">kubectl get -o yaml</code> output is fine, and
+            the cluster-written fields are carried through untouched.
+          </span>
+          <textarea
+            data-patch-original
+            rows="18"
+            spellcheck="false"
+            class={area}
+            placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  replicas: 2\n  template:\n    spec:\n      containers:\n        - name: app\n          image: nginx:1.25\n        - name: metrics\n          image: prom/statsd-exporter:v0.26.0`}
+          ></textarea>
+        </label>
+      </div>
+
+      <div class={panel}>
+        <label>
+          <span class={legend}>Patch</span>
+          <span class={hint}>
+            The body you would pass to <code class="font-mono">-p</code>, in YAML
+            or JSON. A partial object for the first two types, a list of
+            operations for <code class="font-mono">json</code>.
+          </span>
+          <textarea
+            data-patch-patch
+            rows="13"
+            spellcheck="false"
+            class={area}
+          ></textarea>
+        </label>
+
+        <label class="mt-4 block">
+          <span class={legend}>Patch type</span>
+          <select data-patch-type class={select}>
+            <option value="strategic" selected>
+              strategic: the kubectl default, merges lists by key
+            </option>
+            <option value="merge">
+              merge: RFC 7386, replaces every list
+            </option>
+            <option value="json">
+              json: RFC 6902, one operation per location
+            </option>
+          </select>
+          <span class={hint}>
+            Changing this re-applies the same patch, which is the comparison worth
+            making before you run the command.
+          </span>
+        </label>
+      </div>
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        data-patch-run
+        class="rounded-xl bg-brand-500 px-6 py-2.5 text-sm font-semibold text-ink-900 shadow-sm shadow-brand-600/20 transition hover:bg-brand-400"
+      >
+        Apply patch
+      </button>
+      <p class="text-xs text-ink-600">
+        Nothing is uploaded and no cluster is contacted: the three algorithms run
+        in this tab.
+      </p>
+    </div>
+
+    <div data-patch-results hidden class="mt-10 scroll-mt-24">
+      <div data-patch-verdict></div>
+
+      <div data-patch-changespanel hidden class="mt-6 overflow-hidden rounded-2xl border border-ink-200 bg-white">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-semibold text-ink-900">What changed</h2>
+          <span class="text-[11px] font-medium text-ink-500">
+            list positions are shown as they land, because that is the part that surprises people
+          </span>
+        </div>
+        <pre
+          class="max-h-80 overflow-auto bg-ink-50 p-5 font-mono text-[12.5px] leading-relaxed text-ink-900"><code data-patch-changes></code></pre>
+      </div>
+
+      <div class="mt-6 overflow-hidden rounded-2xl border border-ink-200 bg-white">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-semibold text-ink-900">Result</h2>
+          <button
+            type="button"
+            data-patch-copy
+            class="ml-auto rounded-2xl border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+          >
+            Copy
+          </button>
+        </div>
+        <pre
+          class="max-h-[36rem] overflow-auto bg-ink-50 p-5 font-mono text-[12.5px] leading-relaxed text-ink-900"><code data-patch-output></code></pre>
+        <p data-patch-note class="border-t border-ink-200 px-5 py-3 text-xs leading-relaxed text-ink-600"></p>
+      </div>
+
+      <ul data-patch-list class="mt-8 grid gap-4"></ul>
+    </div>
+  </div>
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">
+      What it knows, and what it cannot know
+    </h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Strategic merge is not a general algorithm. Everything below follows from
+      where its rules are actually stored.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="mt-10 rounded-2xl border border-ink-200 bg-ink-50 p-6">
+      <h3 class="text-base font-semibold tracking-tight text-ink-900">
+        The limits, stated rather than implied
+      </h3>
+      <p class="mt-2 text-sm leading-relaxed text-ink-600">
+        This applies the patch algorithm and nothing else. It does not run
+        admission or mutating webhooks, does not apply API server defaulting, and
+        does not validate the result against your cluster's schema, so a result
+        shown here can still be rejected on submission. The merge keys come from a
+        table of the paths people actually patch rather than from the full API
+        surface: a list at a path outside it is reported as unmodelled, with the
+        JSON merge behaviour shown. When you have cluster access,
+        <code class="font-mono">kubectl patch --dry-run=server</code> is the
+        authoritative answer, because it asks the API server that owns the struct
+        tags.
+      </p>
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountPatchTester } from "../lib/tools/k8s-patch";
+
+  const root = document.querySelector<HTMLElement>("[data-patch]");
+  if (root) mountPatchTester(root);
+</script>

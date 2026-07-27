@@ -16,35 +16,72 @@ npm run dev      # http://localhost:4321
 npm run build    # -> dist/, upload as static files
 ```
 
+## Deploying to shared hosting
+
+**The host never runs npm, Node or a build.** `npm install` and `npm run build`
+happen on your machine; the output in `dist/` is HTML, JavaScript, fonts, one XML
+and one SVG, with no server bundle and no `node_modules`. Upload the *contents*
+of `dist/` to `public_html` and the site works. There is no adapter and no
+`output` mode set, so Astro emits a fully static site by default.
+
+This matters for one recurring question: **a third-party library is not a hosting
+constraint here.** Anything added as a dependency is compiled into a static
+JavaScript chunk at build time and uploaded as a plain `.js` file. Whether to add
+one is a bundle-size and philosophy question, answered in
+[`src/lib/tools/README.md`](src/lib/tools/README.md), not a deployment one.
+
+Two files exist specifically for this and are easy to lose in a manual upload:
+
+| File | Why |
+|---|---|
+| `public/.htaccess` | Copied to `dist/.htaccess` by every build. Carries `ErrorDocument 404 /404.html`, gzip for text assets, a one-year immutable cache for the content-hashed files under `/_astro/`, no cache for HTML, and `Options -Indexes`. Every block is wrapped in `<IfModule>`, so a host missing a module serves the site rather than a 500. Hostinger runs LiteSpeed, which reads it as Apache does. |
+| `dist/404.html` | Built from `src/pages/404.astro`. **It is only reached through the `ErrorDocument` line above**; without the `.htaccess` the host serves its own 404 and this page never appears. It is `noindex` and deliberately absent from the sitemap. |
+
+`.htaccess` starts with a dot, so a drag-and-drop upload or an FTP client with
+"show hidden files" off will silently skip it. The symptom is a working site with
+the host's own 404 page and no compression.
+
+**The HTTPS and www redirects in `.htaccess` are commented out on purpose.**
+Enabling an HTTPS redirect before a certificate exists makes the site
+unreachable, and the www choice has to agree with `SITE_URL` in `src/consts.ts`
+or the redirect and the canonical tag disagree. Uncomment both together once
+`plucat.com` resolves.
+
 ## What is here
 
-Sixty-seven tools, at the root of the site rather than under a `/tools/`
-prefix, because on a tools site the tools *are* the site. The build emits 82
-HTML pages: 67 tool pages, the hub, about, the blog index, one post, and 11
-category pages.
+Seventy-nine tools, at the root of the site rather than under a `/tools/`
+prefix, because on a tools site the tools *are* the site. The build emits 96
+HTML pages: 79 tool pages, the hub, about, the blog index, one post, 12
+category pages, and a 404 that is deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 69
-entries, 67 `live` and 2 `soon`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 81
+entries, 79 `live` and 2 `soon`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
 |---|---|
-| Kubernetes (44) | YAML validator, YAML generator, Secret decoder, RBAC viewer, resource calculator, manifest diff, network policy viewer, service checker, rollout timing, quantity parser, YAML splitter, .env converter, API deprecation checker, kubeconfig viewer, QoS class calculator, node capacity planner, max pods per node calculator, label selector tester, taint and toleration tester, resource name validator, label and annotation validator, pod status reference, CrashLoopBackOff guide, pod exit code reference, TLS certificate decoder, ServiceAccount token decoder, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deployment generator, Service generator, StatefulSet generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, imagePullSecret generator, cert-manager Certificate generator, Flux HelmRelease generator, Helm chart scaffold generator, Argo CD Application generator |
-| Terraform (1) | Validator and `terraform fmt` formatter |
-| Docker (3) | Dockerfile linter, docker run converter, container image reference parser |
+| Kubernetes (48) | YAML generator, YAML validator, Rollout timing, Service checker, Network policy viewer, Manifest diff, Resource calculator, RBAC viewer, Deployment generator, Service generator, StatefulSet generator, Pod status, QoS calculator, Node capacity, Max pods, Selector tester, Taint tester, Name validator, Label validator, CrashLoopBackOff, Exit codes, TLS decoder, SA token decoder, imagePullSecret, cert-manager generator, Flux generator, Helm scaffold, Argo CD generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deprecation checker, Kubeconfig viewer, Quantity parser, YAML splitter, .env converter, Secret decoder, Ingress to Gateway API, Manifest visualizer, Patch tester, JSONPath tester |
+| Kafka (7) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Config diff, Consumer config linter |
+| Terraform (1) | Terraform validator |
+| Docker (4) | Image parser, Dockerfile linter, docker run converter, Compose converter |
 | Web security (1) | CSP evaluator |
-| AWS (5) | IAM policy validator, IAM policy evaluator, S3 bucket policy analyzer, S3 bucket policy generator, ARN decoder |
+| AWS (5) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder |
 | Data formats (3) | JSON validator, YAML validator, YAML/JSON converter |
-| Encode & decode (3) | Base64, Unix timestamp converter, JWT decoder |
-| Cryptography (2) | Hash generator, algorithm chooser |
+| Encode & decode (3) | Base64, Timestamp, JWT decoder |
+| Cryptography (2) | Hash generator, Algorithm chooser |
 | Identifiers (1) | UUID generator |
-| Networking & scheduling (4) | VPC/CIDR calculator, VPC subnet planner, cron explainer, cron generator |
+| Networking & scheduling (4) | CIDR calculator, Cron explainer, Subnet planner, Cron generator |
 | Cost & compliance (0 live) | Cloud Waste Calculator and CIS Benchmark Explorer, the two `soon` entries, rendered unlinked |
 
 Bold-marking the newest arrivals was dropped from this table. It was useful
-when a handful had been added since the split and it is noise at forty-four in
+when a handful had been added since the split and it is noise at forty-eight in
 one row, which is also the point at which "what is new" stopped being a
 question this file can answer.
+
+The rows above are generated from `src/data/tools.ts`, not typed. This table had
+drifted seventeen tools short once already, and a name list rots invisibly
+because nothing about a stale row looks stale. `TOOLS-ROADMAP.md` carries the
+command that regenerates its equivalent; the same approach applies here.
 
 ### The docs
 
@@ -91,7 +128,7 @@ src/
   components/     Nav, Footer, and the tool UI (13 components, see below)
   data/tools.ts   Registry: drives nav, homepage, footer and sitemap
   layouts/        Base, Tool, BlogPost
-  lib/tools/      All the analysis and generation logic (72 modules, see its README)
+  lib/tools/      All the analysis and generation logic (85 modules, see its README)
   pages/
     index.astro   The tools hub, which is the homepage
     <slug>.astro  One per tool
@@ -101,13 +138,13 @@ src/
 ```
 
 **Four input shells carry most of the site.** `ToolWorkbench.astro` is the
-paste-and-check surface and backs 36 pages. `SpecForm.astro` backs 20: it
+paste-and-check surface and backs 46 pages. `SpecForm.astro` backs 20: it
 renders a `SpecSection[]` schema declared in the tool's own library module, so a
 generator is a schema rather than a form, and it emits exactly the contract
 `mountFormGenerator` already expected, which is why adding it changed no engine
 code. `ReferenceTable.astro` is a filter box over a static table, for the three
 pages whose content is a lookup rather than an analysis. `ToolExplainer.astro`
-is the "what is this thing" block, on 64 of the 67 tool pages.
+is the "what is this thing" block, on 76 of the 79 tool pages.
 
 The four hand-written generator forms that predate `SpecForm` are
 `ToolGenerator.astro`, `CronGenerator.astro`, `S3PolicyGenerator.astro` and

@@ -39,7 +39,7 @@ add a tool here, lead with validity.
 | `rbac.ts` | Resolves bindings to subjects and reports effective permissions plus the escalation paths. Different question from `kubernetes.ts`, which checks one Role in isolation |
 | `netpol.ts` | NetworkPolicy resolution: policyTypes inference, the DNS trap, empty-versus-absent selectors, metadata-endpoint egress |
 | `k8s-diff.ts` | Semantic diff of two manifest sets: matches objects by kind/namespace/name, lists by name, and ignores cluster-written and server-defaulted fields |
-| `manifest-diff.ts` | `mountManifestDiff`, the two-pane shell. Wired to `components/ManifestDiff.astro` |
+| `manifest-diff.ts` | `mountManifestDiff`, the two-pane shell for any comparison of two documents. Takes the comparison as a parameter, defaulting to `diffManifests`, so the Kafka config diff reuses it. Wired to `components/ManifestDiff.astro`, whose labels and button are props |
 | `k8s-resources.ts` | Requests and limits summed across replicas, QoS classification, node fit, and the reserved-versus-burstable gap |
 | `terraform.ts` | AWS / `azurerm` / `google` security and cost rules |
 | `iam.ts` | IAM policy rules, shared by the IAM tool, the S3 analyzer, and Terraform heredoc policies. Exports the glob helpers the evaluator reuses |
@@ -68,6 +68,19 @@ add a tool here, lead with validity.
 | `jwt.ts` | JWT decoding, claim inspection and the time-claim checks. Never verifies a signature |
 | `hash.ts` | MD5 (bundled) plus the WebCrypto SHA family, and what each is safe for |
 | `uuid.ts` | UUID v4 and v7 generation, formats, and the v7 timestamp readback |
+| `compose.ts` | Compose to Kubernetes. `depends_on` does not order pod startup, a bind mount has no equivalent, and Compose `command` maps to Kubernetes `args` |
+| `gateway-api.ts` | Ingress to Gateway API, and the annotation table. The value is naming the annotations that silently stop working after the migration |
+| `k8s-topology.ts` | The object graph across a bundle, and the references that lead nowhere. Severity ranks by how long the failure takes to notice |
+| `k8s-patch.ts` | The three `kubectl patch` algorithms plus the merge-key table, which only covers built-in kinds. An off-table path is reported, never guessed |
+| `jsonpath.ts` | kubectl's JSONPath dialect, a port of `k8s.io/client-go/util/jsonpath` rather than a JSONPath engine. The bracket-key rule, the filter grammar and the Go printer are where it differs from every generic implementation |
+| `kafka-properties.ts` | Java `.properties` parsing, which is what every Kafka config is. Multi-line continuations, `:` and whitespace separators, escapes, duplicate keys and the BOM. Seven Kafka tools read through this rather than each splitting on `=` |
+| `kafka-config-diff.ts` | Two Kafka configs compared as configuration, not as text. `acks=-1` equals `all`, and a removed line is a fallback to a default that moved in 3.0 |
+| `confluent-wire.ts` | The five bytes in front of a Schema Registry payload: magic byte, big-endian schema id, and the protobuf message-index array that moves the payload offset |
+| `kafka-partitioner.ts` | murmur2 with seed `0x9747b28c` over the UTF-8 key bytes, masked and taken modulo the partition count, exactly as the Java client does. librdkafka does not, which is the finding |
+| `kafka-topic-name.ts` | Topic and group name rules. The limit is 249 rather than 255, and `.` against `_` collides in metric names |
+| `kafka-replication.ts` | `replication.factor`, `min.insync.replicas` and `acks` read together, which is the only way any of the three means anything |
+| `kafka-producer-lint.ts` | Producer config rules. What stops the client starting, and what silently reorders or loses a record |
+| `kafka-consumer-lint.ts` | Consumer config rules. The rebalance budget, and the auto-commit that gives at-most-once by accident |
 | `base64.ts` | Base64 both directions, with the direction detected. UTF-8 handled properly, which is what `btoa` and `atob` get wrong |
 | `timestamp.ts` | Unix timestamp conversion. The real problem is units: a bare number could be seconds, milliseconds, microseconds or nanoseconds |
 | `json-tools.ts` | Generic JSON validation and formatting, over `json-lint.ts`. That parser was written for the IAM tool and is reused unchanged |
@@ -271,8 +284,8 @@ Two judgement calls encoded there:
   `sha256sum`. Trimming would hide exactly the thing the visitor needs to see,
   so the input is hashed as pasted and the note says which case they are in.
 - **Not every tool gets an explainer, on purpose.** `ToolExplainer` answers
-  "what is this thing" for a visitor who arrived from that search. Sixty-four of
-  the sixty-seven live tools have one. Three deliberately do not: the cron
+  "what is this thing" for a visitor who arrived from that search. Seventy-six of
+  the seventy-nine live tools have one. Three deliberately do not: the cron
   generator, the S3 policy generator and the YAML/JSON converter, each of which
   would restate its sibling analyzer's explainer. Restating an explanation on a second page is padding,
   it splits the ranking between two pages that answer the same query, and it is
@@ -471,6 +484,19 @@ What exists today, and none of these are scratch:
 | `__check-capacity.ts` | Both capacity calculators, driven from their own schemas |
 | `__check-contract.ts` | Every analyzer returns a verdict rather than throwing |
 | `__check-x509.ts` | The certificate century traps, against OpenSSL and Node |
+| `__check-compose.ts` | The command/args inversion, the `512m` unit trap, and that no credential reaches the YAML |
+| `__check-gateway-api.ts` | pathType mapping, the annotations with no equivalent, and one Gateway per IngressClass |
+| `__check-topology.ts` | The edges of a healthy bundle, and each dangling reference under its own id |
+| `__check-patch.ts` | The strategic-versus-merge contrast on one patch, JSON Pointer escaping, atomic refusals |
+| `__check-jsonpath.ts` | The kubernetes.io worked examples, the dialect traps, and every malformed expression returning a verdict |
+| `__check-kafka-properties.ts` | The continuation, separator, escape, duplicate and BOM cases a `split("=")` gets wrong |
+| `__check-kafka-config-diff.ts` | The equivalences a text diff reports as changes, and the removal it cannot see |
+| `__check-confluent-wire.ts` | Big-endian versus little-endian, the message-index offsets, and refusing a non-zero magic byte |
+| `__check-partitioner.ts` | Kafka's own murmur2 vectors, plus a BigInt oracle for the tail lengths those vectors never reach |
+| `__check-kafka-topic-name.ts` | Both sides of the 249 boundary, the collision pair, and no invented corrections |
+| `__check-kafka-replication.ts` | The exact tolerance number for every acks and ISR combination |
+| `__check-kafka-producer-lint.ts` | The startup failures, the ambiguous absent `acks`, and no credential in the output |
+| `__check-kafka-consumer-lint.ts` | The heartbeat ratio boundary, the poll budget, and the cooperative-sticky upgrade |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

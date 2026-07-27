@@ -1,0 +1,111 @@
+# Apache / LiteSpeed configuration for shared hosting.
+#
+# This file is in `public/`, so Astro copies it to `dist/` verbatim on every
+# build and it uploads with the rest of the site. Nothing here runs at build
+# time and nothing here needs Node: the whole site is static HTML, JS and fonts,
+# and this only tells the web server how to serve them.
+#
+# Hostinger runs LiteSpeed, which reads .htaccess with the same directives as
+# Apache. Every block is wrapped in <IfModule> so that a host missing one of
+# these modules serves the site normally instead of returning a 500.
+
+# --- the 404 -----------------------------------------------------------------
+#
+# Without this line the host serves its own default 404 and `src/pages/404.astro`
+# never appears. The two halves are useless separately, which is why each one's
+# comment points at the other.
+ErrorDocument 404 /404.html
+
+# --- compression -------------------------------------------------------------
+#
+# Shared hosting does not always gzip by default, and this site's performance
+# argument assumes text assets are compressed. The analyzers are the only
+# JavaScript on a page and they are mostly rules and prose, so they compress
+# hard: the largest chunk on the site is 65 kB raw and roughly a fifth of that
+# gzipped.
+#
+# Fonts are deliberately absent. woff2 is already Brotli-compressed internally,
+# so compressing it again costs CPU and gains nothing.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+  AddOutputFilterByType DEFLATE application/javascript application/x-javascript
+  AddOutputFilterByType DEFLATE application/json application/xml
+  AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# --- caching -----------------------------------------------------------------
+#
+# Everything under /_astro/ has a content hash in its filename, so a changed file
+# is a changed URL and the old one can be cached forever. That is what makes a
+# year safe here and would be reckless anywhere else.
+#
+# HTML gets no long cache: the pages change when a tool changes, and the URL does
+# not. `must-revalidate` means a returning visitor gets the current page rather
+# than a week-old copy of a tool that has since been fixed.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css|woff2?)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(xml|txt)$">
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
+
+  # The tools take IAM policies, Kubernetes Secrets and Kafka credentials, and
+  # none of it leaves the tab. These headers are the part of that promise a
+  # browser can enforce.
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+# --- MIME types --------------------------------------------------------------
+#
+# Older shared-hosting configurations serve woff2 as octet-stream, which works
+# but skips the font-specific handling, and some serve .mjs as plain text, which
+# a module script will refuse to execute.
+<IfModule mod_mime.c>
+  AddType font/woff2 .woff2
+  AddType font/woff .woff
+  AddType image/svg+xml .svg
+  AddType application/javascript .mjs
+  AddType application/xml .xml
+</IfModule>
+
+# --- canonical host and HTTPS ------------------------------------------------
+#
+# DELIBERATELY COMMENTED OUT until the domain is live. Two reasons, both worth
+# knowing before uncommenting:
+#
+#   1. Enabling an HTTPS redirect before a certificate exists makes the site
+#      unreachable rather than insecure.
+#   2. The www versus non-www choice has to match SITE_URL in src/consts.ts,
+#      which is currently https://plucat.com with no www. A redirect that
+#      disagrees with the canonical tag sends search engines in a loop.
+#
+# Uncomment both blocks together once plucat.com resolves and has a certificate,
+# and check that SITE_URL still agrees with them.
+#
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} !=on
+#   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+#   RewriteCond %{HTTP_HOST} ^www\.plucat\.com$ [NC]
+#   RewriteRule ^ https://plucat.com%{REQUEST_URI} [L,R=301]
+# </IfModule>
+
+# --- directory listings ------------------------------------------------------
+#
+# /_astro/ has no index.html, so without this a visitor who trims a URL back to
+# the directory gets a listing of every chunk on the site.
+Options -Indexes

@@ -1,9 +1,45 @@
 ---
-// Two-input shell for the manifest diff.
+// Two-input shell for any comparison of two documents.
 //
-// The fourth input shape on the site, and the only one that genuinely needs
-// two documents at once. Behaviour is mountManifestDiff() in
-// src/lib/tools/manifest-diff.ts, wired through data-diff-* attributes.
+// The fourth input shape on the site, and the only one that genuinely needs two
+// documents at once. Behaviour is mountManifestDiff() in
+// src/lib/tools/manifest-diff.ts, wired through data-diff-* attributes. That
+// function takes the comparison as a parameter, so this component is not tied to
+// the manifest diff either.
+//
+// Everything is optional and defaults to what the manifest diff has always
+// rendered, so existing callers pass nothing and get exactly today's page. The
+// props exist because three tools want this shell now, and the first one that
+// could not use it copied the markup inline instead, which is how a shared
+// component quietly becomes three divergent ones.
+//
+// The two hints are slots rather than strings because the manifest diff's own
+// hint contains a `<code>` element. Passing markup as a prop would mean
+// `set:html`, and the rule in findings.ts is that nothing reaches innerHTML.
+
+interface Props {
+  beforeLabel?: string;
+  afterLabel?: string;
+  beforePlaceholder?: string;
+  afterPlaceholder?: string;
+  runLabel?: string;
+  /** Swapping makes sense for two comparable documents, not for a document and a patch. */
+  showSwap?: boolean;
+  /** Heading over the output panel. */
+  outputLabel?: string;
+  rows?: number;
+}
+
+const {
+  beforeLabel = "Current",
+  afterLabel = "Proposed",
+  beforePlaceholder = `apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  replicas: 2\n  template:\n    spec:\n      containers:\n        - name: app\n          image: nginx:1.27`,
+  afterPlaceholder = "The same manifests with your change in them.",
+  runLabel = "Compare",
+  showSwap = true,
+  outputLabel = "Differences",
+  rows = 18,
+} = Astro.props;
 
 const area =
   "mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40";
@@ -16,34 +52,38 @@ const hint = "mt-1 block text-xs leading-relaxed text-ink-600";
   <div class="grid gap-6 lg:grid-cols-2">
     <div class={panel}>
       <label>
-        <span class={legend}>Current</span>
+        <span class={legend}>{beforeLabel}</span>
         <span class={hint}>
-          What is running now. <code class="font-mono">kubectl get -o yaml</code>
-          output is fine: the fields the cluster adds are ignored.
+          <slot name="before-hint">
+            What is running now. <code class="font-mono">kubectl get -o yaml</code>
+            output is fine: the fields the cluster adds are ignored.
+          </slot>
         </span>
         <textarea
           data-diff-before
-          rows="18"
+          rows={rows}
           spellcheck="false"
           class={area}
-          placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  replicas: 2\n  template:\n    spec:\n      containers:\n        - name: app\n          image: nginx:1.27`}
+          placeholder={beforePlaceholder}
         ></textarea>
       </label>
     </div>
 
     <div class={panel}>
       <label>
-        <span class={legend}>Proposed</span>
+        <span class={legend}>{afterLabel}</span>
         <span class={hint}>
-          What you are about to apply. Object order does not matter; they are
-          matched by kind, namespace and name.
+          <slot name="after-hint">
+            What you are about to apply. Object order does not matter; they are
+            matched by kind, namespace and name.
+          </slot>
         </span>
         <textarea
           data-diff-after
-          rows="18"
+          rows={rows}
           spellcheck="false"
           class={area}
-          placeholder={`The same manifests with your change in them.`}
+          placeholder={afterPlaceholder}
         ></textarea>
       </label>
     </div>
@@ -55,15 +95,19 @@ const hint = "mt-1 block text-xs leading-relaxed text-ink-600";
       data-diff-run
       class="rounded-xl bg-brand-500 px-6 py-2.5 text-sm font-semibold text-ink-900 shadow-sm shadow-brand-600/20 transition hover:bg-brand-400"
     >
-      Compare
+      {runLabel}
     </button>
-    <button
-      type="button"
-      data-diff-swap
-      class="rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-700 transition hover:bg-ink-50"
-    >
-      Swap sides
-    </button>
+    {
+      showSwap && (
+        <button
+          type="button"
+          data-diff-swap
+          class="rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-700 transition hover:bg-ink-50"
+        >
+          Swap sides
+        </button>
+      )
+    }
     <p class="text-xs text-ink-600">
       Nothing is uploaded: the comparison runs in this tab.
     </p>
@@ -74,7 +118,7 @@ const hint = "mt-1 block text-xs leading-relaxed text-ink-600";
 
     <div class="mt-6 overflow-hidden rounded-2xl border border-ink-200 bg-white">
       <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
-        <h2 data-diff-label class="text-sm font-semibold text-ink-900">Differences</h2>
+        <h2 data-diff-label class="text-sm font-semibold text-ink-900">{outputLabel}</h2>
         <button
           type="button"
           data-diff-copy

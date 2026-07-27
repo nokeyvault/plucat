@@ -1,0 +1,258 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "['app.kubernetes.io/name'] is four path segments, not one key",
+    body: "This is the difference that catches everyone, and it is the opposite of every other JSONPath library. The bracket form is not a quoted literal: kubectl re-parses the contents as a path, so that expression asks for .app then .kubernetes then .io/name and matches nothing at all. Only ['app\\.kubernetes\\.io/name'] with a backslash before each dot asks for the key you meant. Since almost every label and annotation key in a real cluster contains dots, this is the single most common reason a jsonpath comes back empty.",
+  },
+  {
+    title: "A misspelled field prints nothing and exits 0",
+    body: "kubectl get runs with --allow-missing-template-keys=true, so a key that does not exist is not an error. You get a blank line, exit status 0, and no hint anywhere that the field was never found, which is indistinguishable from a field that exists and happens to be empty. This page names the exact step where the result set went empty and lists the keys that were actually present at that point, which is the part the command line will not tell you.",
+  },
+  {
+    title: "A range with no literal in it concatenates, it does not separate",
+    body: "Each brace group is printed as its own batch and absolutely nothing is written between batches. So {range .items[*]}{.metadata.name}{end} over three pods prints apiwebdb as one unbroken string. A plain {.items[*].metadata.name} prints them space separated instead, because those three values are inside a single batch and kubectl joins a batch with spaces. Two different mechanisms, and knowing which one you are in is the difference between a usable line and a mangled one.",
+  },
+  {
+    title: "The output is not JSON, and an object prints as map[...]",
+    body: "Every matched value goes through Go's fmt, so a path that stops at a mapping prints map[cpu:4 memory:8Gi] with the keys sorted, a list prints [a b c], and a JSON null prints the literal string <nil>. There is no quoting anywhere, so a value containing a space or a colon cannot be distinguished from structure. If the output has to be parsed rather than read, -o jsonpath-as-json is the flag, and it exists precisely because -o jsonpath does not give you JSON.",
+  },
+  {
+    title: "An index past the end is a hard error, a missing key is silent",
+    body: "These are two versions of the same typo with opposite outcomes. {.items[0].metadata.namez} prints nothing and exits 0. {.items[9].metadata.name} on a three-item list fails with \"array index out of bounds: index 9, length 3\" and exits non-zero. A slice is checked the same way, so [0:3] over two items also fails rather than returning what it can, which is not how a Python slice behaves and is not what anyone expects.",
+  },
+  {
+    title: "A filter is one comparison, and there are six operators",
+    body: "?(@.status.phase==\"Running\") is the shape. There is no &&, no ||, no grouping and no regular expression: the parser stops at the ampersand with an unrecognized character error, and =~ is read as a bare = which then fails at evaluation time with \"unrecognized filter operator\". A single = instead of == parses cleanly and fails the same way. The comparison is also typed: a whole JSON number arrives as an int64 and comparing it to a quoted string is refused outright rather than evaluating to false.",
+  },
+  {
+    title: "A wildcard over a mapping has no stable order",
+    body: "{.items[*]} keeps the order of the list, because a list is a slice. {.metadata.labels.*} does not, because a mapping is a Go map and Go randomises map iteration on purpose. The same command against the same unchanged object prints the same values in a different order on the next run. Recursive descent with .. has the same property wherever it crosses a mapping. Any script that reads the output positionally is broken and will look fine until it is not.",
+  },
+  {
+    title: "A field step on a list matches nothing, silently",
+    body: "{.items.metadata.name} does not map over the list. A field step looks inside a mapping only, so applied to a list it produces nothing at all, with no error. Most JSONPath libraries do implicitly descend into arrays there, which is why a path copied from a generic tester or a blog post prints an empty line here and reads as a broken cluster rather than a missing [*].",
+  },
+];
+
+const explainer = {
+  title: "What kubectl's JSONPath actually is",
+  intro:
+    "It is k8s.io/client-go/util/jsonpath: a small Go implementation with its own parser, its own filter grammar and its own printer. It shares a name and a rough shape with the JSONPath most libraries implement, and it disagrees with them on the details that decide whether your expression works. That is why a generic JSONPath tester will confirm an expression that kubectl then refuses, and why this page exists.",
+  sections: [
+    {
+      heading: "The braces are the whole model",
+      body: "A template is a sequence of brace groups with literal text between them. Anything outside a group is copied to stdout byte for byte with no processing at all, which is how formatted output gets built and also why an expression with no braces anywhere is echoed back at you rather than evaluated. Inside a group, a quoted string is a literal too, and that is the only place an escape such as \\n means a newline.",
+      example: `{.metadata.name}          one group, one path
+
+kind is {.kind}           text, group
+                          prints: kind is List
+
+.metadata.name            no braces at all
+                          prints: .metadata.name
+
+{.metadata.name}\\n         the \\n is outside the group,
+                          so it prints a backslash
+                          and the letter n
+
+{.metadata.name}{"\\n"}     the newline you wanted`,
+    },
+    {
+      heading: "range and end, and where the separators come from",
+      body: "range and end are two ordinary brace groups, not a block the parser balances for you. Between range and its end, everything is evaluated once per item. The part worth internalising: each group prints as its own batch, values within a batch are joined with one space, and nothing at all goes between batches. So every separator in a range has to be written by hand, and forgetting them produces one long run of concatenated values rather than an error.",
+      example: `{range .items[*]}{.metadata.name}{end}
+  api-7d9fweb-5f6cdb-0
+
+{.items[*].metadata.name}
+  api-7d9f web-5f6c db-0
+  (one batch, so kubectl joins with spaces)
+
+{range .items[*]}{.metadata.name}{"\\t"}{.status.phase}{"\\n"}{end}
+  api-7d9f   Running
+  web-5f6c   Pending
+  db-0       Running`,
+    },
+    {
+      heading: "Escaping a dot, which you will need on nearly every label",
+      body: "A dot ends a field name. So does [ ] $ @ { } ( ) and whitespace. A slash and a comma do not, which is why the slash in an annotation key needs nothing and the dots need a backslash each. Both forms work and both need the escape, because the bracket form is re-parsed as a path rather than taken as a literal key. Backslashes are stripped from the name afterwards, all of them, so there is no way to have a literal backslash in a key.",
+      example: `wrong, matches nothing:
+  {.metadata.annotations.kubernetes.io/change-cause}
+  {.metadata.labels['app.kubernetes.io/name']}
+
+right, both of these:
+  {.metadata.annotations.kubernetes\\.io/change-cause}
+  {.metadata.labels['app\\.kubernetes\\.io/name']}
+
+also note: a bracket key takes single quotes only.
+["tier"] is rejected as an invalid array index,
+which is a parse error before any input is read.
+
+and a key with a dot in it turns up in ConfigMaps too:
+  {.data.ca\\.crt}`,
+    },
+    {
+      heading: "Filters, exactly",
+      body: "The grammar is one path, one operator, one value. The operator is any run of the characters ! < > = that the parser finds, which is why a wrong one gets all the way to evaluation before failing. The right-hand side can be a quoted string, a number, true or false, or another path starting from the current item. Omit the operator entirely and the filter keeps every item where the path exists at all, which is the idiomatic way to ask whether a field is set.",
+      example: `{.items[?(@.status.phase=="Running")].metadata.name}
+{.items[?(@.spec.nodeName)].metadata.name}      exists
+{.items[?(@.spec.replicas>2)].metadata.name}
+
+operators, and there are only these six:
+  ==  !=  <  <=  >  >=
+
+not supported, at all:
+  ?(@.a=="x" && @.b=="y")     parse error at the &
+  ?(@.name=~/^web-/)          no regular expressions
+  ?(@.a=="x") || ?(@.b=="y")  no OR anywhere
+  ?(@.length-1)               no script expressions
+
+types are checked, not coerced:
+  ?(@.spec.replicas==3)    fine, both integers
+  ?(@.status.phase==0)     "incompatible types
+                            for comparison"`,
+    },
+    {
+      heading: "Subscripts, slices and the union",
+      body: "A subscript is an index, a slice, or a wildcard. A negative index counts back from the end and does not wrap. A step must be positive. The bounds are checked strictly and an out-of-range index or end is an error rather than a shorter result, which is the one place this dialect is louder than you would expect. A union takes a comma-separated list of paths and concatenates their results, in the order the branches are written.",
+      example: `{.items[0]}        first
+{.items[-1]}       last
+{.items[0:2]}      first two
+{.items[0:6:2]}    every second, and only if
+                   the list has at least 6 items
+{.items[*]}        all
+{.items[?(...)]}   filtered
+
+{.items[*]['metadata.name', 'status.capacity']}
+  127.0.0.1 127.0.0.2 map[cpu:4] map[cpu:8]
+
+out of bounds is an error, not an empty result:
+  {.items[9]}   on 3 items ->
+  array index out of bounds: index 9, length 3`,
+    },
+    {
+      heading: "Recursive descent, and what it costs",
+      body: "Two dots descend to every level and collect every value that has children, then the next step filters those. It is the quickest way to find a field whose path you have forgotten. It is also a poor thing to put in a script: it crosses mappings, so the order of what comes back is not stable, and it will happily match a field of the same name at a depth you were not thinking about.",
+      example: `{..name}
+  127.0.0.1 127.0.0.2 myself e2e
+
+  four different objects, at three different
+  depths, in an order that is stable for the
+  list parts and random for the mapping parts
+
+{..metadata.name}   still crosses everything;
+                    narrow it with .items[*]
+                    once you know the shape`,
+    },
+    {
+      heading: "What comes out, and the two flags that change it",
+      body: "Every matched value is printed with Go's fmt, which is what the reference page means by \"the result object is printed as its String() function\". A scalar prints as itself with no quoting. A mapping prints as map[k:v k:v] with the keys sorted, and a list as [a b c]. A key that exists holding JSON null prints <nil>, while a key that does not exist prints nothing, so those two situations look completely different in the output and identical on the command line.",
+      example: `-o jsonpath-as-json
+  prints the matched values as a real JSON
+  array, which is what you want whenever the
+  output is going into another program
+
+--allow-missing-template-keys=false
+  turns a missing key back into an error and a
+  non-zero exit. kubectl get defaults it to
+  true, which is the reason a typo is silent.
+
+  worth setting in a script even though nobody
+  does, because the alternative is a variable
+  that is quietly empty`,
+    },
+    {
+      heading: "Quoting it at a shell, which is a real source of failures",
+      body: "A template containing a space has to be quoted, and the quoting is not the same everywhere. bash and zsh want single quotes around the whole template so the double quotes around a newline literal survive. cmd.exe and PowerShell do not strip single quotes, so the same command hands kubectl a template with literal quote characters in it and the parse fails on something that works for everyone else on the team.",
+      example: `bash, zsh:
+  kubectl get pods -o jsonpath='{range .items[*]}{.metadata.name}{"\\n"}{end}'
+
+PowerShell, cmd:
+  kubectl get pods -o jsonpath="{range .items[*]}{.metadata.name}{'\\n'}{end}"
+
+  single and double quotes swap round, and
+  {'\\n'} is just as valid as {"\\n"} inside
+  the braces`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubectl-jsonpath-tester">
+  <span slot="intro">
+    Put the JSONPath template on the first line and paste the
+    <code class="font-mono text-[0.95em]">kubectl get ... -o json</code> output
+    under it. You get exactly the bytes kubectl would print, the values it
+    matched, and a plain explanation of what the expression got wrong. This
+    implements kubectl's own dialect rather than generic JSONPath, which is the
+    only reason the answer is worth anything. Nothing is uploaded.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="JSONPath expression on line 1, document underneath"
+    placeholder={`{range .items[*]}{.metadata.name}{"\\t"}{.status.phase}{"\\n"}{end}\n{\n  "apiVersion": "v1",\n  "kind": "List",\n  "items": [\n    {\n      "metadata": {\n        "name": "api-7d9f5c8b64-lm2xq",\n        "labels": { "app.kubernetes.io/name": "api" },\n        "annotations": { "kubernetes.io/change-cause": "kubectl set image" }\n      },\n      "spec": { "nodeName": "ip-10-0-1-23" },\n      "status": { "phase": "Running" }\n    },\n    {\n      "metadata": { "name": "web-5f6c9d", "labels": { "app.kubernetes.io/name": "web" } },\n      "status": { "phase": "Pending" }\n    }\n  ]\n}`}
+    accept=".json,.yaml,.yml,.txt,application/json,text/plain"
+    runLabel="Evaluate"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">
+      Where kubectl's JSONPath differs from everyone else's
+    </h2>
+    <p class="mt-3 max-w-3xl text-base leading-relaxed text-ink-600">
+      Every one of these is a case where a generic JSONPath tester gives you a
+      different answer from the cluster. The expression is read as
+      <code class="font-mono">k8s.io/client-go/util/jsonpath</code> reads it: the
+      same terminator set, the same bracket-key rule, the same filter grammar,
+      the same strict subscript bounds, and the same printer.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+    <p class="mt-8 max-w-3xl text-sm leading-relaxed text-ink-500">
+      What a green verdict does not say: this evaluates the expression against
+      the document you pasted, and a real cluster will hand kubectl a different
+      one. A path that works on a two-pod list can still trip the out-of-bounds
+      error on a busier namespace, and a filter that matches one object today
+      matches none tomorrow. The values are also read as JSON types, so an
+      integer here is an integer in kubectl too, but a fractional number written
+      as 1.0 is a float in kubectl and an integer here, and a filter comparing
+      the two kinds is refused. For anything the template cannot express, and
+      that includes every condition needing two clauses,
+      <code class="font-mono">-o json</code> piped into
+      <code class="font-mono">jq</code> is the right tool and this page will say
+      so rather than pretend.
+    </p>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeJsonPath } from "../lib/tools/jsonpath";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "kubectl JSONPath Tester",
+      analyze: analyzeJsonPath,
+      exportName: "jsonpath",
+    });
+  }
+</script>

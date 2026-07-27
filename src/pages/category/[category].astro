@@ -8,8 +8,16 @@ import { TOOL_CATEGORIES, TOOLS } from "../../data/tools";
 // search somebody actually makes, which the hub page, covering everything,
 // was never going to answer well.
 
+// A category with no entries at all does not get a page. Without this filter,
+// declaring a category in the registry before its first tool exists ships a
+// real page, in the sitemap, listing nothing: the same broken promise the footer
+// already refuses to make by filtering empty categories out of its own list.
+// A category holding only "soon" entries does keep its page, because an
+// in-progress card sets an expectation rather than showing an empty shelf.
 export const getStaticPaths = () =>
-  TOOL_CATEGORIES.map((category) => ({
+  TOOL_CATEGORIES.filter((category) =>
+    TOOLS.some((tool) => tool.category === category.key),
+  ).map((category) => ({
     params: { category: category.key },
     props: { category },
   }));

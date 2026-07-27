@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { LIVE_TOOLS, TOOL_CATEGORIES } from "../data/tools";
+import { LIVE_TOOLS, TOOL_CATEGORIES, TOOLS } from "../data/tools";
 import { SITE_URL } from "../consts";
 
 // Self-maintaining: tool URLs come from the registry and blog posts from the
@@ -26,7 +26,16 @@ const toolPages: Entry[] = LIVE_TOOLS.map((tool) => ({
 
 // Category pages sit between the hub and the tools, and target the "kubernetes
 // tools" style of search the hub was never going to answer well.
-const categoryPages: Entry[] = TOOL_CATEGORIES.map((category) => ({
+//
+// The filter has to match `getStaticPaths` in category/[category].astro exactly,
+// because that page is what these URLs resolve to. It did not: this listed every
+// declared category while the page only builds the ones holding at least one
+// tool, so declaring `kafka` in the registry before its first tool existed put a
+// URL in the sitemap that returned a 404. The header above says this file is
+// self-maintaining, and for tools and blog posts it is; categories were the gap.
+const categoryPages: Entry[] = TOOL_CATEGORIES.filter((category) =>
+  TOOLS.some((tool) => tool.category === category.key),
+).map((category) => ({
   path: `/category/${category.key}/`,
   changefreq: "monthly",
   priority: "0.8",

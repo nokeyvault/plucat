@@ -32,11 +32,13 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Sixty-seven live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **82 built pages**: 67 tool
-pages, the hub, about, the blog index, one blog post, and 11 category pages
-under `/category/<key>/`. `src/data/tools.ts` holds **69 entries: 67 `live` and
-2 `soon`**, and `src/lib/tools/` holds **72 analysis modules** plus the
+**Seventy-nine live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **96 built pages**: 79 tool
+pages, the hub, about, the blog index, one blog post, 12 category pages under
+`/category/<key>/`, and a 404 page. The sitemap carries 95 URLs: the 404 is
+excluded on purpose, and is reached through the `ErrorDocument` line in
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **81 entries: 79 `live` and
+2 `soon`**, and `src/lib/tools/` holds **85 analysis modules** plus the eighteen
 harnesses.
 
 Live tools per category, which is what a reader picking this up cold needs
@@ -44,21 +46,22 @@ before the names:
 
 | Category | Live | Notes |
 |---|---|---|
-| Kubernetes | 44 | Two thirds of the site. Validators, generators, calculators, testers and three reference pages |
+| Kubernetes | 48 | Two thirds of the site. Validators, generators, calculators, testers, three reference pages, and the Gateway API, topology, patch and JSONPath tools added 2026-07-27 |
 | AWS | 5 | Including the IAM Policy Evaluator, the strongest tool here |
 | Networking & scheduling | 4 | CIDR calculator, subnet planner, cron explainer, cron generator |
-| Docker | 3 | Dockerfile linter, docker run converter, image reference parser |
+| Docker | 4 | Dockerfile linter, docker run converter, image reference parser, Compose converter |
 | Data formats | 3 | JSON validator, YAML validator, YAML/JSON converter |
 | Encode & decode | 3 | Base64, timestamp converter, JWT decoder |
 | Cryptography | 2 | Hash generator, algorithm chooser |
 | Terraform | 1 | Validator and `terraform fmt` formatter |
 | Web security | 1 | CSP evaluator |
 | Identifiers | 1 | UUID generator |
+| Kafka | 7 | New category, 2026-07-27. Wire format decoder, partitioner calculator, topic name validator, replication safety checker, two config linters and a config diff, over one shared `.properties` parser |
 | Cost & compliance | 0 | Both entries are `soon` |
 
 **The full list of tool names lives in [README.md](README.md) and in the
 registry, not here.** It used to be repeated in this file, and repeating
-forty-four names in a second place is how both copies ended up seventeen tools
+forty-eight names in a second place is how both copies ended up seventeen tools
 short of the truth. A count per category rots visibly; a name list rots
 invisibly.
 
@@ -67,11 +70,11 @@ unlinked so they set expectation without producing a 404: **Cloud Waste
 Calculator** and **CIS Benchmark Explorer**.
 
 `src/data/tools.ts` is the registry. It drives the nav dropdown, the hub, the
-footer, the category pages, the sitemap and the hub's search box, so adding a
-tool is one entry plus one page file.
+footer, the category pages and the sitemap, so adding a tool is one entry plus
+one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu; a flat list would be sixty-seven entries now,
+become a wall rather than a menu; a flat list would be seventy-nine entries now,
 so the decision has only got more right. Each category links to
 `/category/<key>/`, which is generated from the registry and also targets the
 "kubernetes tools" kind of search that the hub, covering everything, was never
@@ -87,7 +90,7 @@ The design it implements is still the right one, which is why it is an open
 decision below rather than a deletion. The hub shows six tools per category and
 defers the rest to the category pages, which is right for browsing and wrong for
 someone who arrived knowing what they want. No index and no library: a linear
-scan over sixty-nine pre-normalised strings is microseconds. It needs wiring up
+scan over eighty-one pre-normalised strings is microseconds. It needs wiring up
 or removing, and until one of those happens this paragraph is the honest version.
 
 ### What happened after the split
@@ -99,7 +102,11 @@ documentation, so `README.md`, this file, `TOOLS-ROADMAP.md` and the engine
 README all sat on stale counts at once, exactly as the engine README's own
 "known gaps" note predicted. Every count in this file was re-derived from
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
-the 82 HTML files in `dist/`.
+the HTML files in `dist/`. Re-derived twice more the same day: after the last
+five Kubernetes tools landed, and again after the first seven Kafka ones. Current
+measured state is 79 live, 96 HTML files, 85 modules, eighteen harnesses, and
+every number in this file came from that pass rather than from arithmetic on the
+previous one.
 
 The new work is not evenly finished. The pages and the modules are there and
 the site builds; **assertion coverage did not keep up**. See "Verifying a
@@ -176,9 +183,9 @@ runs.
 The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
-**Coverage is the open engineering gap**, and it is narrower than it was. As of
-2026-07-27 there are **five** `__check-*.ts` harnesses committed in
-`src/lib/tools/`, against 72 modules:
+**Coverage is the open engineering gap**, and it is much narrower than it was. As
+of 2026-07-27 there are **eighteen** `__check-*.ts` harnesses committed in
+`src/lib/tools/`, against 85 modules:
 
 | Harness | Covers | Checks |
 |---|---|---|
@@ -187,8 +194,27 @@ original build, are listed in `src/lib/tools/README.md`.
 | `__check-capacity.ts` | Both capacity calculators, from their own schemas | 23,777 |
 | `__check-contract.ts` | Every analyzer returns a verdict, never throws | 28 |
 | `__check-x509.ts` | The certificate century traps, vs OpenSSL and Node | 27 |
+| `__check-compose.ts` | command/args inversion, the `512m` trap, no leaked credential | 147 |
+| `__check-gateway-api.ts` | pathType mapping, annotations with no equivalent | 143 |
+| `__check-topology.ts` | A healthy bundle's edges, each dangling ref by id | 102 |
+| `__check-patch.ts` | strategic versus merge on one patch, Pointer escaping | 101 |
+| `__check-jsonpath.ts` | The kubernetes.io worked examples, the dialect traps | 240 |
+| `__check-kafka-properties.ts` | The shared `.properties` parser, and the BOM | 77 |
+| `__check-kafka-config-diff.ts` | acks=-1 equals all, and a removal is a fallback | 48 |
+| `__check-confluent-wire.ts` | Big-endian schema id, the protobuf message-index array | 141 |
+| `__check-partitioner.ts` | murmur2 against Kafka's own vectors plus a BigInt oracle | 213 |
+| `__check-kafka-topic-name.ts` | The 249 boundary, and the `.` against `_` collision | 152 |
+| `__check-kafka-replication.ts` | Exact failure tolerances for every acks and ISR pair | 233 |
+| `__check-kafka-producer-lint.ts` | The 3.0 default changes, and silent reordering | 135 |
+| `__check-kafka-consumer-lint.ts` | The rebalance budget, and auto-commit at-most-once | 159 |
 
-The last two are new. `__check-x509.ts` restores the coverage the engine README
+**Every module added on 2026-07-27 shipped with its own harness**, which is the
+first time that has been true here. The five new ones total 733 assertions, and
+each was checked for failability rather than accepted on a first green run: the
+compose, patch and topology harnesses were verified by injecting one-line
+mutations into their libraries (5, 2 and 13 mutations respectively, each caught),
+and the JSONPath expectations were written from the kubernetes.io worked examples
+before the evaluator existed, which is how a real bug in it was found. `__check-x509.ts` restores the coverage the engine README
 had been describing in the present tense for weeks while the file did not exist:
 following the "delete the harness afterwards" rule is what removed it, and
 because the parser was correct at the time, nothing failed and nobody noticed.
@@ -206,9 +232,9 @@ actually catches em dash removal damage.
 
 Recorded 2026-07-27 so they are not silently dropped.
 
-- **`dist/` is committed.** 188 files and 8.8 MB as of 2026-07-27, and
+- **`dist/` is committed.** 199 files and 10 MB as of 2026-07-27, and
   `.gitignore` still holds only `node_modules/` and `.env`. Every build rewrites
-  all 82 HTML files, so each commit carries thousands of lines of generated diff
+  all 87 HTML files, so each commit carries thousands of lines of generated diff
   that bury the source change. This has got worse in exact proportion to the
   site: it was 97 files, 4.1 MB and 45 HTML files when the decision was first
   recorded. Fix: `echo "dist/" >> .gitignore` then `git rm -r --cached dist`.
@@ -217,7 +243,7 @@ Recorded 2026-07-27 so they are not silently dropped.
 - **`tool-search.ts`: wire it up, or delete it.** 168 lines of finished,
   unreachable code, described above. The navigation gap it was written to close
   is real and got worse as the site grew: the hub shows six tools per category
-  out of sixty-seven, so someone who arrived knowing they want the CronJob
+  out of seventy-two, so someone who arrived knowing they want the CronJob
   generator has to guess a category first. Wiring it up is a component plus a
   JSON script tag of the registry. Deleting it is one file. What is not tenable
   is leaving it, because it reads as a built feature to anyone scanning the
@@ -253,7 +279,7 @@ Recorded 2026-07-27 so they are not silently dropped.
   `/category/<key>/` to `/<key>/` move are both cheap now and expensive after
   launch. **The stated timing objection has expired**: the roadmap deferred this
   because Kubernetes had nine tools and the slices would have been one to four
-  tools each, and Kubernetes now has forty-four. The threshold it named has been
+  tools each, and Kubernetes now has forty-eight. The threshold it named has been
   passed, so this is now a decision about whether, not when.
 
 
@@ -300,7 +326,39 @@ candidate list and seeing them missing.
   time. `TOOLS-ROADMAP.md` no longer relies on that: its Built table had drifted
   seventeen tools short, and it now carries the command that regenerates it from
   the registry. The other two are still hand-kept.
-- The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and is now
-  all 72. Nothing enforces that, so a new module can still be added without a
-  row. The pairing is cheap to re-check: compare the row labels against
-  `ls src/lib/tools/*.ts`.
+- The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
+  covers all 85, with all eighteen harnesses. Nothing enforces that, so a new
+  module can still be added without a row. The pairing is cheap to re-check:
+  compare the row labels against `ls src/lib/tools/*.ts`.
+
+## Deployment
+
+Settled 2026-07-27: the target is **Hostinger shared hosting**, which runs
+LiteSpeed and reads `.htaccess`.
+
+**Nothing about that constrains the code.** `npm install` and `npm run build` run
+locally; `dist/` is HTML, JS, fonts, one XML and one SVG, with no adapter, no
+server bundle and no `node_modules`. The host serves files and nothing else. In
+particular, **a runtime dependency is not a hosting problem**: it is compiled into
+a static chunk at build time and uploaded as a plain `.js` file. Whether to take
+one is a bundle-size question, and per-page splitting means it only ships on the
+pages that import it. Current worst page is 65 kB of JavaScript; the hub ships
+zero.
+
+Two things were missing and now exist:
+
+- **`public/.htaccess`**, copied to `dist/` by every build. `ErrorDocument`,
+  gzip, a one-year immutable cache for the hashed `/_astro/` files, no cache for
+  HTML, `Options -Indexes`, and three security headers. Every block is wrapped in
+  `<IfModule>` so a host missing a module serves the site rather than a 500.
+- **`src/pages/404.astro`**, `noindex` and excluded from the sitemap.
+
+Two traps worth keeping written down:
+
+- **`.htaccess` is a dotfile.** A drag-and-drop upload, or an FTP client without
+  "show hidden files", skips it silently. The symptom is a working site with the
+  host's own 404 and no compression, which looks like nothing is wrong.
+- **The HTTPS and www redirects in it are commented out deliberately.** An HTTPS
+  redirect before a certificate exists makes the site unreachable, and the www
+  choice has to agree with `SITE_URL` in `src/consts.ts` or the redirect and the
+  canonical tag disagree. Uncomment both together once the domain resolves.

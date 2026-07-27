@@ -15,7 +15,7 @@ the point of this document:
 
 ---
 
-## Built (67)
+## Built (79)
 
 | Tool | Category |
 |---|---|
@@ -26,15 +26,19 @@ the point of this document:
 | Flux HelmRelease Generator | Kubernetes |
 | Helm Chart Scaffold Generator | Kubernetes |
 | imagePullSecret Generator | Kubernetes |
+| Ingress to Gateway API Converter | Kubernetes |
 | Kubeconfig Viewer | Kubernetes |
+| kubectl JSONPath Tester | Kubernetes |
 | Kubernetes API Deprecation Checker | Kubernetes |
 | Kubernetes CronJob Generator | Kubernetes |
 | Kubernetes Deployment Generator | Kubernetes |
 | Kubernetes HPA Generator | Kubernetes |
 | Kubernetes Ingress Generator | Kubernetes |
 | Kubernetes Manifest Diff | Kubernetes |
+| Kubernetes Manifest Topology Visualizer | Kubernetes |
 | Kubernetes Network Policy Viewer | Kubernetes |
 | Kubernetes NetworkPolicy Generator | Kubernetes |
+| Kubernetes Patch Tester | Kubernetes |
 | Kubernetes PodDisruptionBudget Generator | Kubernetes |
 | Kubernetes Probe Generator | Kubernetes |
 | Kubernetes PVC Generator | Kubernetes |
@@ -63,8 +67,16 @@ the point of this document:
 | ServiceAccount Token Decoder | Kubernetes |
 | Taint & Toleration Tester | Kubernetes |
 | TLS Certificate Decoder | Kubernetes |
+| Confluent Wire Format Decoder | Kafka |
+| Kafka Config Diff | Kafka |
+| Kafka Consumer Config Linter | Kafka |
+| Kafka Partitioner Calculator | Kafka |
+| Kafka Producer Config Linter | Kafka |
+| Kafka Replication Safety Checker | Kafka |
+| Kafka Topic Name Validator | Kafka |
 | Terraform Validator & Formatter | Terraform |
 | Container Image Reference Parser | Docker |
+| Docker Compose to Kubernetes | Docker |
 | docker run to Kubernetes YAML | Docker |
 | Dockerfile Linter | Docker |
 | CSP Evaluator | Web security |
@@ -128,7 +140,7 @@ closed this tier.
 shipping.** See "Deliberately not building" below: both are commodity tools in
 crowded markets, and neither can win.
 
-### What the shipped four settled
+### What the shipped tools settled
 
 - **The button-driven component exists.** UUID and password do not fit the
   workbench, which was called out here as the only new UI work on the list.
@@ -141,6 +153,43 @@ crowded markets, and neither can win.
 - **The roadmap was wrong about SHA-1.** WebCrypto supports it for `digest` and
   only refuses it for signing. Only MD5 needed a bundled implementation, which
   is in `hash.ts` and verified against the RFC 1321 vectors.
+
+Settled by the last five, 2026-07-27:
+
+- **`metadata.finalizers` is not atomic under strategic merge.** It carries
+  `patchStrategy:"merge"` on a `[]string`, so strategic unions the lists, which
+  is exactly why `kubectl patch ns X -p '{"metadata":{"finalizers":[]}}'` prints
+  "patched" and changes nothing and why the fix is `--type=merge`. Tolerations
+  *are* atomic. The brief for the patch tester said both were atomic and was
+  wrong; upstream behaviour won, and both directions are asserted.
+- **Gateway API cannot express a named backend port.** `BackendObjectReference`
+  types `port` as a number and has no name field, so an Ingress using
+  `service.port.name` becomes a finding and the emitted `backendRef` omits the
+  port entirely. Guessing a number would apply cleanly and route somewhere
+  wrong, which is worse than an unresolved reference.
+- **Route attachment and ReferenceGrant are different mechanisms.** A route
+  attaching to a Gateway in another namespace is governed by the listener's
+  `allowedRoutes.namespaces`; a ReferenceGrant governs cross-namespace
+  *references* such as `certificateRefs`. Conflating them sends people to write
+  an object that changes nothing, so they are two separate findings.
+- **A strategic merge key is never guessed.** The merge keys come from Go struct
+  tags compiled into the API server, so they exist only for built-in kinds. Off
+  the modelled table the patch tester falls back to JSON merge behaviour and
+  says so, and a custom resource is never merged as a PodSpec.
+- **kubectl's JSONPath is not JSONPath.** It is
+  `k8s.io/client-go/util/jsonpath`, and the bracket-key rule is single-quote
+  only, so `{["key"]}` is a parse error. The tester's expectations were written
+  from the kubernetes.io worked examples before the evaluator existed, which is
+  how a real bug in it was caught: implementing generic JSONPath and asserting
+  it matches itself is the failure mode here.
+- **A Compose service is a Deployment plus a PVC, not a StatefulSet.** A named
+  volume is arguably stable identity, but guessing wrong produces an object
+  nobody asked for. **Open**: worth an explicit call rather than leaving it to
+  the converter's default reading.
+- **`diagram.ts` has no graph primitive, and none was added.** The topology
+  visualizer draws lanes on a depth axis so an orphan reads as a lonely mark. A
+  layered `DiagramGraph { nodes, edges }` is what it wanted. **Open**: that is a
+  real layout engine, and the house position against charting libraries applies.
 
 ---
 
@@ -165,30 +214,18 @@ A ~70 item list, triaged. The test is the one in the engine README: is there a
 specific thing we get right that the existing options get wrong. Items that
 fail it are not cheap wins, they are pages that dilute the site.
 
-### Tier A: build these
+### Tier A: complete
 
-Highest value per unit of effort, in rough order. Six shipped on 2026-07-27
-and are struck through.
+**All seventeen shipped.** The last five landed on 2026-07-27: the Compose
+converter, Ingress to Gateway API, the topology visualizer, the patch tester and
+the JSONPath tester.
 
-| Tool | Slug | Why |
-|---|---|---|
-| Pod Exit Code Reference | `/kubernetes-exit-code-reference/` | 137, 143, OOMKilled. Enormous search volume, static content, an afternoon of work |
-| CrashLoopBackOff Guide | `/crashloopbackoff-guide/` | The single most searched Kubernetes failure. Reference page, no parsing needed |
-| Pod Status Reference | `/kubernetes-pod-status-reference/` | Pending, ImagePullBackOff, Evicted, and what each actually means |
-| ~~.env to ConfigMap / Secret~~ | `/env-to-configmap/` | **Shipped.** The value turned out to be the envFrom C_IDENTIFIER rule, which silently drops any key with a dot in it |
-| Docker Compose to Kubernetes | `/docker-compose-to-kubernetes/` | Very high intent. kompose is a CLI; nothing good runs in a browser. The docker run converter below is most of the translation layer already |
-| ~~docker run to Kubernetes YAML~~ | `/docker-run-to-kubernetes/` | **Shipped.** Parses one command line, and names the flags with no equivalent rather than dropping them |
-| Ingress to Gateway API | `/ingress-to-gateway-api/` | Gateway API is GA and this migration is a live 2026 task with no free converter |
-| ~~Kubeconfig Viewer~~ | `/kubeconfig-viewer/` | **Shipped.** Parses the client certificate to read its expiry and its RBAC groups, which is the part nothing else does |
-| ~~API Deprecation Checker~~ | `/kubernetes-api-deprecation-checker/` | **Shipped.** Removal table through 1.32 plus the field changes an apiVersion bump does not fix |
-| Manifest Topology Visualizer | `/kubernetes-manifest-visualizer/` | Draws the object graph. The most visual thing left, and the diagram primitives exist |
-| ~~Resource Quantity Parser~~ | `/kubernetes-quantity-parser/` | **Shipped.** Absorbed the CPU millicore and memory unit converters, as argued. `memory: 500m` is the headline finding |
-| ~~Multi-Document YAML Splitter~~ | `/kubernetes-yaml-splitter/` | **Shipped.** Splits textually so comments survive, and reports duplicate objects and apply order |
-| Node Capacity Planner | `/kubernetes-node-capacity-calculator/` | Extends the resource calculator with bin packing and the EKS max-pods-per-node ENI limits |
-| TLS / Certificate Decoder | `/kubernetes-tls-certificate-decoder/` | Already on the roadmap as the X.509 decoder. **`src/lib/tools/x509.ts` now exists**, written for the kubeconfig viewer and verified against OpenSSL, so this is mostly a page |
-| JSONPath Tester | `/kubectl-jsonpath-tester/` | `-o jsonpath` is genuinely fiddly and browser-feasible |
-| Strategic Merge / JSON Patch Tester | `/kubernetes-patch-tester/` | Confusing, no good free tool, and Kustomize patch testing falls out of it |
-| Container Image Reference Parser | `/container-image-reference-parser/` | Small, but the docker.io/library defaulting and digest-versus-tag confusion is real |
+This table is deliberately not kept as a checklist of names any more. It said
+"Six shipped" while twelve were built, because a strikethrough has to be added by
+hand and nothing complains when it is not. The authoritative list of what exists
+is the Built table above, which is generated. What is worth keeping from Tier A is
+the reasoning, so the four items whose *findings* turned out to be the value are
+recorded under "What the shipped tools settled" below.
 
 ### Tier B: worth building, after Tier A
 
@@ -264,6 +301,72 @@ and the type pages are an extra slice on top.
 
 
 ---
+
+## Kafka decisions taken, 2026-07-27
+
+Recorded so the next session does not re-litigate them. The full Kafka list with
+measured status is in [KAFKA.md](KAFKA.md), which is generated.
+
+### Runtime dependencies: approved, with one substitution
+
+The owner approved `avsc`, `protobufjs`, the compression set and `elkjs`. Three
+are being taken and two are not, for reasons that matter:
+
+| Library | Call | Why |
+|---|---|---|
+| `avsc` | **Take** | Unlocks 5 tools. Hand-writing Avro binary decoding and schema resolution is large and subtly wrong in ways a harness would not catch quickly |
+| `protobufjs` | **Take** | Unlocks 3 tools. Same argument for parsing `.proto` text at runtime |
+| `snappyjs`, `lz4js`, `fzstd` | **Take** | For the compression comparator, so people get real ratios on their own record |
+| `fflate` | **Do not take** | Browsers have native `CompressionStream` for gzip and deflate, so this dependency is unnecessary. One of the four dropped |
+| `elkjs` | **Do not take** | Superseded by the in-house `DiagramGraph` decision below |
+
+**The hosting question is settled and it does not constrain this.** The target is
+Hostinger shared hosting; `npm install` and `npm run build` run locally and the
+host only serves files. A dependency becomes a static chunk at build time, and
+Astro splits per page, so it ships only on the pages importing it. See the
+Deployment section of HANDOFF.md.
+
+**The most valuable tool on the list is not unlocked by any of them.** The schema
+compatibility checker needs Confluent's reader and writer resolution rules,
+default handling and union widening written by hand, because `avsc` does not
+implement them. Take the dependency for the other five Avro tools, and write the
+compatibility rules regardless.
+
+### `diagram.ts` gains a graph primitive
+
+**Decided: build `DiagramGraph { nodes, edges }` in-house**, a layered
+left-to-right layout, rather than taking `elkjs`. It serves three tools, not two:
+the Kafka Streams topology viewer, the Connect pipeline visualizer, and the
+Kubernetes manifest topology visualizer, which currently draws lanes on a depth
+axis as a compromise and documented wanting exactly this. Consistent with the
+no-charting-library position. It is a real layout engine and should be treated as
+its own piece of work, not squeezed into a tool page.
+
+### One CLI command builder, not four
+
+**Decided: one page with a tool selector**, covering `kcat`, `kafka-topics.sh`,
+`kafka-consumer-groups.sh` and `kafka-configs.sh`. Four pages of the same shape is
+the fragmentation this file rejects elsewhere, and the same call was already made
+when the CPU millicore and memory unit converters became one quantity parser.
+
+### The three credential and pricing items, rebuilt rather than declined
+
+These contradicted recorded decisions as originally listed. Rather than declining
+them outright, each is being built in a shape that does not:
+
+- **JAAS config generator and mTLS config generator: build, credential-free.**
+  Kafka has `FileConfigProvider` and `DirectoryConfigProvider` precisely so
+  secrets are not inline. These emit the config with a `${file:...}` provider
+  reference, plus the `keytool` and `openssl` commands that create the stores, and
+  never a password. That serves the real need without smoothing the workflow the
+  Secret-encoder decision protects. The decoders were never blocked.
+- **Managed Kafka cost estimator: build, bring-your-own-rates.** No bundled price
+  table, so there is nothing to rot silently, which was the whole objection. The
+  visitor enters their own rates and the page does the arithmetic and shows what
+  dominates, which is the real question people arrive with.
+- **CLI cheat sheet: declined.** Genuinely superseded by the command builder
+  above, which produces the exact command for your case rather than a list to
+  adapt. This one stays rejected on the commodity test.
 
 ## Deliberately not building
 

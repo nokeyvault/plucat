@@ -1,14 +1,26 @@
-// Behaviour for the two-pane manifest diff.
+// Behaviour for the two-pane diff shell.
 //
 // The markup contract is the data-diff-* attributes in ManifestDiff.astro. The
-// comparison itself is k8s-diff.ts, which is pure and is where the logic is
-// tested. This file only moves text around and reuses the shared finding
-// renderer so the cards look the same as every other tool's.
+// comparison itself is pure and lives in its own module, which is where the
+// logic is tested. This file only moves text around and reuses the shared
+// finding renderer so the cards look the same as every other tool's.
+//
+// The comparison function is a parameter rather than a hard-coded import,
+// because three tools now want this exact shell: the manifest diff it was
+// written for, the Kafka config diff, and the patch tester. It was hard-coded to
+// `diffManifests`, so the patch tester could not reuse it and copied the markup
+// inline instead. The default keeps every existing caller working unchanged.
 
-import { renderFindings, renderVerdict } from "./findings";
+import { renderFindings, renderVerdict, type AnalysisResult } from "./findings";
 import { diffManifests } from "./k8s-diff";
 
-export const mountManifestDiff = (root: HTMLElement): void => {
+/** Any pure two-document comparison: before, after, one result. */
+export type DiffFunction = (before: string, after: string) => AnalysisResult;
+
+export const mountManifestDiff = (
+  root: HTMLElement,
+  diff: DiffFunction = diffManifests,
+): void => {
   const q = <T extends HTMLElement>(name: string) =>
     root.querySelector<T>(`[data-diff-${name}]`);
 
@@ -30,7 +42,7 @@ export const mountManifestDiff = (root: HTMLElement): void => {
       return;
     }
 
-    const result = diffManifests(before.value, after.value);
+    const result = diff(before.value, after.value);
     current = result.formatted ?? "";
 
     results.hidden = false;

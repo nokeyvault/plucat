@@ -1,195 +1,256 @@
 # NEXT SESSION: pick up here
 
-Rewritten 2026-07-27. The previous version of this file described four agents
-that were interrupted mid-write when the laptop battery died. **That work has
-been finished or verified and this file no longer carries it.** Everything below
-is still uncommitted.
+Rewritten 2026-07-28. Everything below is uncommitted, and the tree is in a
+verified green state rather than mid-change.
 
-Read this first, then `src/lib/tools/README.md` (the house rules), then
-`HANDOFF.md`.
+Read this, then [KAFKA.md](KAFKA.md) for what to build next, then
+`src/lib/tools/README.md` for the house rules.
 
-## The tree is in a known state
-
-Measured, not assumed. All of this was re-run after the last change:
+## The tree is green, measured not assumed
 
 | Check | Result |
 |---|---|
-| `npm run build` | 82 pages, no errors |
-| `__check.ts` | all pass |
-| `__check-names.ts` | all pass |
-| `__check-capacity.ts` | 23,777/23,777 |
-| `__check-contract.ts` | 28/28 |
-| `__check-x509.ts` | 27/27 |
-| Registry vs page files | only the 2 `soon` slugs have no page, as intended |
-| ` ,` sweep for em dash damage | clean |
+| `npm run build` | 96 pages, no errors |
+| 18 harnesses | all pass |
+| Registry versus page files | only the 2 `soon` slugs lack a page, as intended |
+| Sitemap | 95 URLs, 95 resolve, 404 correctly excluded |
 | Em dashes, en dashes, entities in `src/` | clean |
+| ` ,` sweep | clean |
 
-## What the interrupted agents left, and what happened to it
+**79 live tools, 96 built pages, 85 modules, 18 harnesses.** Every one of those
+numbers was re-derived at the end of the session, not carried forward.
 
-The useful part of the audit was that its list was **over-reported**. A static
-sweep had flagged 17 throw-on-null sites; probing each one with a real null-in-a-
-list input found 7 that actually threw. `iam.ts` and `s3-policy.ts` were already
-filtering their statement lists and never needed a change.
+## What happened this session
 
-| Agent | Outcome |
-|---|---|
-| throw-on-null | **Finished.** `netpol.ts`, `k8s-resources.ts`, `k8s-timing.ts`, `k8s-service.ts` had landed. `rbac.ts` and `iam-evaluate.ts` had received *only prose edits*, so their real bugs were untouched, and are now fixed |
-| certificate harnesses | **Done differently.** Nothing had been written. `__check-x509.ts` now exists |
-| 3 correctness gaps | Gaps 1 and 2 **verified working** and now covered by assertions. Gap 3 (NUL byte) still not started, and still not reachable from a browser |
-| docs and counts | **Finished.** See below |
+Two waves of work, both finished and verified.
 
-### The rbac bug the first probe missed, which is worth knowing
+**Five Kubernetes tools completed Tier A** (all seventeen now shipped): the
+Compose converter, Ingress to Gateway API, the manifest topology visualizer, the
+patch tester and the JSONPath tester. 733 assertions between them.
 
-A probe that pastes a `Role` with `rules: [- ]` passes, and the bug is still
-there. RBAC escalation paths are tested against **resolved grants**, not against
-roles, so an unbound Role never reaches `covers()`. Every rbac case has to pair
-the Role with a RoleBinding or it measures nothing. Four real throws were hiding
-behind that: a null rule, a null entry in `verbs` or `resources`, a scalar
-`verbs: get` instead of a list, and a null subject.
+**A new Kafka category, seven tools:** the Confluent wire format decoder, the
+murmur2 partitioner calculator, the topic name validator, the replication safety
+checker, the producer and consumer config linters, and the config diff. 999
+assertions over eight modules.
 
-### Where a null entry is dropped, and the one place it is not
+Both waves ran as parallel agents. **From here the owner has asked for solo
+work**, one tool at a time, which is the right call for anything that needs one
+consistent judgement rather than breadth. The reasoning is in "Agents versus
+solo" below, because it is a real trade and worth not re-deriving.
 
-Dropping a null list entry is right almost everywhere: it names nothing, so it
-grants nothing and reserves nothing, and the totals are identical without it.
-`__check-contract.ts` asserts that identity rather than trusting it.
+## Start here
 
-`iam-evaluate.ts` is the exception and is deliberately different. An unreadable
-statement **might have been the Deny that decides the answer**, so it is reported
-through the `errors` channel instead of skipped in silence. The whole claim that
-page makes is that a denial is reliable. There is an assertion pinning this, so
-nobody tidies it into a quiet filter.
+`KAFKA.md` is generated from the filesystem and is the authoritative list:
+**7 done, 73 ready to build, 0 blocked, 4 declined.** Regenerate it rather than
+editing a row:
 
-## Also fixed this session
+```bash
+node scripts/roadmap-status.mjs
+```
 
-- **Three more em dash removal casualties**, all introduced by the same pass that
-  fixed the first six, two of them visitor-facing: `rbac.ts` had "attach an
-  existing role, including cluster-admin: to anyone" and "the role lives
-  elsewhere: a built-in like cluster-admin or edit, for instance, or the
-  reference is broken". `k8s-resources.ts` had "has reserved, and is charged for:
-  ten times what it needs".
-- **`generateName` derived limits verified and covered.** The library fix had
-  landed. The page copy had not: `kubernetes-name-validator.astro` still listed
-  as a limitation that "the lower limits a CronJob or a Job carries are not
-  applied to a base", which the fix had made false. Both the coverage card and
-  the explainer now describe what the tool does, with the real numbers, and
-  seven assertions in `__check-names.ts` pin the pairing between the
-  `metadata.name` and `generateName` paths so they cannot drift apart again.
-- **A wrong number in `k8s-capacity.ts`'s header comment.** It claimed the
-  capacity-to-allocatable gap is "15% to 20% on a small node". There is no single
-  percentage: on EKS the reservation is flat (255MiB plus 11MiB per pod slot), so
-  its share of the node *shrinks* as the node grows, and the old figure was wrong
-  at both ends. Measured: 36% of a 4Gi node, 18% of 8Gi, 9% of 16Gi. Five
-  assertions in `__check-capacity.ts` now pin the figures the comment quotes.
-- **Docs.** `TOOLS-ROADMAP.md`'s Built table said 50 and was 17 tools short; it
-  is regenerated at 67 and carries the command that regenerates it. The engine
-  README's Layout table covered 42 of 72 modules and now covers all 72. Its
-  harness command said `/tmp`, which does not work on this Windows box. Two
-  bullets described a password generator that was removed after shipping, one of
-  them claiming "Seventeen of the twenty-one tools" have an explainer; it is 64
-  of 67, and the three exceptions are the ones it already named.
+**Nothing is blocked on a decision any more.** All nineteen items that were have
+been resolved; the reasoning is in the Kafka decisions section of
+TOOLS-ROADMAP.md and must not be re-litigated.
 
-## Pending work, highest value first
+### The highest-leverage thing left
 
-### 1. Test coverage is still the real gap
+**Build the versioned `ConfigDef` dataset.** One piece of work drives six pages:
+the broker config explorer, the deprecated-config checker, the default config
+reference, and better rules in all three config linters. Scrape Kafka's own
+`*ConfigDef` documentation once into a versioned JSON file keyed by setting and
+version. Nothing else on the list comes close to that ratio.
 
-Four modules had assertions when this started and nine do now, against 72. The
-tier 1 list from the audit, minus what is now covered: `k8s-quantity`,
-`tls-decode`, `k8s-qos`, `sa-token`, `k8s-deprecations`, `image-ref`,
-`k8s-probe`, `kubeconfig`. An audit spot-probed the highest-risk of these and
-found them **uncovered, not wrong**, which is the same position `x509` was in
-right before its coverage was found to have vanished.
+### Recommended order after that
 
-`image-ref` is the one to do first: Docker normalisation means `myhost/app` is a
-Hub namespace and `myhost.com/app` is a registry host, which is exactly the kind
-of rule that looks arbitrary and gets "simplified".
+These are ready, need no dependency, and read through the tested
+`kafka-properties.ts`:
 
-### 2. Confirmed, not urgent, all unreachable through the UI
+1. `.properties` to YAML converter, and the Strimzi CRD converter, which is the
+   same transformation with a schema on the end.
+2. The timestamp and retention unit converters. Small, and the retention one
+   pairs with the storage calculator.
+3. CRC32C checksum calculator. Exact algorithm, small, verifiable against known
+   vectors the way murmur2 was.
+4. Streams internal topic name predictor. Deterministic
+   (`{application.id}-{store}-changelog|repartition`), and genuinely useful for
+   pre-provisioning topics with ACLs. Cross-link it to the topic name validator,
+   which already models the derived length limit.
+5. The single CLI command builder, covering `kcat`, `kafka-topics.sh`,
+   `kafka-consumer-groups.sh` and `kafka-configs.sh` behind a tool selector.
 
-- **A NUL byte in a spec value produces unparseable YAML.** Gap 3, never
-  started. 11 fuzz failures, one cause: values reach a `# comment` line
-  un-escaped, bypassing `yamlScalar()` at `spec-form.ts:169`. Sites:
-  `image-pull-secret.ts:356, 359, 367, 369, 380-389` via `inComment()` at `:301`
-  (strips `[\r\n]+` but not other control characters); `k8s-pvc.ts:395-406`;
-  `k8s-quota.ts:361`; `flux-helmrelease.ts:546, 572`. **Not reachable through a
-  browser form**, so not a live bug.
-- **`generateMaxPodsReport` can print a negative CIDR prefix.**
-  `32 - Math.ceil(Math.log2(demand))` goes below zero past 2^32 addresses.
-  Needs two fields at their extremes at once. `__check-capacity.ts` prints it as
-  a NOTE rather than asserting it.
-- **`validate` on both capacity pages string-matches marker lines** in the
-  generated report to detect feasibility. Both alternatives were rejected for
-  reasons recorded in comments, and `__check-capacity.ts` pins the coupling.
-  Worth a second look, not urgent.
+### Before building the Avro or protobuf tools
 
-## Three decisions waiting on the owner
+```bash
+npm i avsc protobufjs          # approved 2026-07-27
+npm i snappyjs lz4js fzstd     # for the compression comparator only
+```
 
-Unchanged from the last session except where noted.
+Do **not** install `fflate` (native `CompressionStream` covers gzip and deflate)
+or `elkjs` (superseded by the in-house `DiagramGraph` decision).
 
-1. **`dist/` is tracked, and nothing is committed.** The repo has one commit
-   (`00f33c6 Initial commit`) and all of the above is uncommitted, so a crash
-   loses it, which is what already happened once. Committing now carries
-   thousands of lines of regenerated HTML that bury the source changes. The fix
-   is `echo "dist/" >> .gitignore` then `git rm -r --cached dist`. **This is the
-   most urgent of the three**, and it is more urgent than it was, because there
-   is now more uncommitted work to lose.
+**The most valuable Kafka tool is not unlocked by `avsc`.** The schema
+compatibility checker needs Confluent's reader and writer resolution rules,
+default handling and union widening written by hand, because `avsc` does not
+implement them. Worth doing properly and worth doing early.
 
-2. **`tool-search.ts` is 168 lines of finished, unreachable code.**
-   `mountToolSearch` is never called and none of the seven DOM attributes it
-   reads (`tool-search.ts:33-38`) exist in any component or page. It tree-shakes
-   out and ships zero bytes. Its own header argues for a hub search box so
-   "cronjob" finds the CronJob generator, and with 67 tools that navigation gap
-   is real. **Wire it up, or delete it.** Note that `HANDOFF.md` describes the
-   hub search box as though it works, which is the same class of drift as the
-   x509 harness: a document in the present tense about something absent.
+## Deployment is settled
 
-3. **The rule "delete the harness afterwards"** (`src/lib/tools/README.md`).
-   Five permanent `__check-*.ts` files now contradict it, up from three. The rule
-   was again deliberately not rewritten, but a note beside it now lists what
-   exists and points at this decision. **Should permanent harnesses become the
-   norm?**
+Target is **Hostinger shared hosting**, and it constrains nothing about the code.
+`npm install` and `npm run build` run locally; `dist/` is static files with no
+adapter, no server bundle and no `node_modules`. A dependency becomes a static
+chunk at build time, and Astro splits per page, so it ships only where imported.
+The worst page today is 65 kB of JavaScript and the hub ships zero.
+
+Two files were added for this and are easy to lose:
+
+- **`public/.htaccess`**, copied to `dist/` by every build. `ErrorDocument`,
+  gzip, a one-year immutable cache for the hashed `/_astro/` files, no cache for
+  HTML, three security headers, `Options -Indexes`. Every block is wrapped in
+  `<IfModule>` so a host missing a module serves the site rather than a 500.
+- **`src/pages/404.astro`**, `noindex` and excluded from the sitemap.
+
+**`.htaccess` is a dotfile**, so a drag-and-drop upload or an FTP client without
+"show hidden files" skips it silently, and the symptom is a working site with the
+host's own 404 and no compression. **The HTTPS and www redirects inside it are
+commented out on purpose**: enabling an HTTPS redirect before a certificate
+exists makes the site unreachable, and the www choice has to agree with
+`SITE_URL` in `src/consts.ts`.
+
+## Two pieces of work with no home yet
+
+Both were asked for by a tool that then worked around their absence, which is how
+they get forgotten.
+
+- **`DiagramGraph { nodes, edges }` in `diagram.ts`.** A layered left-to-right
+  layout, decided in-house over `elkjs`. Serves three tools: the Kafka Streams
+  topology viewer, the Connect pipeline visualizer, and the Kubernetes manifest
+  topology visualizer, which currently draws lanes on a depth axis as a
+  compromise and documented wanting exactly this. It is a real layout engine:
+  treat it as its own task, not part of a tool page.
+- **The `ManifestDiff` refactor is done**, and the patch tester has not been moved
+  onto it. `mountManifestDiff` now takes the comparison as a parameter and the
+  component takes props for its labels, button and swap control. The Kafka config
+  diff uses it. `kubernetes-patch-tester.astro` still carries its own inline copy
+  of the markup, written before the props existed. Moving it over is a small,
+  contained cleanup.
+
+## Still open, and genuinely the owner's call
+
+1. **Nothing is committed.** The repo is at `6a6d67c Added k8s tools`, and every
+   tool from this session is uncommitted. A crash loses it, and that has already
+   happened once here.
+2. **`dist/` is tracked**, 199 files. Every build rewrites all 96 HTML files, so
+   each commit buries the source change under generated diff. Fix is
+   `echo "dist/" >> .gitignore` then `git rm -r --cached dist`.
+3. **`.astro/` is tracked**, and it is Astro's generated type cache. It dirties
+   the working tree after every build. Same fix, and this one is unambiguous.
+4. **`tool-search.ts`** is 168 finished lines that nothing calls. The navigation
+   gap is real at 79 tools: the hub shows six per category. Wire it up or delete
+   it.
+5. **The "delete the harness afterwards" rule** in `src/lib/tools/README.md` is
+   now contradicted by eighteen committed harnesses. The rule has deliberately
+   not been rewritten; a note beside it lists what exists.
+
+## Agents versus solo, since it came up
+
+Measured, not guessed. The five-agent Kubernetes wave cost ~1.04M tokens and 30
+minutes of wall clock for 5 tools and 733 assertions. A focused solo module
+(`kafka-properties.ts` plus its harness) cost roughly 20k tokens and 2 minutes
+for 61 assertions.
+
+The gap is mostly that **each agent starts from zero** and re-reads the same
+house rules, `findings.ts` and pattern files. Five agents, five copies of the
+same reading. Wall clock is the slowest agent, not the average.
+
+What agents actually buy is **context, not speed**: five tools' worth of domain
+detail does not fit one window at quality. What they cost is consistency.
+
+**The owner has asked for solo work from here.** The one thing worth keeping from
+the agent runs is the discipline they applied unprompted, which is now the
+standard for this repo:
+
+- **A first all-green harness run is not evidence.** Mutate the library and
+  confirm the harness catches it. Three separate agents found real bugs this way
+  after their first green run.
+- **Do not verify an implementation against itself.** The partitioner agent
+  fetched Kafka's own `UtilsTest.testMurmur2` vectors, built an independent BigInt
+  oracle, then noticed none of the six published vectors has a length of 0 or 1
+  mod 4, so the tail branches were untested, and fuzzed 6,000 arrays to cover
+  them. The JSONPath agent wrote its expectations from the kubernetes.io worked
+  examples before the evaluator existed, and that is how it found a real bug.
+- **An assertion that cannot fail is worse than none**, because it reads as
+  coverage. One no-drift check was written, found to pass whatever was fed to it,
+  and removed with a comment saying so.
+
+## The shared-foundation lesson, worth repeating
+
+`kafka-properties.ts` was written first, by hand, before any Kafka tool was
+delegated, so seven tools read one implementation instead of growing seven
+parsers. That was the right call and it paid off twice.
+
+It also produced the most useful result of the session: **four separate agents
+audited that module and found four things wrong with it**, three of which were in
+comments confident enough to have justified false-positive rules downstream.
+
+- `booleanOf` claimed a non-boolean is "silently false" per
+  `Boolean.parseBoolean`. Kafka's `ConfigDef` throws, so
+  `unclean.leader.election.enable=yes` is a broker that will not start.
+- The header claimed a trailing space breaks `bootstrap.servers`. It does not:
+  `ConfigDef.parseType` trims before parsing. **That error had already been copied
+  into the config diff.**
+- `numberOf` accepts `3.0`, which `Integer.parseInt` refuses, so
+  `replication.factor=3.0` read as a valid 3. `intOf` was added.
+- No BOM handling, so every tool silently lost its first setting. Fixed centrally
+  with a `hadBom` flag.
+
+The general form: a shared module is worth writing yourself, and worth having
+somebody else read.
 
 ## Commands
 
 ```bash
 cd "D:/Personal/Projects/nokeyvault-projects/Github/plucat"
 
-# build. Expect: 82 page(s) built, no errors
-npm run build
+npm run build            # expect 96 pages, no errors
+node scripts/roadmap-status.mjs   # regenerate KAFKA.md and KUBERNETES.md
 
-# all five harnesses. esm and the --define are both REQUIRED: importing a value
-# from findings.ts pulls in src/consts.ts, which reads import.meta.env, and under
-# cjs the harness dies at import before a single check runs.
-for h in check check-names check-capacity check-contract check-x509; do
-  printf "%-18s " "__$h"
+# every harness. esm and the --define are BOTH required: importing a value from
+# findings.ts pulls in src/consts.ts, which reads import.meta.env, and under cjs
+# the harness dies at import before a single check runs. Windows box, so $TEMP.
+for h in check check-names check-capacity check-contract check-x509 \
+         check-compose check-patch check-gateway-api check-topology check-jsonpath \
+         check-kafka-properties check-kafka-config-diff check-confluent-wire \
+         check-partitioner check-kafka-topic-name check-kafka-replication \
+         check-kafka-producer-lint check-kafka-consumer-lint; do
+  printf "%-30s " "__$h"
   npx esbuild "src/lib/tools/__$h.ts" --bundle --platform=node --format=esm \
     --define:import.meta.env='{}' --outfile="$TEMP/$h.mjs" --log-level=error \
     && node "$TEMP/$h.mjs" | grep -iE "passed|ALL PASS|FAILED|SKIPPED" | tail -1
 done
 # __check-x509.ts needs openssl on PATH. It skips loudly rather than failing.
 
-# registry versus pages, catches a live slug with no page file
+# registry versus pages. Expect exactly the two `soon` slugs.
 grep -oE 'slug: "[a-z0-9-]+"' src/data/tools.ts | sed 's/slug: "//;s/"//' | sort \
   | while read s; do [ -f "src/pages/$s.astro" ] || echo "no page: $s"; done
-# expect exactly: cis-benchmark-explorer, cloud-waste-calculator
 
-# house style. This one is sound and is what catches em dash removal damage.
+# house style. This one is sound.
 grep -rnE "[a-zA-Z0-9)\"'] ," src/ --include=*.astro --include=*.ts | grep -v __check
 ```
 
-**Do not use `grep -rnE "[–—]" src/` for the em dash sweep.** Under this shell
-the character class matches any multi-byte character whose first byte is `0xE2`,
-so every `↗` and `→` in the tree reports as a hit and the real signal is buried.
-`grep -P` refuses to run in this locale. This works:
+**Do not use `grep -rnE "[–—]" src/` for the em dash sweep.** Under this shell the
+character class matches any multi-byte character whose first byte is `0xE2`, so
+every arrow in the tree reports as a hit. `grep -P` refuses to run in this locale.
+This works:
 
 ```bash
 node -e "
 const fs=require('fs'),path=require('path');const hits=[];
-(function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){
+(function w(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){
   const p=path.join(d,e.name);
-  if(e.isDirectory())walk(p);
+  if(e.isDirectory())w(p);
   else if(/\.(astro|ts)$/.test(e.name)&&!e.name.startsWith('__'))
     fs.readFileSync(p,'utf8').split(/\r?\n/).forEach((l,i)=>{
-      if(/[\u2013\u2014]|&mdash;|&ndash;/.test(l))hits.push(p+':'+(i+1)+': '+l.trim());});
+      if(/[\u2013\u2014]|&mdash;|&ndash;/.test(l))hits.push(p+':'+(i+1));});
 }})('src');
 console.log(hits.length?hits.join('\n'):'clean');
 "
@@ -197,14 +258,13 @@ console.log(hits.length?hits.join('\n'):'clean');
 
 ## Working notes
 
-- Do not run more than one `npm run build` at a time. It writes to a shared
-  `dist/`, so parallel agents must not build. Run one build at the end.
-- Rule 7 earned its place again. A static list of 17 throw sites was 7 real ones,
-  and the first probe of the rbac cases passed while every bug was still present.
-  **Probe the analyzer the way the page calls it, or the test measures nothing.**
-- An assertion that cannot fail is worse than no assertion, because it reads as
-  coverage. One no-drift check was written for `k8s-service`, found to pass no
-  matter what was fed to it, and removed with a comment saying so.
-- Agents that hit a broken analyzer correctly refused to promise output they
-  could not observe, which left two pages under-claiming until the fix landed.
-  If you fan out again, **fix analyzers first, write page copy second.**
+- **Do not run more than one `npm run build` at a time.** Shared `dist/`.
+- **A page fails the build until its registry entry exists**: `Tool.astro` calls
+  `getTool(slug)`, which throws `Unknown tool slug`. Add the entry and the page
+  in the same pass.
+- **Declaring a registry category before its first tool exists** used to ship a
+  live category page listing nothing, and a sitemap URL that 404ed. Both
+  `category/[category].astro` and `sitemap.xml.ts` now filter empty categories,
+  and the two filters must stay identical.
+- Fix analyzers first, write page copy second. Page copy written against a broken
+  analyzer under-claims what the tool does, and the copy then has to be revisited.

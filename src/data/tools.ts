@@ -25,6 +25,11 @@ export const TOOL_CATEGORIES = [
     blurb: "Validate the manifests you have, or generate the one you need.",
   },
   {
+    key: "kafka",
+    name: "Kafka",
+    blurb: "The config that decides whether a message survives, and the bytes on the wire.",
+  },
+  {
     key: "terraform",
     name: "Terraform",
     blurb: "Check it parses, and format it the way terraform fmt would.",
@@ -923,6 +928,153 @@ export const TOOLS: Tool[] = [
     status: "soon",
     category: "cloud",
     keyword: "cis benchmark checklist",
+  },
+  {
+    slug: "docker-compose-to-kubernetes",
+    name: "Docker Compose to Kubernetes",
+    short: "Compose converter",
+    tagline: "And why depends_on has no equivalent",
+    description:
+      "Turn a docker-compose.yml into Deployments, Services, PersistentVolumeClaims and ConfigMaps, with the parts that do not translate named rather than dropped: depends_on does not order pod startup, a bind mount has no cluster equivalent, Compose command maps to Kubernetes args, and mem_limit: 512m means 512 mebibytes rather than half a byte.",
+    icon: "M2 4h6v4H2z M2 10h6v4H2z M2 16h6v4H2z M10 12h3.5 M12.5 10l2 2-2 2 M19 8l3.5 2v4l-3.5 2-3.5-2v-4Z",
+    status: "live",
+    // Docker, not Kubernetes. The rule is to categorise by what the visitor is
+    // holding, and they are holding a Compose file. Same call as the docker run
+    // converter, which is recorded in the engine README.
+    category: "docker",
+    keyword: "docker compose to kubernetes converter",
+  },
+  {
+    slug: "ingress-to-gateway-api",
+    name: "Ingress to Gateway API Converter",
+    short: "Ingress to Gateway API",
+    tagline: "Which annotations silently stop working",
+    description:
+      "Convert Ingress objects into a Gateway plus one HTTPRoute each, with every controller-specific annotation classified: direct equivalent, implementation-specific extension, or none at all. Names the ones that fail silently after the migration, the pathType that cannot be mapped, and the ReferenceGrants that cross-namespace references need. Runs in your browser.",
+    icon: "M5 3v18 M19 3v18 M9 12h6.5 M13 9.5 15.5 12 13 14.5",
+    status: "live",
+    category: "kubernetes",
+    keyword: "ingress to gateway api converter",
+  },
+  {
+    slug: "kubernetes-manifest-visualizer",
+    name: "Kubernetes Manifest Topology Visualizer",
+    short: "Manifest visualizer",
+    tagline: "What points at what, and what points at nothing",
+    description:
+      "Paste a bundle of manifests and see the object graph. Resolves Ingress to Service, Service to pods, and every ConfigMap, Secret, PVC and ServiceAccount a workload names, then reports the references that lead nowhere. Runs in your browser.",
+    icon: "M12 6.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z M5 21.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z M12 6.5v4 M12 10.5H5V16 M12 10.5h7V16 M17 18l4 4 M21 18l-4 4",
+    status: "live",
+    category: "kubernetes",
+    keyword: "kubernetes manifest reference graph missing configmap",
+  },
+  {
+    slug: "kubernetes-patch-tester",
+    name: "Kubernetes Patch Tester",
+    short: "Patch tester",
+    tagline: "Which --type, and what it deletes",
+    description:
+      "Apply a patch to a Kubernetes object as strategic, merge or json and see the resulting object plus every field that changed. A merge patch replaces whole lists, which is how a one-line image bump deletes a sidecar. Runs in your browser.",
+    icon: "M3 5h11v11H3z M6 9h5 M6 12h3 M14 13h7v7h-7z M17.5 15v3 M16 16.5h3",
+    status: "live",
+    category: "kubernetes",
+    keyword: "kubectl patch strategic merge json",
+  },
+  {
+    slug: "kubectl-jsonpath-tester",
+    name: "kubectl JSONPath Tester",
+    short: "JSONPath tester",
+    tagline: "kubectl's dialect, not generic JSONPath",
+    description:
+      "Test a kubectl -o jsonpath template against real kubectl get output and see exactly what it would print. Implements k8s.io/client-go/util/jsonpath rather than generic JSONPath: the {} wrapper, range and end, escaped dots in label and annotation keys, and the filters kubectl actually supports. Explains why a path that matches nothing prints nothing and exits 0.",
+    icon: "M9 4H7a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2 M9.5 12h.01 M13 12h.01 M16.5 12h.01 M19 9.5 21.5 12 19 14.5",
+    status: "live",
+    category: "kubernetes",
+    keyword: "kubectl jsonpath tester expression",
+  },
+  {
+    slug: "confluent-wire-format-decoder",
+    name: "Confluent Wire Format Decoder",
+    short: "Wire format decoder",
+    tagline: "The five junk bytes in front of your payload",
+    description:
+      "Paste a Kafka message as base64 or hex and get the first five bytes explained: the magic byte, the 4-byte big-endian schema id, and where the payload actually starts, which is a different offset for protobuf than for Avro. Runs in your browser, so the id is read and never looked up.",
+    icon: "M3 7h3v10H3z M8 7h8v10H8z M10 7v10 M12 7v10 M14 7v10 M18 7h3v10h-3z",
+    status: "live",
+    category: "kafka",
+    keyword: "confluent wire format schema id",
+  },
+  {
+    slug: "kafka-partitioner-calculator",
+    name: "Kafka Partitioner Calculator",
+    short: "Partitioner calculator",
+    tagline: "Which partition does this key land on?",
+    description:
+      "Work out which Kafka partition each message key lands on: murmur2 with seed 0x9747b28c over the UTF-8 key bytes, masked and taken modulo the partition count, exactly as the Java producer does. See the resulting distribution, and which keys move if you add partitions. Runs in your browser.",
+    icon: "M4 3v18 M7 7h13 M7 12h7 M7 17h10",
+    status: "live",
+    category: "kafka",
+    keyword: "kafka partitioner calculator",
+  },
+  {
+    slug: "kafka-topic-name-validator",
+    name: "Kafka Topic Name Validator",
+    short: "Topic name validator",
+    tagline: "Legal, risky, or 249 characters too long?",
+    description:
+      "Check Kafka topic names in your browser. The exact offending character with a caret, the 249 character limit and why it is not 255, the reserved internal topics, and the \".\" against \"_\" collision that makes two legal topics report one set of metrics.",
+    icon: "M3 5h18v8H3z M7 9h3.5 M13.5 9h3.5 M9.5 16.5 12 14 14.5 16.5 M6 20h12",
+    status: "live",
+    category: "kafka",
+    keyword: "kafka topic name validator rules",
+  },
+  {
+    slug: "kafka-replication-safety-checker",
+    name: "Kafka Replication Safety Checker",
+    short: "Replication safety",
+    tagline: "How many brokers can you lose",
+    description:
+      "Work out exactly how many broker failures a topic survives before writes are refused and before an acknowledged write is lost, from replication.factor, min.insync.replicas, acks and unclean.leader.election.enable read together. Runs in your browser.",
+    icon: "M3 3h18v5H3z M3 9.5h18v5H3z M3 16h18v5H3z M7 5.5h.01 M7 12h.01 M7 18.5h.01",
+    status: "live",
+    category: "kafka",
+    keyword: "kafka min.insync.replicas acks replication factor",
+  },
+  {
+    slug: "kafka-producer-config-linter",
+    name: "Kafka Producer Config Linter",
+    short: "Producer config linter",
+    tagline: "Will it start, and will it lose a record?",
+    description:
+      "Lint a Kafka producer .properties file in your browser: the settings that stop the client starting, the acks and idempotence defaults that changed in Kafka 3.0, silent reordering with more than one request in flight, and why delivery.timeout.ms bounds retries rather than the retry count.",
+    icon: "M3 5h14 M3 10h9 M3 15h14 M14 19.5l2.5 2.5L22 16",
+    status: "live",
+    category: "kafka",
+    keyword: "kafka producer acks idempotence config",
+  },
+  {
+    slug: "kafka-config-diff",
+    name: "Kafka Config Diff",
+    short: "Config diff",
+    tagline: "Which change actually changed something",
+    description:
+      "Compare two Kafka configs by what they mean rather than by their text. acks=-1 and acks=all are named as the same setting, key order and duplicate keys are resolved the way a client resolves them, and a deleted line is reported as the fallback to a default that it is, including the defaults that moved in Kafka 3.0. Credential values are never shown.",
+    icon: "M4 4h7v16H4z M13 4h7v16h-7z M6.5 9h2 M15.5 9h2 M6.5 13h2 M15.5 13h2 M15.5 16.5h2",
+    status: "live",
+    category: "kafka",
+    keyword: "kafka config diff compare properties",
+  },
+  {
+    slug: "kafka-consumer-config-linter",
+    name: "Kafka Consumer Config Linter",
+    short: "Consumer config linter",
+    tagline: "Why the group rebalances, and where the records went",
+    description:
+      "Paste a Kafka consumer .properties file and get the rebalance, offset and delivery problems named with the exact line: max.poll.records against max.poll.interval.ms, the heartbeat and session timeout pair, the auto-commit that quietly gives you at-most-once, and auto.offset.reset=latest skipping every message already in the topic. Runs in your browser.",
+    icon: "M3 5h11 M3 10h11 M3 15h11 M18 6v9 M15 12l3 3 3-3",
+    status: "live",
+    category: "kafka",
+    keyword: "kafka consumer config linter",
   },
 ];
 

@@ -1,0 +1,67 @@
+---
+// The 404 page.
+//
+// Static hosting will not use this on its own: Apache and LiteSpeed serve their
+// own default 404 unless told otherwise, so `public/.htaccess` carries an
+// `ErrorDocument 404 /404.html` line. Both halves are needed and neither works
+// alone, which is why each one's comment names the other.
+//
+// `noindex` because a 404 that gets indexed competes with the pages that should
+// be. Note that this page returns 200 when fetched directly at /404/, which is
+// unavoidable on static hosting and is why the ErrorDocument route matters: that
+// path returns a real 404 status with this body.
+
+import Base from "../layouts/Base.astro";
+import { SITE_NAME } from "../consts";
+import { TOOL_CATEGORIES, TOOLS } from "../data/tools";
+
+const categories = TOOL_CATEGORIES.map((category) => ({
+  ...category,
+  count: TOOLS.filter((t) => t.category === category.key && t.status === "live").length,
+})).filter((category) => category.count > 0);
+
+const live = TOOLS.filter((t) => t.status === "live").length;
+---
+
+<Base
+  title={`Page not found | ${SITE_NAME}`}
+  description="That page does not exist. Every tool on the site is listed here by category."
+  noindex={true}
+>
+  <section class="border-b border-ink-200">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <p class="font-mono text-sm font-semibold text-brand-600">404</p>
+      <h1 class="mt-2 text-4xl font-semibold tracking-tight text-ink-900">
+        That page does not exist
+      </h1>
+      <p class="mt-4 text-base leading-relaxed text-ink-600">
+        Either the address has a typo in it, or a tool that used to live here has
+        been renamed. All {live} tools are listed below and on the
+        <a class="font-semibold text-brand-600 underline decoration-brand-600/30 underline-offset-2 hover:decoration-brand-600" href="/">
+          home page</a>.
+      </p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-5xl px-6 py-12">
+    <h2 class="text-xl font-semibold tracking-tight text-ink-900">Browse by category</h2>
+    <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        categories.map((category) => (
+          <a
+            href={`/category/${category.key}/`}
+            class="group rounded-2xl border border-ink-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+          >
+            <div class="flex items-baseline justify-between gap-3">
+              <h3 class="text-base font-semibold tracking-tight text-ink-900 group-hover:text-brand-700">
+                {category.name}
+              </h3>
+              <span class="font-mono text-xs text-ink-500">{category.count}</span>
+            </div>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{category.blurb}</p>
+          </a>
+        ))
+      }
+    </div>
+  </div>
+</Base>
