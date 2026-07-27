@@ -1,0 +1,79 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE_NAME, PARENT_NAME, PARENT_URL, PARENT_BLURB } from "../consts";
+import { TOOLS } from "../data/tools";
+const live = TOOLS.filter((t) => t.status === "live").length;
+---
+
+<Base title={`About | ${SITE_NAME}`} description={`What ${SITE_NAME} is, who builds it, and why every tool runs in your browser.`}>
+  <section class="border-b border-ink-200">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <h1 class="text-4xl font-semibold tracking-tight text-ink-900">About</h1>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <div class="space-y-5 text-base leading-relaxed text-ink-600">
+      <p>
+        {SITE_NAME} is {live} free tools for the config files cloud work runs
+        on. Paste a Terraform file, a Kubernetes manifest, an IAM policy, an
+        ARN or a CIDR block, and find out whether it is valid, exactly where it
+        is wrong, and what it will actually do.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">Everything runs in your browser</h2>
+      <p>
+        Not as a privacy gesture, but because of what these tools take. An IAM
+        policy is a map of what your credentials can reach. A Kubernetes Secret
+        is a credential. An address plan is a diagram of your network. None of
+        that should be posted to a stranger's server, and none of it needs to
+        be: parsing a file is something a browser does perfectly well.
+      </p>
+      <p>
+        So there is no request carrying your input, no storage, and nothing to
+        delete afterwards. Disconnect from the network and the tools still
+        work.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">No account, no email</h2>
+      <p>
+        No sign-up wall, no gated export, no "enter your work email to see your
+        results". If a tool cannot be useful without a form in front of it, it
+        is not a good enough tool.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">Validators first</h2>
+      <p>
+        Every tool leads with the same answer: is this valid, and if not, which
+        line and column, and what is the likely cause in plain language. The
+        security and cost analysis is a second act you can filter away. That
+        order matters, because "does it parse" is the question people arrive
+        with and most tools bury it.
+      </p>
+      <p>
+        Generators follow the same rule from the other direction: each one
+        feeds its output back through the matching validator on this site and
+        reports the result, so safe defaults are demonstrated rather than
+        claimed.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">Who builds it</h2>
+      <p>
+        {SITE_NAME} is built by
+        <a
+      target="_blank"
+      rel="noopener" href={PARENT_URL} class="font-medium text-brand-600 transition hover:text-brand-700">{PARENT_NAME}</a>,
+        {PARENT_BLURB}. The rules come from the same detector library that
+        scanner runs against live cloud accounts, narrowed to what a file can
+        honestly tell you.
+      </p>
+      <p>
+        That narrowing is the real distinction between the two. Config
+        describes what you meant to build. A scan describes what is actually
+        running: resources created by hand, drift since the last apply,
+        snapshots nobody claimed, and what every one of them costs. These tools
+        cannot see any of that, and say so where it matters.
+      </p>
+    </div>
+  </div>
+</Base>

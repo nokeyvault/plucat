@@ -1,0 +1,56 @@
+---
+// The "what is this thing, and how does it work" section.
+//
+// Every tool page already says what the tool checks. None of them said what the
+// concept is, which meant somebody arriving from "what is CIDR" landed on a
+// page that assumed they already knew. This is that missing half.
+//
+// Prose, not marketing: a worked example with real numbers beats three
+// paragraphs of definition, so `example` renders as a monospace block and is
+// where the actual explaining should happen.
+
+interface Section {
+  heading: string;
+  body: string;
+  /** Worked example, rendered monospace under the body. */
+  example?: string;
+}
+
+interface Props {
+  title: string;
+  intro: string;
+  sections: Section[];
+}
+
+const { title, intro, sections } = Astro.props;
+
+/** Stable anchor per section, so an explanation can be linked to directly. */
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+---
+
+<section class="border-t border-ink-200 bg-ink-50">
+  <div class="mx-auto max-w-3xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">{title}</h2>
+    <p class="mt-4 text-base leading-relaxed text-ink-600">{intro}</p>
+
+    <div class="mt-10 flex flex-col gap-9">
+      {
+        sections.map((section) => (
+          <div id={slug(section.heading)} class="scroll-mt-24">
+            <h3 class="text-lg font-semibold tracking-tight text-ink-900">
+              {section.heading}
+            </h3>
+            <p class="mt-2.5 text-sm leading-relaxed text-ink-600">{section.body}</p>
+            {section.example && (
+              <pre class="mt-4 overflow-x-auto rounded-xl border border-ink-200 bg-white p-4 font-mono text-[12.5px] leading-relaxed text-ink-800"><code>{section.example}</code></pre>
+            )}
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,159 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What is an ARN, and what are its parts?",
+  intro:
+    "An Amazon Resource Name uniquely identifies one thing in AWS. It is six colon-separated fields, and the reason it is worth explaining is that two of those fields are legitimately empty for some services — so a correct ARN often has a double colon in it, and an incorrect one usually does too.",
+  sections: [
+    {
+      heading: "Six fields, always in this order",
+      body: "The prefix is always the literal arn. The partition is aws for commercial regions, and differs in China and GovCloud. Service, region and account id do what they say. The last field is service-specific and is the part with no fixed shape — sometimes a name, sometimes a type and a name, sometimes a path.",
+      example: `arn:aws:iam::123456789012:role/deploy
+|   |   |    |  |            |
+|   |   |    |  |            +-- resource      role/deploy
+|   |   |    |  +--------------- account id    123456789012
+|   |   |    +------------------ region        empty: IAM is global
+|   |   +----------------------- service       iam
+|   +--------------------------- partition     aws
++------------------------------- prefix        always "arn"`,
+    },
+    {
+      heading: "The empty fields are usually correct",
+      body: "IAM, Route 53, CloudFront and S3 are global services, so their ARNs carry no region and you see a double colon. S3 goes further and omits the account id too, because bucket names are globally unique and identify the bucket on their own. A region on an IAM role, or an account id on an S3 bucket, is the error — not the empty field.",
+      example: `arn:aws:iam::123456789012:user/ada        no region      correct
+arn:aws:s3:::my-bucket/path/file.txt      neither        correct
+arn:aws:ec2:eu-west-1:123456789012:vpc/vpc-0abc  both    correct
+
+arn:aws:s3:eu-west-1::my-bucket           region on S3   wrong`,
+    },
+    {
+      heading: "The partition is not always aws",
+      body: "China uses aws-cn and GovCloud uses aws-us-gov. Getting this wrong is quiet: the ARN is syntactically valid, IAM parses it happily, and the policy simply matches nothing — so access is denied with no explanation of why. The same failure happens when the partition is right but the region belongs to a different one.",
+      example: `aws          commercial regions
+aws-cn       cn-north-1, cn-northwest-1
+aws-us-gov   us-gov-west-1, us-gov-east-1`,
+    },
+    {
+      heading: "Why a wrong ARN fails silently",
+      body: "IAM policies match ARNs as strings, with wildcards. There is no existence check when a policy is written, so an ARN with a typo, the wrong partition or a short account id is a perfectly valid policy that grants access to nothing. Nothing warns you, and the failure appears later as an access denied on an action you thought you had allowed — which is exactly why checking the shape of an ARN before it ships is worth doing.",
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "Every field, explained",
+    body: "Partition, service, region, account and resource, each split out with what it means. The resource is split further into its type and id, whether the ARN separates them with a slash or a colon, and the last line says in plain words what the ARN actually points at.",
+  },
+  {
+    title: "Partition and region disagreements",
+    body: "A cn- region in the aws partition, or a us-gov- region outside aws-us-gov. This is the mistake that costs an afternoon: the ARN looks right, IAM accepts the policy, and the request is simply denied with no indication why.",
+  },
+  {
+    title: "Regions on global services",
+    body: "IAM, S3, CloudFront, Route 53 and Organizations ARNs carry no region. Fill one in and the ARN matches nothing. S3 goes further and carries no account either, which is why bucket ARNs have three colons in a row.",
+  },
+  {
+    title: "Account ids that lost a digit",
+    body: "Account ids are always twelve digits, and a leading zero survives being pasted through a spreadsheet exactly never. Any account field that is not twelve digits, empty, or the literal aws is flagged.",
+  },
+  {
+    title: "Bucket versus object",
+    body: "arn:aws:s3:::bucket is the bucket itself and matches ListBucket. Object operations need bucket/*. Getting this backwards is the single most common reason an S3 policy denies something it was written to allow.",
+  },
+  {
+    title: "Many at once",
+    body: "Paste a whole column from a spreadsheet or a policy's Resource array, one per line. Each is checked and decoded separately, and findings carry the line they came from. Blank lines and # comments are skipped.",
+  },
+];
+
+---
+
+<Tool slug="aws-arn-decoder">
+  <span slot="intro">
+    Paste one ARN or a hundred, one per line. Get every field split out and
+    explained, plus the four mistakes that make an ARN match nothing at all
+    while IAM says nothing about it.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="AWS ARNs, one per line"
+    placeholder={`arn:aws:iam::123456789012:role/AppRole\narn:aws:s3:::my-bucket/*\narn:aws:lambda:eu-west-1:123456789012:function:processor\n\nOne ARN per line. Blank lines and # comments are skipped.`}
+    accept=".txt,.json,text/plain"
+    runLabel="Decode ARNs"
+    layout="split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+      What it checks
+    </h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Splitting an ARN on colons is easy. The useful part is knowing which
+      fields a given service expects to be empty, because filling one in
+      produces an ARN that is perfectly well-formed and matches nothing.
+    </p>
+
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        The failure mode is silence
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          A malformed ARN in an IAM policy does not produce an error. The policy
+          saves, the deploy succeeds, and the statement simply never matches
+          anything. There is no warning at write time and no message at request
+          time beyond a generic access denied.
+        </p>
+        <p>
+          That is why a region on an IAM ARN, or the aws partition on a GovCloud
+          region, can survive code review indefinitely. Both look completely
+          reasonable. The only signal is that something does not work, weeks
+          later, in a way nobody connects to the ARN.
+        </p>
+        <p>
+          Checking the shape takes a second and catches all of it, which is the
+          entire argument for this page existing.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeArns } from "../lib/tools/arn";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS ARN Decoder",
+      analyze: analyzeArns,
+      exportName: "arn-decode",
+    });
+  }
+</script>

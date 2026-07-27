@@ -1,0 +1,63 @@
+---
+import Base from "../../layouts/Base.astro";
+import { SITE_NAME } from "../../consts";
+
+const posts = Object.values(
+  import.meta.glob<{
+    frontmatter: { title: string; description: string; pubDate: string; tool?: string };
+    url?: string;
+  }>("./*.md", { eager: true }),
+).sort(
+  (a, b) =>
+    new Date(b.frontmatter.pubDate).getTime() -
+    new Date(a.frontmatter.pubDate).getTime(),
+);
+---
+
+<Base
+  title={`Blog | ${SITE_NAME}`}
+  description="Notes on the config files cloud work runs on: the mistakes that are silent, the defaults that are wrong, and why the tools on this site check what they check."
+>
+  <section class="border-b border-ink-200">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <h1 class="text-4xl font-semibold tracking-tight text-ink-900">Blog</h1>
+      <p class="mt-4 text-base leading-relaxed text-ink-600">
+        Why the tools on this site check what they check. Mostly the failures
+        that are silent: config that is valid and still wrong, defaults that
+        cost money, and the errors nothing reports until much later.
+      </p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl px-6 py-10">
+    {
+      posts.length === 0 ? (
+        <p class="rounded-lg border border-dashed border-ink-200 p-8 text-center text-sm text-ink-600">
+          No posts yet.
+        </p>
+      ) : (
+        <ul class="divide-y divide-ink-200 border-y border-ink-200">
+          {posts.map((post) => (
+            <li class="py-6">
+              <a href={`${post.url}/`} class="group block">
+                <p class="text-xs font-medium text-ink-500">
+                  {new Date(post.frontmatter.pubDate).toLocaleDateString("en-GB", {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </p>
+                <h2 class="mt-1.5 text-xl font-semibold tracking-tight text-ink-900 transition group-hover:text-brand-600">
+                  {post.frontmatter.title}
+                </h2>
+                <p class="mt-2 text-sm leading-relaxed text-ink-600">
+                  {post.frontmatter.description}
+                </p>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+</Base>

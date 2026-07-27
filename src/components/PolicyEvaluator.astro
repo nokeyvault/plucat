@@ -1,0 +1,215 @@
+---
+// The IAM Policy Evaluator surface.
+//
+// Neither existing shell fits: the workbench takes one pasted document, and the
+// value generator takes no input at all. This takes a request plus up to four
+// policies, and its answer is a decision rather than a list of findings.
+//
+// Markup only. Behaviour is mountPolicyEvaluator() in
+// src/lib/tools/policy-evaluator.ts, wired through data-eval-* attributes.
+
+const field =
+  "w-full rounded-lg border border-ink-300 bg-white px-3 py-2 font-mono text-[13px] text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+const labelClass = "block text-xs font-semibold text-ink-700";
+const hint = "mt-1 block text-xs leading-relaxed text-ink-600";
+const panel = "rounded-2xl border border-ink-200 bg-white p-5 shadow-sm";
+const legend = "text-sm font-bold text-ink-900";
+const area =
+  "mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40";
+const summary =
+  "cursor-pointer list-none text-sm font-semibold text-ink-800 marker:hidden";
+---
+
+<div data-eval class="mx-auto max-w-7xl px-6">
+  <!-- The request -->
+  <div class={panel}>
+    <div class="flex flex-wrap items-baseline gap-3">
+      <h2 class={legend}>The request</h2>
+      <p class="text-xs text-ink-600">
+        One API call: who is asking, what they want to do, and to what.
+      </p>
+    </div>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-3">
+      <label>
+        <span class={labelClass}>Action</span>
+        <input data-eval-action name="action" value="s3:GetObject" class={`mt-1 ${field}`} />
+        <span class={hint}>One concrete action, not a wildcard.</span>
+      </label>
+      <label>
+        <span class={labelClass}>Resource ARN</span>
+        <input
+          data-eval-resource
+          name="resource"
+          value="arn:aws:s3:::my-bucket/reports/q3.csv"
+          class={`mt-1 ${field}`}
+        />
+        <span class={hint}>The exact object, not the pattern.</span>
+      </label>
+      <label>
+        <span class={labelClass}>Principal ARN</span>
+        <input
+          data-eval-principal
+          name="principal"
+          value="arn:aws:iam::123456789012:role/app"
+          class={`mt-1 ${field}`}
+        />
+        <span class={hint}>Who is making the call.</span>
+      </label>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <label class="flex items-center gap-2.5">
+        <input
+          data-eval-same-account
+          type="checkbox"
+          checked
+          class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40"
+        />
+        <span class="text-sm text-ink-700">
+          Principal and resource are in the same account
+          <span class={hint}>
+            Across accounts both sides must allow it, not either.
+          </span>
+        </span>
+      </label>
+    </div>
+
+    <!-- Condition context -->
+    <div class="mt-5 border-t border-ink-200 pt-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class={labelClass}>Condition context</span>
+        <button
+          type="button"
+          data-eval-add-context
+          class="rounded-lg border border-ink-200 px-2.5 py-1 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+        >
+          Add a key
+        </button>
+        <span class="text-xs text-ink-600">
+          Values for keys like <code class="font-mono">aws:SecureTransport</code>.
+          Leave one out and any statement needing it is reported as conditional
+          rather than guessed.
+        </span>
+      </div>
+      <div data-eval-context-rows class="mt-3 flex flex-col gap-2"></div>
+    </div>
+
+    <template data-eval-context-template>
+      <div data-eval-context-row class="flex items-center gap-2">
+        <input
+          data-eval-context-key
+          placeholder="aws:SecureTransport"
+          class={`${field} flex-1`}
+        />
+        <input data-eval-context-value placeholder="true" class={`${field} w-40`} />
+        <button
+          type="button"
+          data-eval-context-remove
+          aria-label="Remove this condition key"
+          class="rounded-lg px-2 py-1.5 text-xs font-semibold text-ink-600 transition hover:bg-ink-50 hover:text-ink-900"
+        >
+          Remove
+        </button>
+      </div>
+    </template>
+  </div>
+
+  <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+    <!-- Policies -->
+    <div class="flex flex-col gap-4">
+      <div class={panel}>
+        <label>
+          <span class={legend}>Identity policy</span>
+          <span class={hint}>
+            Attached to the user or role making the call. This is the one you
+            usually have.
+          </span>
+          <textarea
+            data-eval-policy="identity"
+            rows="14"
+            spellcheck="false"
+            class={area}
+            placeholder={`{\n  "Version": "2012-10-17",\n  "Statement": [{\n    "Effect": "Allow",\n    "Action": "s3:GetObject",\n    "Resource": "arn:aws:s3:::my-bucket/*"\n  }]\n}`}
+          ></textarea>
+        </label>
+      </div>
+
+      <details class={panel}>
+        <summary class={summary}>
+          <span class="flex items-center justify-between gap-4">
+            Resource policy
+            <span class="font-mono text-brand-600">+</span>
+          </span>
+        </summary>
+        <span class={hint}>
+          Attached to the bucket, queue or key itself. Required for a
+          cross-account call.
+        </span>
+        <textarea
+          data-eval-policy="resource"
+          rows="10"
+          spellcheck="false"
+          class={area}
+          placeholder="Bucket policy, KMS key policy, SQS queue policy, or a role trust policy."
+        ></textarea>
+      </details>
+
+      <details class={panel}>
+        <summary class={summary}>
+          <span class="flex items-center justify-between gap-4">
+            Service control policy
+            <span class="font-mono text-brand-600">+</span>
+          </span>
+        </summary>
+        <span class={hint}>
+          An organisation-level ceiling. If supplied, it has to allow the action
+          or nothing else matters.
+        </span>
+        <textarea data-eval-policy="scp" rows="8" spellcheck="false" class={area}></textarea>
+      </details>
+
+      <details class={panel}>
+        <summary class={summary}>
+          <span class="flex items-center justify-between gap-4">
+            Permissions boundary
+            <span class="font-mono text-brand-600">+</span>
+          </span>
+        </summary>
+        <span class={hint}>
+          Also a ceiling. Effective permissions are the intersection of this and
+          the identity policy.
+        </span>
+        <textarea data-eval-policy="boundary" rows="8" spellcheck="false" class={area}></textarea>
+      </details>
+    </div>
+
+    <!-- The decision -->
+    <div class="lg:sticky lg:top-24 flex flex-col gap-4">
+      <div data-eval-verdict></div>
+
+      <ul data-eval-errors class="flex flex-col gap-2"></ul>
+
+      <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-semibold text-ink-900">How it was decided</h2>
+          <label class="ml-auto flex items-center gap-2 text-xs text-ink-600">
+            <input
+              data-eval-show-all
+              type="checkbox"
+              class="h-3.5 w-3.5 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40"
+            />
+            Show statements that did not match
+          </label>
+        </div>
+        <ul data-eval-trace class="divide-y divide-ink-200"></ul>
+        <p
+          data-eval-trace-empty
+          class="px-5 py-6 text-sm leading-relaxed text-ink-600"
+        >
+          Paste a policy to see every statement evaluated against this request.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

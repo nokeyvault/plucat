@@ -1,0 +1,168 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ValueGenerator from "../components/ValueGenerator.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What is a UUID, and which version should you use?",
+  intro:
+    "A UUID is 128 bits, written as 32 hex characters in five groups. The point of it is that two machines that have never communicated can each mint one and be confident they will not collide — no coordination, no central sequence, no round trip to a database to find out what the next id is.",
+  sections: [
+    {
+      heading: "The layout, and where the version hides",
+      body: "Two positions are not random. The first character of the third group is the version number, and the first character of the fourth group encodes the variant — it is always 8, 9, a or b for the UUIDs anyone uses today. Everything else depends on the version. That is why you can read a UUID's version straight off the string.",
+      example: `018f4c2e-6b3d-7a91-b2c4-5e8f9a0d1c3b
+                  |    |
+                  |    +-- variant: 8, 9, a or b
+                  +------- version: 7 here, 4 for a random UUID
+
+8-4-4-4-12 hex characters, 128 bits, 122 of them free in a v4`,
+    },
+    {
+      heading: "Version 4 is 122 random bits",
+      body: "Six bits are spent on the version and variant fields and the rest are drawn from the operating system's cryptographic generator. Collisions are not a practical concern: you would need to produce about a billion a second for 85 years to reach a 50% chance of one. If you are seeing duplicates, something is reusing a seed or copying a value — it is never bad luck.",
+    },
+    {
+      heading: "Why a random UUID makes a poor primary key",
+      body: "A B-tree index keeps its entries in sorted order. Sequential keys append at the right-hand edge, so the same few pages stay in memory and stay full. Random keys land anywhere, so almost every insert dirties a different page, pages split half-empty, and the working set becomes the whole index rather than its tail. On a large table this shows up as write throughput that degrades as the table grows, which is a difficult symptom to attribute back to a choice made on day one.",
+      example: `v4 inserts:  ...4f2a...  ...b91c...  ...0e73...   scattered
+v7 inserts:  ...018f4c2e01  ...018f4c2e02  ...018f4c2e03  appended`,
+    },
+    {
+      heading: "Version 7 puts the time first",
+      body: "The first 48 bits are a Unix timestamp in milliseconds, so sorting v7 values as strings sorts them by creation time and inserts arrive in order. It was standardised in RFC 9562 in 2024 alongside versions 6 and 8, replacing the old RFC 4122. The trade is that the creation time is readable by anyone holding the value, and an ordered id lets an outsider estimate how many you have issued — so v7 is the right default for internal keys and the wrong one for a public identifier.",
+    },
+    {
+      heading: "Where ULID and the others fit",
+      body: "ULID and KSUID solved the sortable-id problem years before v7 was standardised, and they work well. The reason to prefer v7 now is that it is a UUID: it fits a native uuid column in Postgres, every language has a parser, and no library is required to read one. If you already run ULIDs there is no urgency to move, and for anything new v7 is the fewer moving parts.",
+    },
+  ],
+};
+
+const field =
+  "w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+const labelClass = "block text-xs font-semibold text-ink-700";
+const hint = "mt-1 block text-xs leading-relaxed text-ink-600";
+const section = "rounded-2xl border border-ink-200 bg-white p-5 shadow-sm";
+const legend = "text-sm font-bold text-ink-900";
+
+const coverage = [
+  {
+    title: "Version 7, which most generators skip",
+    body: "The first 48 bits of a v7 are a millisecond timestamp, so the values sort by creation time. That single property is why v7 exists: it makes a UUID usable as a primary key without the index fragmentation a random v4 causes.",
+  },
+  {
+    title: "The timestamp is shown, not hidden",
+    body: "Every v7 value here is printed with the date encoded inside it. That is useful for confirming the version works, and it is the argument against using v7 where creation time is sensitive or where a sortable id lets someone count your records.",
+  },
+  {
+    title: "From the platform, not from us",
+    body: "Version 4 uses crypto.randomUUID where the browser provides it, and crypto.getRandomValues otherwise. Nothing here is seeded by Math.random, which has no security claim and produces values an attacker can predict from earlier output.",
+  },
+  {
+    title: "The formats that actually get asked for",
+    body: "Canonical, uppercase, no hyphens, brace-wrapped for the Microsoft world, and the urn:uuid: form. Postgres accepts the compact form into a uuid column and hands back the canonical one; some other parsers reject it outright.",
+  },
+];
+
+---
+
+<Tool slug="uuid-generator">
+  <span slot="intro">
+    Generate UUIDs in bulk, in your browser. Version 4 for a plain random
+    identifier, or the time-ordered version 7 that makes a far better database
+    key — with the timestamp inside each one shown, so you can see it working.
+  </span>
+
+  <ValueGenerator slot="tool" runLabel="Generate again" outputLabel="UUIDs">
+    <div slot="options" class="contents">
+      <fieldset class={section}>
+        <legend class={legend}>Version</legend>
+        <div class="mt-4 grid gap-4">
+          <label>
+            <span class={labelClass}>UUID version</span>
+            <select name="version" class={`mt-1 ${field}`}>
+              <option value="v4">Version 4 &mdash; random</option>
+              <option value="v7">Version 7 &mdash; time-ordered, sortable</option>
+              <option value="nil">Nil &mdash; all zeros</option>
+            </select>
+            <span class={hint}>
+              v7 sorts by creation time, which is what makes it a better primary
+              key than v4.
+            </span>
+          </label>
+
+          <label>
+            <span class={labelClass}>How many</span>
+            <input name="count" type="number" min="1" max="500" value="5" class={`mt-1 ${field}`} />
+          </label>
+
+          <label>
+            <span class={labelClass}>Format</span>
+            <select name="format" class={`mt-1 ${field}`}>
+              <option value="standard">Canonical &mdash; 8-4-4-4-12</option>
+              <option value="uppercase">Uppercase</option>
+              <option value="compact">No hyphens</option>
+              <option value="braces">Braces &mdash; &#123;...&#125;</option>
+              <option value="urn">URN &mdash; urn:uuid:...</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+    </div>
+  </ValueGenerator>
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">Why this one</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      A UUID generator is one line of code. Choosing the right version is the
+      part that shows up in a slow query six months later.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountValueGenerator } from "../lib/tools/value-generator";
+  import {
+    DEFAULT_UUID_SPEC,
+    generateUuids,
+    uuidAnnotation,
+    uuidNotes,
+    type UuidFormat,
+    type UuidSpec,
+    type UuidVersion,
+  } from "../lib/tools/uuid";
+
+  const root = document.querySelector<HTMLElement>("[data-values]");
+  if (root) {
+    mountValueGenerator<UuidSpec>({
+      root,
+      readSpec: (data) => ({
+        ...DEFAULT_UUID_SPEC,
+        version: String(data.get("version") ?? "v4") as UuidVersion,
+        count: Number(data.get("count") ?? 5) || 1,
+        format: String(data.get("format") ?? "standard") as UuidFormat,
+      }),
+      generate: generateUuids,
+      notes: uuidNotes,
+      annotate: uuidAnnotation,
+      filename: (spec) => `uuid-${spec.version}.txt`,
+    });
+  }
+</script>

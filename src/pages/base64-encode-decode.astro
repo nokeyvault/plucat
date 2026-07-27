@@ -1,0 +1,111 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What is base64, and why is it not encryption?",
+  intro:
+    "Base64 solves one narrow problem: moving arbitrary bytes through a channel that only reliably carries text. Email headers, JSON string values, URLs, YAML fields and HTTP headers all mangle raw binary. Base64 re-expresses those bytes using 64 characters that survive the trip.",
+  sections: [
+    {
+      heading: "Three bytes in, four characters out",
+      body: "The encoder takes 24 bits at a time and splits them into four 6-bit groups, because 2 to the power of 6 is 64 — one character per group. That is the entire algorithm, and it is why base64 always costs about a third more size than the input. When the input does not divide into three, the last group is padded with = so the length stays a multiple of four.",
+      example: `"Man"  ->  01001101 01100001 01101110    3 bytes, 24 bits
+           ->  010011 010110 000101 101110  4 groups of 6
+           ->     19     22      5     46   as numbers
+           ->      T      W      F      u   via the alphabet
+
+"Man" encodes to TWFu — 3 bytes became 4 characters`,
+    },
+    {
+      heading: "It is not encryption, and it is not a hash",
+      body: "There is no key and no secret. Anyone can decode it, as this page demonstrates in one click. A base64 string in a config file, an environment variable or a Kubernetes Secret protects nothing at all — it only stops the bytes from breaking the format they are sitting in. If a value needs to be secret, it needs encryption or a secret manager; encoding is not a security control in any sense.",
+    },
+    {
+      heading: "Two alphabets, and why decoders disagree",
+      body: "Standard base64 uses + and / for the last two characters. Those both have meaning inside a URL, so RFC 4648 defines a URL-safe variant using - and _ instead, usually with the padding dropped. JWTs use the URL-safe form. A decoder expecting one alphabet will reject the other, which is the usual cause of a value that works in one tool and fails in another.",
+      example: `standard   TWFu+/A=      + and /, padded to a multiple of 4
+url-safe   TWFu-_A       - and _, padding usually dropped
+
+same bytes, and a strict decoder accepts only one of them`,
+    },
+    {
+      heading: "Where the UTF-8 bug comes from",
+      body: "Base64 operates on bytes, but the browser's built-in btoa takes a string and throws on any character above U+00FF. Tools built directly on it fail on accented text, and naive decoders turn café into cafÃ©. The fix is to convert text to UTF-8 bytes before encoding and decode strictly afterwards, which is what this page does — so a round trip returns exactly what you put in.",
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "Non-ASCII actually works",
+    body: "Text is encoded to UTF-8 bytes first. Tools built directly on the browser's btoa throw an exception on anything outside Latin-1, which is why the same string sometimes fails elsewhere. Decoding uses strict UTF-8, so accented characters come back as themselves rather than as mojibake.",
+  },
+  {
+    title: "Binary is shown as binary",
+    body: "If the decoded bytes are not valid UTF-8, you get an offset hex dump rather than replacement characters that look like corruption. Common file signatures are recognised too, so a PNG or a PDF or a DER certificate is named.",
+  },
+  {
+    title: "Both alphabets",
+    body: "Standard base64 uses plus and slash; the URL-safe variant in RFC 4648 uses dash and underscore, usually without padding. Decoding accepts either, encoding shows both, and the verdict says which one your input used.",
+  },
+  {
+    title: "It notices a JWT",
+    body: "A JWT is three base64url segments joined by dots. Decoding it as one value gives you the header followed by noise, so the tool points you at the JWT decoder instead of pretending it worked.",
+  },
+];
+
+---
+
+<Tool slug="base64-encode-decode">
+  <span slot="intro">
+    Paste text to encode or base64 to decode. The direction is detected automatically, non-ASCII text survives the round trip, and binary output is shown as a hex dump instead of a screenful of replacement characters.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Text or base64"
+    placeholder={`Hello, world!\n\nOr paste base64 to decode it. The direction is detected automatically.`}
+    accept=".txt,text/plain"
+    runLabel="Convert"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What makes this one different</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Base64 is four lines of code, and most tools online still get two things wrong.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeBase64 } from "../lib/tools/base64";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Base64 Encoder & Decoder",
+      analyze: analyzeBase64,
+      exportName: "base64",
+    });
+  }
+</script>

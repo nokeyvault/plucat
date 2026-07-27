@@ -1,0 +1,141 @@
+---
+import Tool from "../layouts/Tool.astro";
+import PolicyEvaluator from "../components/PolicyEvaluator.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The real precedence, not a guess",
+    body: "An explicit Deny beats every Allow, in any policy, however specific — and that is the rule most people get backwards. A service control policy and a permissions boundary are ceilings that must each permit the call independently. What is left is the implicit deny everything starts from. The answer names the exact statement that decided it.",
+  },
+  {
+    title: "Conditions are evaluated, or reported honestly",
+    body: "Supply values for the context keys and the conditions are evaluated properly, including StringLike, ArnLike, Bool, numeric and date operators. Leave one out and the statement is reported as conditional rather than assumed satisfied. A tool that guesses here tells you that you are safe when you are not.",
+  },
+  {
+    title: "Cross-account is a different question",
+    body: "Within one account an Allow from either the identity policy or the resource policy is enough. Across accounts both are required, and a call failing for exactly that reason is the classic bucket-in-another-account puzzle. Untick the box and the evaluation changes accordingly.",
+  },
+  {
+    title: "Every statement, with why it missed",
+    body: "The trace shows each statement, whether the action, resource and principal matched, and which one failed. Turn on the non-matching statements and a policy that looked correct usually reveals a resource ARN that is one slash-star away from covering the object you asked about.",
+  },
+];
+
+const explainer = {
+  title: "How AWS decides whether a request is allowed",
+  intro:
+    "Every API call is evaluated against every policy that applies to it, in a fixed order. Specificity plays no part. Once the order is clear, most 'why is this denied' questions answer themselves — and so do the more worrying 'why is this allowed' ones.",
+  sections: [
+    {
+      heading: "The order, in full",
+      body: "Evaluation starts from an implicit deny and works down. The first rule that produces a decision wins, and only the first rule can produce a Deny that nothing else can reverse. Note where the identity and resource policies sit: last, and only after both ceilings have already agreed.",
+      example: `1. explicit Deny in any policy      -> DENIED, final
+2. service control policy            -> must Allow, or DENIED
+3. permissions boundary              -> must Allow, or DENIED
+4. identity or resource policy       -> Allow -> ALLOWED
+5. nothing matched                   -> DENIED (implicit)`,
+    },
+    {
+      heading: "Specificity is irrelevant",
+      body: "This is the assumption that causes the most confusion, because it holds in almost every other permission system. A Deny on Action \"*\" and Resource \"*\" beats an Allow naming one exact object ARN. There is no most-specific-wins tiebreak and no ordering within a document — a Deny anywhere in any attached policy ends the evaluation.",
+      example: `Allow  s3:GetObject  on arn:aws:s3:::bucket/exact-file.csv
+Deny   s3:*          on *
+
+result: denied`,
+    },
+    {
+      heading: "Ceilings do not grant anything",
+      body: "A service control policy and a permissions boundary can only take permissions away. An SCP allowing Action \"*\" grants nobody anything — it merely declines to remove anything. Permissions still have to come from an identity or resource policy underneath. This catches people who attach a permissive SCP and expect access to appear.",
+    },
+    {
+      heading: "Within an account, either side is enough",
+      body: "For a call inside one account, an Allow in the identity policy or in the resource policy is sufficient. Across accounts both are required: the caller's account must permit the call and the resource's account must permit the caller. A cross-account request that fails despite an obviously correct bucket policy is nearly always missing the identity half, and vice versa.",
+      example: `same account       identity Allow  OR  resource Allow
+cross-account      identity Allow  AND resource Allow`,
+    },
+    {
+      heading: "Conditions decide whether a statement applies at all",
+      body: "A condition is not a separate check bolted on afterwards — a statement whose condition is not met simply does not apply, as though it were not there. That is why a Deny guarded by a condition is safe when the condition is false, and why the IfExists suffix matters so much: it makes the condition pass when the key is absent, which quietly turns a restriction into a no-op for any caller who does not send the key.",
+      example: `"Condition": {
+  "BoolIfExists": { "aws:MultiFactorAuthPresent": "false" }
+}
+
+fires when MFA is absent OR the key is missing entirely —
+which is not the same as "when MFA was not used"`,
+    },
+  ],
+};
+---
+
+<Tool slug="iam-policy-evaluator">
+  <span slot="intro">
+    Paste your policies, name one API call, and get a straight answer with the
+    statement that produced it. AWS's own simulator answers this and needs an
+    account, credentials and the policies already attached. This needs a browser
+    tab, so it works on a policy that does not exist yet.
+  </span>
+
+  <PolicyEvaluator slot="tool" />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it does</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Grading a policy is one question. Whether a specific call succeeds is a
+      different and much harder one, and it is the one people actually have.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-semibold tracking-tight text-ink-900">
+        What this cannot see
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          It reads the documents you paste. It does not know your account, so it
+          cannot see which policies are actually attached, whether the role
+          exists, who owns the resource, or what a session policy narrowed the
+          call to on the way in.
+        </p>
+        <p>
+          There are also service-specific paths that sit outside policy
+          evaluation entirely: an S3 object ACL, a KMS grant, a VPC endpoint
+          policy, a Lambda resource policy added by an event source. Any of
+          those can permit a call that this evaluation shows as denied.
+        </p>
+        <p>
+          The useful way to read a result: <strong class="text-ink-900">denied
+          is reliable</strong>, because a Deny or a missing Allow in the
+          documents you supplied really does end the call.
+          <strong class="text-ink-900">Allowed means nothing in these documents
+          prevents it</strong>, which is a strong statement about the policies
+          and not a guarantee about the account.
+        </p>
+      </div>
+    </div>
+  </section>
+</Tool>
+
+<script>
+  import { mountPolicyEvaluator } from "../lib/tools/policy-evaluator";
+
+  const root = document.querySelector<HTMLElement>("[data-eval]");
+  if (root) mountPolicyEvaluator(root);
+</script>

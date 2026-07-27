@@ -1,0 +1,296 @@
+---
+// The form half of the Kubernetes YAML Generator. Markup only: behaviour is
+// in src/lib/tools/generator.ts, which reads the form by field name, so this
+// file stays a plain HTML form that works with the keyboard and screen
+// readers for free.
+
+const field =
+  "w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+const labelClass = "block text-xs font-semibold text-ink-700";
+const hint = "mt-1 text-xs leading-relaxed text-ink-600";
+const section =
+  "rounded-2xl border border-ink-200 bg-white p-5 shadow-sm";
+const legend = "text-sm font-bold text-ink-900";
+const check =
+  "h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40";
+---
+
+<div data-generator class="mx-auto max-w-7xl px-6">
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <!-- Form -->
+    <form data-generator-form class="flex flex-col gap-5" autocomplete="off">
+      <fieldset class={section}>
+        <legend class={legend}>Workload</legend>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <label>
+            <span class={labelClass}>Kind</span>
+            <select name="kind" class={`mt-1 ${field}`}>
+              <option>Deployment</option>
+              <option>StatefulSet</option>
+              <option>DaemonSet</option>
+              <option>CronJob</option>
+              <option>Job</option>
+            </select>
+          </label>
+          <label>
+            <span class={labelClass}>Name</span>
+            <input name="name" value="my-app" class={`mt-1 ${field}`} />
+          </label>
+          <label>
+            <span class={labelClass}>Namespace</span>
+            <input name="namespace" value="default" class={`mt-1 ${field}`} />
+          </label>
+          <label data-field="replicas">
+            <span class={labelClass}>Replicas</span>
+            <input name="replicas" type="number" min="1" value="2" class={`mt-1 ${field}`} />
+          </label>
+          <label data-field="schedule" hidden class="sm:col-span-2">
+            <span class={labelClass}>Schedule (cron)</span>
+            <input name="schedule" value="0 3 * * *" class={`mt-1 ${field}`} />
+            <span class={hint}>Runs with concurrencyPolicy: Forbid, so a slow run never overlaps the next one.</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class={section}>
+        <legend class={legend}>Container</legend>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <label class="sm:col-span-2">
+            <span class={labelClass}>Image</span>
+            <input name="image" value="nginx:1.27.3" class={`mt-1 ${field}`} />
+            <span class={hint}>Pin a real tag or a digest. A bare name or :latest means two replicas can run different code.</span>
+          </label>
+          <label>
+            <span class={labelClass}>Container port</span>
+            <input name="port" type="number" min="1" max="65535" value="8080" class={`mt-1 ${field}`} />
+          </label>
+        </div>
+
+        <div class="mt-5">
+          <span class={labelClass}>Environment variables</span>
+          <div data-env-rows class="mt-2 flex flex-col gap-2"></div>
+          <button
+            type="button"
+            data-env-add
+            class="mt-2 rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold text-ink-600 transition hover:bg-ink-50"
+          >
+            Add variable
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset class={section}>
+        <legend class={legend}>Resources</legend>
+        <p class={hint}>
+          Requests are what the scheduler packs nodes with. Leave the CPU limit
+          empty unless you have a reason: it throttles the container even when
+          the node is idle.
+        </p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <label>
+            <span class={labelClass}>CPU request</span>
+            <input name="cpuRequest" value="100m" class={`mt-1 ${field}`} />
+          </label>
+          <label>
+            <span class={labelClass}>CPU limit (optional)</span>
+            <input name="cpuLimit" value="" placeholder="none" class={`mt-1 ${field}`} />
+          </label>
+          <label>
+            <span class={labelClass}>Memory request</span>
+            <input name="memRequest" value="128Mi" class={`mt-1 ${field}`} />
+          </label>
+          <label>
+            <span class={labelClass}>Memory limit</span>
+            <input name="memLimit" value="256Mi" class={`mt-1 ${field}`} />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class={section}>
+        <legend class={legend}>Health and security</legend>
+        <div class="mt-4 flex flex-col gap-3">
+          <label class="flex items-start gap-3">
+            <input type="checkbox" name="probes" checked class={`mt-0.5 ${check}`} />
+            <span>
+              <span class="text-sm font-medium text-ink-900">Readiness and liveness probes</span>
+              <span class={hint}>Without a readiness probe, a rolling update sends traffic to pods that are still starting.</span>
+            </span>
+          </label>
+          <label data-field="probePath">
+            <span class={labelClass}>Probe path</span>
+            <input name="probePath" value="/healthz" class={`mt-1 ${field}`} />
+          </label>
+
+          <label class="flex items-start gap-3">
+            <input type="checkbox" name="harden" checked class={`mt-0.5 ${check}`} />
+            <span>
+              <span class="text-sm font-medium text-ink-900">Hardened security context</span>
+              <span class={hint}>runAsNonRoot, read-only root filesystem, all capabilities dropped, RuntimeDefault seccomp, no service account token mounted.</span>
+            </span>
+          </label>
+          <label data-field="runAsUser">
+            <span class={labelClass}>Run as UID</span>
+            <input name="runAsUser" type="number" min="1" value="10001" class={`mt-1 ${field}`} />
+          </label>
+
+          <label class="flex items-start gap-3">
+            <input type="checkbox" name="serviceAccount" checked class={`mt-0.5 ${check}`} />
+            <span>
+              <span class="text-sm font-medium text-ink-900">Dedicated ServiceAccount</span>
+              <span class={hint}>Otherwise the pod shares the namespace default, and every RoleBinding made for anything else applies to it too.</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class={section} data-field="networking">
+        <legend class={legend}>Networking</legend>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <label>
+            <span class={labelClass}>Service</span>
+            <select name="service" class={`mt-1 ${field}`}>
+              <option value="ClusterIP">ClusterIP</option>
+              <option value="LoadBalancer">LoadBalancer</option>
+              <option value="NodePort">NodePort</option>
+              <option value="none">None</option>
+            </select>
+          </label>
+          <label>
+            <span class={labelClass}>Service port</span>
+            <input name="servicePort" type="number" min="1" max="65535" value="80" class={`mt-1 ${field}`} />
+          </label>
+          <label class="sm:col-span-2">
+            <span class={labelClass}>Ingress host (leave empty for none)</span>
+            <input name="ingressHost" placeholder="app.example.com" class={`mt-1 ${field}`} />
+          </label>
+          <label data-field="ingressPath">
+            <span class={labelClass}>Path</span>
+            <input name="ingressPath" value="/" class={`mt-1 ${field}`} />
+          </label>
+          <label data-field="ingressClass">
+            <span class={labelClass}>Ingress class</span>
+            <input name="ingressClass" value="nginx" class={`mt-1 ${field}`} />
+          </label>
+          <label data-field="ingressTls" class="flex items-center gap-3 sm:col-span-2">
+            <input type="checkbox" name="ingressTls" checked class={check} />
+            <span class="text-sm font-medium text-ink-900">TLS</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class={section}>
+        <legend class={legend}>Storage and scaling</legend>
+        <div class="mt-4 flex flex-col gap-4">
+          <label class="flex items-center gap-3">
+            <input type="checkbox" name="storage" class={check} />
+            <span class="text-sm font-medium text-ink-900">Persistent volume</span>
+          </label>
+          <div data-field="storageFields" hidden class="grid gap-4 sm:grid-cols-3">
+            <label>
+              <span class={labelClass}>Size</span>
+              <input name="storageSize" value="10Gi" class={`mt-1 ${field}`} />
+            </label>
+            <label>
+              <span class={labelClass}>Storage class</span>
+              <input name="storageClass" placeholder="cluster default" class={`mt-1 ${field}`} />
+            </label>
+            <label>
+              <span class={labelClass}>Mount path</span>
+              <input name="storageMount" value="/data" class={`mt-1 ${field}`} />
+            </label>
+          </div>
+
+          <label class="flex items-center gap-3" data-field="hpaToggle">
+            <input type="checkbox" name="hpa" class={check} />
+            <span class="text-sm font-medium text-ink-900">Autoscale on CPU</span>
+          </label>
+          <div data-field="hpaFields" hidden class="grid gap-4 sm:grid-cols-3">
+            <label>
+              <span class={labelClass}>Min replicas</span>
+              <input name="hpaMin" type="number" min="1" value="2" class={`mt-1 ${field}`} />
+            </label>
+            <label>
+              <span class={labelClass}>Max replicas</span>
+              <input name="hpaMax" type="number" min="1" value="10" class={`mt-1 ${field}`} />
+            </label>
+            <label>
+              <span class={labelClass}>Target CPU %</span>
+              <input name="hpaCpu" type="number" min="1" max="100" value="70" class={`mt-1 ${field}`} />
+            </label>
+          </div>
+
+          <label class="flex items-center gap-3" data-field="pdbToggle">
+            <input type="checkbox" name="pdb" class={check} />
+            <span class="text-sm font-medium text-ink-900">PodDisruptionBudget</span>
+          </label>
+        </div>
+      </fieldset>
+    </form>
+
+    <!-- Output -->
+    <div class="lg:sticky lg:top-24 lg:self-start">
+      <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-bold text-ink-900">manifest.yaml</h2>
+          <span class="text-[11px] font-medium text-ink-500">updates as you type</span>
+          <div class="ml-auto flex gap-2">
+            <button
+              type="button"
+              data-generator-copy
+              class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-ink-900 transition hover:bg-brand-400"
+            >
+              Copy
+            </button>
+            <button
+              type="button"
+              data-generator-download
+              class="rounded-2xl border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+            >
+              Download
+            </button>
+          </div>
+        </div>
+
+        <pre
+          class="max-h-[36rem] overflow-auto bg-ink-50 p-5 font-mono text-[13px] leading-relaxed text-ink-900"><code data-generator-output></code></pre>
+
+        <!-- The generator's output is run through our own validator, so the
+             claim that it is clean is checked rather than asserted. -->
+        <div
+          data-generator-validation
+          class="flex items-center gap-2 border-t border-ink-200 px-5 py-3 text-xs font-semibold"
+        >
+        </div>
+      </div>
+
+      <ul data-generator-notes class="mt-4 flex flex-col gap-2"></ul>
+    </div>
+  </div>
+</div>
+
+<template data-env-template>
+  <div class="flex flex-wrap items-center gap-2" data-env-row>
+    <input
+      data-env-name
+      placeholder="NAME"
+      class="min-w-0 flex-1 rounded-lg border border-ink-300 bg-white px-3 py-2 font-mono text-xs text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+    />
+    <input
+      data-env-value
+      placeholder="value"
+      class="min-w-0 flex-1 rounded-lg border border-ink-300 bg-white px-3 py-2 font-mono text-xs text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+    />
+    <label class="flex items-center gap-1.5 text-xs font-medium text-ink-600">
+      <input type="checkbox" data-env-secret class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40" />
+      Secret
+    </label>
+    <button
+      type="button"
+      data-env-remove
+      aria-label="Remove variable"
+      class="rounded-lg px-2 py-1 text-sm font-semibold text-ink-600 transition hover:bg-ink-50 hover:text-ink-700"
+    >
+      &times;
+    </button>
+  </div>
+</template>

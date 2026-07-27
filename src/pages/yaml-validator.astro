@@ -1,0 +1,121 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Why does YAML behave so strangely?",
+  intro:
+    "YAML was designed to be pleasant for humans to write, and most of its surprises come directly from that goal. It guesses what you meant. When the guess is right the file is lovely to read; when it is wrong the file is still valid YAML, parses without complaint, and means something you did not intend.",
+  sections: [
+    {
+      heading: "Unquoted values get type-guessed",
+      body: "An unquoted scalar is examined and converted. Something that looks like a number becomes a number, and a short list of words become booleans. This is why the string yes turns into true and why a version number written as 1.20 becomes the float 1.2, losing the zero. Quoting is the fix, and it is the only fix.",
+      example: `enabled:  yes        ->  true      (boolean, not the string "yes")
+version:  1.20       ->  1.2       (float, the zero is gone)
+build:    09         ->  error or 9 depending on the YAML version
+answer:   no         ->  false
+
+quote them and every one of these stays a string`,
+    },
+    {
+      heading: "The Norway problem",
+      body: "In YAML 1.1, the country code NO parses as the boolean false. A list of country codes therefore silently turns one entry into a boolean, and the file is perfectly valid. YAML 1.2 narrowed the boolean set to true and false only, but plenty of parsers still run 1.1 semantics — including some in wide use — so the behaviour depends on the library, not on your file.",
+      example: `countries: [DK, NO, SE]   ->  ["DK", false, "SE"] under YAML 1.1
+
+countries: ["DK", "NO", "SE"]   correct under every version`,
+    },
+    {
+      heading: "Tabs are illegal, and the error says something else",
+      body: "YAML forbids tabs for indentation entirely. Editors that helpfully convert leading spaces to tabs produce a file that fails to parse with a message about a mapping value or an unexpected token, pointing at a line that looks fine. The rule is simple — spaces only — but the diagnostics rarely say so, which is why this tool reports the tab and its exact position instead.",
+    },
+    {
+      heading: "The three multi-line forms are not interchangeable",
+      body: "A pipe keeps the newlines, a greater-than folds them into spaces, and adding a minus strips the trailing newline. The difference matters most in the places YAML gets used for embedding other formats: a certificate or a private key folded with a greater-than is corrupted, and a shell script that loses its final newline can fail in ways that are hard to trace back here.",
+      example: `literal: |        keeps every newline        -> "a\\nb\\n"
+  a
+  b
+
+folded:  >        newlines become spaces      -> "a b\\n"
+  a
+  b
+
+strip:   |-       keeps newlines, drops last  -> "a\\nb"
+  a
+  b`,
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "Syntax errors, translated",
+    body: "The parser's terse reason turned into an explanation with a likely cause, plus an excerpt with a caret under the character. Bad indentation, tabs, unclosed quotes, duplicate keys and a stray colon in an unquoted value each get their own wording.",
+  },
+  {
+    title: "Rules that survive a parse failure",
+    body: "The whitespace and style checks read the raw lines and never parse anything, so a file that fails to load still reports the tab on line 12. That is exactly when you want to hear it.",
+  },
+  {
+    title: "Values that change meaning",
+    body: "Unquoted NO, yes, on and off become booleans in YAML 1.1 parsers, which includes the Go library Kubernetes uses. 0644 becomes the number 420. A version of 1.10 becomes 1.1 and the zero is gone for good.",
+  },
+  {
+    title: "Whitespace and encoding",
+    body: "Tabs in indentation, which YAML forbids outright. Indentation that is not a multiple of the file's own step, or that jumps a level. Trailing whitespace, Windows line endings, a byte order mark, and control characters that arrive invisibly from a terminal paste.",
+  },
+];
+
+---
+
+<Tool slug="yaml-validator">
+  <span slot="intro">
+    Paste YAML and find out whether it is valid, with the exact line and column of any error explained in plain language. Then the whitespace problems, and the handful of unquoted values that change type on you without warning.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="YAML"
+    placeholder={`server:\n  host: localhost\n  port: 8080\n\nPaste YAML here, or drop a .yaml file onto this panel.`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Validate"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it checks</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      A parse error is the urgent problem and every YAML parser reports it badly. After that come the values that parse fine and mean something else.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeYamlDocument } from "../lib/tools/yaml-tools";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "YAML Validator",
+      analyze: analyzeYamlDocument,
+      exportName: "yaml-check",
+    });
+  }
+</script>

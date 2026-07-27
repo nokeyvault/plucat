@@ -1,0 +1,179 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What is a cron expression, and how do you read one?",
+  intro:
+    "Five fields separated by spaces, each one a unit of time, read left to right from smallest to largest. The syntax came from Unix in the 1970s and has barely changed since, which is why it turns up unaltered in Kubernetes, GitHub Actions, Jenkins and every scheduler in between.",
+  sections: [
+    {
+      heading: "Five fields, smallest unit first",
+      body: "Each field says which values of that unit the job should run on. An asterisk means every value. A job runs when all five fields match the current time — with one exception, covered below, that is responsible for most cron surprises.",
+      example: `  *  *  *  *  *
+  |  |  |  |  |
+  |  |  |  |  +---- day of week    0-6   (Sunday is 0, and 7 is also Sunday)
+  |  |  |  +------- month          1-12
+  |  |  +---------- day of month   1-31
+  |  +------------- hour           0-23
+  +---------------- minute         0-59`,
+    },
+    {
+      heading: "Four operators, and that is all there is",
+      body: "There is no syntax beyond these. Anything more complicated is expressed by combining them, or by writing two schedules — which is usually the clearer answer when an expression starts needing a comment.",
+      example: `*         every value        * * * * *       every minute
+5         exactly that      5 * * * *       at :05 past every hour
+9-17      a range           0 9-17 * * *    hourly from 09:00 to 17:00
+*/15      a step            */15 * * * *    :00 :15 :30 :45
+1,15      a list            0 0 1,15 * *    midnight on the 1st and 15th
+
+a step counts from the start of its range, so 0-30/10 is 0, 10, 20, 30`,
+    },
+    {
+      heading: "The two day fields are combined with OR",
+      body: "Four of the five fields are combined with AND: the minute and the hour and the month all have to match. The two day fields are the exception. When both day-of-month and day-of-week are restricted, the job runs if either matches, and when only one is restricted the other is ignored. This is POSIX behaviour rather than a quirk of any one scheduler, and it is the reason the section below exists.",
+      example: `minute AND hour AND month AND (day-of-month OR day-of-week)
+
+restricted means anything other than *
+
+  0 0 13 * *    only day-of-month is set   -> the 13th
+  0 0 * * 5     only day-of-week is set    -> every Friday
+  0 0 13 * 5    both are set               -> the 13th, and Fridays`,
+    },
+    {
+      heading: "A Kubernetes CronJob runs in UTC",
+      body: "Classic Unix cron uses the machine's local timezone. A Kubernetes CronJob does not: it interprets the schedule in UTC unless you set spec.timeZone, which only arrived in Kubernetes 1.27. A schedule written for office hours therefore drifts by an hour twice a year under daylight saving, or is simply wrong all year round. That is why the runs above are shown in UTC first, with your browser's timezone beside them.",
+      example: `spec:
+  schedule: "0 9 * * 1-5"
+  timeZone: "Europe/London"   # without this, 09:00 means 09:00 UTC`,
+    },
+    {
+      heading: "The macros",
+      body: "Most implementations accept a handful of shorthands. They expand to ordinary expressions, so there is nothing you can say with them that you cannot say with five fields. The exception is @reboot, which is not a schedule at all and is not supported by Kubernetes.",
+      example: `@yearly, @annually   0 0 1 1 *
+@monthly             0 0 1 * *
+@weekly              0 0 * * 0
+@daily, @midnight    0 0 * * *
+@hourly              0 * * * *
+@reboot              on startup — not a time, not supported by Kubernetes`,
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "A sentence, and the next six runs",
+    body: "The expression in plain English, each field explained on its own line, then the next six fire times shown twice: in UTC, and in your browser's timezone. Seeing both side by side is the fastest way to catch a schedule written for local office hours that will run in the middle of the night.",
+  },
+  {
+    title: "The day-of-month and day-of-week trap",
+    body: "When both are restricted, cron ORs them rather than ANDing them. 0 0 13 * 5 is not Friday the 13th, it is the 13th of every month and also every Friday. This surprises people who have used cron for years, and it is flagged whenever both fields are set.",
+  },
+  {
+    title: "Schedules that never fire",
+    body: "Day 30 in February can never happen, so the job silently never runs and nothing reports it. Day 31 is subtler: it skips five months a year. Both are caught before you deploy rather than the following quarter when someone asks why the report is missing.",
+  },
+  {
+    title: "The Kubernetes specifics",
+    body: "A CronJob schedule is interpreted in UTC unless spec.timeZone is set, which is available from 1.27 onwards. Six-field expressions with a seconds column, which Quartz and Spring accept, are rejected by Kubernetes or misread field by field. Both are called out.",
+  },
+  {
+    title: "Load you did not mean to create",
+    body: "Every minute is 1,440 pods a day for a CronJob, each with image pull, scheduling and teardown, which is enough to hit API server rate limits on a busy cluster. Scheduling exactly on the hour is noted too, because everyone does it and shared infrastructure feels the spike.",
+  },
+  {
+    title: "Macros",
+    body: "@daily, @hourly, @weekly, @monthly and @yearly are expanded and explained. They work in Kubernetes and are not universally supported elsewhere, so the equivalent five-field form is given to copy.",
+  },
+];
+
+---
+
+<Tool slug="cron-expression-parser">
+  <span slot="intro">
+    Paste a cron expression and get it in plain English, with the next six run
+    times in UTC and in your own timezone. Plus the traps: the day-of-month and
+    day-of-week OR rule, dates that can never occur, and the Kubernetes
+    timezone default.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Cron expression"
+    placeholder={`0 3 * * 1-5\n\nOne expression. Five fields (minute hour day-of-month month day-of-week),\nor a macro like @daily.`}
+    accept=".txt,text/plain"
+    runLabel="Explain"
+    layout="split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">What it tells you</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Reading a cron expression is a skill nobody keeps sharp, because you write
+      one every few months and then trust it for years.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        Friday the 13th does not exist in cron
+      </h2>
+      <p class="mt-3 text-sm font-medium text-ink-500">
+        The OR rule above, and what it costs in practice.
+      </p>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          Write <code class="rounded bg-ink-300 px-1 py-0.5 text-sm">0 0 13 * 5</code>
+          and the obvious reading is "midnight on Friday the 13th". What it
+          actually means is "midnight on the 13th of every month, and also
+          midnight every Friday", which is roughly 64 runs a year instead of one
+          or two.
+        </p>
+        <p>
+          The rule is that when day-of-month and day-of-week are both
+          restricted, cron treats them as OR rather than AND. When only one is
+          restricted, the other is ignored entirely. It is documented, it is
+          decades old, and it still catches people, because every other field in
+          the expression composes the way you expect.
+        </p>
+        <p>
+          Cron cannot express the AND. Run it daily and exit early unless today
+          is the day, which also gives you somewhere to log the decision.
+        </p>
+      </div>
+    </div>
+  </section>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeCron } from "../lib/tools/cron";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Cron Expression Explainer",
+      analyze: analyzeCron,
+      exportName: "cron-explained",
+    });
+  }
+</script>

@@ -1,0 +1,177 @@
+---
+// Form half of the S3 Bucket Policy Generator. Markup only; behaviour is
+// mountS3Generator() in src/lib/tools/generator.ts, which shares its plumbing
+// with the Kubernetes generator through the same data-generator-* contract.
+
+const field =
+  "w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+const labelClass = "block text-xs font-semibold text-ink-700";
+const hint = "mt-1 text-xs leading-relaxed text-ink-600";
+const section = "rounded-2xl border border-ink-200 bg-white p-5 shadow-sm";
+const legend = "text-sm font-bold text-ink-900";
+const check =
+  "h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40";
+---
+
+<div data-generator class="mx-auto max-w-7xl px-6">
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <form data-generator-form class="flex flex-col gap-5" autocomplete="off">
+      <fieldset class={section}>
+        <legend class={legend}>Bucket</legend>
+        <div class="mt-4">
+          <label>
+            <span class={labelClass}>Bucket name</span>
+            <input name="bucket" value="my-bucket" class={`mt-1 ${field}`} />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class={section}>
+        <legend class={legend}>Who gets access</legend>
+        <div class="mt-4 flex flex-col gap-4">
+          <label>
+            <span class={labelClass}>Access pattern</span>
+            <select name="access" class={`mt-1 ${field}`}>
+              <option value="private">Private (guardrails only)</option>
+              <option value="cloudfront">CloudFront distribution (recommended for public content)</option>
+              <option value="cross-account">Another AWS account or role</option>
+              <option value="public-read">Public read (anyone on the internet)</option>
+            </select>
+            <span class={hint}>
+              Public read is listed last on purpose. If you are serving a website
+              or assets, CloudFront with an Origin Access Control gives you the
+              same result without the bucket being directly addressable.
+            </span>
+          </label>
+
+          <label data-field="distributionArn" hidden>
+            <span class={labelClass}>CloudFront distribution ARN</span>
+            <input
+              name="distributionArn"
+              placeholder="arn:aws:cloudfront::123456789012:distribution/E1EXAMPLE"
+              class={`mt-1 ${field}`}
+            />
+            <span class={hint}>
+              Without this, the policy lets <em>any</em> CloudFront distribution in
+              <em>any</em> AWS account read the bucket.
+            </span>
+          </label>
+
+          <label data-field="principals" hidden>
+            <span class={labelClass}>Account ids or principal ARNs</span>
+            <input
+              name="principals"
+              placeholder="123456789012, arn:aws:iam::210987654321:role/DataReader"
+              class={`mt-1 ${field}`}
+            />
+            <span class={hint}>Comma separated. A bare 12-digit account id becomes its root ARN.</span>
+          </label>
+
+          <label data-field="allowWrite" hidden class="flex items-center gap-3">
+            <input type="checkbox" name="allowWrite" class={check} />
+            <span class="text-sm font-medium text-ink-900">Allow writing and deleting objects</span>
+          </label>
+
+          <label data-field="allowList" hidden class="flex items-center gap-3">
+            <input type="checkbox" name="allowList" class={check} />
+            <span class="text-sm font-medium text-ink-900">Allow listing object keys</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class={section}>
+        <legend class={legend}>Guardrails</legend>
+        <p class={hint}>
+          Deny statements always win, whatever else the policy or an IAM policy
+          allows. These are the ones worth having on every bucket.
+        </p>
+        <div class="mt-4 flex flex-col gap-4">
+          <label class="flex items-start gap-3">
+            <input type="checkbox" name="enforceTls" checked class={`mt-0.5 ${check}`} />
+            <span>
+              <span class="text-sm font-medium text-ink-900">Require HTTPS</span>
+              <span class={hint}>
+                S3 accepts plain HTTP by default and never tells you when a client
+                uses it. This denies every request where aws:SecureTransport is false.
+              </span>
+            </span>
+          </label>
+
+          <label class="flex items-start gap-3">
+            <input type="checkbox" name="enforceKms" class={`mt-0.5 ${check}`} />
+            <span>
+              <span class="text-sm font-medium text-ink-900">Require SSE-KMS on upload</span>
+              <span class={hint}>
+                Objects are encrypted either way. This is about being able to name
+                the key that protects them, which is what an audit asks for.
+              </span>
+            </span>
+          </label>
+
+          <label data-field="kmsKeyArn" hidden>
+            <span class={labelClass}>KMS key ARN (optional)</span>
+            <input
+              name="kmsKeyArn"
+              placeholder="arn:aws:kms:eu-west-1:123456789012:key/1234abcd-..."
+              class={`mt-1 ${field}`}
+            />
+            <span class={hint}>Without it, any KMS key is accepted, including one you cannot read.</span>
+          </label>
+
+          <label>
+            <span class={labelClass}>Restrict to a VPC endpoint (optional)</span>
+            <input name="vpceId" placeholder="vpce-0abc123..." class={`mt-1 ${field}`} />
+            <span class={hint}>Denies every request arriving any other way, including from the console.</span>
+          </label>
+
+          <label>
+            <span class={labelClass}>Restrict to an organization (optional)</span>
+            <input name="orgId" placeholder="o-abc123xyz" class={`mt-1 ${field}`} />
+            <span class={hint}>
+              aws:PrincipalOrgID is the durable way to say "only my company", and it
+              keeps working as accounts are added.
+            </span>
+          </label>
+        </div>
+      </fieldset>
+    </form>
+
+    <div class="lg:sticky lg:top-24 lg:self-start">
+      <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-bold text-ink-900">bucket-policy.json</h2>
+          <span class="text-[11px] font-medium text-ink-500">updates as you type</span>
+          <div class="ml-auto flex gap-2">
+            <button
+              type="button"
+              data-generator-copy
+              class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-ink-900 transition hover:bg-brand-400"
+            >
+              Copy
+            </button>
+            <button
+              type="button"
+              data-generator-download
+              class="rounded-2xl border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+            >
+              Download
+            </button>
+          </div>
+        </div>
+
+        <pre
+          class="max-h-[36rem] overflow-auto bg-ink-50 p-5 font-mono text-[13px] leading-relaxed text-ink-900"><code data-generator-output></code></pre>
+
+        <!-- Piped straight back through the analyzer on this site, so the
+             safety claim is demonstrated rather than asserted. -->
+        <div
+          data-generator-validation
+          class="flex items-start gap-2 border-t border-ink-200 px-5 py-3 text-xs font-semibold"
+        >
+        </div>
+      </div>
+
+      <ul data-generator-notes class="mt-4 flex flex-col gap-2"></ul>
+    </div>
+  </div>
+</div>

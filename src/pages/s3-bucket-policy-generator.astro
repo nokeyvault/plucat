@@ -1,0 +1,91 @@
+---
+import Tool from "../layouts/Tool.astro";
+import S3PolicyGenerator from "../components/S3PolicyGenerator.astro";
+
+const patterns = [
+  {
+    title: "Private, with guardrails",
+    body: "No grants at all, only the Deny statements: HTTPS required, and optionally SSE-KMS, a VPC endpoint, or your organization. This is the right starting point for almost every bucket, because access comes from IAM policies on the identities that need it rather than from the bucket.",
+  },
+  {
+    title: "CloudFront with Origin Access Control",
+    body: "Grants s3:GetObject to the CloudFront service principal, pinned to your distribution ARN. This is how public content should be served: the bucket is not directly addressable, you get caching and TLS, and the origin cannot be enumerated.",
+  },
+  {
+    title: "Cross-account",
+    body: "Names accounts or role ARNs explicitly, with read by default and write only if you ask. A bare 12-digit account id is expanded to its root ARN, which trusts the account to delegate rather than a specific role.",
+  },
+  {
+    title: "Public read",
+    body: "Listed last on purpose, and it never includes ListBucket. It also cannot take effect while the public access block is on, which is a safety net you have to deliberately remove first. The generator says so rather than letting you find out.",
+  },
+];
+
+---
+
+<Tool slug="s3-bucket-policy-generator">
+  <span slot="intro">
+    Pick an access pattern, get a bucket policy with the guardrails already in
+    it: HTTPS required, and optionally SSE-KMS, a VPC endpoint or an
+    organization restriction. Every version is checked by our own analyzer
+    before you copy it.
+  </span>
+
+  <S3PolicyGenerator slot="tool" />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+      The four patterns
+    </h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Almost every bucket policy is one of these. The order they appear in the
+      dropdown is deliberate: the safe answer is at the top, and the one people
+      reach for by habit is at the bottom.
+    </p>
+
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        patterns.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        Deny statements always win
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          The guardrails in this generator are Deny statements, and that matters
+          more than it looks. An explicit Deny beats every Allow anywhere: in
+          this policy, in an IAM policy attached to a role, in a permissions
+          boundary, in anything a future engineer adds.
+        </p>
+        <p>
+          That is what makes them worth having on a bucket you believe is
+          already private. They are not describing today's access, they are
+          constraining every change that comes after, including the ones nobody
+          reviews carefully at four in the afternoon during an incident.
+        </p>
+        <p>
+          The same property is why the VPC endpoint and organization options
+          come with a warning. A Deny that excludes your own access path locks
+          you out just as effectively as it locks out anyone else.
+        </p>
+      </div>
+    </div>
+  </section>
+</Tool>
+
+<script>
+  import { mountS3Generator } from "../lib/tools/generator";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) mountS3Generator(root);
+</script>

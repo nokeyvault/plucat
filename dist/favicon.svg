@@ -1,0 +1,10 @@
+<!-- Plucat mark: the same prompt chevron the nav uses, on near-black so it
+     stays legible in a light or dark browser chrome. Orange is brand-500,
+     matching --color-brand-500 in src/styles/global.css; the old amber
+     #fbbf24 was left over from the rejected amber theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#09090b"/>
+  <g fill="none" stroke="#f97316" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 11l5 5-5 5M17 21h8"/>
+  </g>
+</svg>

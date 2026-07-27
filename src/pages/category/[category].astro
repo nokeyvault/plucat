@@ -1,0 +1,150 @@
+---
+import Base from "../../layouts/Base.astro";
+import { SITE_NAME, PARENT_NAME, PARENT_URL } from "../../consts";
+import { TOOL_CATEGORIES, TOOLS } from "../../data/tools";
+
+// One page per category. These exist because the nav dropdown had grown to
+// twenty-five entries and become a wall, and because "kubernetes tools" is a
+// search somebody actually makes — which the hub page, covering everything,
+// was never going to answer well.
+
+export const getStaticPaths = () =>
+  TOOL_CATEGORIES.map((category) => ({
+    params: { category: category.key },
+    props: { category },
+  }));
+
+const { category } = Astro.props;
+
+const tools = TOOLS.filter((t) => t.category === category.key);
+const live = tools.filter((t) => t.status === "live");
+const soon = tools.filter((t) => t.status === "soon");
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: `${category.name} tools`,
+    description: category.blurb,
+    url: new URL(`/category/${category.key}/`, Astro.site).toString(),
+    hasPart: live.map((tool) => ({
+      "@type": "SoftwareApplication",
+      name: tool.name,
+      applicationCategory: "DeveloperApplication",
+      url: new URL(`/${tool.slug}/`, Astro.site).toString(),
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    })),
+  },
+];
+---
+
+<Base
+  title={`${category.name} tools | ${SITE_NAME}`}
+  description={`${category.blurb} ${live.length} free ${category.name.toLowerCase()} tools that run entirely in your browser. Nothing you paste is uploaded.`}
+  jsonLd={jsonLd}
+>
+  <section class="relative overflow-hidden">
+    <div class="hero-wash pointer-events-none absolute inset-0 -z-10"></div>
+    <div class="relative mx-auto max-w-5xl px-6 pb-10 pt-14">
+      <nav aria-label="Breadcrumb" class="text-sm">
+        <a href="/" class="font-medium text-brand-600 transition hover:text-brand-700">
+          All tools
+        </a>
+        <span class="mx-2 text-ink-500">/</span>
+        <span class="text-ink-600">{category.name}</span>
+      </nav>
+
+      <h1 class="mt-5 text-3xl font-semibold leading-tight tracking-tight text-ink-900 sm:text-5xl">
+        {category.name} tools
+      </h1>
+      <p class="mt-5 max-w-3xl text-lg leading-relaxed text-ink-600">
+        {category.blurb}
+      </p>
+
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-5xl px-6 pb-16">
+    <div class="grid gap-5 sm:grid-cols-2">
+      {
+        live.map((tool) => (
+          <a
+            href={`/${tool.slug}/`}
+            class="card-lift group rounded-2xl border border-ink-200 bg-white p-6 shadow-sm hover:border-brand-300 hover:shadow-lg hover:shadow-ink-900/8"
+          >
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d={tool.icon} />
+              </svg>
+            </span>
+            <h2 class="mt-4 text-base font-semibold tracking-tight text-ink-900">
+              {tool.name}
+            </h2>
+            <p class="mt-1 text-sm font-medium text-brand-700">{tool.tagline}</p>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{tool.description}</p>
+          </a>
+        ))
+      }
+    </div>
+
+    {
+      soon.length > 0 && (
+        <>
+          <h2 class="mt-12 text-xs font-semibold uppercase tracking-wider text-ink-500">
+            In progress
+          </h2>
+          <div class="mt-4 grid gap-5 sm:grid-cols-2">
+            {soon.map((tool) => (
+              <div class="rounded-2xl border border-dashed border-ink-300 bg-ink-50/60 p-6">
+                <h3 class="text-base font-semibold tracking-tight text-ink-700">
+                  {tool.name}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-ink-600">
+                  {tool.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </>
+      )
+    }
+
+    <h2 class="mt-14 text-xs font-semibold uppercase tracking-wider text-ink-500">
+      Other categories
+    </h2>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {
+        TOOL_CATEGORIES.filter((c) => c.key !== category.key).map((other) => (
+          <a
+            href={`/category/${other.key}/`}
+            class="rounded-full border border-ink-200 bg-white px-3.5 py-1.5 text-sm font-medium text-ink-700 shadow-sm transition hover:border-brand-300 hover:text-brand-700"
+          >
+            {other.name}
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="border-t border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <h2 class="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+        These read a file. <span class="gradient-text">{PARENT_NAME} reads the account.</span>
+      </h2>
+      <p class="mt-4 text-base leading-relaxed text-ink-600">
+        Config describes what you meant to build. A scan describes what is
+        actually running: the resources created by hand, the drift since the
+        last apply, and what all of it costs per month.
+      </p>
+      <a
+        target="_blank"
+        rel="noopener"
+        href={PARENT_URL}
+        class="mt-7 inline-flex items-center gap-1.5 rounded-xl bg-ink-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-ink-900/15 transition hover:bg-ink-800"
+      >
+        Scan a real account
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </section>
+</Base>

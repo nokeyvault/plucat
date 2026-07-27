@@ -1,0 +1,180 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What HCL is, and what terraform fmt actually does",
+  intro:
+    "Terraform files are written in HCL, HashiCorp Configuration Language. It looks like a relaxed JSON with better ergonomics, and it has exactly two constructs: blocks, which have a type and some labels and a body, and arguments, which are a name and a value. Everything in a Terraform file is one or the other.",
+  sections: [
+    {
+      heading: "Blocks and arguments, and nothing else",
+      body: "A block starts with its type, takes zero or more quoted labels, and holds a body in braces. An argument is a name, an equals sign and an expression. Blocks nest. That is the entire grammar — the complexity in a Terraform file comes from the provider schema, not from the language.",
+      example: `resource "aws_s3_bucket" "logs" {
+|        |                |     |
+|        |                |     +-- body
+|        |                +-------- second label: local name
+|        +------------------------- first label: resource type
++---------------------------------- block type
+
+  bucket = "my-logs"    <-- argument: name = expression
+
+  versioning {          <-- nested block
+    enabled = true
+  }
+}`,
+    },
+    {
+      heading: "Parsing is not validation, and neither is planning",
+      body: "There are three separate questions and they fail at three different times. Does the file parse — that is syntax, and it is what this page answers. Do the arguments match what the provider expects — that is terraform validate, and it needs the provider schemas downloaded by terraform init. Will the change work against your real infrastructure — that is terraform plan, and it needs credentials. A file can sail through the first and fail the second.",
+      example: `parse      braces, quotes, heredocs      here, instantly
+validate   argument names and types      needs terraform init
+plan       against real state            needs credentials`,
+    },
+    {
+      heading: "What the formatter changes, and what it never touches",
+      body: "terraform fmt normalises indentation to two spaces and aligns the equals signs within runs of consecutive arguments at the same nesting depth. It does not reorder arguments, rename anything, add or remove blocks, or change a single value. It is purely whitespace, which is why it is safe to run on anything and why it belongs in a pre-commit hook rather than in a review comment.",
+      example: `before                    after
+
+resource "x" "y" {        resource "x" "y" {
+    name = "a"              name    = "a"
+    description = "b"       description = "b"
+  tags = {}                 tags        = {}
+}                         }`,
+    },
+    {
+      heading: "Why a heredoc is where syntax errors hide",
+      body: "A heredoc opens with two angle brackets and a marker, and runs until that marker appears alone on a line. The indented form uses a dash and allows the closing marker to be indented. Get the marker wrong, or leave trailing whitespace after it, and the parser swallows the rest of the file as string content — so the error is reported hundreds of lines later, at the point where the file finally stops making sense rather than where the mistake is.",
+      example: `policy = <<-EOT
+  {"Version": "2012-10-17"}
+EOT
+
+the closing EOT must be alone on its line, with nothing after it`,
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "Syntax errors, with the line and column",
+    body: "Unclosed braces and brackets reported at the line they were opened on rather than at the end of the file, mismatched delimiters, strings left unterminated at a line break, and heredocs whose terminator never arrives. Each comes with an excerpt and a caret under the character.",
+  },
+  {
+    title: "terraform fmt, in the browser",
+    body: "Two-space indentation per nesting level, = signs aligned within runs of consecutive arguments at the same depth, no tabs, no trailing whitespace, a final newline. You get the formatted file to copy, or one button to apply it in place.",
+  },
+  {
+    title: "Public exposure",
+    body: "S3 ACLs and missing public access blocks, security groups open to 0.0.0.0/0 on SSH, RDP and database ports, Azure NSG rules sourced from Internet, GCP firewall rules and buckets granted to allUsers, publicly accessible RDS and Cloud SQL instances.",
+  },
+  {
+    title: "Encryption and keys",
+    body: "Unencrypted EBS, EFS, RDS, Redshift and OpenSearch, S3 buckets with no server-side encryption configured, KMS keys without rotation, Azure disks and DynamoDB tables on platform-managed keys, state files stored without encrypt = true.",
+  },
+  {
+    title: "Identity and access",
+    body: "Inline and managed IAM policies are parsed and run through the same rules as the IAM Policy Analyzer: wildcard actions, Resource \"*\" on write calls, iam:PassRole with no scope, and the escalation paths that turn a limited role into an administrator.",
+  },
+  {
+    title: "Secrets in config",
+    body: "Literal passwords, tokens and private keys assigned to attributes, plus AWS access key IDs anywhere in the file. Anything referencing a variable or a data source is left alone, because that is the pattern you want.",
+  },
+  {
+    title: "Cost mistakes",
+    body: "gp2 volumes that should be gp3, previous-generation instance and machine types, CloudWatch log groups with no retention, buckets with no lifecycle rules, provisioned DynamoDB tables with no autoscaling.",
+  },
+  {
+    title: "Operational safety",
+    body: "Databases without deletion protection or backups, local Terraform state, load balancers without access logs, mutable ECR tags, EKS and AKS control planes exposed to the internet.",
+  },
+];
+
+---
+
+<Tool slug="terraform-scanner">
+  <span slot="intro">
+    Paste or drop a .tf file to check whether it parses, and get the exact line
+    of any syntax error rather than a complaint about the end of the file. Then
+    see it formatted the way terraform fmt would write it, plus the security
+    and cost problems worth catching before apply.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Terraform configuration"
+    placeholder={`resource "aws_s3_bucket" "assets" {\n  bucket = "acme-public-assets"\n}\n\nPaste your .tf file here, or drop one onto this panel.`}
+    accept=".tf,.hcl,.tf.json,text/plain"
+    runLabel="Validate & format"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+      What it checks
+    </h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      The rules come from the same detector library our scanner runs against
+      live cloud accounts, narrowed to what a configuration file can honestly
+      tell you.
+    </p>
+
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        What a file cannot tell you
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          Static analysis of Terraform is a genuinely useful check, and it has
+          a hard ceiling. It sees the resources you declared, with the values
+          you hardcoded, at the moment you paste them.
+        </p>
+        <p>
+          It does not see the security group somebody widened in the console
+          during an incident, the eight unattached volumes left behind by an
+          autoscaling group, the snapshot that has been billing since 2023, or
+          the IAM user with keys that have not rotated in two years. None of
+          that is in your repository, and all of it is on your bill and in your
+          audit scope.
+        </p>
+        <p>
+          That gap is the reason our product reads the account instead of the
+          code. This tool is the part of it we can give away.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeTerraform } from "../lib/tools/terraform";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Security Scanner",
+      analyze: analyzeTerraform,
+      exportName: "terraform-scan",
+    });
+  }
+</script>

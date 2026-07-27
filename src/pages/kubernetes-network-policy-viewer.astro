@@ -1,0 +1,123 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The DNS trap, called out as critical",
+    body: "The moment any policy applies Egress to a pod, everything not explicitly allowed is dropped — including UDP 53 to kube-dns. Every outbound connection then fails at name resolution rather than at connect, so the errors point at your application rather than at the policy. This is the most common way a NetworkPolicy takes down a working service, and it is reported before anything else.",
+  },
+  {
+    title: "policyTypes inference, done properly",
+    body: "Omit policyTypes and Kubernetes infers it: Ingress always, and Egress only when egress rules are present. So a policy with egress rules silently becomes default-deny for all other egress, and one without them does not. Reading that wrong is why people are surprised in both directions.",
+  },
+  {
+    title: "Empty selector versus absent selector",
+    body: "An absent namespaceSelector means the policy's own namespace. An empty one means every namespace in the cluster. They differ by two characters and mean opposite things, and the resolved output spells out which one each rule got.",
+  },
+  {
+    title: "Egress to the metadata endpoint",
+    body: "169.254.169.254 serves instance credentials on AWS, Azure and GCP. A broad egress CIDR usually includes it, and a pod that can reach it can often assume the node's role — which is far more privileged than the workload. Flagged, with the except entry to add.",
+  },
+];
+
+const explainer = {
+  title: "Why NetworkPolicies are so hard to reason about",
+  intro:
+    "Three properties compound into something genuinely difficult to hold in your head, and none of them is obvious from a single document. Understanding them is most of the work; the YAML itself is simple.",
+  sections: [
+    {
+      heading: "They are allow-only, with no deny",
+      body: "There is no deny rule. A policy can only permit traffic, so you never reason about precedence or ordering the way you would with a firewall or with IAM. What you reason about instead is the union of everything permitted — which sounds simpler and is harder, because no single document contains the answer.",
+    },
+    {
+      heading: "Selecting a pod flips it from allow-all to deny-all",
+      body: "This is the property that surprises people. By default a pod accepts everything. The moment any policy selects it for a direction, that pod is denied everything in that direction except what policies explicitly allow. So adding one policy to permit one connection silently forbids every other connection that pod was making.",
+      example: `before any policy    pod accepts everything
+
+add a policy allowing ingress from the gateway
+                     pod now accepts ONLY the gateway
+                     the metrics scraper is now blocked,
+                     and nothing in the policy mentions it`,
+    },
+    {
+      heading: "And they are additive across every policy",
+      body: "Several policies can select the same pod, and the effect is the union of all their allowances. This is why reading one policy tells you nothing definitive: another document elsewhere in the namespace may permit the traffic you think is blocked. It also means you cannot revoke access by editing one policy — you have to find every policy that grants it.",
+    },
+    {
+      heading: "Default-deny egress breaks DNS first",
+      body: "kube-dns lives in another namespace and answers on UDP 53. A default-deny egress policy blocks it like anything else, so every name lookup fails. The application then reports connection errors for hosts it can no longer resolve, which reads as the network being entirely broken rather than one port being blocked. Any default-deny egress policy needs a companion rule allowing 53 to kube-system.",
+      example: `egress:
+  - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+    ports:
+      - protocol: UDP
+        port: 53
+      - protocol: TCP
+        port: 53`,
+    },
+    {
+      heading: "And none of it works without a CNI that enforces it",
+      body: "NetworkPolicy is an API, not an implementation. The API server stores your policy whatever the cluster is running, and if the CNI plugin does not implement enforcement, nothing happens — no error, no warning, no traffic blocked. Calico, Cilium, Weave and Antrea enforce it; the AWS VPC CNI does not on its own, and flannel does not at all. Confirm enforcement before trusting any of this.",
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-network-policy-viewer">
+  <span slot="intro">
+    Paste your NetworkPolicies and see what they actually permit, which pods
+    they flip to default-deny, and whether anything still allows DNS. Because
+    policies are additive, paste every policy in the namespace rather than one.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="NetworkPolicy manifests"
+    placeholder={`apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: default-deny\n  namespace: app\nspec:\n  podSelector: {}\n  policyTypes: ["Ingress", "Egress"]\n\nPaste every policy in the namespace, separated by ---`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Resolve"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it resolves</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      The YAML is simple. What makes NetworkPolicies hard is that the effect of
+      one depends on all the others, and on what you left out.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeNetworkPolicies } from "../lib/tools/netpol";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Network Policy Viewer",
+      analyze: analyzeNetworkPolicies,
+      exportName: "networkpolicy-report",
+    });
+  }
+</script>

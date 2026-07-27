@@ -1,0 +1,122 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The number the bill is based on",
+    body: "A cluster is sized by the sum of requests, not by usage. Every replica of every container reserves its request whether it uses it or not, so a workload asking for 2 CPU and using 0.2 is being paid for ten times over. This adds it all up and draws the reserved capacity to scale against what those pods may burst to.",
+  },
+  {
+    title: "Init containers counted correctly",
+    body: "They run to completion before the app starts, so a pod reserves the larger of the init and the running requirement rather than the sum. Tools that add them together overstate what a cluster needs, sometimes considerably when a migration container asks for far more than the app.",
+  },
+  {
+    title: "QoS class per workload",
+    body: "Guaranteed, Burstable or BestEffort, using Kubernetes' own rules — Guaranteed needs request to equal limit for both CPU and memory on every container. This is what decides which pods get killed first when a node runs out of memory, and BestEffort pods go first.",
+  },
+  {
+    title: "CPU limits and the throttling trap",
+    body: "A limit far above the request means the container is throttled the moment it uses what it was told it could. Throttling is applied per 100ms period, so a burst that needs 50ms of full CPU is stretched across several periods and appears as latency nothing in the dashboards explains.",
+  },
+];
+
+const explainer = {
+  title: "Requests, limits, and why the difference costs money",
+  intro:
+    "Two numbers per resource per container, and almost every Kubernetes cost and reliability problem traces back to how they were chosen. They do different jobs and confusing them is expensive in both directions.",
+  sections: [
+    {
+      heading: "A request is a reservation",
+      body: "The scheduler subtracts every pod's request from a node's allocatable capacity and will not place a pod that does not fit. That reservation is held whether the container uses it or not, which means requests decide how many nodes you run — and therefore what you pay. Nothing else in Kubernetes affects the bill as directly.",
+      example: `node: 4 CPU allocatable
+
+pod A requests 1 CPU, uses 0.1   -> 1 CPU reserved
+pod B requests 1 CPU, uses 0.1   -> 1 CPU reserved
+pod C requests 1 CPU, uses 0.1   -> 1 CPU reserved
+pod D requests 1 CPU, uses 0.1   -> 1 CPU reserved
+
+node is full. actual usage: 0.4 CPU out of 4.`,
+    },
+    {
+      heading: "A limit is a ceiling, enforced differently for each resource",
+      body: "CPU is compressible, so exceeding a CPU limit throttles the container — it keeps running, more slowly. Memory is not compressible, so exceeding a memory limit kills it: the container is OOMKilled and restarted, mid-request. That asymmetry is why a memory limit should almost always equal the memory request, and why a CPU limit is a more debatable choice.",
+    },
+    {
+      heading: "QoS decides who dies first",
+      body: "Kubernetes classifies every pod from its requests and limits, and uses that class when a node runs out of memory. Guaranteed pods are evicted last, BestEffort first. This is not configurable directly — you get the class your numbers imply, which is why a pod you consider critical can be first in the queue simply because nobody set its requests.",
+      example: `Guaranteed   every container sets both, and request == limit
+Burstable    something is set, but not matching
+BestEffort   nothing set at all
+
+evicted first: BestEffort, then Burstable over its request,
+then Guaranteed`,
+    },
+    {
+      heading: "CPU throttling is per 100ms, not per second",
+      body: "A limit of 500m does not mean half a core averaged over a second. The kernel gives the container 50ms of CPU in every 100ms period, and when that is spent the container waits, even if the node is idle. A request handler needing 80ms of solid CPU therefore takes at least 150ms of wall clock. This is why a service can show p99 latency far above its median while every CPU graph looks calm.",
+    },
+    {
+      heading: "Init containers reserve, but do not add",
+      body: "Init containers run one at a time and finish before the app containers start. A pod's effective request is therefore the larger of the biggest init container and the sum of the running containers — not the total of both. A migration init container asking for 2 CPU sets the floor for scheduling that pod, but does not permanently reserve 2 CPU on top of the app.",
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-resource-calculator">
+  <span slot="intro">
+    Paste your manifests and see what they actually reserve: total CPU and
+    memory across every replica, the QoS class per workload, how many nodes it
+    needs, and the gap between what is reserved and what those pods are allowed
+    to burst to.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Kubernetes workload manifests"
+    placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n        - name: app\n          image: nginx\n          resources:\n            requests:\n              cpu: 250m\n              memory: 512Mi\n            limits:\n              cpu: 500m\n              memory: 512Mi\n\nPaste as many workloads as you like, separated by ---`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Add it up"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      The arithmetic is simple. Knowing which number the cluster is sized by is
+      the part that saves money.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeK8sResources } from "../lib/tools/k8s-resources";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Resource Calculator",
+      analyze: analyzeK8sResources,
+      exportName: "k8s-resources",
+    });
+  }
+</script>

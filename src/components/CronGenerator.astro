@@ -1,0 +1,179 @@
+---
+// Form half of the Cron Expression Generator. Behaviour is
+// mountCronGenerator() in src/lib/tools/generator.ts, sharing its plumbing
+// with the other generators on this site.
+
+const field =
+  "w-full rounded-lg border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+const labelClass = "block text-xs font-semibold text-ink-700";
+const hint = "mt-1 text-xs leading-relaxed text-ink-600";
+const section = "rounded-2xl border border-ink-200 bg-white p-5 shadow-sm";
+const legend = "text-sm font-bold text-ink-900";
+const check = "h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40";
+
+const DAYS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 0, label: "Sun" },
+];
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+---
+
+<div data-generator class="mx-auto max-w-7xl px-6">
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <form data-generator-form class="flex flex-col gap-5" autocomplete="off">
+      <fieldset class={section}>
+        <legend class={legend}>How often</legend>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <label>
+            <span class={labelClass}>Frequency</span>
+            <select name="frequency" class={`mt-1 ${field}`}>
+              <option value="minutes">Every N minutes</option>
+              <option value="hours">Every N hours</option>
+              <option value="daily" selected>Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </label>
+
+          <label data-field="every" hidden>
+            <span class={labelClass}>Every</span>
+            <input name="every" type="number" min="1" max="59" value="15" class={`mt-1 ${field}`} />
+          </label>
+
+          <label data-field="hour">
+            <span class={labelClass}>Hour (0-23)</span>
+            <input name="hour" type="number" min="0" max="23" value="3" class={`mt-1 ${field}`} />
+          </label>
+
+          <label data-field="minute">
+            <span class={labelClass}>Minute (0-59)</span>
+            <input name="minute" type="number" min="0" max="59" value="0" class={`mt-1 ${field}`} />
+          </label>
+
+          <label data-field="day" hidden>
+            <span class={labelClass}>Day of month (1-28)</span>
+            <input name="day" type="number" min="1" max="28" value="1" class={`mt-1 ${field}`} />
+            <span class={hint}>
+              Capped at 28 on purpose: days 29 to 31 do not exist in every
+              month, so a schedule using them silently skips some.
+            </span>
+          </label>
+
+          <label data-field="month" hidden>
+            <span class={labelClass}>Month</span>
+            <select name="month" class={`mt-1 ${field}`}>
+              {MONTHS.map((name, i) => <option value={i + 1}>{name}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <div data-field="weekdays" hidden class="mt-4">
+          <span class={labelClass}>Days</span>
+          <div class="mt-2 flex flex-wrap gap-3">
+            {
+              DAYS.map((day) => (
+                <label class="flex items-center gap-1.5 text-sm font-medium text-ink-700">
+                  <input
+                    type="checkbox"
+                    name="weekdays"
+                    value={day.value}
+                    checked={day.value >= 1 && day.value <= 5}
+                    class={check}
+                  />
+                  {day.label}
+                </label>
+              ))
+            }
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class={section}>
+        <legend class={legend}>Output</legend>
+        <div class="mt-4 flex flex-col gap-4">
+          <label class="flex items-start gap-3">
+            <input type="checkbox" name="asCronJob" class={`mt-0.5 ${check}`} />
+            <span>
+              <span class="text-sm font-medium text-ink-900">
+                Wrap it in a Kubernetes CronJob
+              </span>
+              <span class={hint}>
+                Emits a complete manifest with the same hardened defaults our
+                Kubernetes generator uses, checked by our own validator.
+              </span>
+            </span>
+          </label>
+
+          <div data-field="cronJobFields" hidden class="grid gap-4 sm:grid-cols-2">
+            <label>
+              <span class={labelClass}>Job name</span>
+              <input name="jobName" value="nightly-job" class={`mt-1 ${field}`} />
+            </label>
+            <label>
+              <span class={labelClass}>Namespace</span>
+              <input name="namespace" value="default" class={`mt-1 ${field}`} />
+            </label>
+            <label>
+              <span class={labelClass}>Image</span>
+              <input name="image" value="alpine:3.21" class={`mt-1 ${field}`} />
+            </label>
+            <label>
+              <span class={labelClass}>Timezone (optional)</span>
+              <input name="timeZone" placeholder="Europe/London" class={`mt-1 ${field}`} />
+              <span class={hint}>
+                Empty means UTC, which is the Kubernetes default and the usual
+                reason a job runs at the wrong hour.
+              </span>
+            </label>
+          </div>
+        </div>
+      </fieldset>
+    </form>
+
+    <div class="lg:sticky lg:top-24 lg:self-start">
+      <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-bold text-ink-900">schedule</h2>
+          <span class="text-[11px] font-medium text-ink-500">updates as you type</span>
+          <div class="ml-auto flex gap-2">
+            <button
+              type="button"
+              data-generator-copy
+              class="rounded-lg bg-brand-500 px-3 py-1.5 text-xs font-semibold text-ink-900 transition hover:bg-brand-400"
+            >
+              Copy
+            </button>
+            <button
+              type="button"
+              data-generator-download
+              class="rounded-2xl border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+            >
+              Download
+            </button>
+          </div>
+        </div>
+
+        <pre
+          class="max-h-[36rem] overflow-auto bg-ink-50 p-5 font-mono text-[13px] leading-relaxed text-ink-900"><code data-generator-output></code></pre>
+
+        <div
+          data-generator-validation
+          class="flex items-start gap-2 border-t border-ink-200 px-5 py-3 text-xs font-semibold"
+        >
+        </div>
+      </div>
+
+      <ul data-generator-notes class="mt-4 flex flex-col gap-2"></ul>
+    </div>
+  </div>
+</div>

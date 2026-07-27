@@ -1,0 +1,163 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What is in a Kubernetes manifest?",
+  intro:
+    "Every Kubernetes object, whatever it is, has the same four top-level keys. Once that shape is clear, the difference between a Deployment and a CronJob is only what goes inside spec — and most manifest errors turn out to be one of a small set of structural mistakes rather than anything to do with the workload itself.",
+  sections: [
+    {
+      heading: "Four keys, always the same four",
+      body: "apiVersion says which API group and version this object belongs to. kind is the type. metadata carries the name, namespace and labels. spec is the desired state, and it is the only part whose shape depends on the kind. Anything the cluster reports back appears under status, which you never write yourself.",
+      example: `apiVersion: apps/v1        which API, and which version of it
+kind: Deployment           what type of object
+metadata:                  name, namespace, labels, annotations
+  name: api
+spec:                      desired state — shape depends on kind
+  replicas: 2`,
+    },
+    {
+      heading: "apiVersion is the one that breaks on upgrade",
+      body: "API versions graduate from alpha to beta to stable, and the older names are removed after a deprecation period. A manifest written against extensions/v1beta1 stopped applying at Kubernetes 1.16, and networking.k8s.io/v1beta1 Ingresses stopped at 1.22. The manifest is still valid YAML and the cluster simply refuses it, which is why a file that worked for years fails immediately after an upgrade.",
+      example: `apps/v1                  Deployment, StatefulSet, DaemonSet
+batch/v1                 Job, CronJob
+networking.k8s.io/v1     Ingress, NetworkPolicy
+v1                       Pod, Service, ConfigMap, Secret — core group`,
+    },
+    {
+      heading: "Selectors and labels have to agree",
+      body: "A Deployment does not own its Pods directly. It creates a ReplicaSet, which finds Pods by matching labels, and the link between them is spec.selector.matchLabels matching spec.template.metadata.labels exactly. Get them out of step and the Deployment either creates Pods it does not recognise and keeps making more, or is rejected outright — and on an existing Deployment the selector is immutable, so the fix is to delete and recreate it.",
+      example: `spec:
+  selector:
+    matchLabels:
+      app: api          <-- these two must match exactly
+  template:
+    metadata:
+      labels:
+        app: api        <-- or the Deployment owns nothing`,
+    },
+    {
+      heading: "Multiple documents in one file",
+      body: "Three dashes on their own line separate documents, which is how a Deployment, a Service and an Ingress travel together in one file. The separator is YAML, not Kubernetes, so each document is parsed independently — a syntax error in the third one does not stop the first two from being read, and a stray separator produces an empty document that some tools reject and others silently skip.",
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "Syntax errors, with the line and column",
+    body: "The parse error in plain language, with an excerpt and a caret under the exact character. Bad indentation, tabs, unclosed quotes, duplicate keys, a stray colon in an unquoted value: each gets an explanation of the likely cause rather than the parser's own wording.",
+  },
+  {
+    title: "Whitespace and encoding",
+    body: "Tabs in indentation (which YAML forbids outright), indentation that is not a multiple of the file's own step, indentation that jumps a level, trailing whitespace, Windows line endings, a byte order mark, a missing final newline, and control characters that arrive invisibly by pasting from a terminal.",
+  },
+  {
+    title: "Values that change meaning",
+    body: "Unquoted NO, yes, on and off become booleans in the YAML 1.1 parsers Kubernetes uses. 0644 becomes the number 420. A chart_version of 1.10 becomes 1.1 and the zero is gone. These parse fine and go wrong later, which is the worst kind.",
+  },
+  {
+    title: "Objects that will not apply",
+    body: "Missing apiVersion or kind, objects with no name, names that are not valid DNS subdomains (uppercase and underscores are the usual culprits), and pod templates with no containers or no image.",
+  },
+  {
+    title: "Removed and deprecated APIs",
+    body: "extensions/v1beta1, apps/v1beta1, policy/v1beta1, batch/v1beta1, autoscaling/v2beta2 and the rest, each with the version that removed it and what to migrate to. These are the manifests that break during a cluster upgrade rather than at review time.",
+  },
+  {
+    title: "And, once it is valid, what it does",
+    body: "Privileged containers, hostPath mounts, containers that can run as root, secrets pasted as literal env vars, wildcard RBAC, and the missing requests and limits that make a cluster bill larger than it needs to be. Filter these out by severity if you only came for the syntax.",
+  },
+];
+
+---
+
+<Tool slug="kubernetes-yaml-validator">
+  <span slot="intro">
+    Paste or drop a YAML manifest and find out whether it is valid, and if not,
+    the exact line and column with the reason in plain language. Then the
+    Kubernetes-specific checks: deprecated APIs, invalid names, and the values
+    YAML quietly changes on you.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Kubernetes manifest"
+    placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: checkout-api\n\nPaste your manifest here, or drop a .yaml file onto this panel.`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Validate manifest"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+      What it checks
+    </h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Validity first, because a manifest that will not parse is the urgent
+      problem and every parser reports it badly. Then the things that parse
+      fine and still go wrong.
+    </p>
+
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        A manifest is not a cluster
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          This checks the file you paste. A running cluster contains rather
+          more than that: workloads deployed by a Helm chart nobody maintains,
+          a namespace created for a proof of concept two years ago, node pools
+          sized for a traffic peak that never came back.
+        </p>
+        <p>
+          It also cannot see what the file does not say. Whether a
+          NetworkPolicy exists, whether the ServiceAccount this pod uses is
+          bound to something powerful, whether the image tag you pinned has a
+          critical CVE, and whether the nodes it lands on are half empty. Those
+          answers live in the cluster.
+        </p>
+        <p>
+          Our scanner connects with a read-only ServiceAccount and answers
+          them, alongside the cost of every node, volume and load balancer
+          keeping the cluster alive.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKubernetes } from "../lib/tools/kubernetes";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes YAML Validator",
+      analyze: analyzeKubernetes,
+      exportName: "kubernetes-validation",
+    });
+  }
+</script>

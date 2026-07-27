@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+
+const coverage = [
+  {
+    title: "Direction detected automatically",
+    body: "No mode switch to get wrong. Input starting with a brace or bracket is treated as JSON, anything else as YAML, and the verdict says which way it went.",
+  },
+  {
+    title: "Comments cannot survive",
+    body: "JSON has no comment syntax, so going YAML to JSON drops every comment. This is not a limitation of the tool, it is the format. Keep the YAML as the source of truth and treat the JSON as generated.",
+  },
+  {
+    title: "Anchors are expanded, not preserved",
+    body: "YAML anchors and aliases let a document reuse a block. JSON has no equivalent, so each reference is written out in full. The output is correct, larger, and editing one copy no longer changes the others.",
+  },
+  {
+    title: "Type traps on the way back",
+    body: "Going JSON to YAML, any string that reads as a boolean or null in YAML gets quoted so it round-trips. The output is safe; the risk is somebody removing those quotes later, which is why they are flagged.",
+  },
+];
+
+---
+
+<Tool slug="yaml-json-converter">
+  <span slot="intro">
+    Paste either format and get the other. The direction is detected from the input, key order is preserved, and it tells you what the conversion cost you, because converting between these two is never quite lossless.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="YAML or JSON"
+    placeholder={`server:\n  host: localhost\n  port: 8080\n\nOr paste JSON. The direction is detected automatically.`}
+    accept=".yaml,.yml,.json,text/plain"
+    runLabel="Convert"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it does</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      The conversion is the easy part. What matters is what does not survive it.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertYamlJson } from "../lib/tools/yaml-tools";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "YAML to JSON Converter",
+      analyze: convertYamlJson,
+      exportName: "converted",
+    });
+  }
+</script>

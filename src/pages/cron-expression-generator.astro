@@ -1,0 +1,91 @@
+---
+import Tool from "../layouts/Tool.astro";
+import CronGenerator from "../components/CronGenerator.astro";
+
+const points = [
+  {
+    title: "You cannot build a broken one",
+    body: "Every combination the form offers is a valid five-field expression, and the result is run back through our cron explainer on every change. Day of month is capped at 28 because days 29 to 31 do not exist in every month, which is a schedule that silently skips five months a year.",
+  },
+  {
+    title: "No day-of-month and day-of-week together",
+    body: "The form will not produce that combination, because cron ORs the two fields rather than ANDing them and no form can make that legible. If you want the 13th only when it is a Friday, cron cannot say it: run daily and exit early.",
+  },
+  {
+    title: "Steps that divide evenly",
+    body: "A step that does not divide into the hour restarts at the top of it, so */7 minutes fires at :00, :07 through :56, then :00 again four minutes later. The generator tells you when your step does that, rather than letting you find out from a monitoring gap.",
+  },
+  {
+    title: "The whole CronJob, if you want it",
+    body: "Tick one box and the schedule comes wrapped in a complete Kubernetes CronJob with concurrencyPolicy: Forbid, resource requests, a non-root read-only security context and history limits. Those are the same defaults our Kubernetes generator uses, and the manifest is checked by our own validator before you see it.",
+  },
+];
+
+---
+
+<Tool slug="cron-expression-generator">
+  <span slot="intro">
+    Pick a frequency and a time, get the cron expression. Optionally wrapped in
+    a complete Kubernetes CronJob. Every version is fed straight back into our
+    cron explainer, so you can see what it will actually do before you use it.
+  </span>
+
+  <CronGenerator slot="tool" />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+      What it will not let you do
+    </h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Most of the value in a cron generator is the expressions it refuses to
+      produce, because the broken ones look identical to the working ones until
+      a run is missed.
+    </p>
+
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        points.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        Building one and reading one are different jobs
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          You read a cron expression when somebody else wrote it and you are
+          trying to work out what it does, usually during an incident. You
+          build one when you already know what you want and cannot remember
+          which field comes third.
+        </p>
+        <p>
+          They are separate pages for that reason, and they meet in the middle:
+          this generator hands its output to the
+          <a
+            href="/cron-expression-parser/"
+            class="font-semibold text-brand-600 hover:text-brand-700"
+          >
+            cron explainer
+          </a>
+          on every keystroke, so you always see the sentence and the next six
+          run times next to the expression you just built.
+        </p>
+      </div>
+    </div>
+  </section>
+</Tool>
+
+<script>
+  import { mountCronGenerator } from "../lib/tools/generator";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) mountCronGenerator(root);
+</script>

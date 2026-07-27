@@ -1,0 +1,130 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "The signal-handling bug nobody knows about",
+    body: "CMD written as a plain string is wrapped in /bin/sh -c, so sh becomes PID 1 and your process is a child of it. sh does not forward SIGTERM. docker stop and Kubernetes both wait the entire grace period and then kill the container, so in-flight requests are dropped and cleanup never runs. The JSON array form fixes it and almost nobody knows to look.",
+  },
+  {
+    title: "Credentials that survive deletion",
+    body: "Every layer is kept. A password set in ENV, or passed as ARG, is readable with docker history by anyone who can pull the image, and removing it in a later instruction does not remove it from the earlier layer. Any secret-looking name with a real value is reported as critical, because if it has been pushed it has leaked.",
+  },
+  {
+    title: "Layer ordering that costs CI minutes",
+    body: "Copy the whole context and then install dependencies, and any change to any source file invalidates the install layer. That is a full dependency install on every commit, forever. The tool spots the ordering and shows the fix, which is usually two lines moved.",
+  },
+  {
+    title: "Reproducibility",
+    body: "An untagged base image means :latest, so two builds a week apart can differ and the one that broke is not the one you tested. apt-get upgrade has the same effect from the other direction. Both are flagged with what to pin instead.",
+  },
+];
+
+const explainer = {
+  title: "How a Dockerfile becomes an image",
+  intro:
+    "Each instruction produces a layer, and layers are stacked and cached. Almost every Dockerfile problem worth knowing about follows from that one fact — including why deleting a file does not shrink the image, and why the order of your instructions decides how long your builds take.",
+  sections: [
+    {
+      heading: "Layers are immutable and additive",
+      body: "A layer records the filesystem changes made by one instruction. Deleting a file in a later layer marks it absent, but the bytes are still in the earlier layer and still in the image you push. This is why cleanup has to happen in the same RUN that created the mess, and why a secret written in one instruction cannot be removed by the next.",
+      example: `RUN wget big.tar.gz && tar xf big.tar.gz    layer 1: +200 MB
+RUN rm big.tar.gz                          layer 2: marks it gone
+
+the image is still 200 MB larger
+
+RUN wget big.tar.gz && tar xf big.tar.gz && rm big.tar.gz
+                                           one layer, nothing left behind`,
+    },
+    {
+      heading: "The cache invalidates forward, never backward",
+      body: "The build walks the instructions and reuses a cached layer while the instruction and its inputs are unchanged. The first thing that differs invalidates that layer and every layer after it. This is the whole reason to copy a dependency manifest and install before copying source: the manifest changes rarely, the source changes constantly, and putting them in that order is the difference between a five-second and a five-minute build.",
+      example: `COPY package*.json ./     changes rarely  -> cache holds
+RUN npm ci                changes rarely  -> cache holds
+COPY . .                  changes always  -> invalidated here
+RUN npm run build         rebuilt, correctly`,
+    },
+    {
+      heading: "Shell form and exec form are genuinely different",
+      body: "Written as a string, CMD and ENTRYPOINT are wrapped in /bin/sh -c, so the shell is PID 1 and your process is its child. PID 1 has special duties: it receives the signals and it reaps orphans. sh does neither on your behalf, so SIGTERM never reaches your application and it dies to SIGKILL after the grace period. Written as a JSON array, your process is PID 1 and gets the signal directly.",
+      example: `CMD node server.js            -> /bin/sh -c "node server.js"
+                                 sh is PID 1, node never sees SIGTERM
+
+CMD ["node", "server.js"]     -> node is PID 1, receives SIGTERM
+
+variable expansion needs a shell; if you need both, use an init like tini`,
+    },
+    {
+      heading: "Multi-stage builds exist to leave things behind",
+      body: "A second FROM starts a new stage with a clean filesystem, and you COPY only the artefacts you want out of the previous one. Compilers, build tools, source code and package caches stay behind. This is the difference between shipping a 1.2 GB image containing your entire toolchain and a 40 MB one containing a binary — and it is also a security boundary, since what is not in the image cannot be exploited in it.",
+      example: `FROM golang:1.23 AS build
+WORKDIR /src
+COPY . .
+RUN go build -o /app
+
+FROM gcr.io/distroless/static      no shell, no package manager
+COPY --from=build /app /app        only the binary crosses over
+USER nonroot
+ENTRYPOINT ["/app"]`,
+    },
+  ],
+};
+---
+
+<Tool slug="dockerfile-linter">
+  <span slot="intro">
+    Paste a Dockerfile and get the problems that show up later: images that
+    cannot be reproduced, containers running as root, credentials baked into a
+    layer you cannot remove, and the one-character mistake that stops your
+    application ever receiving a shutdown signal.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Dockerfile"
+    placeholder={`FROM node:22-slim\n\nWORKDIR /app\nCOPY . .\nRUN npm ci\n\nCMD npm start\n\nPaste your Dockerfile, or drop the file onto this panel.`}
+    accept="Dockerfile,.dockerfile,text/plain"
+    runLabel="Lint"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it checks</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Not style. The rules here are the ones where getting it wrong costs an
+      afternoon, a CI budget, or a credential.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeDockerfile } from "../lib/tools/dockerfile";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Dockerfile Linter",
+      analyze: analyzeDockerfile,
+      exportName: "dockerfile-report",
+    });
+  }
+</script>

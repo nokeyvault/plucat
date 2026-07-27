@@ -1,0 +1,116 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What JSON actually allows, and what it does not",
+  intro:
+    "JSON's grammar fits on a postcard, which is its great strength and the source of nearly every error people hit. Most invalid JSON is invalid because the author wrote something JavaScript would accept — and JSON, despite the name, is not a subset of anything you can just write from memory.",
+  sections: [
+    {
+      heading: "The four things that are not allowed",
+      body: "No trailing comma after the last element. No comments of any kind. Keys must be double-quoted strings, not bare words and not single-quoted. Strings must use double quotes. Every one of these is legal JavaScript and none of them is legal JSON, which is why a config file copied out of a code editor so often fails to parse.",
+      example: `{
+  "name": "api",     // comments are not allowed
+  'port': 8080,      // single quotes are not allowed
+  region: "eu-west", // unquoted keys are not allowed
+  "tags": ["a", "b",],  // trailing comma is not allowed
+}                       // and this one too`,
+    },
+    {
+      heading: "Numbers have no integer type",
+      body: "JSON has one number type and the specification puts no limit on its size, but almost every parser reads numbers into a 64-bit float. That gives exact integers only up to 2 to the power of 53. A larger value — a Twitter-style snowflake id, a Postgres bigint, a nanosecond timestamp — is silently rounded, and the failure appears much later as an id that does not match anything.",
+      example: `{"id": 9007199254740993}
+
+  parses to  9007199254740992    the last digit is gone
+
+send large ids as strings: {"id": "9007199254740993"}`,
+    },
+    {
+      heading: "Duplicate keys are undefined behaviour",
+      body: "The specification says object keys should be unique but does not say what to do when they are not. Parsers differ: most keep the last value, some keep the first, a few error. A config file with a repeated key is therefore valid JSON whose meaning depends on which library reads it — the kind of difference that shows up as an environment behaving differently for no visible reason.",
+    },
+    {
+      heading: "The relaxed variants, and where each is accepted",
+      body: "JSON5 and JSONC add the comments and trailing commas people keep reaching for, and NDJSON puts one document per line for streaming. They are genuinely useful and they are not JSON — an API expecting JSON will reject them. Worth knowing which one a given file is, since a .json extension says nothing about it: tsconfig.json and VS Code's settings are JSONC and would fail a strict parse.",
+      example: `JSON    strict, what an API expects
+JSONC   JSON + comments        tsconfig.json, .vscode/settings.json
+JSON5   + trailing commas, unquoted keys, single quotes
+NDJSON  one JSON value per line, for logs and streams`,
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "Errors named for what they are",
+    body: "A parser written for this rather than a wrapper around JSON.parse, whose messages vary by browser and no longer include a position in Node 22. Trailing commas, single quotes, unquoted keys, comments, missing commas, bad escapes and Python's None each get named, with a caret under the character.",
+  },
+  {
+    title: "Numbers that lose precision",
+    body: "JSON numbers are IEEE 754 doubles, so an integer above 9,007,199,254,740,991 changes value when parsed. Snowflake ids, database bigints and amounts in minor units are the usual casualties, and no parser in any language reports it. This does.",
+  },
+  {
+    title: "Duplicate keys",
+    body: "The spec does not say what should happen, so parsers disagree. Most keep the last occurrence and silently discard the first, which means the value you get depends on the library.",
+  },
+  {
+    title: "Format and minify",
+    body: "Two-space indentation with keys left in their original order, plus the minified size so you can see what whitespace is costing. Comments cannot be preserved, because a document with comments would not have parsed.",
+  },
+];
+
+---
+
+<Tool slug="json-validator">
+  <span slot="intro">
+    Paste JSON and get a straight answer on whether it is valid, with the exact line and column of any error and what most likely caused it. Then the formatted version, and a warning about the one thing that goes wrong silently.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="JSON"
+    placeholder={`{\n  "name": "example",\n  "items": [1, 2, 3]\n}\n\nPaste JSON here, or drop a .json file onto this panel.`}
+    accept=".json,application/json,text/plain"
+    runLabel="Validate & format"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it checks</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Validity first. Then the two problems that are valid JSON and still wrong.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeJson } from "../lib/tools/json-tools";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "JSON Validator & Formatter",
+      analyze: analyzeJson,
+      exportName: "json-check",
+    });
+  }
+</script>

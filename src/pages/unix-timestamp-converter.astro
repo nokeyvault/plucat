@@ -1,0 +1,107 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What is a Unix timestamp?",
+  intro:
+    "A single number: how many seconds have passed since midnight UTC on 1 January 1970. No timezone, no calendar, no formatting, no ambiguity about whether 03/04 means March or April. That is why almost every log line, database column and API response uses one underneath whatever it displays.",
+  sections: [
+    {
+      heading: "Seconds or milliseconds, and how to tell",
+      body: "The Unix convention is seconds. JavaScript's Date.now, Java's currentTimeMillis and most JSON APIs use milliseconds. Nothing in the number itself says which, so the digit count is the tell: a ten-digit number is seconds until the year 2286, and a thirteen-digit one is milliseconds. Feeding milliseconds to something expecting seconds lands you in the year 55000, which is the classic 'expiry far in the future' bug.",
+      example: `1769472000      10 digits  ->  seconds       2026-01-27
+1769472000000   13 digits  ->  milliseconds  2026-01-27
+1769472000      read as ms ->  1970-01-21    the other direction`,
+    },
+    {
+      heading: "The 2038 problem",
+      body: "A signed 32-bit integer runs out at 03:14:07 UTC on 19 January 2038, and the next second wraps to 1901. Modern languages use 64-bit time and are fine, but the value still shows up in embedded systems, old database columns, file formats and protocols that fixed the width decades ago. Anything storing a timestamp in an int32 today has a deadline.",
+      example: `2147483647  ->  2038-01-19 03:14:07 UTC   last valid int32 second
+2147483648  ->  1901-12-13 20:45:52 UTC   after the wrap`,
+    },
+    {
+      heading: "Leap seconds are quietly ignored",
+      body: "Unix time pretends every day is exactly 86,400 seconds long. Real UTC occasionally inserts a leap second, and rather than represent it, Unix time repeats or smears the value. This means the difference between two timestamps is not always the true elapsed time — usually irrelevant, and occasionally the reason a duration is off by a second in a system that measures precisely.",
+    },
+    {
+      heading: "The timestamp has no timezone, the display does",
+      body: "A Unix timestamp is always UTC. Any local time you see is a rendering choice made at display time, which is why the same value shows two different clock times to two people. Storing local time instead of an epoch value is how you get bugs that only appear during daylight saving transitions — the hour that happens twice, and the hour that never happens at all.",
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "Units, named out loud",
+    body: "Ten digits is seconds, thirteen is milliseconds, sixteen is microseconds. The verdict says which reading it used, so a value that was actually in different units is visible rather than quietly producing a date in 1970.",
+  },
+  {
+    title: "The ambiguous lengths",
+    body: "Eleven and twelve digits are genuinely undecidable, and the tool says so instead of guessing confidently. Those are exactly the cases where a wrong assumption produces a plausible-looking wrong answer.",
+  },
+  {
+    title: "The 2038 problem",
+    body: "Anything past 19 January 2038 is beyond a signed 32-bit time_t, which wraps to 1901. It sounds distant and is not: a 20-year retention date set today already crosses it, and embedded devices and older MySQL TIMESTAMP columns still care.",
+  },
+  {
+    title: "Every format at once",
+    body: "ISO 8601, RFC 2822, your local time with the timezone named, relative time, seconds, milliseconds, microseconds, day of week, day of year and ISO week. No mode switching to get the one you needed.",
+  },
+];
+
+---
+
+<Tool slug="unix-timestamp-converter">
+  <span slot="intro">
+    Paste a Unix timestamp or a date and get every other representation, in UTC and in your own timezone. Units are detected from the digit count, and the tool tells you which one it picked, because that is the thing that goes wrong.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="Timestamp or date"
+    placeholder={`1769510400\n\nOr paste a date like 2026-07-27T10:30:00Z. Units are detected automatically.`}
+    accept=".txt,text/plain"
+    runLabel="Convert"
+    layout="split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it checks</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Converting is arithmetic. Knowing whether you were handed seconds or milliseconds is the actual problem.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeTimestamp } from "../lib/tools/timestamp";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Unix Timestamp Converter",
+      analyze: analyzeTimestamp,
+      exportName: "timestamp",
+    });
+  }
+</script>

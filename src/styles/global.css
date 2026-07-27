@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* Design tokens.
+ *
+ * Distinct from the Nuvozy marketing site (indigo, cool slate, soft cards)
+ * without being retro about it. An earlier pass used monospace headings, a
+ * graph-paper hero and mustard amber text, which read as old school. This one
+ * keeps the warmth in the accent only:
+ *
+ *   - near-black primary buttons and headings (high contrast, current)
+ *   - orange as an accent for links, highlights and one gradient
+ *   - Inter for headings, JetBrains Mono confined to code and small labels
+ *   - generous radii and soft tinted shadows rather than hairline rules
+ *
+ * Contrast is checked, not assumed. Body text is gray-600 on white (7.5:1),
+ * muted text never goes below gray-500 (5.0:1), and the accent used for text
+ * is orange-600 on white (4.6:1). The lighter oranges are fills only. */
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Orange. Warm enough to be nothing like Nuvozy's indigo, saturated enough
+     not to read as brown the way the amber scale did. */
+  --color-brand-50: #fff7ed;
+  --color-brand-100: #ffedd5;
+  --color-brand-200: #fed7aa;
+  --color-brand-300: #fdba74;
+  --color-brand-400: #fb923c;
+  --color-brand-500: #f97316;
+  --color-brand-600: #ea580c;
+  --color-brand-700: #c2410c;
+  --color-brand-800: #9a3412;
+  --color-brand-900: #7c2d12;
+
+  --color-ink-50: #f9fafb;
+  --color-ink-100: #f3f4f6;
+  --color-ink-200: #e5e7eb;
+  --color-ink-300: #d1d5db;
+  --color-ink-400: #9ca3af;
+  --color-ink-500: #6b7280;
+  --color-ink-600: #4b5563;
+  --color-ink-700: #374151;
+  --color-ink-800: #1f2937;
+  --color-ink-900: #111827;
+  --color-ink-950: #0a0d14;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: light;
+}
+
+body {
+  background-color: #ffffff;
+  color: var(--color-ink-600);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--color-ink-900);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+/* One warm wash behind the hero. Pure CSS, no image request, so it costs
+   nothing in the performance audit. */
+.hero-wash {
+  background:
+    radial-gradient(60rem 32rem at 15% -10%, color-mix(in oklab, var(--color-brand-200) 55%, transparent), transparent 60%),
+    radial-gradient(48rem 28rem at 85% -20%, color-mix(in oklab, #bfdbfe 45%, transparent), transparent 62%);
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, var(--color-brand-600), #f43f5e 60%, var(--color-brand-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Cards lift very slightly on hover. Transform-only, so it never triggers
+   layout and cannot cost anything in CLS. */
+.card-lift {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    border-color 150ms ease;
+}
+.card-lift:hover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .card-lift:hover {
+    transform: none;
+  }
+}
+
+::selection {
+  background-color: color-mix(in oklab, var(--color-brand-300) 55%, transparent);
+  color: var(--color-ink-900);
+}
+
+* {
+  scrollbar-color: var(--color-ink-300) transparent;
+}

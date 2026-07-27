@@ -1,0 +1,177 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What is CIDR, and how is a block calculated?",
+  intro:
+    "CIDR — Classless Inter-Domain Routing — replaced the old class A, B and C networks in 1993. The idea behind it is small: instead of fixed-size networks, you say how many bits at the front of the address are fixed, and everything after them is yours to hand out.",
+  sections: [
+    {
+      heading: "The slash is a count of fixed bits",
+      body: "An IPv4 address is 32 bits, written as four bytes so humans can read it. The number after the slash says how many of those bits are the network part, identical for every address in the block. Whatever is left over are host bits, free to take any value. That is the whole of the notation: /24 fixes 24 bits and leaves 8, /20 fixes 20 and leaves 12.",
+      example: `10.0.0.0/20  in binary
+
+  00001010 00000000 0000    0000 00000000
+  |______________________|  |_____________|
+      20 network bits          12 host bits
+      identical for every      2^12 = 4,096
+      address in the block     possible values`,
+    },
+    {
+      heading: "Working out the range",
+      body: "Set every host bit to zero and you have the network address, which is the first address in the block. Set every host bit to one and you have the broadcast address, the last one. That is the entire calculation — there is no lookup table and nothing to memorise, which is why the same arithmetic works for any prefix length.",
+      example: `10.0.0.0/20
+
+  netmask      255.255.240.0     20 ones, then 12 zeros
+  network      10.0.0.0          host bits all 0 -> first address
+  broadcast    10.0.15.255       host bits all 1 -> last address
+  range        10.0.0.0  to  10.0.15.255
+  addresses    2^12 = 4,096`,
+    },
+    {
+      heading: "How many addresses you actually get",
+      body: "The total is 2 to the power of the host bits. Two of those are never usable on a normal network: the network address itself and the broadcast address. In a cloud VPC subtract five instead of two, because AWS, Azure and GCP each reserve three more in every subnet for the router, DNS and future use. This is the step that catches people out: a /28 gives you eleven usable addresses, not sixteen.",
+      example: `prefix    total     usable          usable
+                    (standard)      (AWS / Azure / GCP)
+
+/16       65,536    65,534          65,531
+/20        4,096     4,094           4,091
+/24          256       254             251
+/26           64        62              59
+/28           16        14              11   <- smallest AWS allows`,
+    },
+    {
+      heading: "Why two blocks can never partly overlap",
+      body: "Because the network address has zeros in every host bit, a block always begins on a multiple of its own size, and its length is always a power of two. Two ranges shaped like that either miss each other completely or one sits wholly inside the other. A partial overlap is arithmetically impossible, which is why the checker above reports containment rather than a percentage — and why a subnet inside its VPC is the only kind of intersection there is.",
+      example: `10.0.0.0/16      covers  10.0.0.0    to  10.0.255.255
+10.0.1.0/24      covers  10.0.1.0    to  10.0.1.255
+                         entirely inside the /16 above
+
+192.168.0.0/16   covers  192.168.0.0 to  192.168.255.255
+                         no intersection at all
+
+there is no third case`,
+    },
+    {
+      heading: "Choosing a size in the cloud",
+      body: "A VPC is usually a /16. That is not because it is needed — it is 65,536 addresses — but because the space costs nothing in private ranges and renumbering a running VPC means rebuilding it. Subnets are commonly a /24 per tier per availability zone. Go smaller only on purpose: EKS assigns pod IPs from the subnet, so one busy node can exhaust a /28 by itself. AWS accepts VPC prefixes from /16 to /28 and nothing either side of that.",
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "The arithmetic, both ways",
+    body: "Network, broadcast, netmask, wildcard mask, host range and total addresses. Usable hosts are given twice: the standard figure, and the AWS one, which is five lower because AWS reserves the first four addresses and the last in every subnet. A /28 has 11 usable addresses, not 16, and that catches people out.",
+  },
+  {
+    title: "Overlap detection",
+    body: "Paste a whole allocation table and every pair is checked. Two networks that overlap can never be peered, joined by a transit gateway, or reached across a VPN at the same time, and the only fix once they exist is to rebuild one. Nesting is reported separately, since a subnet inside its VPC is correct.",
+  },
+  {
+    title: "Host bits left set",
+    body: "10.0.0.1/24 is a host, not a block. Every cloud provider rejects it, Terraform passes it straight through, so the failure lands at apply time. The canonical form is shown next to what you wrote.",
+  },
+  {
+    title: "Ranges that are legal and still wrong",
+    body: "172.31.0.0/16 is the AWS default VPC in every region, so anything there can never be peered with a default VPC. 172.17.0.0/16 is Docker's default bridge, which produces intermittent host-specific connectivity failures. Both are private, both look fine, both cause trouble later.",
+  },
+  {
+    title: "Provider limits",
+    body: "A VPC cannot be larger than /16 or a subnet smaller than /28 on any major cloud. Link-local is flagged specially because 169.254.169.254 is the instance metadata endpoint, so a VPC there breaks credential retrieval.",
+  },
+  {
+    title: "How it splits",
+    body: "For each block, the next three prefix lengths with how many subnets that gives and how many usable addresses each. This is the question immediately after 'how big is it', and it is the one that decides your AZ layout.",
+  },
+];
+
+---
+
+<Tool slug="cidr-calculator">
+  <span slot="intro">
+    Paste one CIDR block or your whole allocation table. Get the network,
+    broadcast, masks and usable host counts, including the AWS figure that is
+    five lower than the standard one, plus a check for overlaps between
+    everything you pasted.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="IPv4 CIDR blocks, one per line"
+    placeholder={`10.0.0.0/16\n10.0.1.0/24\n10.0.2.0/24\n192.168.1.0/24\n\nOne block per line. Blank lines and # comments are skipped.`}
+    accept=".txt,.csv,text/plain"
+    runLabel="Calculate"
+    layout="split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">What it checks</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Any calculator can divide by two. The parts worth having are the rules
+      that make a block usable in a real VPC, and the overlap check you can only
+      run when you paste the whole plan at once.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        Overlaps are permanent
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          Almost every mistake in cloud infrastructure is a config change away
+          from being fixed. Address ranges are the exception. Two VPCs whose
+          CIDRs overlap cannot be peered, cannot both be reached over the same
+          VPN, and cannot be joined by a transit gateway, and no setting
+          anywhere changes that.
+        </p>
+        <p>
+          The fix is to renumber one of them, which means new subnets, new
+          route tables, and moving every running workload. Teams put it off for
+          years, and it usually surfaces at the worst moment: during an
+          acquisition, or the week a partner integration is due.
+        </p>
+        <p>
+          The check costs nothing while the ranges are still lines in a config
+          file. That is the entire argument for pasting the whole table here
+          rather than one block at a time.
+        </p>
+      </div>
+    </div>
+  </section>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeCidrs } from "../lib/tools/cidr";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "VPC Subnet & CIDR Calculator",
+      analyze: analyzeCidrs,
+      exportName: "cidr-calculation",
+    });
+  }
+</script>

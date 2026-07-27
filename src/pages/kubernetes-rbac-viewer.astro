@@ -1,0 +1,120 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const coverage = [
+  {
+    title: "Bindings resolved, not roles read",
+    body: "A ClusterRole grants nothing until something binds it, and a RoleBinding can reference a ClusterRole to scope its rules to one namespace. Paste the roles and the bindings together and you get the answer per subject: what can this service account actually do, and which binding gave it that.",
+  },
+  {
+    title: "The permissions that do not look dangerous",
+    body: "Nobody writes verbs: [\"*\"] by accident. They grant create on pods, which lets the holder mount any Secret in the namespace and run as a more privileged service account. Or create on Deployments, which is the same thing one step removed. Those paths are the ones worth finding.",
+  },
+  {
+    title: "Routes to cluster-admin, named",
+    body: "impersonate on groups reaches system:masters. escalate removes the check that stops you granting what you do not hold. bind attaches cluster-admin to anyone. serviceaccounts/token mints credentials for a more privileged account. Each is reported with the binding that granted it.",
+  },
+  {
+    title: "It does not invent findings",
+    body: "A rule narrowed with resourceNames is a materially smaller grant and is not reported as reading every Secret. A role nothing binds raises no security finding at all, because it grants nobody anything — it is reported as unbound instead, which is usually a missing binding or dead config.",
+  },
+];
+
+const explainer = {
+  title: "How Kubernetes RBAC actually resolves",
+  intro:
+    "Four object types, and the thing that makes RBAC confusing is that permissions live in one pair and identity lives in the other. A role is a list of rules with nobody attached. A binding attaches subjects to a role. Nothing grants anything until both exist.",
+  sections: [
+    {
+      heading: "Four objects, two axes",
+      body: "Role and RoleBinding are namespaced. ClusterRole and ClusterRoleBinding are cluster-wide. The combination that catches people is the third one: a RoleBinding may reference a ClusterRole, which applies that ClusterRole's rules but only inside the binding's namespace. That is the intended way to reuse a role definition across namespaces without granting it everywhere.",
+      example: `RoleBinding        -> Role           rules apply in that namespace
+RoleBinding        -> ClusterRole    rules apply in that namespace only
+ClusterRoleBinding -> ClusterRole    rules apply everywhere
+ClusterRoleBinding -> Role           not allowed`,
+    },
+    {
+      heading: "Permissions are purely additive",
+      body: "There is no deny rule in Kubernetes RBAC. A subject's permissions are the union of every binding that names them, and nothing subtracts. This is the opposite of AWS IAM, and it means you cannot fix an over-broad grant by adding a narrower one — the broad one has to be removed or replaced.",
+    },
+    {
+      heading: "Subresources are separate resources",
+      body: "pods/exec, pods/log, pods/portforward and serviceaccounts/token are resources in their own right, not verbs on their parent. Granting get on pods does not grant pods/log, and — much more importantly — a rule written as resources: [\"pods\"] with verbs: [\"*\"] does not include exec. This cuts both ways: it is why least-privilege roles need subresources listed explicitly, and why a wildcard on resources is so much broader than it looks.",
+      example: `resources: ["pods"]        verbs: ["*"]   -> no exec
+resources: ["pods/exec"]   verbs: ["create"] -> exec
+resources: ["*"]           verbs: ["*"]   -> everything, including exec`,
+    },
+    {
+      heading: "The escalation prevention, and the two verbs that remove it",
+      body: "The API server normally refuses to let you create a role granting permissions you do not hold yourself, which stops a limited account writing itself an admin role. The escalate verb turns that check off. The bind verb lets the holder attach an existing role — cluster-admin included — to any subject. Either one converts a limited account into an unlimited one in a single call, and both exist mainly so that controllers can manage RBAC on your behalf.",
+    },
+    {
+      heading: "Why an empty apiGroup means core",
+      body: "The core API group — Pods, Services, Secrets, ConfigMaps, ServiceAccounts — has an empty string as its name. A rule listing resources without apiGroups: [\"\"] silently matches nothing, which produces a role that looks correct in review and grants nothing at runtime. It is the most common reason a hand-written role appears not to work.",
+      example: `- apiGroups: [""]                          core: pods, secrets, services
+  resources: ["secrets"]
+  verbs: ["get"]
+
+- apiGroups: ["apps"]                      deployments, statefulsets
+- apiGroups: ["rbac.authorization.k8s.io"] roles, bindings`,
+    },
+  ],
+};
+---
+
+<Tool slug="kubernetes-rbac-viewer">
+  <span slot="intro">
+    Paste your Roles, ClusterRoles and their bindings, and get the answer per
+    subject: what can this service account actually do, which binding gave it
+    that, and does any of it lead to cluster-admin or to reading credentials.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="RBAC manifests"
+    placeholder={`apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: app-runner\nrules:\n  - apiGroups: [""]\n    resources: ["pods"]\n    verbs: ["create"]\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: app-runner\n  namespace: production\nroleRef:\n  kind: ClusterRole\n  name: app-runner\nsubjects:\n  - kind: ServiceAccount\n    name: runner\n    namespace: production\n\nPaste roles and bindings together, separated by ---`}
+    accept=".yaml,.yml,text/yaml,text/plain"
+    runLabel="Resolve"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it does</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      Reading one Role tells you very little. RBAC only becomes legible once the
+      bindings are resolved and you can ask the question by subject.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold tracking-tight text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeRbac } from "../lib/tools/rbac";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes RBAC Permission Viewer",
+      analyze: analyzeRbac,
+      exportName: "rbac-report",
+    });
+  }
+</script>

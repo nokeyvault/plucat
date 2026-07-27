@@ -1,0 +1,72 @@
+---
+// The surface for tools that generate values rather than transform an input.
+//
+// The workbench assumes something was pasted and the form generator assumes a
+// document comes out. A UUID or a password has no input at all and produces a
+// list, so it needed its own shell rather than a textarea nobody types into.
+//
+// Markup only. Behaviour is mountValueGenerator() in
+// src/lib/tools/value-generator.ts, wired through data-values-* attributes.
+
+interface Props {
+  /** Verb on the primary button, e.g. "Generate". */
+  runLabel: string;
+  /** Heading over the output column, e.g. "UUIDs". */
+  outputLabel: string;
+}
+
+const { runLabel, outputLabel } = Astro.props;
+---
+
+<div data-values class="mx-auto max-w-6xl px-6">
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+    <!-- Options -->
+    <form data-values-form class="flex flex-col gap-5" autocomplete="off">
+      <slot name="options" />
+
+      <button
+        type="button"
+        data-values-run
+        class="rounded-xl bg-brand-500 px-6 py-2.5 text-sm font-semibold text-ink-900 shadow-sm shadow-brand-600/20 transition hover:bg-brand-400"
+      >
+        {runLabel}
+      </button>
+    </form>
+
+    <!-- Output -->
+    <div class="flex flex-col gap-5">
+      <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-3 border-b border-ink-200 px-5 py-3">
+          <h2 class="text-sm font-semibold text-ink-900">{outputLabel}</h2>
+          <div class="ml-auto flex gap-2">
+            <button
+              type="button"
+              data-values-copy
+              class="rounded-2xl border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+            >
+              Copy all
+            </button>
+            <button
+              type="button"
+              data-values-download
+              class="rounded-2xl border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50"
+            >
+              Download
+            </button>
+          </div>
+        </div>
+
+        <ul data-values-list class="divide-y divide-ink-200"></ul>
+
+        <p
+          data-values-strength
+          hidden
+          class="flex items-start gap-2 border-t border-ink-200 px-5 py-3 text-xs font-semibold"
+        >
+        </p>
+      </div>
+
+      <ul data-values-notes class="flex flex-col gap-2"></ul>
+    </div>
+  </div>
+</div>

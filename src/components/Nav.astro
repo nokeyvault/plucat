@@ -1,0 +1,207 @@
+---
+import { NAV_LINKS, SITE_NAME, PARENT_NAME, PARENT_URL } from "../consts";
+import { TOOLS_BY_CATEGORY } from "../data/tools";
+
+// A single bar with a monospace wordmark and a tools dropdown. Deliberately
+// flatter and squarer than the marketing site's nav: no backdrop blur, a hard
+// rule at the bottom, and the parent product as a plain outbound link rather
+// than a call to action.
+---
+
+<header class="sticky top-0 z-50 border-b border-ink-200/70 bg-white/80 backdrop-blur-md">
+  <nav class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6">
+    <a href="/" class="group flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900">
+      <span
+        class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-white shadow-sm shadow-brand-600/25"
+        aria-hidden="true"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m5 8 4 4-4 4M12 16h7"></path>
+        </svg>
+      </span>
+      {SITE_NAME}
+    </a>
+
+    <div class="hidden items-center gap-6 md:flex">
+      <div class="relative" data-nav-menu>
+        <button
+          type="button"
+          data-nav-menu-toggle
+          aria-expanded="false"
+          aria-haspopup="true"
+          class="flex items-center gap-1 text-sm font-medium text-ink-600 transition hover:text-ink-900"
+        >
+          Tools
+          <svg class="h-4 w-4 transition-transform" data-nav-menu-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </button>
+
+        <!-- Categories, not tools. Twenty-five entries was a wall rather than
+             a menu, and a category page answers "kubernetes tools" in a way the
+             hub covering everything never could. -->
+        <div
+          data-nav-menu-panel
+          hidden
+          class="absolute left-0 top-full z-50 w-[21rem] max-w-[calc(100vw-3rem)] pt-2 lg:w-[34rem]"
+        >
+          <div class="rounded-2xl border border-ink-200 bg-white p-2.5 shadow-xl shadow-ink-900/10 lg:grid lg:grid-cols-2 lg:gap-x-2">
+            {
+              TOOLS_BY_CATEGORY.map((group) => (
+                <a
+                  href={`/category/${group.key}/`}
+                  class="block rounded-xl px-3 py-2.5 transition hover:bg-ink-50"
+                >
+                  <span class="flex items-baseline gap-2">
+                    <span class="text-sm font-semibold text-ink-900">{group.name}</span>
+                    <span class="text-[11px] text-ink-500">
+                      {group.tools.filter((t) => t.status === "live").length}
+                    </span>
+                  </span>
+                  <span class="mt-0.5 block text-xs leading-snug text-ink-600">
+                    {group.blurb}
+                  </span>
+                </a>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+
+      {
+        NAV_LINKS.filter((l) => l.label !== "Tools").map((link) => (
+          <a
+            href={link.href}
+            class="text-sm font-medium text-ink-600 transition hover:text-ink-900"
+          >
+            {link.label}
+          </a>
+        ))
+      }
+    </div>
+
+    <a
+      target="_blank"
+      rel="noopener"
+      href={PARENT_URL}
+      class="ml-auto hidden items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2 text-xs font-medium text-ink-700 shadow-sm transition hover:border-ink-300 hover:text-ink-900 sm:flex"
+    >
+      Built by {PARENT_NAME}
+      <span aria-hidden="true">↗</span>
+    </a>
+
+    <button
+      id="nav-toggle"
+      type="button"
+      class="ml-auto inline-flex items-center justify-center rounded p-2 text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 md:hidden"
+      aria-label="Open menu"
+      aria-controls="mobile-menu"
+      aria-expanded="false"
+    >
+      <svg id="nav-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"></path>
+      </svg>
+      <svg id="nav-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"></path>
+      </svg>
+    </button>
+  </nav>
+
+  <div id="mobile-menu" class="hidden border-t border-ink-200 bg-white md:hidden">
+    <div class="space-y-1 px-6 py-4">
+      {
+        TOOLS_BY_CATEGORY.map((group) => (
+          <a
+            href={`/category/${group.key}/`}
+            class="flex items-baseline gap-2 rounded px-3 py-2.5 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"
+          >
+            {group.name}
+            <span class="text-[11px] text-ink-500">
+              {group.tools.filter((t) => t.status === "live").length}
+            </span>
+          </a>
+        ))
+      }
+      <div class="mt-3 border-t border-ink-200 pt-3">
+        {
+          NAV_LINKS.filter((l) => l.label !== "Tools").map((link) => (
+            <a
+              href={link.href}
+              class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"
+            >
+              {link.label}
+            </a>
+          ))
+        }
+        <a
+      target="_blank"
+      rel="noopener"
+          href={PARENT_URL}
+          class="block rounded px-3 py-2 text-sm font-medium text-ink-600 transition hover:bg-ink-50"
+        >
+          Built by {PARENT_NAME} ↗
+        </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  const toggle = document.getElementById("nav-toggle");
+  const menu = document.getElementById("mobile-menu");
+  const iconOpen = document.getElementById("nav-icon-open");
+  const iconClose = document.getElementById("nav-icon-close");
+
+  const setOpen = (open: boolean) => {
+    menu?.classList.toggle("hidden", !open);
+    iconOpen?.classList.toggle("hidden", open);
+    iconClose?.classList.toggle("hidden", !open);
+    toggle?.setAttribute("aria-expanded", String(open));
+    toggle?.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  };
+
+  toggle?.addEventListener("click", () => {
+    setOpen(menu?.classList.contains("hidden") ?? false);
+  });
+  menu?.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => setOpen(false));
+  });
+
+  // Desktop dropdown: hover for the mouse, click and focus for everyone else.
+  document.querySelectorAll<HTMLElement>("[data-nav-menu]").forEach((root) => {
+    const button = root.querySelector<HTMLButtonElement>("[data-nav-menu-toggle]");
+    const panel = root.querySelector<HTMLElement>("[data-nav-menu-panel]");
+    const chevron = root.querySelector<HTMLElement>("[data-nav-menu-chevron]");
+    if (!button || !panel) return;
+
+    let closeTimer = 0;
+    const setMenu = (open: boolean) => {
+      window.clearTimeout(closeTimer);
+      panel.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+      chevron?.classList.toggle("rotate-180", open);
+    };
+
+    button.addEventListener("click", () => setMenu(panel.hidden));
+    root.addEventListener("mouseenter", () => setMenu(true));
+    root.addEventListener("mouseleave", () => {
+      closeTimer = window.setTimeout(() => setMenu(false), 120);
+    });
+    root.addEventListener("focusin", () => setMenu(true));
+    root.addEventListener("focusout", (event) => {
+      const next = (event as FocusEvent).relatedTarget;
+      if (next instanceof Node && root.contains(next)) return;
+      setMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || panel.hidden) return;
+      setMenu(false);
+      button.focus();
+    });
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (panel.hidden || (target instanceof Node && root.contains(target))) return;
+      setMenu(false);
+    });
+  });
+</script>
