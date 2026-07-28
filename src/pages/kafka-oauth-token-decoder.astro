@@ -1,0 +1,128 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Whether Kafka will accept this token, and whether it can refresh it",
+  intro:
+    "This site already has a JWT decoder. What is here instead is the Kafka half: the claims OAUTHBEARER reads, and the refresh arithmetic that decides whether a long-lived client stays authenticated.",
+  sections: [
+    {
+      heading: "The refresh window is the part that goes wrong",
+      body: "Kafka renews a token at sasl.login.refresh.window.factor of its lifetime, 0.8 by default, plus up to 5 percent jitter. It clamps that so a refresh never happens sooner than sasl.login.refresh.min.period.seconds, 60, and is finished at least sasl.login.refresh.buffer.seconds, 300, before expiry. Those two add to 360 seconds, so a token with a lifetime shorter than that leaves no valid window at all: Kafka logs a warning and refreshes as early as it is permitted, and every token spends most of its life already being replaced. A five minute token looks conservative and is actually shorter than the machinery can work with.",
+    },
+    {
+      heading: "alg none is a real Kafka mode, and that is the problem",
+      body: "Kafka ships OAuthBearerUnsecuredLoginCallbackHandler and OAuthBearerUnsecuredValidatorCallbackHandler for development, and they accept an unsigned token. If a broker still has the unsecured validator configured, anyone who can reach it can mint a token for any principal including a superuser, because there is nothing to forge. A token with alg none is reported as critical here for that reason: the token itself is usually harmless, and its presence means a development config reached somewhere it should not have.",
+    },
+    {
+      heading: "The principal comes from a claim you choose",
+      body: "Kafka reads the principal from sasl.oauthbearer.sub.claim.name, which defaults to sub. Plenty of issuers do not populate sub for a service account and use client_id or azp instead, in which case authentication fails until the broker is pointed at the right claim. You can change the claim name on this page to check what Kafka would actually see. Scope is not used for authorization at all: ACLs match on the principal, and scope only matters if a broker sets sasl.oauthbearer.expected.scope.",
+    },
+    {
+      heading: "The signature is not checked, and cannot be",
+      body: "Verifying it needs the issuer's public key from a JWKS endpoint, which would be a network request, and this page makes none: everything happens in your browser and no part of the token is sent anywhere. So every claim shown is what the token asserts rather than something proven. A broker with sasl.oauthbearer.jwks.endpoint.url set does verify it, and will reject a token this page reads happily.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your broker's expected issuer or audience, its clock, or which callback handler it runs, so it cannot tell you the token will be accepted. It reports the claims and the arithmetic over them. Paste a token from a test issuer rather than a production one if you would rather not have a real credential in a browser tab at all, even one that stays there.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-oauth-token-decoder">
+  <span slot="intro">
+    Decode a Kafka SASL/OAUTHBEARER token and check the claims Kafka actually
+    reads, the expiry, and whether the lifetime leaves room for the login refresh
+    to work. Nothing is sent anywhere and the signature is not verified, because
+    that would need a network call.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="sub-claim" class="text-sm font-semibold text-ink-900">
+              sasl.oauthbearer.sub.claim.name
+            </label>
+            <input
+              id="sub-claim"
+              data-sub-claim
+              type="text"
+              value="sub"
+              class="w-48 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="scope-claim" class="text-sm font-semibold text-ink-900">
+              sasl.oauthbearer.scope.claim.name
+            </label>
+            <input
+              id="scope-claim"
+              data-scope-claim
+              type="text"
+              value="scope"
+              class="w-48 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Change these to whatever your brokers set. Many issuers do not populate
+          <code>sub</code> for a service account and use <code>client_id</code> or
+          {" "}<code>azp</code>, and Kafka fails authentication rather than guessing.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Bearer token"
+      placeholder={`eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImsxIn0.eyJzdWIiOiJzdmMtb3JkZXJzIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDAzMDAsInNjb3BlIjoia2Fma2EifQ.signature-is-never-decoded-here`}
+      accept=".txt,.jwt,text/plain"
+      runLabel="Decode"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaOauthToken } from "../lib/tools/kafka-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const subClaim = document.querySelector<HTMLInputElement>("[data-sub-claim]");
+  const scopeClaim = document.querySelector<HTMLInputElement>("[data-scope-claim]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka OAuth Bearer Token Decoder",
+      exportName: "kafka-oauth-token",
+      analyze: (input) =>
+        analyzeKafkaOauthToken({
+          token: input,
+          subClaim: subClaim?.value.trim() || "sub",
+          scopeClaim: scopeClaim?.value.trim() || "scope",
+          // Read here rather than inside the analyzer so the analyzer stays a pure
+          // function of its input, which is what makes it testable.
+          now: Math.floor(Date.now() / 1000),
+        }),
+    });
+
+    for (const control of [subClaim, scopeClaim]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

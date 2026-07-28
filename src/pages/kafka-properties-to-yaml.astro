@@ -1,0 +1,130 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const SHAPES = [
+  { value: "plain", label: "Plain YAML mapping" },
+  { value: "configmap", label: "Kubernetes ConfigMap" },
+  { value: "strimzi", label: "Strimzi Kafka resource" },
+];
+
+const explainer = {
+  title: "Three ways this conversion goes wrong by hand",
+  intro:
+    "The keys, the quoting and the shape. Each produces a document that is valid YAML and is not the configuration you meant.",
+  sections: [
+    {
+      heading: "Dotted keys stay flat",
+      body: "num.partitions is one key whose name happens to contain a dot. It is not a path into a num mapping, and nesting it that way produces a completely different document that Kafka and Strimzi both ignore without complaint. This is the single most common mistake in hand-converting a properties file, because YAML makes nesting look like the natural thing to do with a dotted name.",
+    },
+    {
+      heading: "Every value is quoted, with no exceptions",
+      body: "A ConfigMap's data and a Strimzi config block are both string maps. An unquoted 8080 becomes an integer and an unquoted true becomes a boolean, and the API server rejects the resource with a Go unmarshalling error that never names the key that caused it. Deciding case by case which values look like strings already is exactly how that error gets shipped, so everything is quoted.",
+    },
+    {
+      heading: "A ConfigMap holds the whole file in one key",
+      body: "A client mounts a ConfigMap and reads a properties file, so the file has to arrive as a file. Splitting it into one key per setting produces a ConfigMap the application cannot read without reassembling it, which nothing does. The output uses a block scalar under a single kafka.properties key, with the original properties syntax inside rather than YAML.",
+    },
+    {
+      heading: "Strimzi rejects the settings it manages itself",
+      body: "The operator generates the listeners, the node identity, the storage paths and the authorizer from the Kafka resource, so it refuses them in spec.kafka.config. The error names the setting without explaining that the intent belongs in spec.kafka.listeners, spec.kafka.storage or spec.kafka.authorization instead. Those settings are listed here when the Strimzi shape is selected.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It converts a properties file faithfully and does not validate the settings themselves. A setting that is misspelled, deprecated or in the wrong unit converts exactly as written: the config upgrade checker and the unit converter on this site answer those. It also keeps only the effective value of a duplicated key, because a YAML mapping cannot hold a duplicate at all, and reports that it did.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-properties-to-yaml">
+  <span slot="intro">
+    A Kafka <code class="font-mono">.properties</code> file as YAML, a ConfigMap or
+    a Strimzi resource. Dotted keys stay flat and every value is quoted, which are
+    the two things a hand conversion gets wrong.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="yaml-shape" class="text-sm font-semibold text-ink-900">
+            Output shape
+          </label>
+          <select
+            id="yaml-shape"
+            data-yaml-shape
+            class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          >
+            {SHAPES.map((s) => <option value={s.value}>{s.label}</option>)}
+          </select>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="yaml-name" class="text-sm font-semibold text-ink-900">
+            Resource name
+          </label>
+          <input
+            id="yaml-name"
+            data-yaml-name
+            type="text"
+            value="kafka-config"
+            class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          />
+        </div>
+        <p class="max-w-md text-xs leading-relaxed text-ink-600">
+          A ConfigMap gets the whole file in one block scalar key, because that is
+          what a client mounts and reads. The Strimzi shape lists the settings the
+          operator manages itself and rejects.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Kafka .properties file"
+      placeholder={`num.partitions=3\ndefault.replication.factor=3\nmin.insync.replicas=2\nlog.retention.hours=168\ncompression.type=producer\nauto.create.topics.enable=false`}
+      accept=".properties,.conf,.cfg,.txt,text/plain"
+      runLabel="Convert"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaPropertiesToYaml } from "../lib/tools/kafka-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const shape = document.querySelector<HTMLSelectElement>("[data-yaml-shape]");
+  const name = document.querySelector<HTMLInputElement>("[data-yaml-name]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka .properties to YAML",
+      exportName: "kafka-yaml",
+      analyze: (input) =>
+        analyzeKafkaPropertiesToYaml(input, {
+          shape: (shape?.value ?? "plain") as "plain" | "configmap" | "strimzi",
+          name: name?.value.trim() || "kafka-config",
+        }),
+    });
+
+    // Both controls are part of the input, so changing either re-runs.
+    for (const control of [shape, name]) {
+      control?.addEventListener("change", () => {
+        const input = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (input && input.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

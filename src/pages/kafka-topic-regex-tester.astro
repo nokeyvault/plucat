@@ -1,0 +1,113 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Kafka matches the whole topic name, and it uses Java's regex",
+  intro:
+    "Two facts, and each one causes a different silent failure. A pattern subscription that matches nothing is not an error in Kafka.",
+  sections: [
+    {
+      heading: "It is a full match, not a search",
+      body: "Kafka calls Matcher.matches(), which requires the pattern to match the entire topic name. So a pattern of orders does not subscribe to orders-v2, orders.eu or orders_dlq. Nothing warns you: the consumer joins the group, is assigned no partitions for those topics, polls successfully and returns no records, which looks exactly like an upstream that has gone quiet. This page anchors the pattern at both ends before testing, which is why the answer here can be narrower than you expect.",
+    },
+    {
+      heading: "Java and JavaScript disagree, sometimes silently",
+      body: "Kafka uses java.util.regex and this page runs in a browser, so the engines are not the same. Some Java constructs simply fail to compile here, which is obvious. The dangerous ones compile in both and mean different things: \\v is a class of vertical whitespace in Java and exactly one character in JavaScript, [a-z&&[^m]] is a class intersection in Java and two literal ampersands in JavaScript, and \\Q ... \\E quotes literally in Java and does nothing in JavaScript. Every one of those is reported as a finding rather than quietly assumed equivalent, the same way the JSONPath tester on this site handles dialect differences.",
+    },
+    {
+      heading: "A new topic is picked up on the next metadata refresh",
+      body: "The consumer re-evaluates the pattern when it refreshes metadata, which is metadata.max.age.ms and defaults to five minutes. A topic created now can therefore take that long to be subscribed, and while you are waiting it looks like the pattern is wrong. Lowering it costs more metadata requests against the brokers.",
+    },
+    {
+      heading: "A pattern of .* is rarely what you want",
+      body: "It covers every topic in the cluster including every topic created in future, so an unrelated new topic rebalances your group, and on a large cluster the group can be assigned far more partitions than it can keep up with. Internal topics are excluded separately by exclude.internal.topics, which defaults to true, so __consumer_offsets is not visible to a pattern subscription unless you turn that off.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your cluster, so the topic list is the one you type. With ACLs in force a pattern subscription only sees topics the principal is authorized to describe, which means a correct pattern can still match nothing in production and everything in a test cluster. It also cannot run Java, so where the two engines differ this page tells you rather than pretending.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-topic-regex-tester">
+  <span slot="intro">
+    Test a Kafka pattern subscription against a list of topic names. Anchored at
+    both ends, because Kafka calls Matcher.matches(), and every construct where
+    Java's regex differs from JavaScript's is reported rather than glossed over.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-col gap-1.5">
+          <label for="pattern" class="text-sm font-semibold text-ink-900">
+            Pattern, as passed to subscribe(Pattern.compile(...))
+          </label>
+          <input
+            id="pattern"
+            data-pattern
+            type="text"
+            value="orders\..*"
+            spellcheck="false"
+            class="w-full rounded-lg border border-ink-300 bg-white px-3 py-2 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          />
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Do not add <code>^</code> and <code>$</code>: Kafka matches the whole
+          name already, and this page anchors the pattern for you so what you see is
+          what the consumer would subscribe to.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Topic names, one per line"
+      placeholder={`orders.created\norders.shipped\norders\norders-v2\norders.created.dlq\npayments.created\n__consumer_offsets`}
+      accept=".txt,text/plain"
+      runLabel="Test pattern"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeTopicRegex } from "../lib/tools/kafka-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const patternInput = document.querySelector<HTMLInputElement>("[data-pattern]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Topic Regex Subscription Tester",
+      exportName: "kafka-topic-regex",
+      // The pattern lives in its own field, so an empty topic list is still a
+      // usable question: it checks the pattern for Java and JavaScript differences
+      // without testing it against anything.
+      allowEmpty: true,
+      analyze: (input) =>
+        analyzeTopicRegex({
+          pattern: patternInput?.value ?? "",
+          topics: input
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter((line) => line !== "" && !line.startsWith("#")),
+        }),
+    });
+
+    // The pattern is the question, so typing in it re-runs on every change rather
+    // than needing the button.
+    patternInput?.addEventListener("input", () => {
+      root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+    });
+  }
+</script>

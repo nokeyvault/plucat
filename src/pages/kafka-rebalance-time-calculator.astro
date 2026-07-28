@@ -1,0 +1,81 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { REBALANCE_SECTIONS } from "../lib/tools/kafka-calc";
+
+const explainer = {
+  title: "What a rebalance actually costs",
+  intro:
+    "Detection, a barrier that waits for the slowest member, and then assignment. Most of the time is in the first two, and both are configurable.",
+  sections: [
+    {
+      heading: "A clean close costs nothing to detect, a kill costs the session timeout",
+      body: "A consumer that calls close() sends LeaveGroup and the coordinator reacts immediately. A consumer that is killed sends nothing, so it is only noticed when its session expires, which at the 45 second default is roughly a hundred times longer than the rebalance itself. Most reports of slow rebalances are really reports of consumers being SIGKILLed, and the usual cause is a container termination grace period shorter than the shutdown hook needs. That is a deployment setting, not a Kafka one.",
+    },
+    {
+      heading: "The barrier is the slowest member, not the average",
+      body: "Assignment cannot happen until every member has sent JoinGroup, and a member only notices the rebalance when it next polls. So the whole group waits for whichever consumer is deepest into processing its current batch. One member with a slow downstream call sets the rebalance time for everyone. Reducing max.poll.records reduces this directly, and it is more effective than any timeout change.",
+    },
+    {
+      heading: "Static membership removes rebalances rather than shortening them",
+      body: "With group.instance.id set, a member that returns within session.timeout.ms takes its own partitions back and no rebalance happens at all. A rolling restart of twenty consumers goes from twenty rebalances to zero, provided each restart completes inside the session timeout. This is the single largest available win on consumer availability and it costs one config line, with one condition: the deploy has to be faster than the session timeout, so a slow image pull turns the win back into a rebalance.",
+    },
+    {
+      heading: "Eager stops everything, cooperative stops what moves",
+      body: "The eager protocol revokes every partition from every member, including the partitions that are about to be assigned straight back to the same consumer. Cooperative revokes only what actually moves and pays for it with a second round. The difference is not the rebalance duration so much as what stops consuming during it. Switching needs a rolling restart with both assignors listed before the old one is removed, which is a two-deploy operation rather than a config change.",
+    },
+    {
+      heading: "Exceeding max.poll.interval.ms is a loop, not a warning",
+      body: "If processing between polls outlasts max.poll.interval.ms, the coordinator evicts the consumer and rebalances. The evicted consumer then reprocesses the same records, takes just as long, and is evicted again. That is the group that rebalances continuously and never commits an offset, and raising the timeout usually postpones it rather than fixing it. Smaller batches fix it.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your assignor's actual computation time, your network, or how long your consumers take to warm a cache after being assigned a new partition, which for a stateful consumer can dwarf everything modelled here. The SyncGroup figure is a small linear estimate rather than a measurement. Treat the outputs as the shape of the cost and where it sits, not as a prediction to the millisecond.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-rebalance-time-calculator">
+  <span slot="intro">
+    How long a rebalance takes, how much of it is just noticing a dead consumer,
+    what a rolling restart costs, and what static membership removes.
+  </span>
+
+  <SpecForm slot="tool" sections={REBALANCE_SECTIONS} filename="kafka-rebalance.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readRebalanceSpec,
+    generateRebalanceReport,
+    rebalanceNotes,
+    rebalanceDiagram,
+  } from "../lib/tools/kafka-calc";
+  import { WARN } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readRebalanceSpec(data),
+      generate: generateRebalanceReport,
+      notes: rebalanceNotes,
+      diagram: rebalanceDiagram,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Arithmetic on the timeouts you typed, not a measurement of your group",
+      filename: () => "kafka-rebalance.txt",
+    });
+  }
+</script>

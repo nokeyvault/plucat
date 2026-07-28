@@ -1,0 +1,109 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Headers are a list, not a map",
+  intro:
+    "That single fact is behind most header surprises: the same key may appear many times, and what reads them disagrees about which one wins.",
+  sections: [
+    {
+      heading: "A duplicate key is legal, and every library resolves it differently",
+      body: "Kafka stores headers as an ordered list and the broker keeps every entry. The Java client gives you Headers.lastHeader(key) for the last one and headers(key) for all of them, while a great deal of application code takes the first entry it finds and plenty of frameworks quietly overwrite into a map. So a record with the same header key twice means different things to different consumers, with no error anywhere. This page keeps duplicates separate rather than merging them, because merging would hide exactly this.",
+    },
+    {
+      heading: "Header bytes count toward max.message.bytes",
+      body: "The broker checks the whole record, headers included, against max.message.bytes, and you store and replicate those bytes as many times as your replication factor. Headers also compress poorly compared to a payload, because each one is short and distinct rather than repetitive. The figure on this page includes the varint lengths Kafka writes before each key and value, so it is what the record actually costs rather than the sum of the strings.",
+    },
+    {
+      heading: "A Connect dead letter record is mostly headers",
+      body: "With errors.deadletterqueue.context.headers.enable set to true, which is the right setting, Connect attaches the original topic, partition and offset, the failing stage and class, the exception type and message, and the full stack trace. That last one is often several kilobytes on every failed record. Keep it, because without it a dead letter record tells you nothing, and give the dead letter topic a short retention instead: it is a diagnostic buffer, not a store.",
+    },
+    {
+      heading: "Null and empty are different",
+      body: "A null header value is written as a length of -1 on the wire and an empty one as a length of 0. Kafka preserves the difference and some deserializers do not, so a header used as a flag by its presence alone is more portable than one whose value is null. This page reports them separately for that reason.",
+    },
+    {
+      heading: "What this reads",
+      body: "Paste key=value or key: value lines, one per line, or a JSON array of objects with key and value. A value written as 0x followed by hex digits is read as raw bytes, and any value that is not valid UTF-8 is shown as hex rather than guessed at. The first = or : on a line separates key from value, because header values very often contain both: a traceparent is full of dashes and colons, and a stack trace contains everything.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-record-header-viewer">
+  <span slot="intro">
+    Decode Kafka record headers, see what each one costs on the wire including the
+    varint lengths, and catch the duplicate keys that different clients resolve
+    differently. Recognises Connect dead letter, tracing and Spring Kafka headers.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="max-message-bytes" class="text-sm font-semibold text-ink-900">
+              max.message.bytes for the topic
+            </label>
+            <input
+              id="max-message-bytes"
+              data-max-message-bytes
+              type="number"
+              value="1048576"
+              min="0"
+              step="1024"
+              class="w-48 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Default is 1048576. Used to say what share of the record budget the
+          headers take, since header bytes count toward it just as the value does.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Record headers"
+      placeholder={`__connect.errors.topic: orders\n__connect.errors.partition: 3\n__connect.errors.exception.class.name: org.apache.kafka.connect.errors.DataException\ntraceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\ncontent-type: application/json\nschema-id: 0x0000000401`}
+      accept=".txt,.json,text/plain"
+      runLabel="Decode headers"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeRecordHeaders } from "../lib/tools/kafka-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const maxBytes = document.querySelector<HTMLInputElement>("[data-max-message-bytes]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Record Header Viewer",
+      exportName: "kafka-record-headers",
+      analyze: (input) =>
+        analyzeRecordHeaders({
+          src: input,
+          maxMessageBytes: Number(maxBytes?.value ?? 1048576) || 0,
+        }),
+    });
+
+    maxBytes?.addEventListener("change", () => {
+      const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (box && box.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

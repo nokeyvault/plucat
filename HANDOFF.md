@@ -32,14 +32,18 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Ninety-one live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **108 built pages**: 91 tool
+**One hundred and nineteen live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **136 built pages**: 119 tool
 pages, the hub, about, the blog index, one blog post, 12 category pages under
-`/category/<key>/`, and a 404 page. The sitemap carries 107 URLs: the 404 is
+`/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **93 entries: 91 `live` and
-2 `soon`**, and `src/lib/tools/` holds **92 analysis modules** plus the
-twenty-four harnesses.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **121 entries: 119 `live` and
+2 `soon`**, and `src/lib/tools/` holds **98 analysis modules** plus
+**thirty-one harnesses**, of which twenty-four are committed.
+
+Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
+glob silently omits `__check.ts` itself, which is how a run-everything loop came to
+report twenty-seven passes while never building the oldest harness in the project.
 
 `src/data/kafka-configdef/` holds the versioned Kafka ConfigDef dataset added on
 2026-07-28: **930 settings across seven kinds and sixteen versions, 2.5 to
@@ -64,7 +68,7 @@ before the names:
 | Terraform | 1 | Validator and `terraform fmt` formatter |
 | Web security | 1 | CSP evaluator |
 | Identifiers | 1 | UUID generator |
-| Kafka | 19 | The largest category after Kubernetes. Seven shipped 2026-07-27 over one shared `.properties` parser: wire format decoder, partitioner calculator, topic name validator, replication safety checker, two config linters and a config diff. Seven more on 2026-07-28: the config upgrade checker (the first page reading the versioned ConfigDef dataset), the CRC32C calculator and batch verifier, the JAAS config decoder, and four calculators over one shared `kafka-sizing.ts` (disk and retention, partition count, cluster sizing, consumer lag), and four generators over one shared `kafka-config-generate.ts` (producer, consumer, topic, client.properties, ACL), each checking its own output through a linter already on this site or, for the ACL script, against the grants it decided were needed |
+| Kafka | 47 | Well over a third of the site and by far the largest category. Seven shipped 2026-07-27 over one shared `.properties` parser. Thirty more on 2026-07-28, and twenty-seven of those came from five shared foundations rather than thirty separate efforts: the versioned ConfigDef dataset behind `kafka-configdef.ts`, `kafka-sizing.ts` (four calculators), `kafka-config-generate.ts` (nine generators over one security block), `kafka-convert.ts` (five small exact tools), `kafka-connect-generate.ts` (four Connect and MirrorMaker tools) and `kafka-ops.ts` (five operational generators). Every generator emits a config provider reference rather than a credential, and every one checks its own output through an analyzer already on this site. Ten more later the same day over three modules: `kafka-calc.ts` (batching, segments, rebalance timing, cost at the visitor's own rates), `kafka-configdef-explore.ts` (the two reference views the ConfigDef dataset was built for) and `kafka-inspect.ts` (OAuth tokens, record headers, topic regex, ACL matrix) |
 | Cost & compliance | 0 | Both entries are `soon` |
 
 **The full list of tool names lives in [README.md](README.md) and in the
@@ -82,7 +86,7 @@ footer, the category pages and the sitemap, so adding a tool is one entry plus
 one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu; a flat list would be ninety-one entries now,
+become a wall rather than a menu; a flat list would be one hundred and nineteen entries now,
 so the decision has only got more right. Each category links to
 `/category/<key>/`, which is generated from the registry and also targets the
 "kubernetes tools" kind of search that the hub, covering everything, was never
@@ -98,7 +102,7 @@ The design it implements is still the right one, which is why it is an open
 decision below rather than a deletion. The hub shows six tools per category and
 defers the rest to the category pages, which is right for browsing and wrong for
 someone who arrived knowing what they want. No index and no library: a linear
-scan over ninety-three pre-normalised strings is microseconds. It needs wiring up
+scan over one hundred and twenty-one pre-normalised strings is microseconds. It needs wiring up
 or removing, and until one of those happens this paragraph is the honest version.
 
 ### What happened after the split
@@ -112,7 +116,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 91 live, 108 HTML files, 92 modules, twenty-four harnesses, and
+measured state is 119 live, 136 HTML files, 98 modules, thirty-one harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -192,8 +196,10 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-28 there are **nineteen** `__check-*.ts` harnesses committed in
-`src/lib/tools/`, against 86 modules:
+of 2026-07-28 there are **thirty-one** `__check*.ts` harnesses in
+`src/lib/tools/`, against 98 modules. The table below is the reason to keep
+widening it: `netpol.ts` had shipped with three live defects, two of them page
+crashes, and it got them because it was one of the modules with no harness.
 
 | Harness | Covers | Checks |
 |---|---|---|
@@ -220,7 +226,14 @@ of 2026-07-28 there are **nineteen** `__check-*.ts` harnesses committed in
 | `__check-kafka-crc.ts` | RFC 3720 vectors, a bitwise oracle, and record batch verification | 157 |
 | `__check-kafka-jaas.ts` | The missing semicolon, the mechanism mismatch, and no password in the output | 122 |
 | `__check-kafka-sizing.ts` | Disk, partition, cluster and lag arithmetic against hand-computed round numbers, plus every rounding boundary | 293 |
+| `__check-kafka-connect-generate.ts` | That tasks.max is reported as a ceiling, that a source has no dead letter queue, and that the SMT chain order is the transforms list | 233 |
+| `__check-kafka-ops.ts` | Leadership spread in a reassignment, the Strimzi cluster label, the mTLS principal, and the exactly-once pieces that cannot be configured | 266 |
 | `__check-kafka-config-generate.ts` | That no generated config carries a literal credential, that the output passes our own producer, consumer, replication and JAAS analyzers, and that every ACL grant an activity needs reaches the script | 769 |
+| `__check-kafka-convert.ts` | The unit each Kafka duration setting takes, the wrong-unit detections, and the Streams internal topic name formula against the 249 character limit | 218 |
+| `__check-netpol.ts` | That a malformed `ipBlock.except` neither crashes nor suppresses the `0.0.0.0/0` finding, with the genuine-except negative control, and that the missing-DNS check fires as well as clears | 57 |
+| `__check-kafka-calc.ts` | Hand-computed figures for batching, segments, rebalance and cost, every rounding boundary on a non-divisible input, and that no non-finite input reaches the report as NaN or Infinity | 342 |
+| `__check-kafka-configdef-explore.ts` | `acks` from both sides of 3.0, unknown against not-yet against removed, and that a setting new in a release is not counted as a changed default | 203 |
+| `__check-kafka-inspect.ts` | That the OAuth signature never reaches the output, the refresh floor arithmetic, header wire bytes with the varints, whole-name regex matching, and DENY precedence | 245 |
 
 **Every module added on 2026-07-27 shipped with its own harness**, which is the
 first time that has been true here. The five new ones total 733 assertions, and
@@ -341,9 +354,12 @@ candidate list and seeing them missing.
   seventeen tools short, and it now carries the command that regenerates it from
   the registry. The other two are still hand-kept.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 85, with all eighteen harnesses. Nothing enforces that, so a new
-  module can still be added without a row. The pairing is cheap to re-check:
-  compare the row labels against `ls src/lib/tools/*.ts`.
+  covers all 98, with all thirty-one harnesses. Something does enforce it now:
+  `node scripts/check-consistency.mjs` compares the table rows against
+  `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
+  discrepancy between twenty-seven and twenty-eight surfaced. The same script
+  checks the registry against the pages and the build, and refuses any source file
+  a grep sweep cannot read.
 
 ## Deployment
 

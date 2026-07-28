@@ -1,0 +1,71 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Kafka expresses the same idea in three different units",
+  intro:
+    "The unit is part of the setting name, it is not consistent, and a value in the wrong one is a legal number the broker accepts without comment.",
+  sections: [
+    {
+      heading: "log.retention.hours, log.retention.minutes and log.retention.ms all exist",
+      body: "They are three settings for one concept, and they take three different units. The precedence runs ms, then minutes, then hours, so setting the hours form while the ms form is also set does nothing at all. Most example configs use the hours form, most documentation quotes milliseconds, and copying a value from one into the other is wrong by a factor of 3,600,000 while remaining a perfectly valid number.",
+    },
+    {
+      heading: "The failure is silent, which is why this is worth a page",
+      body: "log.retention.hours=604800000 is 69,000 years. The broker starts, reports healthy, and retains everything forever, and there is no error anywhere because the value is a legal number of hours. The reverse is worse: retention.ms=7 is seven milliseconds, so every record is deleted as soon as its segment rolls, and the symptom is a topic that appears to lose data at random. Both are flagged here.",
+    },
+    {
+      heading: "Sizes are always bytes, with no suffix accepted",
+      body: "Every Kafka size setting is a plain byte count. There is no 1g, no 512MB and no suffix of any kind, and a value with one is rejected. They are also binary rather than decimal, so a gibibyte is 1,073,741,824 rather than 1,000,000,000, and treating them as decimal understates disk by 7% at the gigabyte scale and more above it.",
+    },
+    {
+      heading: "The sentinels are separate meanings, not extreme values",
+      body: "-1 means unlimited on a retention setting and disabled on most timeouts, so reading it as a duration produces a topic that looks expired. 0 is a real value and usually means immediately rather than off. -2 means inherit the cluster default and appears on the tiered storage local.retention settings. None of the three is a small or large amount of time.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It recognises the settings in its own table by name, and reads the unit from the suffix for anything else, which is a convention rather than a guarantee. It cannot know your intent, so a value that is legal and unusual is reported as unusual rather than as wrong. For whether a whole config is coherent, the producer and consumer linters on this site read the settings against each other.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-unit-converter">
+  <span slot="intro">
+    Paste Kafka settings and see each duration and size converted, with the unit
+    that setting actually takes. The values that are almost certainly in the wrong
+    unit are flagged, because a broker accepts them without comment.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Kafka settings as key=value"
+      placeholder={`# the classic mistake: a milliseconds value in the hours setting\nlog.retention.hours=604800000\n\n# and the reverse\nretention.ms=7\n\nsegment.bytes=1073741824\noffsets.retention.minutes=10080`}
+      accept=".properties,.conf,.cfg,.txt,text/plain"
+      runLabel="Convert"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaUnits } from "../lib/tools/kafka-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Unit Converter",
+      exportName: "kafka-units",
+      analyze: analyzeKafkaUnits,
+    });
+  }
+</script>

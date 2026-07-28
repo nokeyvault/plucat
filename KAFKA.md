@@ -39,7 +39,7 @@ arrived or stopped existing. That last part is the deprecated-config
 checker: 4.0 is KRaft only, so the ZooKeeper settings do not exist there
 rather than merely being discouraged.
 
-**19 done, 61 ready to build, 0 blocked on a decision, 4 declined, 84 total.**
+**47 done, 32 ready to build, 0 blocked on a decision, 6 declined, 85 total.**
 
 Status is measured, not typed: a tool counts as done only when
 `src/pages/<slug>.astro` exists AND the registry carries the slug as `live`.
@@ -53,7 +53,7 @@ Regenerate rather than editing a row by hand:
 node scripts/roadmap-status.mjs
 ```
 
-### Converters (0 of 12 done)
+### Converters (3 of 12 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
@@ -63,48 +63,49 @@ node scripts/roadmap-status.mjs
 | pending | JSON Schema to Avro converter | `/json-schema-to-avro/` |  |
 | pending | Protobuf to JSON converter | `/protobuf-to-json-converter/` | Needs `protobufjs`, **approved 2026-07-27**. Run npm i first |
 | pending | Protobuf to Avro schema | `/protobuf-to-avro-schema/` | Needs `protobufjs`, **approved 2026-07-27**. Run npm i first |
-| pending | .properties to YAML converter | `/kafka-properties-to-yaml/` |  |
+| **done** | .properties to YAML converter | `/kafka-properties-to-yaml/` |  |
 | pending | Kafka config to Strimzi CRD | `/kafka-config-to-strimzi/` |  |
 | pending | Kafka config to Docker Compose (KRaft) | `/kafka-docker-compose-generator/` |  |
 | pending | ZooKeeper to KRaft config migrator | `/zookeeper-to-kraft-converter/` |  |
-| pending | Kafka timestamp converter | `/kafka-timestamp-converter/` |  |
-| pending | Retention unit converter | `/kafka-retention-converter/` |  |
+| **done** | Kafka timestamp converter | `/kafka-timestamp-converter/` |  |
+| **done** | Retention unit converter | `/kafka-unit-converter/` | shipped 2026-07-28 as the unit converter, covering durations and sizes together. Kafka expresses one concept in ms, minutes and hours depending on the setting, and the wrong-unit cases are flagged rather than only converted |
 
-### Encoders and decoders (3 of 8 done)
+### Encoders and decoders (6 of 8 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
-| pending | Message payload decoder (base64/hex) | `/kafka-message-decoder/` |  |
+| **done** | Message payload decoder (base64/hex) | `/kafka-message-decoder/` |  |
 | **done** | Confluent wire format decoder | `/confluent-wire-format-decoder/` |  |
 | pending | Avro binary decoder | `/avro-binary-decoder/` | Needs `avsc`, **approved 2026-07-27**. Run npm i first |
 | pending | Protobuf binary decoder | `/protobuf-binary-decoder/` | Needs `protobufjs`, **approved 2026-07-27**. Run npm i first |
-| pending | Record header viewer | `/kafka-record-header-viewer/` |  |
+| **done** | Record header viewer | `/kafka-record-header-viewer/` |  |
 | **done** | JAAS config decoder and formatter | `/kafka-jaas-config-decoder/` |  |
-| pending | OAuth bearer token decoder | `/kafka-oauth-token-decoder/` |  |
+| **done** | OAuth bearer token decoder | `/kafka-oauth-token-decoder/` |  |
 | **done** | CRC32C checksum calculator | `/kafka-crc32c-calculator/` |  |
 
-### Generators (5 of 18 done)
+### Generators (18 of 19 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
 | **done** | Producer config generator | `/kafka-producer-config-generator/` |  |
 | **done** | Consumer config generator | `/kafka-consumer-config-generator/` |  |
 | **done** | Topic config generator | `/kafka-topic-config-generator/` |  |
-| pending | Broker and KRaft config generator | `/kafka-broker-config-generator/` |  |
+| **done** | Broker and KRaft config generator | `/kafka-broker-config-generator/` |  |
 | **done** | client.properties generator (SASL/SSL) | `/kafka-client-properties-generator/` |  |
 | pending | SASL/SCRAM JAAS generator | `/kafka-sasl-jaas-generator/` | **Decided.** BUILD credential-free: emit a `${file:...}` FileConfigProvider reference plus the keytool and openssl commands, never a password |
-| pending | mTLS keystore/truststore config generator | `/kafka-mtls-config-generator/` | **Decided.** BUILD credential-free, same approach as the JAAS generator |
+| **done** | mTLS keystore/truststore config generator | `/kafka-mtls-config-generator/` | **Decided.** BUILD credential-free, same approach as the JAAS generator |
 | **done** | ACL generator (kafka-acls.sh) | `/kafka-acl-generator/` |  |
-| pending | Quota config generator | `/kafka-quota-generator/` |  |
-| pending | Partition reassignment JSON generator | `/kafka-reassignment-json-generator/` |  |
-| pending | Connect source config generator | `/kafka-connect-source-generator/` |  |
-| pending | Connect sink config generator | `/kafka-connect-sink-generator/` |  |
-| pending | Connect SMT builder | `/kafka-connect-smt-builder/` |  |
-| pending | MirrorMaker 2 config generator | `/mirrormaker2-config-generator/` |  |
-| pending | Schema Registry config generator | `/schema-registry-config-generator/` |  |
-| pending | Kafka Streams config generator | `/kafka-streams-config-generator/` |  |
-| pending | Strimzi KafkaTopic and KafkaUser generator | `/strimzi-resource-generator/` |  |
-| pending | Exactly-once config generator | `/kafka-exactly-once-config-generator/` |  |
+| **done** | Quota config generator | `/kafka-quota-generator/` |  |
+| **done** | Partition reassignment JSON generator | `/kafka-reassignment-json-generator/` |  |
+| **done** | Connect worker config generator | `/kafka-connect-worker-generator/` | not on the original list and added because the worker config is where Connect security actually goes wrong: it needs the same block unprefixed, with a producer prefix and with a consumer prefix, and setting only the first gives a worker that starts and fails every task |
+| **done** | Connect source config generator | `/kafka-connect-source-generator/` |  |
+| **done** | Connect sink config generator | `/kafka-connect-sink-generator/` |  |
+| **done** | Connect SMT builder | `/kafka-connect-smt-builder/` |  |
+| **done** | MirrorMaker 2 config generator | `/mirrormaker2-config-generator/` |  |
+| **done** | Schema Registry config generator | `/schema-registry-config-generator/` |  |
+| **done** | Kafka Streams config generator | `/kafka-streams-config-generator/` |  |
+| **done** | Strimzi KafkaTopic and KafkaUser generator | `/strimzi-resource-generator/` |  |
+| **done** | Exactly-once config generator | `/kafka-exactly-once-config-generator/` |  |
 
 ### Validators and linters (5 of 9 done)
 
@@ -120,7 +121,7 @@ node scripts/roadmap-status.mjs
 | **done** | Deprecated config checker by version | `/kafka-config-upgrade-checker/` | shipped 2026-07-28 as the config upgrade checker, which is the same job stated as a question people ask: what breaks when I upgrade. Reads the versioned ConfigDef dataset, and separates the removals that are silently ignored from the ones that stop a broker booting |
 | pending | Connect config validator | `/kafka-connect-config-validator/` |  |
 
-### Calculators and planners (4 of 11 done)
+### Calculators and planners (8 of 11 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
@@ -128,15 +129,15 @@ node scripts/roadmap-status.mjs
 | **done** | Disk and retention sizing calculator | `/kafka-storage-calculator/` |  |
 | **done** | Cluster sizing calculator | `/kafka-cluster-sizing-calculator/` |  |
 | **done** | Consumer lag to time-to-catch-up | `/kafka-consumer-lag-calculator/` |  |
-| pending | Throughput and bandwidth calculator | `/kafka-throughput-calculator/` | heavy overlap with partition count, cluster sizing and replication traffic. Four pages of the same arithmetic is the fragmentation the roadmap rejects; consider two |
-| pending | Replication traffic calculator | `/kafka-replication-traffic-calculator/` |  |
-| pending | Batch size and linger.ms tuning simulator | `/kafka-batching-calculator/` |  |
+| declined | Throughput and bandwidth calculator | `/kafka-throughput-calculator/` | **Declined.** folded into the cluster sizing calculator on 2026-07-28, which already computes ingress, replication at RF-1, consumer egress, per-broker in and out, the NIC budget and which of network, disk or the replication floor binds. A second page over the same arithmetic is exactly the fragmentation this row's own earlier note warned about. Reopen if a genuinely distinct question turns up |
+| declined | Replication traffic calculator | `/kafka-replication-traffic-calculator/` | **Declined.** folded into the cluster sizing calculator on 2026-07-28, which returns replicationBytesPerSec and flags the cross-zone share. The money half is now the cost estimator, which prices that traffic at the visitor's own rates |
+| **done** | Batch size and linger.ms tuning simulator | `/kafka-batching-calculator/` |  |
 | pending | Compression ratio comparator | `/kafka-compression-comparison/` | Needs `snappyjs, lz4js, fzstd. fflate dropped: native CompressionStream covers gzip`, **approved 2026-07-27**. Run npm i first |
-| pending | Segment and index sizing calculator | `/kafka-segment-size-calculator/` |  |
-| pending | Rebalance duration estimator | `/kafka-rebalance-time-calculator/` |  |
-| pending | Managed Kafka cost estimator | `/kafka-cost-estimator/` | **Decided.** BUILD bring-your-own-rates: no bundled price table, so nothing rots. The visitor enters their rates and the page shows what dominates |
+| **done** | Segment and index sizing calculator | `/kafka-segment-size-calculator/` |  |
+| **done** | Rebalance duration estimator | `/kafka-rebalance-time-calculator/` |  |
+| **done** | Managed Kafka cost estimator | `/kafka-cost-estimator/` | **Decided.** BUILD bring-your-own-rates: no bundled price table, so nothing rots. The visitor enters their rates and the page shows what dominates |
 
-### Viewers and analyzers (1 of 8 done)
+### Viewers and analyzers (3 of 8 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
@@ -146,16 +147,16 @@ node scripts/roadmap-status.mjs
 | pending | Connect pipeline visualizer | `/kafka-connect-pipeline-visualizer/` | **Waiting on** the in-house DiagramGraph primitive, decided instead of elkjs. Serves this plus the Kubernetes topology visualizer |
 | pending | Avro schema diff | `/avro-schema-diff/` | Needs `avsc`, **approved 2026-07-27**. Run npm i first |
 | **done** | Kafka config diff | `/kafka-config-diff/` |  |
-| pending | Broker config explorer by version | `/kafka-config-explorer/` | wants the versioned ConfigDef dataset |
-| pending | ACL permission matrix viewer | `/kafka-acl-viewer/` |  |
+| **done** | Broker config explorer by version | `/kafka-config-explorer/` | wants the versioned ConfigDef dataset |
+| **done** | ACL permission matrix viewer | `/kafka-acl-viewer/` |  |
 
-### Testers and builders (1 of 9 done)
+### Testers and builders (3 of 9 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
 | **done** | Partitioner calculator (murmur2) | `/kafka-partitioner-calculator/` |  |
-| pending | Topic regex subscription tester | `/kafka-topic-regex-tester/` | Kafka uses Java regex and JS RegExp differs. Flag the mismatches rather than silently diverging, as the JSONPath tester does |
-| pending | Streams internal topic name predictor | `/kafka-streams-internal-topic-names/` |  |
+| **done** | Topic regex subscription tester | `/kafka-topic-regex-tester/` | Kafka uses Java regex and JS RegExp differs. Flag the mismatches rather than silently diverging, as the JSONPath tester does |
+| **done** | Streams internal topic name predictor | `/kafka-streams-topic-predictor/` |  |
 | pending | kcat command builder | `/kcat-command-builder/` | **Decided.** BUILD as ONE page with a tool selector, covering all four commands. This row is that page |
 | declined | kafka-topics.sh command builder | `/kafka-topics-command-builder/` | **Declined.** folded into the single kcat command builder page, per the one-builder decision |
 | declined | kafka-consumer-groups.sh command builder | `/kafka-consumer-groups-command-builder/` | **Declined.** folded into the single kcat command builder page, per the one-builder decision |
@@ -163,7 +164,7 @@ node scripts/roadmap-status.mjs
 | pending | ksqlDB query builder | `/ksqldb-query-builder/` |  |
 | pending | Connect SMT predicate tester | `/kafka-smt-predicate-tester/` |  |
 
-### Reference pages (0 of 9 done)
+### Reference pages (1 of 9 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
@@ -172,7 +173,7 @@ node scripts/roadmap-status.mjs
 | pending | Consumer rebalance troubleshooting guide | `/kafka-rebalance-troubleshooting/` |  |
 | pending | Consumer lag troubleshooting guide | `/kafka-consumer-lag-troubleshooting/` |  |
 | pending | JMX metrics reference | `/kafka-jmx-metrics-reference/` |  |
-| pending | Default config reference by version | `/kafka-default-config-reference/` | wants the versioned ConfigDef dataset |
+| **done** | Default config reference by version | `/kafka-default-config-reference/` | wants the versioned ConfigDef dataset |
 | pending | Client and broker compatibility matrix | `/kafka-version-compatibility-matrix/` |  |
 | declined | CLI cheat sheet | `/kafka-cli-cheat-sheet/` | **Declined.** superseded by the single CLI command builder, which produces the exact command rather than a list to adapt |
 | pending | Delivery semantics explained | `/kafka-delivery-semantics/` |  |

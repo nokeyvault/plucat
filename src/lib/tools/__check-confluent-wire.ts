@@ -690,7 +690,7 @@ const hostile: Array<[string, string]> = [
   ["unicode", "payload: äöü 中文"],
   ["a very long run of A", "A".repeat(4096)],
   ["a lone minus sign", "-"],
-  ["nul characters", "     "],
+  ["nul characters", "\u0000\u0000\u0000\u0000\u0000"],
   ["a full base64 alphabet sweep", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"],
 ];
 

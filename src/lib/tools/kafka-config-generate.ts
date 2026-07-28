@@ -1344,6 +1344,737 @@ export function aclNotes(spec: AclSpec): string[] {
   return notes;
 }
 
+// --- broker and KRaft -----------------------------------------------------
+//
+// 4.0 is KRaft only, so this generates a KRaft `server.properties` and nothing
+// else. The traps are almost all in the listener wiring, plus one that breaks
+// every single-broker cluster ever started:
+//
+//   - **`offsets.topic.replication.factor` defaults to 3.** On a one-broker
+//     cluster the internal offsets topic cannot be created, so the first consumer
+//     to connect fails, and the error is about the internal topic rather than
+//     about the broker count. Same for the two transaction state settings.
+//   - **`controller.quorum.voters` is `id@host:port`**, not `host:port`. Getting
+//     the node id wrong or omitting it produces a quorum that never forms and a
+//     broker that logs about the controller endlessly without saying why.
+//   - **`inter.broker.listener.name` must not name a controller listener.** The
+//     controller listener carries the Raft protocol, not client or replica
+//     traffic, and pointing broker traffic at it fails validation on startup.
+//   - **`advertised.listeners` is what clients are told to connect to**, so
+//     binding on 0.0.0.0 and advertising it means every client tries to connect
+//     to 0.0.0.0. It has to be an address the client can reach.
+
+export interface BrokerSpec {
+  role: "combined" | "broker" | "controller";
+  nodeId: number;
+  clusterSize: number;
+  controllerQuorum: string;
+  advertisedHost: string;
+  logDirs: string;
+  numPartitions: number;
+  defaultReplicationFactor: number;
+  minInsyncReplicas: number;
+  autoCreateTopics: boolean;
+  security: SecuritySpec;
+}
+
+export const BROKER_SECTIONS: SpecSection[] = [
+  {
+    legend: "Node identity and role",
+    hint: "Kafka 4.0 removed ZooKeeper, so this generates a KRaft configuration. 3.9 is the last release that can run either mode.",
+    fields: [
+      {
+        name: "role",
+        label: "process.roles",
+        type: "select",
+        value: "combined",
+        options: [
+          { value: "combined", label: "broker,controller (combined, for small clusters and development)" },
+          { value: "broker", label: "broker only" },
+          { value: "controller", label: "controller only" },
+        ],
+        hint: "Combined mode is simpler and couples controller availability to broker load. Separate roles are the production shape above a handful of brokers.",
+      },
+      { name: "nodeId", label: "node.id", type: "number", value: 1, min: 0, step: 1, hint: "Unique across the whole cluster, controllers included. It is also the id half of every controller.quorum.voters entry." },
+      {
+        name: "clusterSize",
+        label: "Brokers in the cluster",
+        type: "number",
+        value: 3,
+        min: 1,
+        step: 1,
+        hint: "Used to size the internal topics. A one-broker cluster cannot create them at the default replication factor of 3, which is why the first consumer fails.",
+      },
+      {
+        name: "controllerQuorum",
+        label: "controller.quorum.voters",
+        type: "text",
+        value: "1@controller-1:9093,2@controller-2:9093,3@controller-3:9093",
+        wide: true,
+        hint: "id@host:port, comma separated. The id is not optional and a plain host:port list produces a quorum that never forms.",
+      },
+      { name: "advertisedHost", label: "Hostname clients should connect to", type: "text", value: "broker-1.kafka.svc", wide: true, hint: "This becomes advertised.listeners. It has to be an address the client can resolve and reach, which 0.0.0.0 is not." },
+      { name: "logDirs", label: "log.dirs", type: "text", value: "/var/lib/kafka/data", wide: true, hint: "One or more comma-separated directories. Losing one takes its partitions offline rather than the broker." },
+    ],
+  },
+  {
+    legend: "Topic defaults",
+    fields: [
+      { name: "numPartitions", label: "num.partitions", type: "number", value: 3, min: 1, step: 1, hint: "Only used for a topic created without an explicit count, which auto-creation is the main source of." },
+      { name: "defaultReplicationFactor", label: "default.replication.factor", type: "number", value: 3, min: 1, step: 1 },
+      { name: "minInsyncReplicas", label: "min.insync.replicas", type: "number", value: 2, min: 1, step: 1, hint: "The cluster-wide default. Set it below the replication factor or a single broker restart stops acks=all writes." },
+      {
+        name: "autoCreateTopics",
+        label: "auto.create.topics.enable",
+        type: "checkbox",
+        checked: false,
+        hint: "On by default in Kafka and off here. Auto-creation makes a typo in a topic name create a topic instead of failing, with the broker defaults rather than the ones you wanted.",
+      },
+    ],
+  },
+  SECURITY_SECTION,
+];
+
+export const readBrokerSpec = (data: FormData): BrokerSpec => ({
+  role: readText(data, "role", "combined") as BrokerSpec["role"],
+  nodeId: readNumber(data, "nodeId", 1),
+  clusterSize: readNumber(data, "clusterSize", 3),
+  controllerQuorum: readText(data, "controllerQuorum", "1@controller-1:9093"),
+  advertisedHost: readText(data, "advertisedHost", "localhost"),
+  logDirs: readText(data, "logDirs", "/var/lib/kafka/data"),
+  numPartitions: readNumber(data, "numPartitions", 3),
+  defaultReplicationFactor: readNumber(data, "defaultReplicationFactor", 3),
+  minInsyncReplicas: readNumber(data, "minInsyncReplicas", 2),
+  autoCreateTopics: readBool(data, "autoCreateTopics"),
+  security: readSecuritySpec(data),
+});
+
+/** Internal topic replication, capped at the broker count. Not doing this is why
+ *  a single-broker cluster fails on its first consumer. */
+const internalRf = (spec: BrokerSpec) => Math.max(1, Math.min(3, spec.clusterSize));
+
+export function generateBrokerConfig(spec: BrokerSpec): string {
+  const lines: Line[] = [];
+  const isBroker = spec.role === "broker" || spec.role === "combined";
+  const isController = spec.role === "controller" || spec.role === "combined";
+  const protocol = PROTOCOL_VALUE[spec.security.mode];
+  const rf = internalRf(spec);
+
+  lines.push({ comment: "Kafka KRaft server.properties" });
+  lines.push({ comment: "Generated by plucat.com. No credential is present: see the notes." });
+  lines.push({ blank: true });
+  lines.push({ comment: "Format the storage directory before the first start:" });
+  lines.push({ comment: "  KAFKA_CLUSTER_ID=$(kafka-storage.sh random-uuid)" });
+  lines.push({ comment: `  kafka-storage.sh format -t $KAFKA_CLUSTER_ID -c server.properties` });
+  lines.push({ blank: true });
+
+  put(lines, "process.roles", spec.role === "combined" ? "broker,controller" : spec.role);
+  put(lines, "node.id", spec.nodeId);
+  lines.push({ comment: "id@host:port for every controller. The id is not optional." });
+  put(lines, "controller.quorum.voters", spec.controllerQuorum);
+  put(lines, "controller.listener.names", "CONTROLLER");
+  lines.push({ blank: true });
+
+  // The listener wiring, which is where a KRaft config usually goes wrong.
+  lines.push({ comment: "Listeners. CONTROLLER carries the Raft protocol and nothing else." });
+  const listeners: string[] = [];
+  if (isBroker) listeners.push(`BROKER://:9092`);
+  if (isController) listeners.push(`CONTROLLER://:9093`);
+  put(lines, "listeners", listeners.join(","));
+  put(
+    lines,
+    "listener.security.protocol.map",
+    [isBroker ? `BROKER:${protocol}` : "", isController ? `CONTROLLER:${protocol}` : ""].filter(Boolean).join(","),
+  );
+  if (isBroker) {
+    lines.push({ comment: "What clients are told to connect to, so it must be reachable from them." });
+    put(lines, "advertised.listeners", `BROKER://${spec.advertisedHost}:9092`);
+    lines.push({ comment: "Replica traffic. Must not be a controller listener." });
+    put(lines, "inter.broker.listener.name", "BROKER");
+  } else {
+    lines.push({ comment: "A controller-only node advertises nothing: no client connects to it." });
+  }
+  lines.push({ blank: true });
+
+  put(lines, "log.dirs", spec.logDirs);
+
+  if (isBroker) {
+    lines.push({ blank: true });
+    lines.push({ comment: "Topic defaults" });
+    put(lines, "num.partitions", spec.numPartitions);
+    put(lines, "default.replication.factor", Math.min(spec.defaultReplicationFactor, spec.clusterSize));
+    put(lines, "min.insync.replicas", spec.minInsyncReplicas);
+    put(lines, "auto.create.topics.enable", spec.autoCreateTopics ? "true" : "false");
+
+    lines.push({ blank: true });
+    lines.push({ comment: `Internal topics, capped at the ${spec.clusterSize} broker${spec.clusterSize === 1 ? "" : "s"} available.` });
+    lines.push({ comment: "The default is 3, which a smaller cluster cannot satisfy: the offsets" });
+    lines.push({ comment: "topic then cannot be created and the first consumer to connect fails." });
+    put(lines, "offsets.topic.replication.factor", rf);
+    put(lines, "transaction.state.log.replication.factor", rf);
+    put(lines, "transaction.state.log.min.isr", Math.max(1, Math.min(2, rf)));
+  }
+
+  lines.push({ blank: true });
+  // A broker's security block is per listener, so the shared block's plain keys
+  // are emitted under the listener prefix instead where SASL is in use.
+  const security = securityLines(spec.security);
+  for (const line of security) {
+    if ("key" in line && line.key.startsWith("sasl.jaas.config")) {
+      lines.push({ comment: "Broker-side JAAS is per listener and per mechanism." });
+      lines.push({
+        key: `listener.name.broker.${spec.security.mechanism.toLowerCase()}.sasl.jaas.config`,
+        value: line.value,
+      });
+    } else if ("key" in line && line.key === "sasl.mechanism") {
+      put(lines, "sasl.enabled.mechanisms", line.value);
+      put(lines, "sasl.mechanism.inter.broker.protocol", line.value);
+      put(lines, "sasl.mechanism.controller.protocol", line.value);
+    } else if ("key" in line && line.key === "security.protocol") {
+      // Already expressed through listener.security.protocol.map above.
+      continue;
+    } else {
+      lines.push(line);
+    }
+  }
+
+  return renderProperties(lines);
+}
+
+export function brokerNotes(spec: BrokerSpec): string[] {
+  const notes: string[] = [];
+  const rf = internalRf(spec);
+
+  notes.push(
+    "Format the storage directory before the first start, with kafka-storage.sh format and a cluster id from kafka-storage.sh random-uuid. Every node in one cluster must be formatted with the same id, and a node formatted with a different one is rejected by the quorum in a way that reads as a network problem.",
+  );
+
+  if (spec.clusterSize < 3) {
+    notes.push(
+      `The internal topics are set to replication factor ${rf} rather than the default of 3, because ${spec.clusterSize} broker${spec.clusterSize === 1 ? "" : "s"} cannot satisfy 3. Leaving the default in place is the most common reason a fresh single-broker cluster works until the first consumer connects and then fails with an error about __consumer_offsets rather than about the broker count.`,
+    );
+  }
+  if (spec.clusterSize === 1) {
+    notes.push(
+      "A one-broker cluster has no redundancy at all: replication factor 1 everywhere, and any restart is an outage. That is fine for development and it is worth being explicit that nothing here makes it durable.",
+    );
+  }
+  if (spec.minInsyncReplicas >= Math.min(spec.defaultReplicationFactor, spec.clusterSize)) {
+    notes.push(
+      `min.insync.replicas=${spec.minInsyncReplicas} is not below the effective replication factor, so acks=all writes stop the moment one broker is unavailable, including during a rolling restart. Set it lower, or raise the replication factor.`,
+    );
+  }
+  if (spec.role === "combined") {
+    notes.push(
+      "Combined mode runs the controller inside the broker process, which couples controller availability to broker load: a broker under GC pressure is a controller under GC pressure. It is the right choice for development and small clusters, and separating the roles is the right one once the cluster matters.",
+    );
+  }
+  if (spec.role === "controller") {
+    notes.push(
+      "A controller-only node has no advertised.listeners and no inter.broker.listener.name, because no client and no replica connects to it. It also holds no partition data, so log.dirs is metadata only and can be much smaller.",
+    );
+  }
+  notes.push(
+    "controller.quorum.voters is id@host:port. The id must match each controller's own node.id, and a plain host:port list produces a quorum that never forms while the log fills with controller messages that do not say why. The voter set is also fixed at format time unless you use the dynamic quorum support in 3.9 and later.",
+  );
+  notes.push(
+    "advertised.listeners is what the broker tells clients to connect to, and it is separate from listeners, which is what it binds. Binding 0.0.0.0 is correct and advertising it is not: every client would then try to connect to 0.0.0.0. Inside Kubernetes this needs to be the pod's own resolvable address, which is why a StatefulSet is the usual shape.",
+  );
+  notes.push(
+    "The CONTROLLER listener carries the Raft protocol only. inter.broker.listener.name must name a different listener, and pointing it at the controller listener fails validation at startup.",
+  );
+  if (spec.autoCreateTopics) {
+    notes.push(
+      "auto.create.topics.enable=true means a typo in a topic name creates a topic rather than failing, with num.partitions and default.replication.factor rather than the values that topic should have. It also makes it impossible to tell which topics were intended. Off is the safer default and it is why this generator defaults to off even though Kafka does not.",
+    );
+  }
+  return [...notes, ...securityNotes(spec.security)];
+}
+
+// --- quotas ---------------------------------------------------------------
+
+export interface QuotaSpec {
+  target: "user" | "client-id" | "user-and-client" | "default-user";
+  user: string;
+  clientId: string;
+  producerMibPerSec: number;
+  consumerMibPerSec: number;
+  requestPercentage: number;
+  brokers: number;
+  ioThreads: number;
+  networkThreads: number;
+}
+
+export const QUOTA_SECTIONS: SpecSection[] = [
+  {
+    legend: "Who the quota applies to",
+    hint: "Quotas resolve by a specific precedence, and a more specific match wins outright rather than combining with a broader one.",
+    fields: [
+      {
+        name: "target",
+        label: "Applies to",
+        type: "select",
+        value: "user",
+        options: [
+          { value: "user", label: "A user, whatever client-id it uses" },
+          { value: "client-id", label: "A client-id, whatever user it authenticates as" },
+          { value: "user-and-client", label: "One user with one specific client-id" },
+          { value: "default-user", label: "Every user with no quota of their own" },
+        ],
+      },
+      { name: "user", label: "User principal", type: "text", value: "orders-service", hint: "The name only, without the User: prefix that ACLs use." },
+      { name: "clientId", label: "client.id", type: "text", value: "orders-producer", hint: "Whatever the client sets as client.id. An empty client.id makes every client share one quota bucket." },
+    ],
+  },
+  {
+    legend: "The limits",
+    hint: "Byte rates are PER BROKER, not cluster-wide. This is the single most misread thing about Kafka quotas.",
+    fields: [
+      { name: "producerMibPerSec", label: "Produce limit, MiB/s per broker", type: "number", value: 10, min: 0, step: 1, hint: "Zero leaves it unset. A client talking to 6 brokers can produce six times this in total." },
+      { name: "consumerMibPerSec", label: "Consume limit, MiB/s per broker", type: "number", value: 20, min: 0, step: 1 },
+      {
+        name: "requestPercentage",
+        label: "request_percentage",
+        type: "number",
+        value: 200,
+        min: 0,
+        max: 10000,
+        step: 25,
+        hint: "Percent of one broker's total request handler capacity, which is (io.threads + network.threads) x 100. So 200 is two threads' worth, and the ceiling is far above 100.",
+      },
+      { name: "brokers", label: "Brokers in the cluster", type: "number", value: 6, min: 1, step: 1, hint: "Used only to show the cluster-wide total the per-broker limit adds up to." },
+      { name: "ioThreads", label: "num.io.threads on a broker", type: "number", value: 8, min: 1, step: 1 },
+      { name: "networkThreads", label: "num.network.threads on a broker", type: "number", value: 3, min: 1, step: 1 },
+    ],
+  },
+];
+
+export const readQuotaSpec = (data: FormData): QuotaSpec => ({
+  target: readText(data, "target", "user") as QuotaSpec["target"],
+  user: readText(data, "user", "app"),
+  clientId: readText(data, "clientId", "app-client"),
+  producerMibPerSec: readNumber(data, "producerMibPerSec", 10),
+  consumerMibPerSec: readNumber(data, "consumerMibPerSec", 20),
+  requestPercentage: readNumber(data, "requestPercentage", 200),
+  brokers: readNumber(data, "brokers", 6),
+  ioThreads: readNumber(data, "ioThreads", 8),
+  networkThreads: readNumber(data, "networkThreads", 3),
+});
+
+const MIB = 1024 * 1024;
+
+export function generateQuotaCommands(spec: QuotaSpec): string {
+  const lines: string[] = [];
+  const user = sanitiseValue(spec.user);
+  const clientId = sanitiseValue(spec.clientId);
+
+  const entity =
+    spec.target === "user"
+      ? `--entity-type users --entity-name ${user}`
+      : spec.target === "client-id"
+        ? `--entity-type clients --entity-name ${clientId}`
+        : spec.target === "user-and-client"
+          ? `--entity-type users --entity-name ${user} --entity-type clients --entity-name ${clientId}`
+          : `--entity-type users --entity-default`;
+
+  const configs: string[] = [];
+  if (spec.producerMibPerSec > 0) configs.push(`producer_byte_rate=${Math.round(spec.producerMibPerSec * MIB)}`);
+  if (spec.consumerMibPerSec > 0) configs.push(`consumer_byte_rate=${Math.round(spec.consumerMibPerSec * MIB)}`);
+  if (spec.requestPercentage > 0) configs.push(`request_percentage=${spec.requestPercentage}`);
+
+  lines.push("# Kafka quotas");
+  lines.push("#");
+  lines.push("# Byte rates are PER BROKER. A client talking to every broker in a");
+  lines.push(`# ${spec.brokers} broker cluster can move ${spec.brokers} times these numbers in total.`);
+  lines.push("#");
+  lines.push("# Throttling is applied by delaying the response, not by returning an");
+  lines.push("# error, so a throttled client looks slow rather than rejected.");
+  lines.push("");
+
+  if (configs.length === 0) {
+    lines.push("# Every limit is zero, so there is no quota to set.");
+    lines.push("# Zero here means unset rather than a limit of zero.");
+    return lines.join("\n");
+  }
+
+  lines.push("kafka-configs.sh --bootstrap-server <broker>:9093 \\");
+  lines.push("  --command-config client.properties \\");
+  lines.push("  --alter \\");
+  lines.push(`  --add-config '${configs.join(",")}' \\`);
+  lines.push(`  ${entity}`);
+  lines.push("");
+  lines.push("# Read back what is actually in force, including anything inherited:");
+  lines.push("kafka-configs.sh --bootstrap-server <broker>:9093 \\");
+  lines.push("  --command-config client.properties \\");
+  lines.push(`  --describe ${entity}`);
+  lines.push("");
+  lines.push("# Remove it again:");
+  lines.push("kafka-configs.sh --bootstrap-server <broker>:9093 \\");
+  lines.push("  --command-config client.properties \\");
+  lines.push("  --alter \\");
+  lines.push(`  --delete-config '${configs.map((c) => c.split("=")[0]).join(",")}' \\`);
+  lines.push(`  ${entity}`);
+
+  return lines.join("\n");
+}
+
+export function quotaNotes(spec: QuotaSpec): string[] {
+  const notes: string[] = [];
+  const totalProduce = spec.producerMibPerSec * spec.brokers;
+  const capacity = (spec.ioThreads + spec.networkThreads) * 100;
+
+  notes.push(
+    `Byte rate quotas are per broker. ${spec.producerMibPerSec} MiB/s against ${spec.brokers} brokers is up to ${totalProduce} MiB/s cluster-wide from one client, and that is the number to compare against your capacity planning. This is the most misread thing about Kafka quotas, and the direction of the error is always the same: the limit is looser than intended.`,
+  );
+  notes.push(
+    "Throttling delays the response rather than rejecting the request. A throttled producer sees higher latency and eventually a timeout, and a throttled consumer sees lower throughput, but neither gets an error saying it was throttled. The signal is the broker's throttle-time metrics, which is where to look when a client is mysteriously slow.",
+  );
+  notes.push(
+    `request_percentage is a percentage of one broker's total request handler capacity, which is (num.io.threads + num.network.threads) x 100, so ${capacity} on this configuration. A value of ${spec.requestPercentage} is ${(spec.requestPercentage / 100).toFixed(1)} threads' worth. Treating 100 as the ceiling is the usual mistake and it throttles a client to a single thread.`,
+  );
+
+  if (spec.target === "user-and-client") {
+    notes.push(
+      "A user plus client-id quota is the most specific match and wins outright. Precedence runs from the exact pair, through user alone, through client-id alone, to the defaults, and a more specific match replaces a broader one rather than combining with it. So adding this does not tighten an existing user quota, it replaces it for that client-id.",
+    );
+  }
+  if (spec.target === "default-user") {
+    notes.push(
+      "A default user quota applies to every principal without one of its own, which makes it the safest thing to set first: a new or unknown client is bounded before anyone notices it exists. Setting per-user quotas without a default leaves the unlisted majority unlimited.",
+    );
+  }
+  if (spec.target === "client-id") {
+    notes.push(
+      "A client-id quota is set by whoever writes the client, since client.id is a client setting. That makes it useful for shaping a known application and useless as a boundary: a client that wants more capacity can change its own client.id. Quota by user for anything that matters.",
+    );
+  }
+  if (spec.producerMibPerSec === 0 && spec.consumerMibPerSec === 0 && spec.requestPercentage === 0) {
+    notes.push(
+      "Every limit is zero, which means unset rather than blocked. There is no way to express a quota of zero bytes, and blocking a client is an ACL question rather than a quota one.",
+    );
+  }
+  notes.push(
+    "Quotas are stored in the cluster metadata rather than in server.properties, so these commands take effect immediately across every broker and survive restarts. There is nothing to deploy and nothing to restart, which also means there is no file in your repository recording what is in force: the --describe command is the only record.",
+  );
+  return notes;
+}
+
+// --- Kafka Streams --------------------------------------------------------
+//
+// `application.id` is four things at once, which is the whole difficulty:
+// the consumer group id, the prefix of every internal topic, the state directory
+// name, and the transactional id prefix under exactly-once. Changing it is a new
+// application with no state and no committed offsets.
+
+export interface StreamsSpec {
+  applicationId: string;
+  bootstrap: string;
+  guarantee: "at_least_once" | "exactly_once_v2";
+  numStreamThreads: number;
+  stateDir: string;
+  replicationFactor: number;
+  numStandbyReplicas: number;
+  deserializationHandler: "fail" | "log" | "logAndContinue";
+  security: SecuritySpec;
+}
+
+export const STREAMS_SECTIONS: SpecSection[] = [
+  {
+    legend: "Identity",
+    hint: "application.id is the consumer group, the internal topic prefix, the state directory name and the transactional id prefix. Changing it starts a new application with no state.",
+    fields: [
+      { name: "applicationId", label: "application.id", type: "text", value: "orders-enrichment", wide: true, hint: "Specific rather than generic: it is also a security boundary, because ACLs are granted on its topic prefix." },
+      { name: "bootstrap", label: "bootstrap.servers", type: "text", value: "broker-1:9093,broker-2:9093", wide: true },
+    ],
+  },
+  {
+    legend: "Processing",
+    fields: [
+      {
+        name: "guarantee",
+        label: "processing.guarantee",
+        type: "select",
+        value: "at_least_once",
+        options: [
+          { value: "at_least_once", label: "at_least_once, the default" },
+          { value: "exactly_once_v2", label: "exactly_once_v2" },
+        ],
+        hint: "exactly_once and exactly_once_beta were removed in 4.0. v2 is the only exactly-once value that still exists.",
+      },
+      { name: "numStreamThreads", label: "num.stream.threads", type: "number", value: 4, min: 1, step: 1, hint: "Tasks are assigned to threads across all instances, so total parallelism is capped by the partition count of the widest topic, not by this." },
+      { name: "numStandbyReplicas", label: "num.standby.replicas", type: "number", value: 1, min: 0, step: 1, hint: "Zero means a failover rebuilds state from the changelog, which on a large store is minutes of unavailability rather than seconds." },
+      { name: "stateDir", label: "state.dir", type: "text", value: "/var/lib/kafka-streams", wide: true, hint: "Must survive a restart or every restart rebuilds every store from its changelog. An emptyDir volume defeats the entire point." },
+      { name: "replicationFactor", label: "replication.factor for internal topics", type: "number", value: 3, min: -1, step: 1, hint: "-1 uses the broker default, which is the modern behaviour. Older Streams defaulted to 1, which meant a durable application with non-durable state." },
+      {
+        name: "deserializationHandler",
+        label: "On a record that cannot be deserialized",
+        type: "select",
+        value: "fail",
+        options: [
+          { value: "fail", label: "Fail the application (default)" },
+          { value: "logAndContinue", label: "Log and skip the record" },
+        ],
+        hint: "Skipping is how a poison record stops blocking the topology, and it is also how records get silently dropped. Neither is safe by default.",
+      },
+    ],
+  },
+  SECURITY_SECTION,
+];
+
+export const readStreamsSpec = (data: FormData): StreamsSpec => ({
+  applicationId: readText(data, "applicationId", "my-streams-app"),
+  bootstrap: readText(data, "bootstrap", "broker-1:9093"),
+  guarantee: readText(data, "guarantee", "at_least_once") as StreamsSpec["guarantee"],
+  numStreamThreads: readNumber(data, "numStreamThreads", 4),
+  stateDir: readText(data, "stateDir", "/var/lib/kafka-streams"),
+  replicationFactor: readNumber(data, "replicationFactor", 3),
+  numStandbyReplicas: readNumber(data, "numStandbyReplicas", 1),
+  deserializationHandler: readText(data, "deserializationHandler", "fail") as StreamsSpec["deserializationHandler"],
+  security: readSecuritySpec(data),
+});
+
+export function generateStreamsConfig(spec: StreamsSpec): string {
+  const lines: Line[] = [];
+  lines.push({ comment: "Kafka Streams configuration" });
+  lines.push({ comment: "Generated by plucat.com. No credential is present: see the notes." });
+  lines.push({ blank: true });
+  lines.push({ comment: "application.id is the group id, the internal topic prefix," });
+  lines.push({ comment: "the state directory name and the transactional id prefix." });
+  put(lines, "application.id", spec.applicationId);
+  put(lines, "bootstrap.servers", spec.bootstrap);
+  lines.push({ blank: true });
+  put(lines, "processing.guarantee", spec.guarantee);
+  put(lines, "num.stream.threads", spec.numStreamThreads);
+  put(lines, "num.standby.replicas", spec.numStandbyReplicas);
+  put(lines, "state.dir", spec.stateDir);
+  put(lines, "replication.factor", spec.replicationFactor);
+  if (spec.deserializationHandler !== "fail") {
+    lines.push({ comment: "Skips a record that cannot be deserialized, rather than failing." });
+    put(
+      lines,
+      "default.deserialization.exception.handler",
+      "org.apache.kafka.streams.errors.LogAndContinueExceptionHandler",
+    );
+  }
+  if (spec.guarantee === "exactly_once_v2") {
+    lines.push({ blank: true });
+    lines.push({ comment: "Under exactly_once_v2 the commit interval defaults to 100 ms rather" });
+    lines.push({ comment: "than 30 s, which is a large increase in transaction volume." });
+    put(lines, "commit.interval.ms", 100);
+    lines.push({ comment: "Streams sets the embedded consumer to read_committed for you." });
+  }
+  lines.push({ blank: true });
+  lines.push(...securityLines(spec.security));
+  return renderProperties(lines);
+}
+
+export function streamsNotes(spec: StreamsSpec): string[] {
+  const notes: string[] = [];
+  notes.push(
+    `application.id is four things at once: the consumer group id, the prefix of every internal changelog and repartition topic, the state directory name under state.dir, and the transactional id prefix under exactly-once. Changing "${spec.applicationId}" is not a rename, it is a new application with no committed offsets and no state, which reprocesses from auto.offset.reset.`,
+  );
+  notes.push(
+    "Total parallelism is capped by the partition count of the widest topic in the topology, not by num.stream.threads. Threads beyond the task count sit idle exactly as extra consumers in a group do, and the fix is more partitions rather than more threads.",
+  );
+  if (spec.numStandbyReplicas === 0) {
+    notes.push(
+      "num.standby.replicas=0 means a failover rebuilds every state store on the new instance by replaying its changelog from the beginning. On a large store that is minutes of the partition being unprocessed, during a failure, which is when it matters most. One standby is the usual minimum.",
+    );
+  }
+  notes.push(
+    `state.dir must survive a restart. An emptyDir volume or a container filesystem means every restart replays every changelog, which turns a rolling deploy into a full state rebuild and looks like the application hanging. It has to be a PersistentVolume, and that is why a Streams application is a StatefulSet rather than a Deployment.`,
+  );
+  if (spec.replicationFactor === 1) {
+    notes.push(
+      "replication.factor=1 for internal topics means the changelog that backs your state has one copy. Losing that broker loses the state permanently, which makes the whole standby and rebuild mechanism pointless. Use -1 to inherit the broker default, or 3.",
+    );
+  }
+  if (spec.guarantee === "exactly_once_v2") {
+    notes.push(
+      "exactly_once_v2 needs the input topics, the output topics and the state changelogs all on the same cluster, because a transaction cannot span clusters. It also requires replication.factor of at least 3 and min.insync.replicas of at least 2 on the transaction state topic for the guarantee to actually hold under a broker failure.",
+    );
+    notes.push(
+      "commit.interval.ms defaults to 100 ms under exactly-once rather than 30 s, which is a three hundredfold increase in transaction volume and the main cost of the guarantee. Raising it trades latency for broker load, and the end-to-end latency of the topology is bounded by it.",
+    );
+    notes.push(
+      "exactly_once and exactly_once_beta were both removed in Kafka 4.0. If a config still names either, it will not start on 4.0, and exactly_once_v2 is the value to move to.",
+    );
+  } else {
+    notes.push(
+      "at_least_once means a record can be processed more than once after a failure, and any aggregation counts it twice. That is fine when the operation is idempotent and it is not fine for a running total, which is the case exactly_once_v2 exists for.",
+    );
+  }
+  if (spec.deserializationHandler !== "fail") {
+    notes.push(
+      "LogAndContinueExceptionHandler skips a record it cannot deserialize. That stops one poison record blocking the partition, and it also means records are dropped with only a log line to show it. If the data matters, route failures to a dead letter topic with a custom handler rather than discarding them.",
+    );
+  }
+  notes.push(
+    "Streams needs broad ACLs on its own application.id topic prefix, because it creates changelog and repartition topics at runtime. The ACL generator on this site emits the full set.",
+  );
+  return [...notes, ...securityNotes(spec.security)];
+}
+
+// --- Connect worker -------------------------------------------------------
+
+export interface ConnectSpec {
+  groupId: string;
+  bootstrap: string;
+  converter: "json-schemaless" | "json-schema" | "avro" | "string";
+  schemaRegistryUrl: string;
+  replicationFactor: number;
+  pluginPath: string;
+  restPort: number;
+  security: SecuritySpec;
+}
+
+export const CONNECT_SECTIONS: SpecSection[] = [
+  {
+    legend: "Worker cluster",
+    hint: "Distributed mode. Standalone mode has no internal topics and no rebalancing, and is only for a single-process experiment.",
+    fields: [
+      { name: "groupId", label: "group.id", type: "text", value: "connect-cluster", hint: "Workers with the same group.id form one Connect cluster. It must NOT collide with any consumer group id." },
+      { name: "bootstrap", label: "bootstrap.servers", type: "text", value: "broker-1:9093,broker-2:9093", wide: true },
+      { name: "pluginPath", label: "plugin.path", type: "text", value: "/opt/connectors", wide: true, hint: "Connectors are loaded from here in isolated classloaders. Putting them on the main classpath instead is the usual cause of dependency conflicts between connectors." },
+      { name: "restPort", label: "REST port", type: "number", value: 8083, min: 1, step: 1 },
+    ],
+  },
+  {
+    legend: "Converters",
+    fields: [
+      {
+        name: "converter",
+        label: "Value converter",
+        type: "select",
+        value: "json-schemaless",
+        options: [
+          { value: "json-schemaless", label: "JSON without schemas" },
+          { value: "json-schema", label: "JSON with embedded schemas" },
+          { value: "avro", label: "Avro with Schema Registry" },
+          { value: "string", label: "String" },
+        ],
+        hint: "The converter is per worker and can be overridden per connector. A mismatch between the producing and consuming side is the most common Connect data problem.",
+      },
+      { name: "schemaRegistryUrl", label: "schema.registry.url", type: "text", value: "http://schema-registry:8081", wide: true, hint: "Avro only." },
+      { name: "replicationFactor", label: "Internal topic replication factor", type: "number", value: 3, min: 1, step: 1, hint: "Connect stores its configs, offsets and status in Kafka topics. Losing them loses every connector definition." },
+    ],
+  },
+  SECURITY_SECTION,
+];
+
+export const readConnectSpec = (data: FormData): ConnectSpec => ({
+  groupId: readText(data, "groupId", "connect-cluster"),
+  bootstrap: readText(data, "bootstrap", "broker-1:9093"),
+  converter: readText(data, "converter", "json-schemaless") as ConnectSpec["converter"],
+  schemaRegistryUrl: readText(data, "schemaRegistryUrl", ""),
+  replicationFactor: readNumber(data, "replicationFactor", 3),
+  pluginPath: readText(data, "pluginPath", "/opt/connectors"),
+  restPort: readNumber(data, "restPort", 8083),
+  security: readSecuritySpec(data),
+});
+
+const CONVERTER_CLASS: Record<string, string> = {
+  "json-schemaless": "org.apache.kafka.connect.json.JsonConverter",
+  "json-schema": "org.apache.kafka.connect.json.JsonConverter",
+  avro: "io.confluent.connect.avro.AvroConverter",
+  string: "org.apache.kafka.connect.storage.StringConverter",
+};
+
+export function generateConnectConfig(spec: ConnectSpec): string {
+  const lines: Line[] = [];
+  const converter = CONVERTER_CLASS[spec.converter] ?? CONVERTER_CLASS["json-schemaless"];
+  const rf = spec.replicationFactor;
+
+  lines.push({ comment: "Kafka Connect distributed worker" });
+  lines.push({ comment: "Generated by plucat.com. No credential is present: see the notes." });
+  lines.push({ blank: true });
+  lines.push({ comment: "Workers sharing this group.id form one Connect cluster." });
+  put(lines, "group.id", spec.groupId);
+  put(lines, "bootstrap.servers", spec.bootstrap);
+  put(lines, "rest.port", spec.restPort);
+  put(lines, "plugin.path", spec.pluginPath);
+  lines.push({ blank: true });
+
+  lines.push({ comment: "Converters. Overridable per connector, and a mismatch between" });
+  lines.push({ comment: "the writing and reading side is the usual Connect data problem." });
+  put(lines, "key.converter", CONVERTER_CLASS.string);
+  put(lines, "value.converter", converter);
+  if (spec.converter === "json-schemaless") {
+    lines.push({ comment: "Schemas off, so the payload is plain JSON with no envelope." });
+    put(lines, "value.converter.schemas.enable", "false");
+  } else if (spec.converter === "json-schema") {
+    lines.push({ comment: "Schemas on, so every record carries a schema and payload envelope." });
+    put(lines, "value.converter.schemas.enable", "true");
+  } else if (spec.converter === "avro" && spec.schemaRegistryUrl) {
+    put(lines, "value.converter.schema.registry.url", spec.schemaRegistryUrl);
+  }
+
+  lines.push({ blank: true });
+  lines.push({ comment: "Connect keeps its own state in Kafka. Losing these three topics" });
+  lines.push({ comment: "loses every connector definition and every source offset." });
+  put(lines, "config.storage.topic", `${spec.groupId}-configs`);
+  put(lines, "config.storage.replication.factor", rf);
+  put(lines, "offset.storage.topic", `${spec.groupId}-offsets`);
+  put(lines, "offset.storage.replication.factor", rf);
+  put(lines, "offset.storage.partitions", 25);
+  put(lines, "status.storage.topic", `${spec.groupId}-status`);
+  put(lines, "status.storage.replication.factor", rf);
+  put(lines, "status.storage.partitions", 5);
+
+  lines.push({ blank: true });
+  lines.push({ comment: "Connect needs the same security on three connection paths:" });
+  lines.push({ comment: "its own, the producers it runs, and the consumers it runs." });
+  const security = securityLines(spec.security);
+  lines.push(...security);
+  for (const prefix of ["producer.", "consumer."]) {
+    lines.push({ blank: true });
+    for (const line of security) {
+      if ("key" in line) lines.push({ key: `${prefix}${line.key}`, value: line.value });
+    }
+  }
+  return renderProperties(lines);
+}
+
+export function connectNotes(spec: ConnectSpec): string[] {
+  const notes: string[] = [];
+  notes.push(
+    "Connect needs its security configuration three times: once unprefixed for the worker's own connections, once with a producer. prefix for the producers it runs on behalf of sink and source connectors, and once with a consumer. prefix for the consumers. Setting only the unprefixed block gives a worker that starts, joins the group, and then fails on every connector task with an authentication error.",
+  );
+  notes.push(
+    `The three internal topics hold every connector definition, every source connector's position and every task's status. They are named after group.id, so ${spec.groupId}-configs, ${spec.groupId}-offsets and ${spec.groupId}-status. Losing them loses the cluster's entire configuration, and they are compacted rather than time-retained for that reason.`,
+  );
+  if (spec.replicationFactor < 3) {
+    notes.push(
+      `Internal topic replication factor ${spec.replicationFactor} means the connector definitions have ${spec.replicationFactor === 1 ? "one copy" : `${spec.replicationFactor} copies`}. This is the configuration of the whole Connect cluster, so it deserves at least the durability of your ordinary data.`,
+    );
+  }
+  notes.push(
+    "group.id must not collide with any consumer group id used by anything else. Connect uses the group protocol for worker membership, and a consumer group with the same name interferes with worker rebalancing in ways that present as connectors restarting for no reason.",
+  );
+  if (spec.converter === "json-schemaless") {
+    notes.push(
+      "value.converter.schemas.enable=false emits the payload as plain JSON. With it true, every record is wrapped in a schema and payload envelope, which is a completely different message shape. Changing this on a running connector changes the data format without any warning, and consumers break on the next record.",
+    );
+  }
+  if (spec.converter === "json-schema") {
+    notes.push(
+      "Schemas enabled means every record carries its own schema inline, which is verbose: the schema is usually larger than the payload. It is self-describing and it costs bandwidth and storage on every record. Avro with a registry sends a four byte schema id instead.",
+    );
+  }
+  if (spec.converter === "avro") {
+    notes.push(
+      "The Avro converter is a Confluent component rather than part of Apache Kafka, so it has to be on the plugin path. It writes the Confluent wire format, five bytes of magic byte and schema id in front of the payload, which the wire format decoder on this site reads.",
+    );
+  }
+  notes.push(
+    "plugin.path keeps each connector in its own classloader. Putting connector jars on the main classpath instead is the usual cause of two connectors that each work alone and conflict together, because they need different versions of the same library.",
+  );
+  notes.push(
+    "The REST port has no authentication by default. Anyone who can reach it can create a connector, and a connector can read any topic the worker's credentials allow and write to any external system it is configured for. It belongs behind network policy at minimum.",
+  );
+  return [...notes, ...securityNotes(spec.security)];
+}
+
 // --- self-checking --------------------------------------------------------
 //
 // The generators run their own output through the linters already on this site.

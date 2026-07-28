@@ -1,0 +1,79 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { REGISTRY_SECTIONS } from "../lib/tools/kafka-ops";
+
+const explainer = {
+  "title": "Compatibility is a statement about deployment order",
+  "intro": "The direction is not about which schema is newer. It is about which side can be updated first.",
+  "sections": [
+    {
+      "heading": "BACKWARD means consumers first",
+      "body": "A new schema can read data written with the old one, so you update consumers, then producers. It permits deleting a field and adding an optional one, and forbids adding a required field. It is the default and it is right most of the time, because consumers usually outnumber producers and can be updated more gradually."
+    },
+    {
+      "heading": "FORWARD means producers first",
+      "body": "The old schema can read data written with the new one, so producers go first and consumers follow. It permits adding a required field and forbids deleting one, which is the exact mirror of BACKWARD. Choosing FORWARD and deploying consumers first produces a deserialization failure in production after a deploy that passed every test in CI."
+    },
+    {
+      "heading": "The transitive variants check every version, not just the last",
+      "body": "Non-transitive compatibility only compares the new schema with the immediately previous one, which means a chain of individually compatible changes can be collectively incompatible. That matters when a consumer reads a long backlog written across several schema generations, which is exactly what happens after an outage."
+    },
+    {
+      "heading": "The registry's database is one Kafka topic",
+      "body": "Every schema lives in the _schemas topic, compacted. A message written with the Confluent wire format carries only a four byte schema id, so losing that topic makes every such message permanently undecodable. It deserves the replication factor of your most important topic, because in a sense it is."
+    },
+    {
+      "heading": "auto.register.schemas lets a producer change the contract",
+      "body": "It is on by default, which means any producer registers a new schema on first use. One misconfigured producer can therefore change the contract for every consumer of that topic. Off, with schema registration as an explicit step in a pipeline, is the difference between a governed contract and a shared mutable variable."
+    }
+  ]
+};
+---
+
+<Tool slug="schema-registry-config-generator">
+  <span slot="intro">
+    A Schema Registry configuration, with the compatibility level explained as
+    the thing it decides: which side of a change you deploy first.
+  </span>
+
+  <SpecForm slot="tool" sections={REGISTRY_SECTIONS} filename="schema-registry.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readRegistrySpec,
+    generateRegistryConfig,
+    registryNotes,
+  } from "../lib/tools/kafka-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readRegistrySpec(data),
+      generate: generateRegistryConfig,
+      notes: registryNotes,
+      // The schemas topic IS the database: at replication factor 1 losing one
+      // broker makes every schema-encoded message permanently undecodable.
+      // NONE compatibility means the registry guarantees nothing.
+      validate: (output, spec) => {
+        const literalPassword = /password="[^$]/.test(output) ? 1 : 0;
+        const thinTopic = spec.replicationFactor < 3 ? 1 : 0;
+        const noChecking = spec.compatibility === "NONE" ? 1 : 0;
+        return { ok: literalPassword === 0, findings: literalPassword + thinTopic + noChecking };
+      },
+      checkedBy: "Checked that credentials are referenced and the schemas topic is durable",
+      filename: () => "schema-registry.properties",
+
+    });
+  }
+</script>

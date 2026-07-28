@@ -183,7 +183,13 @@ license comment in the CSS. Do not "fix" them.
 | `jsonpath.ts` | kubectl's JSONPath dialect, a port of `k8s.io/client-go/util/jsonpath` rather than a JSONPath engine. The bracket-key rule, the filter grammar and the Go printer are where it differs from every generic implementation |
 | `kafka-properties.ts` | Java `.properties` parsing, which is what every Kafka config is. Multi-line continuations, `:` and whitespace separators, escapes, duplicate keys and the BOM. Seven Kafka tools read through this rather than each splitting on `=` |
 | `kafka-configdef.ts` | Reads the versioned ConfigDef dataset in `src/data/kafka-configdef/`: what a setting's type, default and valid values are **in a given version**, when they changed, and when the setting arrived or stopped existing. Holds no data itself, so a page imports only the kind it needs |
-| `kafka-config-generate.ts` | Kafka client config generators, over one shared security block. Emits a config provider reference and never a credential, and each generator runs its own output through the matching linter on this site |
+| `kafka-connect-generate.ts` | Kafka Connect connector configs, SMT chains and MirrorMaker 2. Connector configs are JSON posted to the REST API rather than properties files, which is why they are separate from the client generators |
+| `kafka-ops.ts` | Operational artefacts that are neither a client properties file nor a connector JSON: reassignment JSON, Strimzi custom resources, the mTLS keytool workflow, Schema Registry, and the exactly-once config set |
+| `kafka-calc.ts` | The four calculators `kafka-sizing.ts` does not answer: producer batching against buffer.memory, segment and index rolling, rebalance duration, and cost at the visitor's own rates. Deliberately **not** throughput or replication traffic, which `computeCluster` already computes |
+| `kafka-configdef-explore.ts` | Two reference views over the versioned ConfigDef dataset: one setting in one release with its whole change history, and every default in one release with the ones that moved marked |
+| `kafka-inspect.ts` | Four inspections: OAUTHBEARER token claims and refresh arithmetic, record headers and their wire cost, topic regex subscription against Java's semantics, and ACL bindings as a matrix |
+| `kafka-convert.ts` | Five small exact Kafka conversions: duration and size units with the unit each setting actually takes, record timestamps, `.properties` to YAML, and the Streams internal topic name formula |
+| `kafka-config-generate.ts` | Nine Kafka config generators, over one shared security block. Emits a config provider reference and never a credential, and each generator runs its own output through the matching linter on this site |
 | `kafka-sizing.ts` | Disk, partition count, broker count and consumer lag arithmetic, with the four spec schemas and reports over it. One module and four pages where the roadmap had eight, because most of the eight were the same three multiplications asked from different directions |
 | `kafka-crc.ts` | CRC32C and CRC32, plus recognising a record batch header. Pure arithmetic with no dependency on the findings types, which is what lets the harness check it against RFC 3720 vectors and a bitwise oracle |
 | `kafka-crc-analyze.ts` | The workbench half of the CRC tool. Verifies a batch's stored checksum rather than only recalculating one, and when it disagrees, names which of the three mistakes produced the number somebody already has |
@@ -313,6 +319,24 @@ visitor.
   equivalent ones in the mutation list so the count is not mistaken for a gap.
   Every tool built under this process has had at least one assertion turn out
   unable to fail, and two rules turn out unable to fire.
+- **A mutation that never applied is not a survivor, and the runner must say so.**
+  Files here are a mix of LF and CRLF (everything under `kafka-*` is LF, `netpol.ts`
+  and other older modules are CRLF), so a multi-line pattern written with `\n`
+  silently matches nothing in a CRLF file. Six of fourteen netpol mutations failed
+  to apply this way, and an unapplied mutation is indistinguishable at a glance
+  from one the harness missed, which is the worst failure mode this tool has.
+  Normalise the pattern to the file's line endings, and print `PATTERN NOT FOUND`
+  distinctly rather than folding it into the survivor list.
+- **Run `npx tsc --noEmit`, and read past the known noise.** It catches a class
+  nothing else does: an excess property on an object literal. `kafka-config-diff.ts`
+  set `formattedCanReplaceInput: false` where the field is `formattedApply`, so the
+  "Use this" button stayed visible and offered to replace a two-sided input with a
+  one-sided diff report. The harness asserted the same wrong name, and because the
+  module really did set that property the assertion really did pass. Assert against
+  the name the *consumer* reads, and find the consumer to be sure of it.
+  Known pre-existing noise, not worth chasing: `__check-x509.ts` needs
+  `@types/node`, `src/data/*.ts` import `.astro` components that `tsc` cannot
+  resolve, and `astro.config.mjs` has a vite version skew.
 - **Chase every disagreement to a source.** When an expectation and the
   implementation differ, one of them is wrong and which one is not obvious. Three
   ConfigDef expectations were stale knowledge and the data was right; one was a
@@ -321,6 +345,22 @@ visitor.
   registry. Never do arithmetic on the previous number.
 - **Run the four client-side checks** in the invariant section above against
   `dist/`, plus the em dash and ` ,` sweeps.
+- **Check that the sweeps could actually read every file.** A single raw control
+  character makes a file binary to grep, and grep prints `Binary file ... matches`
+  instead of the match, or nothing at all for `-l` style sweeps. Eight harness
+  files each held one raw NUL as a hostile-input case, so every repo-wide sweep had
+  been silently skipping them. Write those characters as `\uXXXX` escapes: the test
+  is identical and the file stays text. To confirm nothing is hiding:
+  `for f in src/lib/tools/*.ts; do case "$(file -b "$f")" in *data*) echo "$f";; esac; done`
+- **Write dash and escape patterns with the Grep tool or a script file, not a
+  shell string.** The bash here does not expand `\u` inside `$'...'`, so a pattern
+  written as a bracketed pair of `–` and `—` collapses into a character
+  class of the literal characters `u`, `2`, `0`, `1`, `3` and `4`. That matches
+  nearly every line of every file and reads as a clean pass over a huge diff.
+  Backslashes fare no better: an escaped `u0000` inside `node -e "..."` reached
+  node as a real NUL, which turned a rewrite into a NUL-for-NUL no-op that reported
+  success on all eight files. Use the Grep tool with the literal characters, or put
+  the script in a file and build the escape from `String.fromCharCode`.
 - **Update the docs in the same pass**: the Layout and harness tables here, the
   counts in `README.md` and `HANDOFF.md`, and `node scripts/roadmap-status.mjs`.
 
@@ -720,6 +760,41 @@ Two judgement calls encoded there:
   backlog drains from the surplus**, not the consume rate, so a group that keeps
   up exactly never clears its backlog and the answer is `never` rather than a
   large number.
+- **A loop must terminate on its own, not because a guard somewhere else makes it
+  possible.** The partition reassignment assigner filled a replica list with
+  `while (replicas.length < rf)`, which terminates only because `rf` is capped at
+  the broker count a few lines above. Mutation testing removed the cap and the
+  loop ran forever: every broker was already a replica, so nothing was ever
+  pushed and the condition never became false. The mutation run itself hung
+  rather than reporting a survivor, which is how it was found.
+
+  Two things came out of it. The loop is now bounded by the broker count
+  independently of `rf`, so it terminates whatever the cap does, and the harness
+  asserts that an unsatisfiable replication factor completes. The mutation runner
+  now passes a timeout to every child, because a mutation that hangs is a result
+  and should be reported as one.
+- **A field pulled off parsed YAML is `unknown`, however obviously typed the CRD
+  says it is.** `records()` returns `Record<string, any>`, so every access below it
+  is unchecked, and `netpol.ts` had three sites reaching straight into a policy.
+  All three were live, and they failed in two different ways:
+
+  Two crashed the page. `ipBlock.except?.some(...)` threw on `except: "10.0.0.0/8"`
+  (a bare string has no `.some`) and `.startsWith` threw on `except: [7]`. The
+  cross-cutting DNS check reached for `rule.ports` and threw on `ports: 7` and on a
+  bare `- ` under `egress:`, which is worse because that check runs on every policy
+  set rather than on one peer.
+
+  The third was quieter and worse. `!except?.length` is *falsy* only for a real
+  empty list: `except: "10.0.0.0/8"` has length 15 and `except: [7]` has length 1,
+  so a policy opening `0.0.0.0/0` with a junk except list silently lost its
+  high-severity finding. Kubernetes rejects all of those shapes, which is exactly
+  why they arrive here: someone pastes a policy into this tool *because* it is
+  wrong. A crash is at least visible; a suppressed security finding on a malformed
+  policy is the tool being confidently silent about the case it exists for.
+
+  All three now go through the existing `records()` and `strList()` helpers, which
+  were already in the file for this purpose and already used correctly on the
+  rendering path. Truthiness on `.length` of an `unknown` is not a list check.
 - **Redaction defaults to hiding, not to recognising.** The JAAS decoder learned
   this the hard way twice. A denylist of credential-shaped option names leaks:
   `extra="hunter2"` is not a name that looks like a secret, and a JAAS entry is a
@@ -863,8 +938,15 @@ What exists today, and none of these are scratch:
 | `__check-kafka-config-upgrade.ts` | That the three consequences of a removed setting keep three different severities, that a value is never echoed into a finding, and that a default change is suppressed for a setting the config sets explicitly |
 | `__check-kafka-crc.ts` | The RFC 3720 vectors and the catalogue check values, a bitwise oracle at every length 0 to 64 and over 2,000 fuzzed buffers, and a constructed record batch verified, corrupted, truncated and mis-checksummed each way |
 | `__check-kafka-jaas.ts` | The missing semicolon, the module and mechanism mismatch, and a password searched for across the whole serialised result rather than in the fields it was expected in |
+| `__check-kafka-connect-generate.ts` | That tasks.max is reported as a ceiling rather than a count, that a source has no dead letter queue, and that an SMT chain runs in the order of the transforms list |
+| `__check-kafka-ops.ts` | Leadership spread in a reassignment rather than only replica balance, the Strimzi cluster label, the mTLS principal, and the exactly-once pieces that are code rather than configuration |
+| `__check-kafka-convert.ts` | The unit each Kafka duration setting takes, written from the documentation, the wrong-unit detections that are the product, and the Streams topic name formula against the 249 character limit on the derived name |
 | `__check-kafka-config-generate.ts` | That no password option in any generated config is ever a literal rather than a provider reference, across every durability, protocol and mechanism combination, and that the output passes our own producer and consumer linters |
 | `__check-kafka-sizing.ts` | Hand-computed round numbers for all four calculators, every rounding boundary on a non-divisible input, and each schema driven from its own field list so a renamed field cannot silently fall back to its default |
+| `__check-netpol.ts` | That a malformed `ipBlock.except` neither crashes the page nor suppresses the `0.0.0.0/0` finding, with the genuine-except negative control beside it, and that the missing-DNS check fires as well as clears |
+| `__check-kafka-calc.ts` | Hand-computed figures for all four calculators, the rounding boundaries on non-divisible inputs, that `linger.ms=0` still batches, and that a non-finite input never reaches the report as `NaN` or `Infinity` |
+| `__check-kafka-configdef-explore.ts` | `acks` from both sides of the 3.0 boundary, that unknown, not-yet and removed stay three answers, and that no changed-default row invents a previous value for a setting that did not exist |
+| `__check-kafka-inspect.ts` | That the OAuth signature segment never reaches the output, the refresh floor of `min.period` plus `buffer`, header wire bytes including the varints, that the topic regex is anchored both ends, and DENY precedence in the ACL matrix |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

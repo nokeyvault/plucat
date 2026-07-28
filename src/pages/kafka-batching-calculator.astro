@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { BATCH_SECTIONS } from "../lib/tools/kafka-calc";
+
+const explainer = {
+  title: "What batch.size and linger.ms actually do",
+  intro:
+    "Both are per partition, both are ceilings rather than targets, and the one that ends your batches is usually neither of them.",
+  sections: [
+    {
+      heading: "linger.ms=0 does not mean unbatched",
+      body: "This is the most common misreading of the producer. With linger.ms at 0 the sender thread sends a batch as soon as one is ready, but it can only keep max.in.flight.requests.per.connection requests outstanding at a time. Once it is saturated, the next batch accumulates for as long as it takes a slot to free, which is roughly a round trip divided by the in-flight limit. So batching happens anyway, and its size is decided by network latency rather than by anything you configured. The same code batches differently in a different network, and a producer that batches well in staging can batch poorly in production for no reason visible in the config.",
+    },
+    {
+      heading: "batch.size is a cap, and a record bigger than it defeats it",
+      body: "A batch never exceeds batch.size, but a single record larger than batch.size is still sent, alone, in a batch of its own. At that point batching is off, linger.ms cannot help, and compression has one record to work with instead of a hundred. If your average record is anywhere near batch.size, that is the first number to change, and it is worth checking against the largest record rather than the average.",
+    },
+    {
+      heading: "A request is per broker, not per partition",
+      body: "One ProduceRequest carries a batch for every partition on that broker that has data ready. That means request rate falls as partitions concentrate and rises as they spread, and it means counting a request per partition overstates the rate by the partitions-per-broker factor. The overstated figure is what makes people conclude they need more brokers than they do.",
+    },
+    {
+      heading: "buffer.memory is shared, and partitions multiply against it",
+      body: "The accumulator wants batch.size for every partition it writes to, out of one shared buffer.memory. Multiply them: 1000 partitions at a 1 MiB batch.size wants nearly a gigabyte against a 32 MiB default. When it does not fit, send() blocks for up to max.block.ms and then throws a TimeoutException, which from the application side looks like a broker problem. This is why raising batch.size on a wide topic can make a producer worse rather than better.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It assumes records spread evenly across partitions, which a keyed topic with skewed keys does not do: a hot partition batches well and the rest batch badly, and this page shows you the average of that. It does not know your compression codec, your GC behaviour, or whether your broker is the bottleneck rather than your producer. The compression ratio you enter is applied to the batch, but a fuller batch really does compress better than a sparse one, so the figure moves with the batching you achieve.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-batching-calculator">
+  <span slot="intro">
+    How large your batches actually get, which of batch.size, linger.ms or the
+    in-flight limit ends them, and whether batch.size times your partition count
+    still fits in buffer.memory.
+  </span>
+
+  <SpecForm slot="tool" sections={BATCH_SECTIONS} filename="kafka-batching.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readBatchSpec,
+    generateBatchReport,
+    batchNotes,
+    batchDiagram,
+  } from "../lib/tools/kafka-calc";
+  import { WARN } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readBatchSpec(data),
+      generate: generateBatchReport,
+      notes: batchNotes,
+      diagram: batchDiagram,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Arithmetic on the numbers you typed, not a measurement of your producer",
+      filename: () => "kafka-batching.txt",
+    });
+  }
+</script>

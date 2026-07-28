@@ -1,0 +1,88 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { QUOTA_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  "title": "Why a Kafka quota is looser than the number you set",
+  "intro": "Two things about quotas surprise almost everyone, and both make the limit weaker than intended.",
+  "sections": [
+    {
+      "heading": "Byte rates are enforced per broker",
+      "body": "producer_byte_rate and consumer_byte_rate are limits per broker, not per cluster. A client producing to partitions spread over six brokers can move six times the number you set, and there is no cluster-wide byte rate quota at all. Sizing a quota from a total throughput figure and dividing by nothing is the usual mistake, and the error is always in the permissive direction."
+    },
+    {
+      "heading": "request_percentage is not out of 100",
+      "body": "It is a percentage of one broker's total request handler capacity, which is (num.io.threads + num.network.threads) multiplied by 100. On a broker with 8 io threads and 3 network threads that is 1100, so a value of 200 means two threads' worth. Treating 100 as the ceiling throttles a client to a single thread, which is a very effective way to make it appear broken."
+    },
+    {
+      "heading": "Throttling delays, it does not reject",
+      "body": "A throttled client is not told it was throttled. The broker holds the response back, so a producer sees latency and eventually a timeout and a consumer sees reduced throughput. Nothing in either client's error handling mentions a quota. The broker's throttle-time metrics are the only signal, which is why an unexplained slow client is worth checking against them."
+    },
+    {
+      "heading": "Precedence replaces rather than combines",
+      "body": "Quotas resolve from the most specific match to the least: the exact user and client-id pair, then user alone, then client-id alone, then the defaults. A more specific match replaces a broader one entirely rather than tightening it, so adding a user-and-client quota does not narrow an existing user quota, it overrides it for that client-id. A default user quota is the safest thing to set first, because it bounds every client nobody has thought about yet."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It does not know your actual traffic, your broker count beyond what you typed, or what quotas already exist. A client-id quota is also not a boundary: client.id is set by the client, so anything that wants more capacity can change its own. Quota by user for anything that matters, and read back what is in force with the describe command in the output, because quotas live in cluster metadata rather than in a file in your repository."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-quota-generator">
+  <span slot="intro">
+    The <code class="font-mono">kafka-configs.sh</code> commands that set a quota,
+    and what the per-broker limit adds up to across the cluster.
+  </span>
+
+  <SpecForm slot="tool" sections={QUOTA_SECTIONS} filename="set-quotas.sh" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readQuotaSpec,
+    generateQuotaCommands,
+    quotaNotes,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readQuotaSpec(data),
+      generate: generateQuotaCommands,
+      notes: quotaNotes,
+      // A quota with every limit unset is a command that does nothing, and a
+      // user-and-client quota needs both names. Those are the two ways this
+      // output can be silently useless.
+      validate: (output, spec) => {
+        const noLimits = spec.producerMibPerSec <= 0 && spec.consumerMibPerSec <= 0 && spec.requestPercentage <= 0;
+        const missingName =
+          (spec.target === "user" || spec.target === "user-and-client") && spec.user.trim() === "" ? 1 : 0;
+        const missingClient =
+          (spec.target === "client-id" || spec.target === "user-and-client") && spec.clientId.trim() === "" ? 1 : 0;
+        const problems = (noLimits ? 1 : 0) + missingName + missingClient;
+        return { ok: problems === 0 && output.includes("kafka-configs.sh"), findings: problems };
+      },
+      checkedBy: "Checked that at least one limit is set and the entity is complete",
+      filename: () => "set-quotas.sh",
+      syncVisibility: (spec, show) => {
+        // Each name only applies to the targets that use it.
+        const needsUser = spec.target === "user" || spec.target === "user-and-client";
+        const needsClient = spec.target === "client-id" || spec.target === "user-and-client";
+        show("user", needsUser);
+        show("clientId", needsClient);
+      },
+    });
+  }
+</script>

@@ -415,7 +415,7 @@ returnsVerdict("count of 2^31 - 1", "partitions: 2147483647\nuser-1\nuser-2");
 returnsVerdict("count given twice", "partitions: 6\npartitions: 12\nuser-1");
 returnsVerdict("compare only", "compare: 12\nuser-1");
 returnsVerdict("keys with tabs", "partitions: 6\na\tb\n\tleading\ntrailing\t");
-returnsVerdict("keys with unicode", "partitions: 6\nné\n日本語\n👍🏽\n ");
+returnsVerdict("keys with unicode", "partitions: 6\nné\n日本語\n👍🏽\n\u0000\u001F");
 returnsVerdict("lone surrogate", "partitions: 6\n\ud800");
 returnsVerdict("all null keys", "partitions: 6\nnull\nnull");
 returnsVerdict("quoted keys", 'partitions: 6\n""\n" leading"\n"tab\\there"\n"null"');

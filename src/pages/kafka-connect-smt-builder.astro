@@ -1,0 +1,88 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SMT_SECTIONS } from "../lib/tools/kafka-connect-generate";
+
+const explainer = {
+  "title": "Transforms fail quietly, which is what makes them hard",
+  "intro": "Almost every SMT mistake produces a different record rather than an error.",
+  "sections": [
+    {
+      "heading": "The order is the list, not the blocks",
+      "body": "Connect runs the chain in the order of the transforms property. Moving a block in the file changes nothing; reordering the list changes the record. Reviewing somebody else's connector means reading the list first, and it is worth doing because the blocks are usually written in a different order from the one they run in."
+    },
+    {
+      "heading": "Filter with no predicate drops everything",
+      "body": "It is a valid configuration, the connector reports healthy, and the entire stream is discarded. The symptom is a sink that consumes the whole topic and writes nothing. A predicate block is emitted with any Filter for that reason."
+    },
+    {
+      "heading": "A narrowing Cast overflows silently",
+      "body": "int64 to int32 on a value above two billion produces a wrong number with no error and nothing downstream able to detect it. Widening casts are safe. This is the transform to be most careful with, because the failure is a plausible-looking value rather than an exception."
+    },
+    {
+      "heading": "ReplaceField's include list is allow-only",
+      "body": "A field added to the upstream schema later is silently not forwarded, because it is not in the include list. That is data loss caused by somebody else's change, appearing weeks after the connector was written. Prefer the exclude list when the intent is to remove specific fields."
+    },
+    {
+      "heading": "$Key and $Value are different classes",
+      "body": "Every transform except RegexRouter and Filter has both forms, and choosing the wrong one is not an error: the transform runs against the half of the record you did not mean and usually does nothing at all. RegexRouter and Filter act on the record, so they have no suffix, and adding one names a class that does not exist."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-connect-smt-builder">
+  <span slot="intro">
+    A single message transform chain, in the order it actually runs. That order
+    is the <code class="font-mono">transforms</code> list and nothing else, which is
+    the most common SMT mistake.
+  </span>
+
+  <SpecForm slot="tool" sections={SMT_SECTIONS} filename="transforms.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readSmtSpec,
+    generateSmtConfig,
+    smtNotes,
+  } from "../lib/tools/kafka-connect-generate";
+  import { analyzeSmtChain } from "../lib/tools/kafka-connect-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readSmtSpec(data),
+      generate: generateSmtConfig,
+      notes: smtNotes,
+      // Checked from the spec rather than the rendered properties, because the
+      // analyzer reasons about the chain rather than about the text.
+      validate: (_output, spec) => {
+        const result = analyzeSmtChain(spec);
+        const serious = result.findings.filter(
+          (f) => f.severity === "critical" || f.severity === "high",
+        ).length;
+        return { ok: result.verdict.ok, findings: serious };
+      },
+      checkedBy: "Checked by the chain analyzer on this site",
+      filename: () => "transforms.properties",
+      syncVisibility: (spec, show) => {
+        // Only show the options for transforms actually in the chain.
+        const chain = spec.chain.toLowerCase();
+        show("maskFields", chain.includes("maskfield"));
+        show("castSpec", chain.includes("cast"));
+        show("timestampField", chain.includes("insertfield") || chain.includes("timestampconverter"));
+        show("routeTo", chain.includes("regexrouter"));
+      },
+    });
+  }
+</script>

@@ -1,0 +1,118 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const ENCODINGS = [
+  { value: "auto", label: "Detect from the input" },
+  { value: "base64", label: "Base64 (what console consumer gives)" },
+  { value: "hex", label: "Hex" },
+  { value: "utf8", label: "Text (UTF-8 bytes)" },
+];
+
+const explainer = {
+  title: "Why a Kafka payload does not decode as what it looks like",
+  intro:
+    "Most payloads that fail to parse are framed rather than corrupt, and the framing is five bytes people do not know are there.",
+  sections: [
+    {
+      heading: "A zero first byte is a schema registry header, not data",
+      body: "The Confluent wire format puts a zero magic byte and a four byte big-endian schema id in front of every payload. So a record written through an Avro or protobuf serializer starts with five bytes that are not the message, and reading the whole buffer as JSON fails on the leading nulls while reading it as text shows a few unprintable characters and then nothing useful. Protobuf adds a message-index array after the id, which moves the offset again.",
+    },
+    {
+      heading: "The schema id is all the record carries",
+      body: "Avro and protobuf binary encodings contain no field names and no type information: the schema turns the bytes into fields, and the record only holds a reference to it. That is what makes them compact, and it is also why losing the registry's _schemas topic makes every existing message permanently undecodable. This page reads the id and stops there, because fetching the schema would mean calling a service.",
+    },
+    {
+      heading: "Base64 or hex is a question about where you copied it from",
+      body: "kafka-console-consumer.sh and most log lines give base64, and a byte dump from a hex editor or xxd gives hex. Base64 is tried first here for that reason, which is the opposite default from the CRC calculator on this site, where the input is usually a byte dump. Same ambiguity, different likely source.",
+    },
+    {
+      heading: "A payload at this level is never compressed",
+      body: "Kafka compresses a whole record batch rather than individual records, and the consumer decompresses the batch before handing over a record. So a payload that looks like compressed bytes is either not a payload, or the producer compressed the value itself before serializing it, which is a decision made in application code rather than by Kafka.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not fetch schemas, so an Avro or protobuf payload stops at the header and the schema id. It also cannot tell a bare Avro payload from any other binary encoding, because without a registry header there is nothing to identify it. For the header itself in more detail, the Confluent wire format decoder on this site reads the magic byte and the message-index array; for checksums the CRC32C calculator verifies a whole record batch.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-message-decoder">
+  <span slot="intro">
+    A record payload, decoded from base64 or hex. If it starts with a schema
+    registry header, the report says so and names the schema id, because that is
+    the reason it will not parse as anything else.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="payload-encoding" class="text-sm font-semibold text-ink-900">
+            Read the input as
+          </label>
+          <select
+            id="payload-encoding"
+            data-payload-encoding
+            class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          >
+            {ENCODINGS.map((e) => <option value={e.value}>{e.label}</option>)}
+          </select>
+        </div>
+        <p class="max-w-xl text-xs leading-relaxed text-ink-600">
+          Base64 is tried before hex, because a record payload usually comes from a
+          console consumer or a log line rather than from a hex dump. Nothing is
+          sent anywhere: the decoding happens in this tab.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Record payload, base64 or hex"
+      placeholder={`AAAAAAEQb3JkZXItMTIz\n\n# that is a Confluent header, schema id 1, then the payload.\n# a plain JSON value works too:\n# eyJpZCI6MSwibmFtZSI6InRlc3QifQ==`}
+      accept=".txt,.b64,.hex,text/plain"
+      runLabel="Decode"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaPayload } from "../lib/tools/kafka-convert";
+  import type { InputEncodingName } from "../lib/tools/kafka-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const encoding = document.querySelector<HTMLSelectElement>("[data-payload-encoding]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Message Payload Decoder",
+      exportName: "kafka-payload",
+      analyze: (input) => {
+        const chosen = encoding?.value ?? "auto";
+        return analyzeKafkaPayload(
+          input,
+          chosen === "auto" ? undefined : (chosen as InputEncodingName),
+        );
+      },
+    });
+
+    encoding?.addEventListener("change", () => {
+      const input = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (input && input.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

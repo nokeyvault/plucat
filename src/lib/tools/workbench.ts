@@ -33,6 +33,15 @@ export interface WorkbenchOptions {
   analyze: (input: string) => AnalysisResult | Promise<AnalysisResult>;
   /** Suggested filename stem for the download, e.g. "terraform-scan". */
   exportName: string;
+  /**
+   * Run on an empty box instead of focusing it.
+   *
+   * Off by default, because for every tool that reads a pasted document an empty
+   * input is nothing to do. The reference pages are the exception: their text box
+   * is a *filter*, so empty is a real question meaning "everything", and the
+   * question itself lives in the selectors above it.
+   */
+  allowEmpty?: boolean;
 }
 
 const TILE_STYLE: Record<Severity, string> = {
@@ -171,7 +180,7 @@ export const mountWorkbench = (opts: WorkbenchOptions): void => {
 
   const run = async () => {
     const text = input.value.trim();
-    if (text === "") {
+    if (text === "" && opts.allowEmpty !== true) {
       input.focus();
       return;
     }

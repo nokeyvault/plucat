@@ -1,0 +1,91 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CONNECT_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  "title": "Connect needs its security configuration three times",
+  "intro": "A worker makes three kinds of connection, and each reads its settings from a different prefix.",
+  "sections": [
+    {
+      "heading": "Unprefixed, producer. and consumer.",
+      "body": "The worker's own connections read the unprefixed settings. The producers it runs on behalf of source connectors read producer.security.protocol and the rest of the producer. prefix. The consumers it runs for sink connectors read the consumer. prefix. Setting only the unprefixed block gives a worker that starts, joins its group and reports healthy, and then fails on every connector task with an authentication error that names the connector rather than the missing prefix."
+    },
+    {
+      "heading": "The three internal topics are the cluster's configuration",
+      "body": "Connect stores connector definitions, source connector positions and task status in Kafka topics named after group.id. Losing them loses every connector in the cluster and every source connector's place in its source system. They are compacted rather than time-retained for that reason, and they deserve at least the replication factor of your ordinary data."
+    },
+    {
+      "heading": "group.id must not collide with a consumer group",
+      "body": "Connect uses the group membership protocol for its workers, so a consumer group elsewhere with the same name interferes with worker rebalancing. The symptom is connectors restarting for no apparent reason, which is very hard to trace back to a name collision."
+    },
+    {
+      "heading": "The converter decides the message shape, and changing it changes the data",
+      "body": "value.converter.schemas.enable=false emits plain JSON. With it true, every record is wrapped in a schema and payload envelope, which is a completely different shape on the wire. Flipping it on a running connector changes the format with no warning and breaks consumers on the next record. Avro with a registry sends a four byte schema id instead of an inline schema, which is why it is smaller and why it needs the registry to be readable at all."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It generates the worker configuration and not the connectors, which are posted to the REST API as JSON. It also cannot tell you that the REST port has no authentication by default: anyone who can reach it can create a connector, and a connector can read any topic the worker's credentials allow. That belongs behind a network policy at minimum."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-connect-worker-generator">
+  <span slot="intro">
+    A distributed Connect worker configuration, with the security block emitted
+    on all three connection paths rather than only the worker's own.
+  </span>
+
+  <SpecForm slot="tool" sections={CONNECT_SECTIONS} filename="connect-distributed.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readConnectSpec,
+    generateConnectConfig,
+    connectNotes,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readConnectSpec(data),
+      generate: generateConnectConfig,
+      notes: connectNotes,
+      // The failure this page exists to prevent: security set on the worker and
+      // not on the producers and consumers it runs, which gives a worker that
+      // starts and then fails every task.
+      validate: (output, spec) => {
+        if (spec.security.mode === "none") {
+          return { ok: output.includes("group.id"), findings: 0 };
+        }
+        const needed = ["security.protocol=", "producer.security.protocol=", "consumer.security.protocol="];
+        const missing = needed.filter((k) => !output.includes(k)).length;
+        return { ok: missing === 0, findings: missing };
+      },
+      checkedBy: "Checked that the security block reaches all three connection paths",
+      filename: () => "connect-distributed.properties",
+      syncVisibility: (spec, show) => {
+        show("schemaRegistryUrl", spec.converter === "avro");
+        const sasl = spec.security.mode === "sasl_ssl" || spec.security.mode === "sasl_plaintext";
+        const tls = spec.security.mode === "sasl_ssl" || spec.security.mode === "ssl";
+        show("saslMechanism", sasl);
+        show("secretPath", sasl || tls);
+        show("kerberosServiceName", sasl && spec.security.mechanism === "GSSAPI");
+        show("truststorePath", tls);
+        show("mutualTls", spec.security.mode === "sasl_ssl");
+        show("keystorePath", tls && (spec.security.mode === "ssl" || spec.security.mutualTls));
+      },
+    });
+  }
+</script>

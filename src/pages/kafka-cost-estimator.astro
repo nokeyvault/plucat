@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { COST_SECTIONS } from "../lib/tools/kafka-calc";
+
+const explainer = {
+  title: "Where the money actually goes",
+  intro:
+    "Four lines: provisioned disk, cross-zone replication, egress and compute. You supply the rates, because a bundled price table would be wrong within a quarter and wrong quietly.",
+  sections: [
+    {
+      heading: "There is no price table in this page",
+      body: "Every rate here comes from you. That is deliberate: a static page carrying cloud prices is stale the first time a provider changes a region, and a stale price table is worse than none because it looks authoritative. Take the four numbers off your own bill and they will also carry your discounts, your committed use and your region, none of which a bundled table could know. Nothing on this page contacts a pricing API either, so the figures are yours and stay on your machine.",
+    },
+    {
+      heading: "Cross-zone replication is usually the surprise",
+      body: "Replication traffic is the produce rate times the replication factor minus one. Spread replicas across zones for durability, which is the right choice, and most of that traffic crosses a zone boundary and is billed continuously. It scales with throughput rather than retention, no producer or consumer metric shows it, and on a high-volume cluster it routinely exceeds the storage line. Some providers charge both sides of the boundary, in which case double the rate you enter.",
+    },
+    {
+      heading: "Storage is provisioned, not used",
+      body: "Kafka runs on provisioned block storage and you pay for the volume, not the bytes in it. That makes headroom a real line item rather than a safety margin you get for free, and it is still the right thing to have: a Kafka broker with a full disk stops accepting writes rather than slowing down. 30 to 40 percent is the usual band, and this page divides by the usable fraction rather than adding a percentage, because adding is the arithmetic error that under-provisions.",
+    },
+    {
+      heading: "Compression is the only lever that moves three lines at once",
+      body: "Storage, cross-zone replication and egress are all proportional to the compressed byte count. A ratio improvement from 0.5 to 0.3 takes 40 percent off all three simultaneously, which no other single change here does. It costs producer CPU and a little latency, and for JSON or text payloads zstd or lz4 reach that range comfortably.",
+    },
+    {
+      heading: "What this does not include",
+      body: "No control plane or managed-service fee, no support contract, no monitoring stack, no inter-region replication, no tiered storage, no backups, and no engineer time. It also assumes traffic is steady: a workload with a daily peak needs provisioning for the peak and pays for it around the clock, so take the ingress figure from your busiest sustained hour rather than your daily average. The output is the shape of the bill and which line dominates, not an invoice.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-cost-estimator">
+  <span slot="intro">
+    What a Kafka cluster costs a month at your own rates, and which of storage,
+    cross-zone replication, egress or compute dominates. No bundled price table,
+    so nothing here goes stale.
+  </span>
+
+  <SpecForm slot="tool" sections={COST_SECTIONS} filename="kafka-cost.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readCostSpec,
+    generateCostReport,
+    costNotes,
+    costDiagram,
+  } from "../lib/tools/kafka-calc";
+  import { WARN } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readCostSpec(data),
+      generate: generateCostReport,
+      notes: costNotes,
+      diagram: costDiagram,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Arithmetic on your rates, which never leave your browser",
+      filename: () => "kafka-cost.txt",
+    });
+  }
+</script>

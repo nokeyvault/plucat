@@ -366,7 +366,7 @@ export const diffKafkaConfig = (beforeSrc: string, afterSrc: string): AnalysisRe
     formattedLabel: "Effective differences",
     formattedNote:
       "Compared as configuration, not as text: key order, blank lines and comments are ignored, a duplicate key resolves to its last value, and acks=-1 is the same setting as acks=all. Credential values are never shown.",
-    formattedCanReplaceInput: false,
+    formattedApply: false,
   };
 };
 

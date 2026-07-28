@@ -1,0 +1,77 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SEGMENT_SECTIONS } from "../lib/tools/kafka-calc";
+
+const explainer = {
+  title: "Why retention.ms is a lower bound rather than a promise",
+  intro:
+    "Kafka deletes whole segments and never touches the active one, so how long data really lives depends on when segments roll.",
+  sections: [
+    {
+      heading: "The active segment cannot be deleted",
+      body: "Retention works by deleting closed segments. The segment currently being written to is not a candidate, whatever its age, so the oldest record in it survives for its retention plus however long that segment stays open. If segment.ms is longer than retention.ms and the write rate is too low to fill segment.bytes, data stays for the segment span regardless of what retention says. That is a disk planning problem when retention was set for space, and a compliance problem when it was set to satisfy a deletion promise, because the topic quietly keeps records past the date you told someone it would not.",
+    },
+    {
+      heading: "Three things roll a segment, and the third is a surprise",
+      body: "segment.bytes and segment.ms are the two people know about. The third is the offset index filling up: one index entry is written every index.interval.bytes, each entry is 8 bytes, and the index file is capped at segment.index.bytes. That makes index.interval.bytes an indirect ceiling on segment size. With the defaults it works out to terabytes and never binds, but lower index.interval.bytes to make lookups finer and you can find segments rolling at a few megabytes with segment.bytes set to a gigabyte and having no effect at all.",
+    },
+    {
+      heading: "Index files are preallocated in full",
+      body: "Both the offset index and the time index for the active segment are created at segment.index.bytes and only truncated when the segment rolls. At the 10 MiB default that is 20 MiB of disk per active partition per replica, occupied before a single record is written. On a broker with a few thousand partitions this is real space that df reports and no Kafka metric explains, and it is why a freshly created topic appears to consume disk immediately.",
+    },
+    {
+      heading: "Segment count is a restart time question",
+      body: "Every segment is three open file handles: the log, the offset index and the time index. That sets an ulimit requirement, and the failure mode is Too many open files during recovery rather than during steady state. It also sets broker startup time, because startup scans segments to rebuild state. A broker that restarted in a minute a year ago and takes twenty now usually has not changed configuration; it has accumulated segments.",
+    },
+    {
+      heading: "Smaller segments make retention accurate and files numerous",
+      body: "Deletion granularity is one segment, so a topic with two segments over its retention window swings between holding roughly the window and roughly twice it. Smaller segments track retention more closely at the cost of more files, more handles and slower startup. There is no correct answer, only the trade, and this page shows both ends of it so the choice is visible.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-segment-size-calculator">
+  <span slot="intro">
+    When your segments actually roll, how many exist per partition, what the index
+    files cost, and how far past retention.ms your data really lives.
+  </span>
+
+  <SpecForm slot="tool" sections={SEGMENT_SECTIONS} filename="kafka-segments.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readSegmentSpec,
+    generateSegmentReport,
+    segmentNotes,
+    segmentDiagram,
+  } from "../lib/tools/kafka-calc";
+  import { WARN } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readSegmentSpec(data),
+      generate: generateSegmentReport,
+      notes: segmentNotes,
+      diagram: segmentDiagram,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Arithmetic on the numbers you typed, not a reading of your log directory",
+      filename: () => "kafka-segments.txt",
+    });
+  }
+</script>

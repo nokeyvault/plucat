@@ -1,0 +1,121 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const UNITS = [
+  { value: "auto", label: "Detect from the digit count" },
+  { value: "milliseconds", label: "Milliseconds (what Kafka stores)" },
+  { value: "seconds", label: "Seconds" },
+  { value: "microseconds", label: "Microseconds" },
+  { value: "nanoseconds", label: "Nanoseconds" },
+  { value: "iso", label: "ISO 8601 date" },
+];
+
+const explainer = {
+  title: "A Kafka timestamp is milliseconds, and means one of two things",
+  intro:
+    "The unit is only ambiguous on the way in. The meaning is ambiguous permanently, and it depends on a topic setting rather than on anything in the record.",
+  sections: [
+    {
+      heading: "Kafka stores milliseconds, always",
+      body: "Every record timestamp in every message format is milliseconds since the Unix epoch. The ambiguity is entirely in what you have in front of you: a bare integer could be seconds from a log line, milliseconds from Kafka itself, microseconds from a database or nanoseconds from a tracing system, and the digit count is the only available signal.",
+    },
+    {
+      heading: "Seconds read as milliseconds lands in 1970",
+      body: "This is the dangerous direction. 1700000000 read as milliseconds is January 1970, which looks like an uninitialised value or a plausible bug, so it gets investigated as one. The reverse mistake puts the date somewhere around the year 56,000, which is at least obviously wrong and gets fixed in seconds. That asymmetry is why the reading is always reported here rather than assumed.",
+    },
+    {
+      heading: "CreateTime and LogAppendTime are completely different fields",
+      body: "With message.timestamp.type=CreateTime, the default, the timestamp is whatever the producer put there. It can be in the future, it can be wrong, and it is not monotonic across a partition, because two producers do not share a clock. With LogAppendTime the broker overwrites it on append, which makes it monotonic and reliable and destroys the producer's own event time. Neither is better; they answer different questions.",
+    },
+    {
+      heading: "A topic can hold both",
+      body: "Switching message.timestamp.type does not rewrite existing records, so a topic that changed at some point holds records written under each. Anything that assumes one meaning across a whole partition is wrong for the records on the other side of that change, and there is nothing in the record to say which it was.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It cannot tell you which timestamp type a topic uses, because that is a topic config rather than anything in a timestamp. -1 is Kafka's sentinel for no timestamp and is reported as a sentinel rather than converted, and it is also what offsetsForTimes returns for a partition with no matching record. For the general case outside Kafka, the Unix timestamp converter on this site handles the same units without the Kafka specifics.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-timestamp-converter">
+  <span slot="intro">
+    Convert Kafka record timestamps, one per line, from whichever unit you have.
+    Kafka stores milliseconds; the report says how each input was read, because a
+    bare number is ambiguous between four units.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="ts-unit" class="text-sm font-semibold text-ink-900">
+            Read the input as
+          </label>
+          <select
+            id="ts-unit"
+            data-ts-unit
+            class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          >
+            {UNITS.map((u) => <option value={u.value}>{u.label}</option>)}
+          </select>
+        </div>
+        <p class="max-w-xl text-xs leading-relaxed text-ink-600">
+          Detection uses the digit count, which is the only signal a bare integer
+          carries. A seconds value read as milliseconds lands in 1970, which reads
+          as a plausible bug rather than an impossible date, so it is the direction
+          worth stating the unit for.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Timestamps, one per line"
+      placeholder={`1700000000000\n1700000000\n2023-11-14T22:13:20Z\n-1`}
+      accept=".txt,.log,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaTimestamp } from "../lib/tools/kafka-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const unit = document.querySelector<HTMLSelectElement>("[data-ts-unit]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Timestamp Converter",
+      exportName: "kafka-timestamps",
+      analyze: (input) => {
+        const chosen = unit?.value ?? "auto";
+        return analyzeKafkaTimestamp(
+          input,
+          chosen === "auto" ? undefined : (chosen as "milliseconds" | "seconds" | "microseconds" | "nanoseconds" | "iso"),
+        );
+      },
+    });
+
+    unit?.addEventListener("change", () => {
+      const input = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (input && input.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

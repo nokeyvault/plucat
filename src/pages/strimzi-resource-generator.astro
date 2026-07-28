@@ -1,0 +1,80 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { STRIMZI_SECTIONS } from "../lib/tools/kafka-ops";
+
+const explainer = {
+  "title": "Two things Strimzi does that have no error message",
+  "intro": "A missing label and a principal nobody wrote an ACL for.",
+  "sections": [
+    {
+      "heading": "The strimzi.io/cluster label is the whole mechanism",
+      "body": "The operator watches for resources carrying a label naming its cluster. Without it, or with a typo, kubectl reports the object created and the operator never looks at it. There is no event, no status condition and no error: the topic simply does not exist in Kafka while the KafkaTopic exists in Kubernetes."
+    },
+    {
+      "heading": "A Kafka topic name is not a Kubernetes object name",
+      "body": "Kubernetes object names are DNS labels: lowercase, no dots, no underscores. Kafka topic names allow all three. That is why spec.topicName exists separately from metadata.name, and it means kubectl get kafkatopic can show a name that is not the topic name."
+    },
+    {
+      "heading": "With TLS the principal is the distinguished name",
+      "body": "A KafkaUser with TLS authentication gets a certificate, and the principal derived from it is CN=<name> rather than the plain name. Every ACL has to match that, and ssl.principal.mapping.rules on the broker decides whether it is shortened. An mTLS client that authenticates perfectly and is authorised for nothing is almost always this."
+    },
+    {
+      "heading": "min.insync.replicas equal to replicas breaks operator upgrades",
+      "body": "Strimzi performs rolling updates routinely, for its own version upgrades as well as yours. A topic with min.insync.replicas equal to its replica count stops accepting acks=all writes the moment one broker is taken down, so the configuration that looks safest in review is the one that makes every operator action an outage."
+    },
+    {
+      "heading": "The operator can revert changes made outside it",
+      "body": "Strimzi's topic operator reconciles, so a change made directly with kafka-configs.sh can be undone, or can leave the resource and the topic disagreeing. Pick one place to make changes and treat the other as read-only."
+    }
+  ]
+};
+---
+
+<Tool slug="strimzi-resource-generator">
+  <span slot="intro">
+    A Strimzi <code class="font-mono">KafkaTopic</code> and
+    <code class="font-mono">KafkaUser</code>. The cluster label is what makes the
+    operator act on them at all.
+  </span>
+
+  <SpecForm slot="tool" sections={STRIMZI_SECTIONS} filename="kafka-resources.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readStrimziSpec,
+    generateStrimziResources,
+    strimziNotes,
+  } from "../lib/tools/kafka-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readStrimziSpec(data),
+      generate: generateStrimziResources,
+      notes: strimziNotes,
+      // The label is the whole mechanism, and min ISR equal to the replica count
+      // means an operator-driven rolling update stops acks=all writes.
+      validate: (output, spec) => {
+        const missingLabel = spec.clusterName.trim() === "" || !output.includes("strimzi.io/cluster:") ? 1 : 0;
+        const noSlack = spec.minInsyncReplicas >= spec.replicas ? 1 : 0;
+        return { ok: missingLabel + noSlack === 0, findings: missingLabel + noSlack };
+      },
+      checkedBy: "Checked that the cluster label is present and min ISR leaves room for a rolling update",
+      filename: () => "kafka-resources.yaml",
+      syncVisibility: (spec, show) => {
+        show("consumerGroup", spec.access === "consume" || spec.access === "both");
+      },
+    });
+  }
+</script>

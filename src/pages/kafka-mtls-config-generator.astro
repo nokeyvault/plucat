@@ -1,0 +1,81 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { MTLS_SECTIONS } from "../lib/tools/kafka-ops";
+
+const explainer = {
+  "title": "With mTLS the certificate is the identity, and that is the difficulty",
+  "intro": "The handshake succeeding tells you nothing about whether the client is authorised.",
+  "sections": [
+    {
+      "heading": "The principal is the distinguished name unless you map it",
+      "body": "The broker derives a principal from the client certificate's subject, which is the full DN including field order: CN=orders,O=example. Every ACL must match it exactly, so a certificate reissued with the fields in a different order silently loses all its permissions. ssl.principal.mapping.rules shortens it to just the CN, and that rule is the difference between a workable ACL scheme and one that breaks on every renewal."
+    },
+    {
+      "heading": "Import the CA before the signed certificate",
+      "body": "keytool cannot build a chain to an issuer it does not already hold, so importing them the other way round fails with a message about a reply not being trusted, which reads as though the certificate itself is bad. The order in the generated commands is deliberate."
+    },
+    {
+      "heading": "The truststore holds the CA, not the broker certificate",
+      "body": "Pinning the broker's own leaf certificate works until it is renewed, and then every client fails at once. The CA is the thing with the long life, and it is what lets a broker certificate be replaced without touching a single client."
+    },
+    {
+      "heading": "ssl.client.auth=requested is not authentication",
+      "body": "With requested rather than required, the broker accepts a connection that presents no client certificate, and that connection is ANONYMOUS. Any ACL granting ANONYMOUS applies to it, and if allow.everyone.if.no.acl.found is set it has full access. The setting that makes mTLS authentication rather than encryption is on the broker, not the client."
+    },
+    {
+      "heading": "Expiry is a scheduled outage",
+      "body": "On the day the client certificate expires, every client using it stops connecting, and the error is a handshake failure naming neither the certificate nor the expiry. Short validity is only safer than long if rotation is automated; otherwise it just makes the outage arrive sooner. The TLS decoder on this site reads a certificate's expiry without sending it anywhere."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-mtls-config-generator">
+  <span slot="intro">
+    The <code class="font-mono">keytool</code> and
+    <code class="font-mono">openssl</code> commands for an mTLS client, and the
+    config. The principal the broker derives is what your ACLs have to match.
+  </span>
+
+  <SpecForm slot="tool" sections={MTLS_SECTIONS} filename="mtls-setup.sh" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readMtlsSpec,
+    generateMtlsSetup,
+    mtlsNotes,
+  } from "../lib/tools/kafka-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readMtlsSpec(data),
+      generate: generateMtlsSetup,
+      notes: mtlsNotes,
+      // Every store password must be a provider reference, and hostname
+      // verification must be on: the empty string disables it, which leaves the
+      // connection encrypted against an unverified peer.
+      validate: (output) => {
+        const literalPasswords = [...output.matchAll(/^ssl\.[\w.]*password=(.+)$/gm)]
+          .map((m) => m[1].trim())
+          .filter((v) => !/^[$]/.test(v)).length;
+        const verificationOff = /ssl\.endpoint\.identification\.algorithm=\s*$/m.test(output) ? 1 : 0;
+        return { ok: literalPasswords + verificationOff === 0, findings: literalPasswords + verificationOff };
+      },
+      checkedBy: "Checked that no password is literal and hostname verification is on",
+      filename: () => "mtls-setup.sh",
+
+    });
+  }
+</script>

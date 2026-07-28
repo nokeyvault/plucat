@@ -880,7 +880,7 @@ check(`every one of ${fuzzed} schema option values generates a clean config`, fu
 check("and there were enough options to be worth fuzzing", fuzzed > 20, fuzzed);
 
 // Hostile free text in every text field.
-const HOSTILE = ["", " ", "a=b", "a\nb", "x\\", "${file:/etc/passwd:x}", '"quoted"', ";", "#comment", " ", "x".repeat(3000)];
+const HOSTILE = ["", " ", "a=b", "a\nb", "x\\", "${file:/etc/passwd:x}", '"quoted"', ";", "#comment", "\u0000", "x".repeat(3000)];
 for (const value of HOSTILE) {
   for (const name of ["bootstrap", "clientId", "transactionalId", "secretPath", "truststorePath", "keystorePath"]) {
     const data = specFromSchema(PRODUCER_SECTIONS);

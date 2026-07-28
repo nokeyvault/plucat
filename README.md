@@ -49,19 +49,19 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 ## What is here
 
-Ninety-one tools, at the root of the site rather than under a `/tools/`
-prefix, because on a tools site the tools *are* the site. The build emits 108
-HTML pages: 91 tool pages, the hub, about, the blog index, one post, 12
+One hundred and nine tools, at the root of the site rather than under a `/tools/`
+prefix, because on a tools site the tools *are* the site. The build emits 126
+HTML pages: 119 tool pages, the hub, about, the blog index, one post, 12
 category pages, and a 404 that is deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 93
-entries, 91 `live` and 2 `soon`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 111
+entries, 119 `live` and 2 `soon`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
 |---|---|
 | Kubernetes (48) | YAML generator, YAML validator, Rollout timing, Service checker, Network policy viewer, Manifest diff, Resource calculator, RBAC viewer, Deployment generator, Service generator, StatefulSet generator, Pod status, QoS calculator, Node capacity, Max pods, Selector tester, Taint tester, Name validator, Label validator, CrashLoopBackOff, Exit codes, TLS decoder, SA token decoder, imagePullSecret, cert-manager generator, Flux generator, Helm scaffold, Argo CD generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deprecation checker, Kubeconfig viewer, Quantity parser, YAML splitter, .env converter, Secret decoder, Ingress to Gateway API, Manifest visualizer, Patch tester, JSONPath tester |
-| Kafka (19) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Config diff, Consumer config linter, Config upgrade checker, CRC32C calculator, JAAS config decoder, Disk and retention, Partition count, Cluster sizing, Consumer lag, Producer config generator, Consumer config generator, Topic config generator, client.properties generator, ACL generator |
+| Kafka (37) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Config diff, Consumer config linter, Config upgrade checker, CRC32C calculator, JAAS config decoder, Disk and retention, Partition count, Cluster sizing, Consumer lag, Producer config generator, Consumer config generator, Topic config generator, client.properties generator, ACL generator, Broker and KRaft generator, Quota generator, Streams config generator, Connect worker generator, Unit converter, Timestamp converter, .properties to YAML, Streams topic predictor, Message decoder, Connect source generator, Connect sink generator, SMT builder, MirrorMaker 2, Reassignment generator, Strimzi resources, mTLS generator, Schema Registry, Exactly-once generator |
 | Terraform (1) | Terraform validator |
 | Docker (4) | Image parser, Dockerfile linter, docker run converter, Compose converter |
 | Web security (1) | CSP evaluator |
@@ -160,7 +160,7 @@ generator is a schema rather than a form, and it emits exactly the contract
 `mountFormGenerator` already expected, which is why adding it changed no engine
 code. `ReferenceTable.astro` is a filter box over a static table, for the three
 pages whose content is a lookup rather than an analysis. `ToolExplainer.astro`
-is the "what is this thing" block, on 88 of the 91 tool pages.
+is the "what is this thing" block, on 106 of the 109 tool pages.
 
 The four hand-written generator forms that predate `SpecForm` are
 `ToolGenerator.astro`, `CronGenerator.astro`, `S3PolicyGenerator.astro` and

@@ -1,0 +1,201 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import brokerSet from "../data/kafka-configdef/broker.json";
+
+// Read at build time so the selector cannot drift from the dataset. Only the
+// option strings reach the page; the JSON is not shipped from the frontmatter.
+const VERSIONS = brokerSet.meta.versions;
+const OLDEST = VERSIONS[0];
+const NEWEST = VERSIONS[VERSIONS.length - 1];
+
+const KINDS = [
+  { value: "broker", label: "Broker (server.properties)" },
+  { value: "topic", label: "Topic config" },
+  { value: "producer", label: "Producer client" },
+  { value: "consumer", label: "Consumer client" },
+  { value: "streams", label: "Kafka Streams" },
+  { value: "admin", label: "Admin client" },
+  { value: "connect", label: "Connect worker" },
+];
+
+const explainer = {
+  title: "Why a setting needs a version to have an answer",
+  intro:
+    "Type, default, valid values and importance all move between releases, and a reference that omits the version is wrong for most of them.",
+  sections: [
+    {
+      heading: "The answer is per release, not per setting",
+      body: "acks defaulted to 1 until Kafka 3.0 and to all from 3.0 onward. session.timeout.ms was 10 seconds and became 45. linger.ms was 0 and became 5 in 4.0. Any of those quoted without a version is right for some readers and wrong for others, and the reader cannot tell which they are. This page answers for the release you pick and lists every point at which a value changed, so you can see whether the number you remember was ever correct.",
+    },
+    {
+      heading: "Not existing yet and having been removed are different answers",
+      body: "A setting absent from your release is either too new or gone, and what happens is different in each case: too new and the value is ignored while the older behaviour applies, gone and you are relying on something that no longer has an effect. Kafka 4.0 removed every ZooKeeper setting because it is KRaft only, so those are not discouraged there, they are absent. This page reports which of the two you have hit rather than a single unhelpful not found.",
+    },
+    {
+      heading: "Deprecated has no flag, only prose",
+      body: "ConfigDef carries no deprecation field, so the only signal is the wording of a setting's own documentation. Where that says the setting is deprecated, it is reported here, along with the release the documentation names for removal when it names one. This is read narrowly on purpose: several settings describe some other thing as deprecated while being the recommended replacement themselves.",
+    },
+    {
+      heading: "Where the data comes from",
+      body: "Kafka's ConfigDef generates the configuration tables in the official documentation at release time, and this dataset is scraped from those pages for all sixteen releases from 2.5 to 4.1: 930 settings across seven kinds. That makes it the primary source rather than a transcription of one. Kafka's own human reading of a duration or size default, the 7 days next to 604800000, is stored separately from the number, because a config saying 604800000 has to compare equal to its default.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Only the seven ConfigDef kinds Kafka publishes tables for. Settings belonging to interceptors, metrics reporters, Connect plugins, Streams processors or a vendor distribution are not in any of them and will come back as unknown, which is a limit of the source rather than a judgement about the setting. Descriptions are stored once, from the newest release a setting exists in, because Kafka rewords them constantly and keeping every revision quadrupled the dataset.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-config-explorer">
+  <span slot="intro">
+    Look a Kafka setting up in a specific release. Type, default, valid values,
+    importance and update mode as they were in that version, plus every point at
+    which any of them changed, from Kafka's own generated documentation.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="config-kind" class="text-sm font-semibold text-ink-900">
+              Config kind
+            </label>
+            <select
+              id="config-kind"
+              data-config-kind
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {KINDS.map((k) => <option value={k.value}>{k.label}</option>)}
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="version" class="text-sm font-semibold text-ink-900">
+              Kafka version
+            </label>
+            <select
+              id="version"
+              data-version
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {VERSIONS.map((v) => <option value={v} selected={v === NEWEST}>{v}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          All {VERSIONS.length} releases from {OLDEST} to {NEWEST}, scraped from the
+          configuration tables Kafka's own ConfigDef generates. One setting name per
+          line, and a pasted .properties line works too: everything after the first
+          = or : is ignored.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Setting names"
+      placeholder={`acks\nenable.idempotence\nlinger.ms\nsession.timeout.ms\n\n# a pasted line works, the value is ignored\ncompression.type=snappy`}
+      accept=".properties,.conf,.cfg,.txt,text/plain"
+      runLabel="Look up"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { asConfigDefSet, asConfigDefDocs, type ConfigDefSet, type ConfigDefDocs } from "../lib/tools/kafka-configdef";
+  import {
+    analyzeConfigExplorer,
+    readNames,
+    type ConfigKind,
+  } from "../lib/tools/kafka-configdef-explore";
+
+  // Dynamic imports so each kind is its own chunk and only the one being looked
+  // at is fetched. A static import of all seven, with descriptions, would put
+  // every setting of every kind on this page whether or not it is ever read.
+  const FACTS: Record<ConfigKind, () => Promise<unknown>> = {
+    broker: () => import("../data/kafka-configdef/broker.json").then((m) => m.default),
+    topic: () => import("../data/kafka-configdef/topic.json").then((m) => m.default),
+    producer: () => import("../data/kafka-configdef/producer.json").then((m) => m.default),
+    consumer: () => import("../data/kafka-configdef/consumer.json").then((m) => m.default),
+    streams: () => import("../data/kafka-configdef/streams.json").then((m) => m.default),
+    admin: () => import("../data/kafka-configdef/admin.json").then((m) => m.default),
+    connect: () => import("../data/kafka-configdef/connect.json").then((m) => m.default),
+  };
+
+  const DOCS: Record<ConfigKind, () => Promise<unknown>> = {
+    broker: () => import("../data/kafka-configdef/broker.docs.json").then((m) => m.default),
+    topic: () => import("../data/kafka-configdef/topic.docs.json").then((m) => m.default),
+    producer: () => import("../data/kafka-configdef/producer.docs.json").then((m) => m.default),
+    consumer: () => import("../data/kafka-configdef/consumer.docs.json").then((m) => m.default),
+    streams: () => import("../data/kafka-configdef/streams.docs.json").then((m) => m.default),
+    admin: () => import("../data/kafka-configdef/admin.docs.json").then((m) => m.default),
+    connect: () => import("../data/kafka-configdef/connect.docs.json").then((m) => m.default),
+  };
+
+  const setCache = new Map<ConfigKind, ConfigDefSet>();
+  const docsCache = new Map<ConfigKind, ConfigDefDocs | null>();
+
+  const loadSet = async (kind: ConfigKind): Promise<ConfigDefSet> => {
+    const cached = setCache.get(kind);
+    if (cached) return cached;
+    const set = asConfigDefSet(await FACTS[kind](), kind);
+    setCache.set(kind, set);
+    return set;
+  };
+
+  // Descriptions are a nicety rather than the answer, so a missing or malformed
+  // docs file degrades to no description instead of failing the lookup.
+  const loadDocs = async (kind: ConfigKind): Promise<ConfigDefDocs | null> => {
+    if (docsCache.has(kind)) return docsCache.get(kind) ?? null;
+    let docs: ConfigDefDocs | null = null;
+    try {
+      docs = asConfigDefDocs(await DOCS[kind](), `${kind} docs`);
+    } catch {
+      docs = null;
+    }
+    docsCache.set(kind, docs);
+    return docs;
+  };
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const kindSelect = document.querySelector<HTMLSelectElement>("[data-config-kind]");
+  const versionSelect = document.querySelector<HTMLSelectElement>("[data-version]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Config Explorer",
+      exportName: "kafka-config-explorer",
+      analyze: async (input) => {
+        const kind = (kindSelect?.value ?? "broker") as ConfigKind;
+        const version = versionSelect?.value ?? "4.1";
+        const [set, docs] = await Promise.all([loadSet(kind), loadDocs(kind)]);
+        return analyzeConfigExplorer({ set, docs, kind, version, names: readNames(input) });
+      },
+    });
+
+    // Both selectors are part of the question rather than settings needing a
+    // second click, so changing either re-runs the lookup. Only when there is
+    // something to look up, or changing the version on an empty box produces an
+    // error panel about nothing.
+    for (const control of [kindSelect, versionSelect]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

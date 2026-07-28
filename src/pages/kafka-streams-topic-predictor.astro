@@ -1,0 +1,105 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Streams creates topics at runtime, with the broker defaults",
+  intro:
+    "The names are fully determined by application.id, so they can be created in advance instead. That is the difference between choosing their durability and inheriting it.",
+  sections: [
+    {
+      heading: "The names are a formula",
+      body: "A changelog is {application.id}-{store}-changelog and a repartition topic is {application.id}-{name}-repartition. Nothing about either is random or version dependent, which means they can be created before the application starts, with the replication factor, cleanup policy and ACLs you chose rather than whatever the broker defaults to.",
+    },
+    {
+      heading: "A changelog is the durable copy of your state",
+      body: "Every write to a state store goes to its changelog topic first, and that topic is what a new instance replays to rebuild the store after a failover. So a changelog at replication factor 1 means the state has one copy, and losing that broker loses it permanently. No number of standby replicas helps, because every standby reads from the same changelog. This is the reason to create them yourself rather than letting the defaults decide.",
+    },
+    {
+      heading: "The two cleanup policies are opposite",
+      body: "A changelog must be compacted, because it has to keep the latest value for every key indefinitely: created with cleanup.policy=delete instead, the state silently loses whatever aged out and a rebuild produces a store missing older keys. A repartition topic must not be compacted, because it is a transient shuffle read once and then worthless, and compacting one keeps every key forever for no reason at all.",
+    },
+    {
+      heading: "The 249 character limit is on the derived name",
+      body: "Not on application.id. A 230 character application.id is comfortably legal and still produces a changelog topic name over the limit, and Streams fails when it tries to create it, at startup, after the application has already connected successfully. The failure names the topic rather than explaining that the prefix is too long.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not read your topology, so you have to name the state stores and repartition points yourself: one per line, with a trailing exclamation mark for a repartition rather than a store. Which operations create a repartition is a topology question, and the short version is that any key-changing operation followed by an aggregation or a join does. For the ACLs these topics need, the ACL generator on this site emits the prefixed grant a Streams application requires.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-streams-topic-predictor">
+  <span slot="intro">
+    The internal topics a Streams application will create, derived from its
+    <code class="font-mono">application.id</code>. Create them in advance and you
+    choose their durability rather than inheriting the broker defaults.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="app-id" class="text-sm font-semibold text-ink-900">
+            application.id
+          </label>
+          <input
+            id="app-id"
+            data-app-id
+            type="text"
+            value="orders-enrichment"
+            class="w-80 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          />
+        </div>
+        <p class="max-w-lg text-xs leading-relaxed text-ink-600">
+          Every internal topic name starts with this. It is also the consumer group
+          id, the state directory name and the prefix your ACLs are granted on,
+          which makes it a security boundary as well as an identity.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="State store and repartition names, one per line"
+      placeholder={`# one per line. a trailing ! marks a repartition rather than a store\ncounts-store\ntotals-store\nby-customer!`}
+      accept=".txt,text/plain"
+      runLabel="Predict"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeStreamsTopics } from "../lib/tools/kafka-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const appId = document.querySelector<HTMLInputElement>("[data-app-id]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Streams Internal Topic Predictor",
+      exportName: "kafka-streams-topics",
+      analyze: (input) => analyzeStreamsTopics(appId?.value ?? "", input),
+    });
+
+    // application.id is half the input, so editing it re-runs.
+    appId?.addEventListener("change", () => {
+      const input = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (input && input.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

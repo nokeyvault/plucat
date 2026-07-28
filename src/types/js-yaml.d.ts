@@ -21,6 +21,17 @@ declare module "js-yaml" {
 
   export function load(input: string, options?: unknown): unknown;
 
+  // Two real forms, and only the iterator one was declared here before. Called
+  // with no iterator, js-yaml returns the documents as an array (verified against
+  // the installed version); called with one, it returns nothing and hands each
+  // document to the callback. The YAML splitter uses the array form, so under the
+  // old single declaration it typechecked as `void` and had to be cast, and
+  // indexing the result was an error even though the runtime value was an array.
+  export function loadAll(
+    input: string,
+    iterator?: null,
+    options?: unknown,
+  ): unknown[];
   export function loadAll(
     input: string,
     iterator: (document: unknown) => void,

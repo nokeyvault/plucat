@@ -1,0 +1,77 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SINK_SECTIONS } from "../lib/tools/kafka-connect-generate";
+
+const explainer = {
+  "title": "The dead letter queue settings that decide whether it is useful",
+  "intro": "There are three ways to configure sink error handling and only one of them is a good idea.",
+  "sections": [
+    {
+      "heading": "The silent-discard combination",
+      "body": "errors.tolerance=all with no dead letter queue configured throws failures away. No task failure, no record kept, and nothing in the log unless errors.log.enable is also set. It reads as a perfectly healthy connector that is quietly losing data, and it is the worst of the three configurations because the other two at least tell you something."
+    },
+    {
+      "heading": "Context headers are what make a DLQ diagnosable",
+      "body": "Without errors.deadletterqueue.context.headers.enable, a dead letter record carries the original payload and nothing else, so the queue is a pile of records nobody can explain. With it, the headers name the connector, the task, the original topic, partition and offset, and the exception. It is emitted here for that reason, and it is off by default in Kafka."
+    },
+    {
+      "heading": "The DLQ topic's replication factor can stop the connector",
+      "body": "The connector creates the dead letter topic, at the replication factor you configure, which defaults to 3. On a cluster with fewer brokers the creation fails and the connector fails with it, so a queue intended to make the connector resilient prevents it from starting at all."
+    },
+    {
+      "heading": "Task count is capped by partitions",
+      "body": "A sink task is a consumer in a group, so a sink cannot be more parallel than the total partition count of its topics. Tasks beyond that sit idle exactly as extra consumers in a group do, and the fix is more partitions rather than more tasks."
+    },
+    {
+      "heading": "auto.create and auto.evolve let a producer change your schema",
+      "body": "With them on, a JDBC sink creates and alters tables in the target database from the schema of the records arriving. That means whoever controls the producer controls the production database schema. Both are off here: the failure with them off is explicit and fixable, and with them on it is a silent DDL change nobody reviewed."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-connect-sink-generator">
+  <span slot="intro">
+    The JSON for a sink connector, with a dead letter queue that can actually be
+    diagnosed. The combination to avoid is tolerance <code class="font-mono">all</code>
+    with no queue configured.
+  </span>
+
+  <SpecForm slot="tool" sections={SINK_SECTIONS} filename="sink-connector.json" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readSinkSpec,
+    generateSinkConnector,
+    sinkNotes,
+  } from "../lib/tools/kafka-connect-generate";
+  import { checkConnectorJson } from "../lib/tools/kafka-connect-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readSinkSpec(data),
+      generate: generateSinkConnector,
+      notes: sinkNotes,
+      validate: (output) => checkConnectorJson(output),
+      checkedBy: "Checked that the JSON parses, every value is a string and no password is literal",
+      filename: () => "sink-connector.json",
+      syncVisibility: (spec, show) => {
+        const dlq = spec.errorTolerance === "all";
+        show("dlqTopic", dlq);
+        show("dlqReplication", dlq);
+      },
+    });
+  }
+</script>

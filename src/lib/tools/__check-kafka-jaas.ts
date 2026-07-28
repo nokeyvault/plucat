@@ -356,7 +356,7 @@ const HOSTILE = [
   `${PLAIN} required username='single' password='quotes';`,
   "sasl.jaas.config=",
   "sasl.jaas.config=;",
-  " ",
+  "\u0000",
   `${PLAIN} required username="a\\\\" password="b";`,
 ];
 for (const [i, src] of HOSTILE.entries()) {

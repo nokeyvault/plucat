@@ -1,0 +1,83 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { EOS_SECTIONS } from "../lib/tools/kafka-ops";
+
+const explainer = {
+  "title": "Exactly-once is four things, and configuration is only three of them",
+  "intro": "The broker, the producer, the consumer, and the code that ties the read to the write.",
+  "sections": [
+    {
+      "heading": "The transaction state topic is where the guarantee lives",
+      "body": "transaction.state.log.replication.factor and its min ISR decide whether a transaction survives a broker failure. At replication factor 1 the transaction log has one copy, so losing that broker loses the record of which transactions committed. Exactly-once on a cluster smaller than three brokers is a development configuration."
+    },
+    {
+      "heading": "read_committed is not optional and is easy to forget",
+      "body": "Without it the consumer reads records from aborted transactions, which is the single most common way a transactional pipeline turns out not to be exactly-once. Everything else can be configured perfectly and this one default undoes it, because read_uncommitted is the default."
+    },
+    {
+      "heading": "The offsets have to be committed inside the transaction",
+      "body": "This is the part that is not a setting. sendOffsetsToTransaction makes the read and the write atomic; committing through the consumer, with auto-commit or commitSync, makes them two operations and a crash between them duplicates or loses work. Every property in the generated files can be correct while the code makes the guarantee impossible."
+    },
+    {
+      "heading": "Streams handles it, at a cost in transaction volume",
+      "body": "processing.guarantee=exactly_once_v2 is genuinely one line, because Streams manages the transaction and the offset commit itself. The cost is the commit interval: 100 ms under exactly-once against 30 s otherwise, which is a three hundredfold increase in transactions on the brokers and the bound on the topology's end-to-end latency."
+    },
+    {
+      "heading": "It covers Kafka and nothing else",
+      "body": "Exactly-once means reading from Kafka and writing to Kafka atomically. A transform that calls an external service still calls it twice on a retry, because that call is not in the transaction. A pipeline described as exactly-once that writes to a database outside the transaction is at-least-once with extra steps."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-exactly-once-config-generator">
+  <span slot="intro">
+    Every piece exactly-once needs, including the one that is code rather than
+    configuration. Any single piece missing gives at-least-once while everything
+    still appears to work.
+  </span>
+
+  <SpecForm slot="tool" sections={EOS_SECTIONS} filename="exactly-once.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readEosSpec,
+    generateEosConfig,
+    eosNotes,
+  } from "../lib/tools/kafka-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readEosSpec(data),
+      generate: generateEosConfig,
+      notes: eosNotes,
+      // Exactly-once on a cluster that cannot replicate the transaction state
+      // topic is not exactly-once: a broker failure loses the transaction log.
+      validate: (output, spec) => {
+        const tooSmall = spec.brokers < 3 ? 1 : 0;
+        const overTimeout = spec.transactionTimeoutMs > 900000 ? 1 : 0;
+        return { ok: tooSmall + overTimeout === 0 && output.includes("transaction.state.log"), findings: tooSmall + overTimeout };
+      },
+      checkedBy: "Checked that the cluster can actually hold the guarantee",
+      filename: () => "exactly-once.properties",
+      syncVisibility: (spec, show) => {
+        const streams = spec.shape === "streams";
+        show("applicationId", streams);
+        show("groupId", !streams);
+        show("transactionalId", !streams);
+      },
+    });
+  }
+</script>

@@ -1,0 +1,90 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { STREAMS_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  "title": "application.id is four things, and that is the whole difficulty",
+  "intro": "One string is the group id, the internal topic prefix, the state directory name and the transactional id prefix.",
+  "sections": [
+    {
+      "heading": "Changing it is a new application",
+      "body": "A different application.id has no committed offsets, so it reprocesses from auto.offset.reset. It has no state, because the state directory and the changelog topics are both named after the old one. And it needs new ACLs, because those are granted on the topic prefix. None of that is a rename, and none of it produces an error: the application starts cleanly and behaves as though it had never run."
+    },
+    {
+      "heading": "state.dir has to survive a restart",
+      "body": "Every state store is backed by a changelog topic, and the local copy in state.dir is what makes reads fast. Lose it and Streams replays the entire changelog to rebuild, which on a large store turns a rolling deploy into minutes of the application appearing to hang. An emptyDir volume or a plain container filesystem defeats the whole mechanism, and this is why a Streams application is a StatefulSet with a PersistentVolume."
+    },
+    {
+      "heading": "Standby replicas are what make a failover fast",
+      "body": "With num.standby.replicas=0 a failover rebuilds the state store from its changelog on the new instance, from the beginning, while that partition is unprocessed. That is the failure case, which is exactly when you can least afford it. One standby keeps a warm copy and turns minutes into seconds, at the cost of the extra disk and the changelog traffic to maintain it."
+    },
+    {
+      "heading": "exactly_once_v2 is the only exactly-once value left",
+      "body": "exactly_once and exactly_once_beta were both removed in Kafka 4.0, so a config naming either does not start. Under v2 the commit interval defaults to 100 ms rather than 30 s, which is a three hundredfold increase in transaction volume and the real cost of the guarantee. It also needs the input topics, the output topics and the changelogs on one cluster, because a transaction cannot span clusters."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It does not know your topology, so it cannot tell you the task count or which operations create a repartition topic. The Streams internal topic predictor on this site derives the topic names from application.id so they can be created in advance, and the ACL generator emits the prefixed grant a Streams application needs to create them at all."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-streams-config-generator">
+  <span slot="intro">
+    A Kafka Streams configuration. <code class="font-mono">application.id</code> is
+    four things at once, which is why changing it is a new application rather
+    than a rename.
+  </span>
+
+  <SpecForm slot="tool" sections={STREAMS_SECTIONS} filename="streams.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readStreamsSpec,
+    generateStreamsConfig,
+    streamsNotes,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readStreamsSpec(data),
+      generate: generateStreamsConfig,
+      notes: streamsNotes,
+      // The one combination that is internally contradictory: exactly-once with
+      // internal topics at replication factor 1, where the guarantee cannot
+      // survive the loss of a single broker.
+      validate: (output, spec) => {
+        const weakState = spec.replicationFactor === 1 ? 1 : 0;
+        const eosOnOneReplica = spec.guarantee === "exactly_once_v2" && spec.replicationFactor === 1 ? 1 : 0;
+        const noStandby = spec.numStandbyReplicas === 0 ? 1 : 0;
+        const problems = weakState + eosOnOneReplica + noStandby;
+        return { ok: eosOnOneReplica === 0 && output.includes("application.id"), findings: problems };
+      },
+      checkedBy: "Checked that the internal topic durability matches the guarantee asked for",
+      filename: () => "streams.properties",
+      syncVisibility: (spec, show) => {
+        const sasl = spec.security.mode === "sasl_ssl" || spec.security.mode === "sasl_plaintext";
+        const tls = spec.security.mode === "sasl_ssl" || spec.security.mode === "ssl";
+        show("saslMechanism", sasl);
+        show("secretPath", sasl || tls);
+        show("kerberosServiceName", sasl && spec.security.mechanism === "GSSAPI");
+        show("truststorePath", tls);
+        show("mutualTls", spec.security.mode === "sasl_ssl");
+        show("keystorePath", tls && (spec.security.mode === "ssl" || spec.security.mutualTls));
+      },
+    });
+  }
+</script>

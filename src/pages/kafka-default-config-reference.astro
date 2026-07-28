@@ -1,0 +1,208 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import brokerSet from "../data/kafka-configdef/broker.json";
+
+const VERSIONS = brokerSet.meta.versions;
+const OLDEST = VERSIONS[0];
+const NEWEST = VERSIONS[VERSIONS.length - 1];
+
+const KINDS = [
+  { value: "broker", label: "Broker (server.properties)" },
+  { value: "topic", label: "Topic config" },
+  { value: "producer", label: "Producer client" },
+  { value: "consumer", label: "Consumer client" },
+  { value: "streams", label: "Kafka Streams" },
+  { value: "admin", label: "Admin client" },
+  { value: "connect", label: "Connect worker" },
+];
+
+const LEVELS = ["high", "medium", "low"];
+
+const explainer = {
+  title: "The defaults that changed under configs nobody edited",
+  intro:
+    "A changed default only affects the configs that never set the value, which is exactly why it goes unnoticed: your file did not change and the behaviour did.",
+  sections: [
+    {
+      heading: "This is the list to diff against before an upgrade",
+      body: "Tick changed only and the table becomes every default that moved between the release before your selection and your selection. Kafka 3.0 is the big one: enable.idempotence went false to true, which took acks from 1 to all, and the consumer session.timeout.ms went from 10 seconds to 45. Kafka 4.0 moved the producer linger.ms from 0 to 5 milliseconds, which changes the latency profile of every producer that never mentioned it. None of that appears in a diff of your own config.",
+    },
+    {
+      heading: "Importance is Kafka's own ranking, not ours",
+      body: "Every setting carries a high, medium or low importance in ConfigDef, and it is the field the official tables sort by. Filtering to high gives the settings Kafka itself considers worth understanding before running in production, which for the broker is a couple of dozen rather than several hundred. It is a reasonable reading order for someone new to a config kind.",
+    },
+    {
+      heading: "The reading beside a number is Kafka's, and it is stored separately",
+      body: "Kafka's documentation prints 604800000 (7 days) for a duration default. Those two facts are stored apart here, and shown on separate lines, for a specific reason: a config file saying 604800000 has to compare equal to its default, and leaving the words in the value made 110 settings look like they changed default in 2.6 when only the documentation had.",
+    },
+    {
+      heading: "Absent is not the same as defaulted",
+      body: "A setting only appears in the table for a version it actually exists in. Kafka 4.0 is KRaft only, so every ZooKeeper setting is missing from it rather than present with a default, and a table that filled those in from an older release would be inventing values. Where a default is genuinely unset in ConfigDef, the row says none rather than guessing at what the code does.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Only the seven kinds Kafka publishes ConfigDef tables for. Nothing from interceptors, metrics reporters, Connect plugins or a vendor distribution is in the source, so those settings are absent rather than wrong. It also cannot tell you whether a changed default matters for your workload, only that it changed; for that, the config upgrade checker on this site reads your actual file against two releases.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-default-config-reference">
+  <span slot="intro">
+    Every Kafka default for a release you choose, as a table. Filter by name or
+    importance, or ask only for the defaults that changed from the previous
+    release, which is the list worth reading before an upgrade.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="config-kind" class="text-sm font-semibold text-ink-900">
+              Config kind
+            </label>
+            <select
+              id="config-kind"
+              data-config-kind
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {KINDS.map((k) => <option value={k.value}>{k.label}</option>)}
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="version" class="text-sm font-semibold text-ink-900">
+              Kafka version
+            </label>
+            <select
+              id="version"
+              data-version
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {VERSIONS.map((v) => <option value={v} selected={v === NEWEST}>{v}</option>)}
+            </select>
+          </div>
+
+          <fieldset class="flex flex-col gap-1.5">
+            <legend class="text-sm font-semibold text-ink-900">Importance</legend>
+            <div class="flex items-center gap-3 pt-1">
+              {
+                LEVELS.map((level) => (
+                  <label class="flex items-center gap-1.5 text-sm text-ink-700">
+                    <input
+                      type="checkbox"
+                      data-importance
+                      value={level}
+                      checked
+                      class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-2 focus:ring-brand-500/30"
+                    />
+                    {level}
+                  </label>
+                ))
+              }
+            </div>
+          </fieldset>
+
+          <label class="flex items-center gap-2 pb-1 text-sm font-medium text-ink-900">
+            <input
+              type="checkbox"
+              data-changed-only
+              class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-2 focus:ring-brand-500/30"
+            />
+            Changed defaults only
+          </label>
+        </div>
+
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          All {VERSIONS.length} releases from {OLDEST} to {NEWEST}, from the tables
+          Kafka's own ConfigDef generates. The box below filters by name: leave it
+          empty for every setting, or type something like <code>replica</code> or
+          {" "}<code>ssl.</code> to narrow it.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Name filter, optional"
+      placeholder={`# leave empty for every setting, or narrow it:\nreplica`}
+      accept=".txt,text/plain"
+      runLabel="Show defaults"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { asConfigDefSet, type ConfigDefSet } from "../lib/tools/kafka-configdef";
+  import { analyzeDefaultsReference, type ConfigKind } from "../lib/tools/kafka-configdef-explore";
+
+  const FACTS: Record<ConfigKind, () => Promise<unknown>> = {
+    broker: () => import("../data/kafka-configdef/broker.json").then((m) => m.default),
+    topic: () => import("../data/kafka-configdef/topic.json").then((m) => m.default),
+    producer: () => import("../data/kafka-configdef/producer.json").then((m) => m.default),
+    consumer: () => import("../data/kafka-configdef/consumer.json").then((m) => m.default),
+    streams: () => import("../data/kafka-configdef/streams.json").then((m) => m.default),
+    admin: () => import("../data/kafka-configdef/admin.json").then((m) => m.default),
+    connect: () => import("../data/kafka-configdef/connect.json").then((m) => m.default),
+  };
+
+  const cache = new Map<ConfigKind, ConfigDefSet>();
+  const load = async (kind: ConfigKind): Promise<ConfigDefSet> => {
+    const cached = cache.get(kind);
+    if (cached) return cached;
+    const set = asConfigDefSet(await FACTS[kind](), kind);
+    cache.set(kind, set);
+    return set;
+  };
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const kindSelect = document.querySelector<HTMLSelectElement>("[data-config-kind]");
+  const versionSelect = document.querySelector<HTMLSelectElement>("[data-version]");
+  const changedOnly = document.querySelector<HTMLInputElement>("[data-changed-only]");
+  const levels = Array.from(document.querySelectorAll<HTMLInputElement>("[data-importance]"));
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Default Config Reference",
+      exportName: "kafka-defaults",
+      // The name filter is the only text input, so an empty box is a valid
+      // question here rather than nothing to do: it means every setting.
+      allowEmpty: true,
+      analyze: async (input) => {
+        const kind = (kindSelect?.value ?? "broker") as ConfigKind;
+        const set = await load(kind);
+        // A comment line in the placeholder should not filter anything out.
+        const filter = input
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l !== "" && !l.startsWith("#"))
+          .join(" ")
+          .trim();
+        return analyzeDefaultsReference({
+          set,
+          kind,
+          version: versionSelect?.value ?? "4.1",
+          filter,
+          importance: levels.filter((l) => l.checked).map((l) => l.value),
+          changedOnly: changedOnly?.checked === true,
+        });
+      },
+    });
+
+    for (const control of [kindSelect, versionSelect, changedOnly, ...levels]) {
+      control?.addEventListener("change", () => {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      });
+    }
+  }
+</script>

@@ -1,0 +1,96 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { BROKER_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  "title": "Where a KRaft broker config goes wrong",
+  "intro": "Almost all of it is the listener wiring, plus one default that breaks every small cluster.",
+  "sections": [
+    {
+      "heading": "The internal topics default to replication factor 3",
+      "body": "offsets.topic.replication.factor, transaction.state.log.replication.factor and transaction.state.log.min.isr all default to values a one or two broker cluster cannot satisfy. Nothing fails at startup: the broker comes up healthy, and then the first consumer to connect cannot have __consumer_offsets created for it and fails with an error about that topic rather than about the broker count. This generator caps them at the cluster size for exactly that reason."
+    },
+    {
+      "heading": "controller.quorum.voters is id@host:port",
+      "body": "The node id is part of each entry and it is not optional. A plain host:port list produces a quorum that never forms, and the broker log fills with controller connection messages that never say the format is wrong. Each id has to match that controller's own node.id, and the voter set is fixed at format time unless you are on 3.9 or later with dynamic quorums."
+    },
+    {
+      "heading": "listeners is what it binds, advertised.listeners is what clients are told",
+      "body": "Binding 0.0.0.0 is correct and advertising it is not, because every client would then try to connect to 0.0.0.0. The advertised address has to be one the client can resolve and reach, which inside Kubernetes means the pod's own stable address, and that is why a Kafka StatefulSet exists rather than a Deployment."
+    },
+    {
+      "heading": "The controller listener carries Raft and nothing else",
+      "body": "inter.broker.listener.name must name a different listener from the one in controller.listener.names. Pointing broker traffic at the controller listener fails validation at startup. A combined-role node runs both listeners on different ports for this reason, and a controller-only node has no broker listener at all."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It does not know your hardware, your topic count or your throughput, so nothing here is a capacity decision: the cluster sizing calculator on this site answers how many brokers, and the disk calculator answers how much storage. It also cannot format your storage directory, which has to happen before the first start with kafka-storage.sh and a cluster id shared by every node."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-broker-config-generator">
+  <span slot="intro">
+    A KRaft <code class="font-mono">server.properties</code>, with the listener
+    wiring and the internal topic replication both sized for the cluster you
+    actually have.
+  </span>
+
+  <SpecForm slot="tool" sections={BROKER_SECTIONS} filename="server.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readBrokerSpec,
+    generateBrokerConfig,
+    brokerNotes,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readBrokerSpec(data),
+      generate: generateBrokerConfig,
+      notes: brokerNotes,
+      // There is no broker config analyzer on this site, so the check is the
+      // one thing a generated broker config most often gets wrong: internal
+      // topic replication above the broker count, which makes the offsets topic
+      // uncreatable and fails the first consumer rather than the broker.
+      validate: (output, spec) => {
+        const rf = Number((output.match(/^offsets\.topic\.replication\.factor=(\d+)/m) ?? [])[1] ?? 0);
+        const tooHigh = rf > spec.clusterSize ? 1 : 0;
+        return { ok: tooHigh === 0 && rf > 0, findings: tooHigh };
+      },
+      checkedBy: "Checked that the internal topics fit the broker count you gave",
+      filename: () => "server.properties",
+      syncVisibility: (spec, show) => {
+        // A controller-only node advertises nothing and holds no topic defaults.
+        const isBroker = spec.role === "broker" || spec.role === "combined";
+        show("advertisedHost", isBroker);
+        show("numPartitions", isBroker);
+        show("defaultReplicationFactor", isBroker);
+        show("minInsyncReplicas", isBroker);
+        show("autoCreateTopics", isBroker);
+        const sasl = spec.security.mode === "sasl_ssl" || spec.security.mode === "sasl_plaintext";
+        const tls = spec.security.mode === "sasl_ssl" || spec.security.mode === "ssl";
+        show("saslMechanism", sasl);
+        show("secretPath", sasl || tls);
+        show("kerberosServiceName", sasl && spec.security.mechanism === "GSSAPI");
+        show("truststorePath", tls);
+        show("mutualTls", spec.security.mode === "sasl_ssl");
+        show("keystorePath", tls && (spec.security.mode === "ssl" || spec.security.mutualTls));
+      },
+    });
+  }
+</script>

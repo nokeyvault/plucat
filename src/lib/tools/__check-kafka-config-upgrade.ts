@@ -508,7 +508,7 @@ const HOSTILE = [
   "key:value\nkey value\nkey\t value",
   "\r\rbroker.id=1\r",
   "num.partitions=not-a-number",
-  "acks= ",
+  "acks=\u0000\u0001",
   "]}{[",
 ];
 for (const kind of ALL_KINDS) {

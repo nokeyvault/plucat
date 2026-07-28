@@ -411,7 +411,7 @@ check(`every one of ${crcCards} CRC findings is complete`, crcIncomplete.length 
 
 // --- nothing throws ---------------------------------------------------------
 
-const HOSTILE = ["", " ", "z", "0x", "==", "=", "!!!", " ", "0".repeat(10001), "ÿ".repeat(500), "0a1b2c3", ":::", "0x0x0x"];
+const HOSTILE = ["", " ", "z", "0x", "==", "=", "!!!", "\u0000", "0".repeat(10001), "ÿ".repeat(500), "0a1b2c3", ":::", "0x0x0x"];
 for (const [i, src] of HOSTILE.entries()) {
   for (const forced of [undefined, "hex", "base64", "utf8"] as const) {
     try {

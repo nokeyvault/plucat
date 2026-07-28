@@ -1,0 +1,88 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { REASSIGN_SECTIONS } from "../lib/tools/kafka-ops";
+
+const explainer = {
+  "title": "A reassignment moves every byte, while the cluster serves traffic",
+  "intro": "The JSON is the easy part. What matters is the throttle, the leadership spread and remembering the third command.",
+  "sections": [
+    {
+      "heading": "Without a throttle it starves normal replication",
+      "body": "A reassignment moves data as fast as the network allows, which competes with ordinary replica fetching. Followers fall behind, partitions drop out of the in-sync set, and a cluster with min.insync.replicas=2 starts rejecting acks=all writes. This is the most common way a planned rebalance becomes an incident, and the fix is one flag."
+    },
+    {
+      "heading": "The verify command removes the throttle",
+      "body": "It is not only a progress check. A throttle left in place after a completed reassignment limits normal replication indefinitely, and the symptom is replicas that fall behind for no visible reason weeks later, long after anyone connects it to the migration. Run it until it reports completion."
+    },
+    {
+      "heading": "Leadership is the first replica in each list",
+      "body": "An assignment can distribute replicas perfectly evenly and still put every leader on one broker, which sends every write to that broker while every count looks balanced. The generator offsets each partition's round robin so leadership spreads, and the diagram shows leaders and replicas separately for exactly this reason."
+    },
+    {
+      "heading": "This is the only way to change a replication factor",
+      "body": "There is no --alter for it. You write a reassignment with the replica list you want and execute it, which is why the JSON has an explicit replicas array rather than a count. It is also why increasing a replication factor is a data movement operation rather than a metadata change."
+    },
+    {
+      "heading": "Rack awareness is what makes a zone failure survivable",
+      "body": "Without it, replicas are placed by broker id, so some partition ends up with two or three replicas in one availability zone. A zone failure then takes that partition below its minimum in-sync replicas however high the replication factor is. With fewer distinct racks than the replication factor, this is unavoidable and the report says so."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-reassignment-json-generator">
+  <span slot="intro">
+    The reassignment JSON, and the three commands including the throttle. The
+    throttle is the one whose absence turns a routine rebalance into an incident.
+  </span>
+
+  <SpecForm slot="tool" sections={REASSIGN_SECTIONS} filename="reassignment.json" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readReassignSpec,
+    generateReassignJson,
+    reassignNotes,
+    reassignDiagram,
+  } from "../lib/tools/kafka-ops";
+  import { buildAssignments } from "../lib/tools/kafka-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readReassignSpec(data),
+      generate: generateReassignJson,
+      notes: reassignNotes,
+      diagram: reassignDiagram,
+      // Two structural failures: a partition short of replicas, which Kafka
+      // rejects, and every partition assigning the same leader, which balances
+      // the replica counts perfectly and puts all the write load on one broker.
+      validate: (_output, spec) => {
+        const assignments = buildAssignments(spec);
+        if (assignments.length === 0) return { ok: false, findings: 1 };
+        const rf = Math.min(spec.replicationFactor, spec.brokers.split(",").filter((b) => b.trim() !== "").length);
+        const short = assignments.filter((a) => a.replicas.length < rf).length;
+        const dupes = assignments.filter((a) => new Set(a.replicas).size !== a.replicas.length).length;
+        const leaders = new Set(assignments.map((a) => a.replicas[0])).size;
+        const concentrated = assignments.length > 1 && leaders === 1 ? 1 : 0;
+        return { ok: short + dupes + concentrated === 0, findings: short + dupes + concentrated };
+      },
+      checkedBy: "Checked that leadership spreads and every partition has its full replica count",
+      filename: () => "reassignment.json",
+      syncVisibility: (spec, show) => {
+        show("racks", spec.rackAware);
+      },
+    });
+  }
+</script>

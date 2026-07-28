@@ -10,22 +10,30 @@ Read this, then [KAFKA.md](KAFKA.md) for what to build next, then
 
 | Check | Result |
 |---|---|
-| `npm run build` | 108 pages, no errors |
-| 24 harnesses | all pass |
-| `npx tsc --noEmit` on the new files | clean |
+| `npm run build` | 136 pages, no errors |
+| 31 harnesses (`__check*.ts`) | all pass |
+| `npm run check` | all consistency checks pass |
+| `npx tsc --noEmit` | no error in any file we own |
 | Registry versus page files | only the 2 `soon` slugs lack a page, as intended |
-| Em dashes, en dashes, entities in `src/` | clean |
+| Em dashes, en dashes, entities in `src/` | clean, and now actually readable |
 | ` ,` sweep | clean |
-| The four client-side checks in the engine README | clean |
+| The five client-side checks in the engine README | clean |
 
-**91 live tools, 108 built pages, 92 modules, 24 harnesses.** Every one of those
-numbers was re-derived at the end of the session, not carried forward.
+**119 live tools, 136 built pages, 98 modules, 31 harnesses.** Every one of those
+numbers was re-derived at the end of the session, not carried forward, and
+`npm run check` now re-derives them on demand.
 
-`npx tsc --noEmit` over the whole repo is **not** green and never has been:
-`astro.config.mjs`, the `.astro` imports in `src/data/*.ts`, and the bare
-`process` reference at the end of most harnesses all report. Those are
-pre-existing and unrelated. Do not treat a wall of tsc output as a regression
-without checking it names your files.
+**Count harnesses with `__check*.ts`, not `__check-*.ts`.** The hyphenated glob
+omits `__check.ts` itself. A run-everything loop using it reported twenty-seven
+passes while never once building the oldest harness in the project, and every doc
+here said twenty-seven as a result.
+
+`npx tsc --noEmit` over the whole repo still is not silent, but everything left is
+outside our code: `__check-x509.ts` wants `@types/node`, `src/data/*.ts` import
+`.astro` components `tsc` cannot resolve, and `astro.config.mjs` has a vite version
+skew between astro's nested copy and the top-level one. Do not treat a wall of tsc
+output as a regression without checking it names your files, and do not dismiss it
+either: it was the only thing that caught the `formattedApply` bug below.
 
 ## What happened this session
 
@@ -117,25 +125,129 @@ because HTML implicit submission needs exactly one single-line text field and al
 GET-submitting field values into the URL, the browser history and the host's
 access log. It now calls `preventDefault` like the others.
 
+## The verification pass found four shipped bugs, in code nobody had touched
+
+The batch-2 sweep was supposed to be a formality. It was not, and all four came
+from a check that had never been run rather than from the new work:
+
+- **`netpol.ts` had three live defects**, and it had them because it was one of the
+  modules with no harness. Two crashed the NetworkPolicy viewer outright:
+  `ipBlock.except?.some(...)` on a bare-string `except`, and `rule.ports` in the
+  cross-cutting DNS check on `ports: 7` or a bare `- ` under `egress:`. The third
+  was worse for being quiet: `!except?.length` is truthy for `except: "10.0.0.0/8"`
+  and for `except: [7]`, so a policy opening `0.0.0.0/0` with a malformed except
+  list **silently lost its high-severity finding**. Kubernetes rejects all three
+  shapes, which is exactly why they arrive here. All three now go through the
+  `records()` and `strList()` helpers that were already in the file for this, and
+  already used correctly on the rendering path. `__check-netpol.ts` pins them, 57
+  checks, 14 of 14 mutations caught.
+- **`kafka-config-diff.ts` set `formattedCanReplaceInput`, a field that does not
+  exist.** The real name is `formattedApply`, so the "Use this" button stayed
+  visible and offered to replace a two-sided input with a one-sided diff report.
+  The harness asserted the same wrong name and passed, because the module really did
+  set that property. Only `tsc` sees an excess property on an object literal.
+- **`src/types/js-yaml.d.ts` declared only the iterator form of `loadAll`**, so the
+  YAML splitter's array-form call typechecked as `void` and had to be cast. Our own
+  shim, four `tsc` errors, no runtime effect. Both overloads are declared now.
+
+Two process problems came out of it, both written up in the engine README:
+
+- **Eight harness files were invisible to grep**, each holding one raw NUL as a
+  hostile-input case. Every repo-wide text sweep had been silently skipping them,
+  reporting clean without reading a byte. They are `\uXXXX` escapes now, and
+  `npm run check` fails if another appears.
+- **A mutation that never applied is indistinguishable from one that survived.**
+  `netpol.ts` is CRLF while every `kafka-*` module is LF, so six of fourteen
+  multi-line patterns matched nothing. Normalise the pattern to the file's line
+  endings, and print `PATTERN NOT FOUND` distinctly. The batch-2 Kafka run was
+  re-checked against this: those files are LF, the patterns did apply, and its two
+  survivors were the genuine equivalent mutants already documented.
+
+## Batch 3: ten more Kafka tools, and two roadmap rows folded
+
+Three modules, ten pages, 790 new assertions, 56 of 58 mutations caught with both
+survivors proved equivalent rather than assumed.
+
+- **`kafka-calc.ts`**, four calculators that `kafka-sizing.ts` does not answer:
+  producer batching, segment and index rolling, rebalance duration, and cost at
+  the visitor's own rates. The batching one exists mostly to say that
+  **`linger.ms=0` does not mean unbatched**: the sender waits for an in-flight
+  slot, so batch size is set by round trip time rather than by config.
+- **`kafka-configdef-explore.ts`**, the two reference views the versioned ConfigDef
+  dataset was built for and nothing had read: one setting in one release with its
+  whole change history, and every default in one release with the ones that moved
+  marked.
+- **`kafka-inspect.ts`**, four inspections: OAUTHBEARER claims and refresh
+  arithmetic, record headers and their wire cost, topic regex against Java's
+  whole-name semantics, and ACL bindings as a matrix.
+
+**Two rows were folded rather than built, and this is the part to disagree with if
+you are going to.** The throughput/bandwidth calculator and the replication traffic
+calculator are both already answered by `computeCluster` in `kafka-sizing.ts`, which
+returns ingress, replication at RF-1, consumer egress, per-broker in and out, the
+NIC budget and which constraint binds. Building them would have been two thin pages
+over shipped arithmetic, which is the fragmentation the throughput row's own note
+warned about. They are recorded as declined in `scripts/roadmap-status.mjs` with the
+reasoning, so the count went 44 ready to 32 rather than to 34. Reopen either if a
+genuinely distinct question turns up.
+
+**Three findings worth keeping**, each from the review stage rather than from
+writing the code:
+
+1. **A non-finite input reached a report as the literal text `NaN`.** `readNumber`
+   refuses NaN so nothing from a form can do it, but the compute functions are
+   exported. Every entry point now sanitises at the boundary, one guard instead of
+   thirty `toFixed` calls, and `Infinity` goes through a formatter that says
+   "unbounded" instead.
+2. **Two rules described a problem they did not detect.** The header key rule said a
+   space was awkward and only tested for non-ASCII; the `span` formatter called one
+   hour "60.0 minutes". Both were the prose being right and the code being wrong.
+3. **Mutation testing found six assertions that could not fail**, all for the same
+   reason: the test inputs made two different expressions equal. Partitions equal to
+   brokers cannot tell a per-broker request rate from a per-partition one; a clean
+   shutdown makes eager and cooperative unavailability identical; a cross-zone share
+   of 100% makes the multiplier invisible. Every new case now picks numbers where
+   the two differ.
+
 ## Start here
 
-**Kafka is at 19 done, 61 ready.** Twelve shipped on 2026-07-28, and nine of them
-came from two shared foundations rather than from nine separate efforts:
+**Kafka is at 47 done, 32 ready.** Thirty shipped on 2026-07-28, and twenty-seven
+of those came from five shared foundations rather than thirty separate efforts:
 
-- The config upgrade checker, the CRC32C calculator and batch verifier, and the
-  JAAS config decoder.
-- Four calculators over one `kafka-sizing.ts`, replacing eight roadmap rows
-  because most of them were the same three multiplications.
-- Five generators over one `kafka-config-generate.ts`, which holds the security
-  block every remaining generator row needs: producer, consumer, topic,
-  client.properties and ACL. Each one checks its own output
-  through an analyzer already on this site.
+- **The versioned ConfigDef dataset** plus `kafka-configdef.ts`: 930 settings
+  across seven kinds and sixteen versions, read by the config upgrade checker.
+- **`kafka-sizing.ts`**, four calculators. Replaced eight roadmap rows, because
+  most of them were the same three multiplications asked from different directions.
+- **`kafka-config-generate.ts`**, nine generators over one security block:
+  producer, consumer, topic, client.properties, ACL, broker and KRaft, quota,
+  Streams, Connect worker.
+- **`kafka-convert.ts`**, five small exact tools: unit converter, timestamp
+  converter, `.properties` to YAML, Streams internal topic predictor, message
+  payload decoder.
+- **`kafka-connect-generate.ts`**, four: Connect source, Connect sink, SMT chain
+  builder, MirrorMaker 2.
+- **`kafka-ops.ts`**, five: partition reassignment JSON, Strimzi resources, mTLS
+  setup, Schema Registry, the exactly-once config set.
 
-**The pattern is the point.** The next batch of generator rows (broker and KRaft,
-quota, Streams, MirrorMaker, Connect, exactly-once) are thin now: the
-security block, the `.properties` emitter, the credential-free provider reference
-and the self-check plumbing all exist. Add a spec, a schema, a `generate`, notes,
-and a page.
+Standalone: the CRC32C calculator and batch verifier, and the JAAS config decoder.
+
+**Every generator emits a config provider reference and never a credential**, and
+every one checks its own output through an analyzer already on this site, or
+structurally where no analyzer fits. That is not decoration: it caught a producer
+config with no serializers, an unadoptable consumer assignor, and a reassignment
+that concentrated leadership on one broker.
+
+**What is left that is genuinely hard**, and worth doing properly rather than
+quickly: the **schema compatibility checker**. `avsc` does not implement
+Confluent's reader and writer resolution, default handling or union widening, so
+those have to be written by hand. It is the single most valuable item still on the
+list, and the Avro and protobuf tools behind it need `npm i avsc protobufjs`
+first, which was already approved on 2026-07-27.
+
+**A shell note, because it cost time twice today.** Do not put backticks inside a
+`node -e "..."` string in bash: they are command substitution, and one run
+executed `npm i avsc protobufjs` as a side effect of a documentation edit. Use the
+Write or Edit tools for prose containing code spans, or a heredoc.
 
 **The Questions accordion is gone from every page**, and `Tool.astro` has no
 `faq` prop any more. Ten pages had one and seventy-six never did. The reasoning,
@@ -346,7 +458,8 @@ for h in check check-names check-capacity check-contract check-x509 \
          check-partitioner check-kafka-topic-name check-kafka-replication \
          check-kafka-producer-lint check-kafka-consumer-lint check-kafka-configdef \
          check-kafka-config-upgrade check-kafka-crc check-kafka-jaas check-kafka-sizing \
-         check-kafka-config-generate; do
+         check-kafka-config-generate check-kafka-convert check-kafka-connect-generate \
+         check-kafka-ops; do
   printf "%-32s " "__$h"
   npx esbuild "src/lib/tools/__$h.ts" --bundle --platform=node --format=esm \
     --define:import.meta.env='{}' --outfile="$TEMP/$h.mjs" --log-level=error \

@@ -1,0 +1,113 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import brokerSet from "../data/kafka-configdef/broker.json";
+
+const VERSIONS = brokerSet.meta.versions;
+const NEWEST = VERSIONS[VERSIONS.length - 1];
+
+const explainer = {
+  title: "What the authorizer would actually allow",
+  intro:
+    "A list of bindings is not a permission model. The matrix is, and two Kafka rules make reading the list directly misleading.",
+  sections: [
+    {
+      heading: "A DENY beats every ALLOW, however specific",
+      body: "Kafka's authorizer checks denials first and returns on the first match. There is no specificity ordering, so a broad DENY plus a narrow ALLOW does not carve out an exception, it just denies. That makes a DENY binding much blunter than it looks, and it is why this page lists denials separately from grants rather than merging them into one cell. Superusers named in super.users bypass the authorizer entirely, so they will not appear here at all: an empty matrix does not mean nobody has access.",
+    },
+    {
+      heading: "A consumer needs the group as well as the topic",
+      body: "READ on the topic gets you fetches. Joining a group, committing offsets and reading committed offsets are all authorized against the GROUP resource, so a consumer without a GROUP READ binding authenticates successfully and then fails at the first poll with GroupAuthorizationException. It reads as a topic permission problem and is not one. This is the most common incomplete ACL set and the page reports it directly.",
+    },
+    {
+      heading: "IDEMPOTENT_WRITE changed in 3.0",
+      body: "Before Kafka 3.0, enable.idempotence=true needed a separate IDEMPOTENT_WRITE grant on the CLUSTER resource, and without it the producer failed with ClusterAuthorizationException. From 3.0 onward, WRITE on any topic implies it. Both directions matter: on an older cluster the grant is missing and nothing in current documentation tells you to add it, and on a newer one the grant is a cluster-scoped permission that no longer does anything. Set the version above and the advice follows it.",
+    },
+    {
+      heading: "Transactions need a resource nobody grants in advance",
+      body: "A transactional producer needs WRITE and DESCRIBE on the TRANSACTIONAL_ID resource on top of its topic grants. Nothing fails until transactional.id is set, at which point initTransactions() throws TransactionalIdAuthorizationException, so this is almost always discovered during the change that enables exactly-once rather than before it.",
+    },
+    {
+      heading: "PREFIXED is the pattern worth using",
+      body: "A literal resource name of * covers every resource of that type, including ones that do not exist yet, and combined with CREATE it means a client can invent a topic and then read and write it. A PREFIXED pattern over a namespace you own keeps future topics in scope without covering somebody else's, which is almost always what the wildcard was reaching for.",
+    },
+    {
+      heading: "What this reads, and what it cannot see",
+      body: "Paste kafka-acls --list output unmodified, or one binding per line as User:app ALLOW READ TOPIC:orders with an optional PREFIXED. A line it cannot parse is reported and skipped rather than guessed at, because a binding read wrongly would put a grant in the matrix that does not exist. It does not know your super.users, your allow.everyone.if.no.acl.found setting, or your principal builder, all three of which change the real answer.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-acl-viewer">
+  <span slot="intro">
+    Turn a list of Kafka ACL bindings into a principal-by-resource matrix, with
+    denials kept separate because a DENY beats every ALLOW. Catches the consumer
+    with no GROUP grant and the IDEMPOTENT_WRITE requirement that changed in 3.0.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="version" class="text-sm font-semibold text-ink-900">
+              Broker version
+            </label>
+            <select
+              id="version"
+              data-version
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {VERSIONS.map((v) => <option value={v} selected={v === NEWEST}>{v}</option>)}
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Only used for the IDEMPOTENT_WRITE rule, which WRITE implies from 3.0
+          onward and did not before. The rest of the analysis is version
+          independent.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="ACL bindings"
+      placeholder={`# kafka-acls --list output pastes in unmodified, or use the simple form:\nUser:orders-producer ALLOW WRITE TOPIC:orders PREFIXED\nUser:orders-producer ALLOW DESCRIBE TOPIC:orders PREFIXED\nUser:orders-consumer ALLOW READ TOPIC:orders PREFIXED\nUser:reporting ALLOW READ TOPIC:*`}
+      accept=".txt,text/plain"
+      runLabel="Build matrix"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaAcls } from "../lib/tools/kafka-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const versionSelect = document.querySelector<HTMLSelectElement>("[data-version]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka ACL Permission Matrix Viewer",
+      exportName: "kafka-acl-matrix",
+      analyze: (input) =>
+        analyzeKafkaAcls({ src: input, version: versionSelect?.value ?? "4.1" }),
+    });
+
+    versionSelect?.addEventListener("change", () => {
+      const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (box && box.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

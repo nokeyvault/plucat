@@ -1,0 +1,80 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { MM2_SECTIONS } from "../lib/tools/kafka-connect-generate";
+
+const explainer = {
+  "title": "What MirrorMaker 2 does to your topic names, and why",
+  "intro": "The renaming is not a quirk. It is the mechanism that stops bidirectional replication looping.",
+  "sections": [
+    {
+      "heading": "DefaultReplicationPolicy prefixes everything",
+      "body": "A topic called orders on the source arrives as us-east.orders on the target. A consumer pointed at orders on the target finds an empty or non-existent topic, and this is the single most common MirrorMaker 2 surprise. The prefix is what makes the loop protection work: a mirrored topic already carries a prefix, so it is never mirrored back."
+    },
+    {
+      "heading": "IdentityReplicationPolicy keeps the name and removes the protection",
+      "body": "For an active-passive failover where consumers must move across without being reconfigured, identity naming is what you want. It also means bidirectional replication copies a record back and forth forever, because nothing in the record marks it as already mirrored. Either use the default policy or make each topic owned by exactly one cluster and enforce it with the topics pattern."
+    },
+    {
+      "heading": "The topics setting is a Java regex",
+      "body": "Not a glob. `orders.*` matches orders, orders-eu and ordersomething, because a dot matches any character. And `orders*` is not a prefix match at all: in a regex it means the letters `order` followed by any number of `s`. Use `orders-.*` for a prefix and escape a literal dot."
+    },
+    {
+      "heading": "Offset translation is approximate and needs checkpoints",
+      "body": "Checkpoints record the source-to-target offset mapping at intervals, and the group offset sync writes the translation into the target's committed offsets. Turning the sync on without checkpoints silently does nothing, because the mapping it reads is never produced. Even with both, a consumer moved across resumes near where it was rather than exactly, which is at-least-once across a failover."
+    },
+    {
+      "heading": "It is a Connect cluster, so everything about Connect applies",
+      "body": "It needs credentials for both clusters, its internal topics matter, and a connector can report RUNNING while its tasks have failed. It also replicates data and not ACLs by default, so a target cluster with all the topics and none of the permissions is a normal outcome rather than a mistake."
+    }
+  ]
+};
+---
+
+<Tool slug="mirrormaker2-config-generator">
+  <span slot="intro">
+    A MirrorMaker 2 configuration, and what your topics are called on the target.
+    The default policy renames all of them, which is the most common surprise.
+  </span>
+
+  <SpecForm slot="tool" sections={MM2_SECTIONS} filename="mm2.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readMm2Spec,
+    generateMm2Config,
+    mm2Notes,
+  } from "../lib/tools/kafka-connect-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readMm2Spec(data),
+      generate: generateMm2Config,
+      notes: mm2Notes,
+      // Two combinations are internally contradictory: offset sync without
+      // checkpoints, which reads a mapping that is never produced, and
+      // bidirectional identity replication, which loops forever.
+      validate: (output, spec) => {
+        const syncWithoutCheckpoints = spec.syncGroupOffsets && !spec.emitCheckpoints ? 1 : 0;
+        const loops = spec.bidirectional && spec.replicationPolicy === "identity" ? 1 : 0;
+        return { ok: syncWithoutCheckpoints + loops === 0 && output.includes("clusters="), findings: syncWithoutCheckpoints + loops };
+      },
+      checkedBy: "Checked for the combinations that cannot work",
+      filename: () => "mm2.properties",
+      syncVisibility: (spec, show) => {
+        show("syncGroupOffsets", spec.emitCheckpoints);
+      },
+    });
+  }
+</script>

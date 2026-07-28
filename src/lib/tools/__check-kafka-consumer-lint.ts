@@ -948,7 +948,7 @@ returnsVerdict("markup in a value", `group.id=<img src=x onerror=alert(1)>\n`);
 returnsVerdict("a very long single line", `group.id=${"a".repeat(200000)}\n`);
 returnsVerdict("only a BOM", "﻿");
 returnsVerdict("a BOM then nothing but comments", "﻿# hello\n");
-returnsVerdict("null bytes", "group.id=g \nmax.poll.records=1 \n");
+returnsVerdict("null bytes", "group.id=g\u0000\nmax.poll.records=1\u0000\n");
 
 // The size case, timed, because the typo search is the part that could quietly
 // become quadratic and 50000 lines is a plausible paste of a merged config dump.

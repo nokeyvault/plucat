@@ -73,7 +73,9 @@ const KAFKA = [
     ["Kafka config to Docker Compose (KRaft)", "kafka-docker-compose-generator", {}],
     ["ZooKeeper to KRaft config migrator", "zookeeper-to-kraft-converter", {}],
     ["Kafka timestamp converter", "kafka-timestamp-converter", {}],
-    ["Retention unit converter", "kafka-retention-converter", {}],
+    ["Retention unit converter", "kafka-unit-converter", {
+      note: "shipped 2026-07-28 as the unit converter, covering durations and sizes together. Kafka expresses one concept in ms, minutes and hours depending on the setting, and the wrong-unit cases are flagged rather than only converted",
+    }],
   ]],
   ["Encoders and decoders", [
     ["Message payload decoder (base64/hex)", "kafka-message-decoder", {}],
@@ -100,6 +102,9 @@ const KAFKA = [
     ["ACL generator (kafka-acls.sh)", "kafka-acl-generator", {}],
     ["Quota config generator", "kafka-quota-generator", {}],
     ["Partition reassignment JSON generator", "kafka-reassignment-json-generator", {}],
+    ["Connect worker config generator", "kafka-connect-worker-generator", {
+      note: "not on the original list and added because the worker config is where Connect security actually goes wrong: it needs the same block unprefixed, with a producer prefix and with a consumer prefix, and setting only the first gives a worker that starts and fails every task",
+    }],
     ["Connect source config generator", "kafka-connect-source-generator", {}],
     ["Connect sink config generator", "kafka-connect-sink-generator", {}],
     ["Connect SMT builder", "kafka-connect-smt-builder", {}],
@@ -132,9 +137,11 @@ const KAFKA = [
     ["Cluster sizing calculator", "kafka-cluster-sizing-calculator", {}],
     ["Consumer lag to time-to-catch-up", "kafka-consumer-lag-calculator", {}],
     ["Throughput and bandwidth calculator", "kafka-throughput-calculator", {
-      note: "heavy overlap with partition count, cluster sizing and replication traffic. Four pages of the same arithmetic is the fragmentation the roadmap rejects; consider two",
+      declined: "folded into the cluster sizing calculator on 2026-07-28, which already computes ingress, replication at RF-1, consumer egress, per-broker in and out, the NIC budget and which of network, disk or the replication floor binds. A second page over the same arithmetic is exactly the fragmentation this row's own earlier note warned about. Reopen if a genuinely distinct question turns up",
     }],
-    ["Replication traffic calculator", "kafka-replication-traffic-calculator", {}],
+    ["Replication traffic calculator", "kafka-replication-traffic-calculator", {
+      declined: "folded into the cluster sizing calculator on 2026-07-28, which returns replicationBytesPerSec and flags the cross-zone share. The money half is now the cost estimator, which prices that traffic at the visitor's own rates",
+    }],
     ["Batch size and linger.ms tuning simulator", "kafka-batching-calculator", {}],
     ["Compression ratio comparator", "kafka-compression-comparison", {
       dep: "snappyjs, lz4js, fzstd. fflate dropped: native CompressionStream covers gzip",
@@ -166,7 +173,7 @@ const KAFKA = [
     ["Topic regex subscription tester", "kafka-topic-regex-tester", {
       note: "Kafka uses Java regex and JS RegExp differs. Flag the mismatches rather than silently diverging, as the JSONPath tester does",
     }],
-    ["Streams internal topic name predictor", "kafka-streams-internal-topic-names", {}],
+    ["Streams internal topic name predictor", "kafka-streams-topic-predictor", {}],
     ["kcat command builder", "kcat-command-builder", {
       decided: "BUILD as ONE page with a tool selector, covering all four commands. This row is that page",
     }],

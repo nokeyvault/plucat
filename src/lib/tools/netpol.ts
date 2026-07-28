@@ -254,7 +254,13 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
         for (const peer of peers) {
           lines.push(`  ${direction.toLowerCase()}: ${describePeer(peer)}  on ${ports}`);
 
-          if (peer.ipBlock?.cidr === "0.0.0.0/0" && !peer.ipBlock.except?.length) {
+          // `strList` again, and here it changes an answer rather than avoiding a
+          // crash. `except?.length` is truthy for `except: "10.0.0.0/8"` (the
+          // string's length) and for `except: [7]`, so a policy that opens
+          // 0.0.0.0/0 with a malformed except list suppressed this finding
+          // entirely. Kubernetes would not accept those values, which means the
+          // finding went missing on exactly the policies most likely to be wrong.
+          if (peer.ipBlock?.cidr === "0.0.0.0/0" && strList(peer.ipBlock.except).length === 0) {
             findings.push({
               id: "NETPOL_WORLD_CIDR",
               severity: "high",
@@ -271,7 +277,14 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
             direction === "Egress" &&
             peer.ipBlock?.cidr &&
             /^0\.0\.0\.0\/0$/.test(peer.ipBlock.cidr) === false &&
-            !peer.ipBlock.except?.some((e) => e.startsWith("169.254.169.254"))
+            // Through `strList`, because `except` arrives from YAML and is not
+            // necessarily a list of strings. Calling `.some` on it directly
+            // crashed on `except: "10.0.0.0/8"` (a bare string, which is the
+            // mistake this tool exists to catch) and calling `.startsWith` on
+            // the entries crashed on `except: [7]`.
+            !strList(peer.ipBlock.except).some((cidr) =>
+              cidr.startsWith("169.254.169.254"),
+            )
           ) {
             // Only worth saying when the range actually contains it.
             if (/^169\.254\./.test(peer.ipBlock.cidr) || peer.ipBlock.cidr === "0.0.0.0/0") {
@@ -316,8 +329,14 @@ export const analyzeNetworkPolicies = (src: string): AnalysisResult => {
     const allowsDns = inNs.some(
       (p) =>
         p.types.includes("Egress") &&
-        p.egress.some((rule) =>
-          (rule.ports ?? []).some((port) => String(port.port) === "53" || port.port === 53),
+        // Both levels go through `records`, the same way the rendering path does
+        // at `describePorts`. `p.egress` is whatever the manifest put under
+        // `egress:` as long as it was a list, so a rule can be null (a bare `- `,
+        // which the comment on `records` already notes) and `ports` can be a
+        // scalar. Reaching straight for `rule.ports` threw on `ports: 7` and on a
+        // null rule, and this is the DNS check: it runs on every policy set.
+        records(p.egress).some((rule) =>
+          records(rule.ports).some((port) => String(port.port) === "53"),
         ),
     );
 

@@ -1,0 +1,83 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SOURCE_SECTIONS } from "../lib/tools/kafka-connect-generate";
+
+const explainer = {
+  "title": "Three things about a source connector that a config file does not show",
+  "intro": "The task count, what the polling mode cannot see, and the absence of a dead letter queue.",
+  "sections": [
+    {
+      "heading": "tasks.max is a ceiling",
+      "body": "A JDBC source creates one task per table, so tasks.max=10 against three tables gives three tasks. Debezium reads one replication stream and is always single-task whatever you set. Seeing fewer tasks than you asked for is the expected behaviour and it is the most frequently reported non-bug in Connect. The report tells you the number rather than leaving you to discover it."
+    },
+    {
+      "heading": "No polling mode can see a delete",
+      "body": "mode=incrementing only returns rows with a higher id, so an update in place is invisible and so is a delete. mode=timestamp can miss two rows written in the same millisecond, because the query must use a strict comparison to avoid re-reading. timestamp+incrementing is the only pair safe against both, and it still cannot see a delete, because a deleted row is not returned by any query. If deletes matter, change data capture is the tool and this is not."
+    },
+    {
+      "heading": "A source connector has no dead letter queue",
+      "body": "errors.tolerance and the errors.deadletterqueue settings only apply to a sink. A source failure happens before the record exists in Kafka, so there is nowhere to route it, and a poison row simply stops the task. This asymmetry surprises people who have configured a DLQ on a sink and expect the same on a source."
+    },
+    {
+      "heading": "A Postgres replication slot fills the database's disk",
+      "body": "Debezium's slot holds write-ahead log until the connector consumes it. A connector that is paused, failed or deleted while its slot remains makes the database run out of disk, which is a database outage caused by a stopped Kafka connector. Drop the slot when you remove the connector."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It generates a plausible connector for a shape rather than for your schema, so the connection URL and the table list are placeholders. It also cannot tell you that a connector reporting RUNNING may have every task FAILED: the status endpoint in the output is the only place that shows task state, and it is worth checking after every create rather than trusting the 200 from the PUT."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-connect-source-generator">
+  <span slot="intro">
+    The JSON for a source connector, and the task count you will actually get.
+    A JDBC source creates one task per table however high
+    <code class="font-mono">tasks.max</code> is set.
+  </span>
+
+  <SpecForm slot="tool" sections={SOURCE_SECTIONS} filename="source-connector.json" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readSourceSpec,
+    generateSourceConnector,
+    sourceNotes,
+  } from "../lib/tools/kafka-connect-generate";
+  import { checkConnectorJson } from "../lib/tools/kafka-connect-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readSourceSpec(data),
+      generate: generateSourceConnector,
+      notes: sourceNotes,
+      // The REST API declares config as a string map, so a JSON number is
+      // rejected by some versions and coerced by others. And a literal password
+      // in a connector config is the thing this generator exists to avoid.
+      validate: (output) => checkConnectorJson(output),
+      checkedBy: "Checked that the JSON parses, every value is a string and no password is literal",
+      filename: () => "source-connector.json",
+      syncVisibility: (spec, show) => {
+        const jdbc = spec.connectorClass.includes("Jdbc");
+        show("mode", jdbc);
+        show("incrementingColumn", jdbc && spec.mode.includes("incrementing"));
+        show("timestampColumn", jdbc && spec.mode.includes("timestamp"));
+        show("pollIntervalMs", jdbc);
+        show("tableCount", jdbc);
+      },
+    });
+  }
+</script>
