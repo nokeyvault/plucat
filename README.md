@@ -49,19 +49,19 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 ## What is here
 
-Seventy-nine tools, at the root of the site rather than under a `/tools/`
-prefix, because on a tools site the tools *are* the site. The build emits 96
-HTML pages: 79 tool pages, the hub, about, the blog index, one post, 12
+Ninety-one tools, at the root of the site rather than under a `/tools/`
+prefix, because on a tools site the tools *are* the site. The build emits 108
+HTML pages: 91 tool pages, the hub, about, the blog index, one post, 12
 category pages, and a 404 that is deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 81
-entries, 79 `live` and 2 `soon`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 93
+entries, 91 `live` and 2 `soon`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
 |---|---|
 | Kubernetes (48) | YAML generator, YAML validator, Rollout timing, Service checker, Network policy viewer, Manifest diff, Resource calculator, RBAC viewer, Deployment generator, Service generator, StatefulSet generator, Pod status, QoS calculator, Node capacity, Max pods, Selector tester, Taint tester, Name validator, Label validator, CrashLoopBackOff, Exit codes, TLS decoder, SA token decoder, imagePullSecret, cert-manager generator, Flux generator, Helm scaffold, Argo CD generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deprecation checker, Kubeconfig viewer, Quantity parser, YAML splitter, .env converter, Secret decoder, Ingress to Gateway API, Manifest visualizer, Patch tester, JSONPath tester |
-| Kafka (7) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Config diff, Consumer config linter |
+| Kafka (19) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Config diff, Consumer config linter, Config upgrade checker, CRC32C calculator, JAAS config decoder, Disk and retention, Partition count, Cluster sizing, Consumer lag, Producer config generator, Consumer config generator, Topic config generator, client.properties generator, ACL generator |
 | Terraform (1) | Terraform validator |
 | Docker (4) | Image parser, Dockerfile linter, docker run converter, Compose converter |
 | Web security (1) | CSP evaluator |
@@ -94,10 +94,26 @@ command that regenerates its equivalent; the same approach applies here.
 
 ## The rules that are not negotiable
 
-1. **Everything runs in the browser.** No fetch, no upload, no storage. This
-   is not decoration: these tools take IAM policies, Kubernetes Secrets and
-   network diagrams, and none of that should be posted to a server. Adding a
-   round-trip to any tool breaks the promise the whole site is built on.
+1. **Everything runs in the browser, and there is no backend.** No storage, no
+   analytics, no third-party subresource, and above all **no request to our own
+   server**: no API route, no data endpoint, no serverless function, no form
+   post. The host is only ever asked for the static assets a page already
+   references. Anything a tool needs is bundled at build time, which is what
+   `src/data/` is for.
+
+   This is not decoration: these tools take IAM policies, Kubernetes Secrets,
+   Kafka configs with SASL credentials in them, and network diagrams. A backend
+   is a thing that can be breached, subpoenaed, misconfigured or billed for, and
+   the reason this is safe to publish is that none of it exists. One endpoint
+   retires the promise.
+
+   **A tool may call a third party directly from the visitor's browser** where it
+   genuinely needs live data, since our server is not in that path. It is a
+   deliberate exception with conditions (never our origin, never the pasted
+   input, visitor-initiated, disclosed on the page, and the tool still works
+   without it), all written out in
+   [`src/lib/tools/README.md`](src/lib/tools/README.md) along with the four
+   commands that verify the whole rule against `dist/`. No tool needs it today.
 2. **Validators first.** The verdict (valid or not, exact line and column,
    plain-language cause) is the product. Analysis is a filterable second act.
 3. **No account, no email gate, no gated export.** Top of funnel, not a form.
@@ -144,7 +160,7 @@ generator is a schema rather than a form, and it emits exactly the contract
 `mountFormGenerator` already expected, which is why adding it changed no engine
 code. `ReferenceTable.astro` is a filter box over a static table, for the three
 pages whose content is a lookup rather than an analysis. `ToolExplainer.astro`
-is the "what is this thing" block, on 76 of the 79 tool pages.
+is the "what is this thing" block, on 88 of the 91 tool pages.
 
 The four hand-written generator forms that predate `SpecForm` are
 `ToolGenerator.astro`, `CronGenerator.astro`, `S3PolicyGenerator.astro` and

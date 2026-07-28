@@ -116,35 +116,9 @@ const coverage = [
   },
 ];
 
-const faq = [
-  {
-    q: "Why does my Avro deserializer say the data is malformed?",
-    a: "Because it is reading the framing as data. A plain Avro reader starts at byte 0, treats the magic byte and the four id bytes as the first fields of your record, and everything after that is shifted by five. The usual symptoms are a negative string length or an unexpected type. Strip five bytes, or use the registry-aware deserializer, which does it for you.",
-  },
-  {
-    q: "Can this page decode the payload itself?",
-    a: "No, and that is deliberate rather than a limitation to work around. Decoding needs the writer schema, and the only place the writer schema lives is the registry that issued the id. This page makes no network requests at all, so it reports the id, the payload length and a hex dump, and prints the curl that fetches the schema from your registry.",
-  },
-  {
-    q: "Is the schema id the same as the schema version?",
-    a: "No. Versions count within one subject, starting at 1. Ids are handed out across the whole registry, so version 1 of your subject might be id 47. GET /schemas/ids/{id}/versions maps one to the other.",
-  },
-  {
-    q: "Is the id big-endian or little-endian?",
-    a: "Big-endian, which is network byte order. Java writes it with ByteBuffer.putInt and reads it with getInt, both of which are big-endian and signed. Writing it in host order on a little-endian machine is a common bug in hand-rolled producers, and it turns a small id into either a huge one or a negative one.",
-  },
-  {
-    q: "Why is the payload offset different for protobuf?",
-    a: "Because one schema id names a whole .proto file, which may declare several message types. Confluent's protobuf serialiser writes a message-index array after the id to say which message was used: a ZigZag varint count then that many ZigZag varint indexes, abbreviated to a single 0x00 byte for the first message type. Avro and JSON Schema have nothing equivalent, so their payload starts at offset 5 and a protobuf payload starts later.",
-  },
-  {
-    q: "Do Kafka keys have the same header?",
-    a: "If the key has a registered schema, yes, with its own id pointing at its own subject. Plenty of keys are plain strings with no framing at all, so a key and a value off the same topic can legitimately differ on whether the first byte is 0x00.",
-  },
-];
 ---
 
-<Tool slug="confluent-wire-format-decoder" faq={faq}>
+<Tool slug="confluent-wire-format-decoder">
   <span slot="intro">
     Paste a Kafka message value as base64 or hex and get the first five bytes
     explained: the magic byte, the 4-byte big-endian schema id, and the exact

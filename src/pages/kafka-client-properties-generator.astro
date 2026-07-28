@@ -1,0 +1,94 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CLIENT_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  title: "The file every Kafka command line tool wants, and the flag it wants it under",
+  intro:
+    "Connection and security, nothing else. The hard parts are the JAAS line and the fact that the flag is different for each tool.",
+  sections: [
+    {
+      heading: "The flag is not consistent between tools",
+      body: "kafka-topics.sh, kafka-acls.sh, kafka-configs.sh and kafka-consumer-groups.sh take --command-config. kafka-console-consumer.sh takes --consumer.config and kafka-console-producer.sh takes --producer.config. Passing the wrong one is not always an error: some versions ignore the unknown flag, the tool then connects with no security configured at all, and the failure that follows is a timeout or an authorisation error that says nothing about the flag.",
+    },
+    {
+      heading: "There is no password in the output",
+      body: "The generated file references a mounted secret through Kafka's own FileConfigProvider, and the commands to create that secret come with it. A client.properties sitting in a home directory or baked into an admin container image is a credential in a file nobody is tracking, and it is usually the one with the most permissions, because it is the file an operator uses. Two settings make the reference work, config.providers and config.providers.file.class, and both are always emitted: without them the reference silently resolves to the literal string rather than to the value.",
+    },
+    {
+      heading: "The trailing semicolon on the JAAS line",
+      body: "sasl.jaas.config holds a JAAS login module entry, which has its own grammar and must end with a semicolon. Without it the tool fails to start and the exception mentions the JAAS configuration or the control flag rather than the missing character. It is the single most common mistake in a hand-written Kafka security config, and this generator cannot make it. For checking one you already have, the JAAS config decoder on this site reads it without printing the password.",
+    },
+    {
+      heading: "This file holds nothing else, on purpose",
+      body: "No serializers, no group.id, no acks. A command line tool supplies its own, and adding them here is harmless and misleading: it reads as configuration in force when it is being ignored. For a real client, the producer and consumer config generators on this site emit those.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It cannot verify that the secret file exists at the path given, that the credentials in it are correct, that the truststore contains the CA that signed your broker certificate, or that the principal has the ACLs it needs. Those are all runtime facts. What it can do is produce a file with the right shape, the right flag documented, and no credential inside it.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-client-properties-generator">
+  <span slot="intro">
+    The <code class="font-mono">client.properties</code> that the Kafka command
+    line tools take with <code class="font-mono">--command-config</code>.
+    Connection and security only, with credentials referenced from a mounted
+    secret rather than written into the file.
+  </span>
+
+  <SpecForm slot="tool" sections={CLIENT_SECTIONS} filename="client.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readClientSpec,
+    generateClientConfig,
+    clientNotes,
+  } from "../lib/tools/kafka-config-generate";
+  import { analyzeKafkaJaas } from "../lib/tools/kafka-jaas";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readClientSpec(data),
+      generate: generateClientConfig,
+      notes: clientNotes,
+      // Checked by the JAAS decoder on this site, which is the analyzer that
+      // matches what this file mostly is. It reads the whole properties document,
+      // so it also checks that security.protocol and sasl.mechanism agree with
+      // the login module rather than only that the line parses.
+      validate: (output) => {
+        const result = analyzeKafkaJaas(output);
+        const serious = result.findings.filter(
+          (f) => f.severity === "critical" || f.severity === "high",
+        ).length;
+        return { ok: result.verdict.ok, findings: serious };
+      },
+      checkedBy: "Checked by the JAAS config decoder on this site",
+      filename: () => "client.properties",
+      syncVisibility: (spec, show) => {
+        const sasl = spec.security.mode === "sasl_ssl" || spec.security.mode === "sasl_plaintext";
+        const tls = spec.security.mode === "sasl_ssl" || spec.security.mode === "ssl";
+        show("saslMechanism", sasl);
+        show("secretPath", sasl || tls);
+        show("kerberosServiceName", sasl && spec.security.mechanism === "GSSAPI");
+        show("truststorePath", tls);
+        show("mutualTls", spec.security.mode === "sasl_ssl");
+        show("keystorePath", tls && (spec.security.mode === "ssl" || spec.security.mutualTls));
+      },
+    });
+  }
+</script>

@@ -1,0 +1,123 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const ENCODINGS = [
+  { value: "auto", label: "Detect from the input" },
+  { value: "hex", label: "Hex" },
+  { value: "base64", label: "Base64" },
+  { value: "utf8", label: "Text (UTF-8 bytes)" },
+];
+
+const explainer = {
+  title: "Why a Kafka checksum disagrees",
+  intro:
+    "Four causes, and only one of them is actually damaged data. The other three are all mistakes in how the number was computed.",
+  sections: [
+    {
+      heading: "There are two algorithms, and they changed at the same time as the format",
+      body: "Message formats v0 and v1 use CRC32, the zlib polynomial that `gzip`, `png` and almost every command line `crc32` tool computes. Format v2, from Kafka 0.11 onward, uses CRC32C, the Castagnoli polynomial. A library that hardcodes one of them produces a checksum the broker rejects, and the failure reads as corruption. This page computes both every time, so a value that matches the other one identifies the bug immediately.",
+    },
+    {
+      heading: "The v2 checksum does not cover the whole batch",
+      body: "It covers from the attributes field at offset 21 to the end. In front of it sit the base offset, the batch length and the partition leader epoch, and then the checksum field itself. The reason is that the broker rewrites some of those: the partition leader epoch changes on a leader election and the base offset is assigned on append, so a checksum covering them would be invalidated by the broker's own normal behaviour. Anything that covers them was computed over the wrong range.",
+    },
+    {
+      heading: "A truncated paste is the most likely cause of all",
+      body: "A v2 batch declares its own length in the four bytes at offset 8, counting everything after that field. If the buffer is shorter than the batch says it should be, nothing is wrong with the bytes that are there and there is simply less of them, which explains the mismatch on its own. If it is longer, that is usually several batches concatenated and each has to be checked separately. This page reports the difference rather than leaving it to be guessed at.",
+    },
+    {
+      heading: "A checksum is not a signature",
+      body: "CRC32C detects accidental change: a flipped bit on a wire, a bad disk sector, a truncated write. It detects nothing deliberate, because anyone who alters the bytes can recompute it in a microsecond. A matching checksum means the batch survived transport, and says nothing at all about where it came from. If you need that, you need authentication, not a checksum.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads bytes and checks arithmetic. It does not parse the records inside a batch, decode their keys or values, or validate anything about the compression codec named in the attributes field, which means a batch whose payload is compressed is checksummed as the compressed bytes it is, exactly as the broker does. For decoding a payload, the Confluent wire format decoder on this site reads the five bytes in front of a Schema Registry message.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-crc32c-calculator">
+  <span slot="intro">
+    Compute CRC32C and CRC32 over any bytes, or paste a whole record batch and
+    have its stored checksum checked. When it does not match, the report names
+    which mistake produced the number you have.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="input-encoding" class="text-sm font-semibold text-ink-900">
+            Read the input as
+          </label>
+          <select
+            id="input-encoding"
+            data-input-encoding
+            class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          >
+            {ENCODINGS.map((e) => <option value={e.value}>{e.label}</option>)}
+          </select>
+        </div>
+        <p class="max-w-xl text-xs leading-relaxed text-ink-600">
+          Hex is tried before base64, because a hex string is often valid as both
+          and nobody pasting <code class="font-mono">0a1b2c3d</code> means base64.
+          Separators, newlines and <code class="font-mono">0x</code> prefixes are
+          stripped. The bytes decide the checksum, so reading four text characters
+          rather than two bytes is a different and equally valid answer to a
+          different question.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Bytes, or a whole record batch"
+      placeholder={`00 00 00 00 00 00 00 00 00 00 00 4f ff ff ff ff 02\n...paste a full record batch as hex to have its stored\nchecksum verified, or any bytes to just compute one`}
+      accept=".hex,.txt,.bin,text/plain"
+      runLabel="Checksum"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaCrc } from "../lib/tools/kafka-crc-analyze";
+  import type { InputEncoding } from "../lib/tools/kafka-crc";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const encoding = document.querySelector<HTMLSelectElement>("[data-input-encoding]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka CRC32C Calculator",
+      exportName: "kafka-crc32c",
+      analyze: (input) => {
+        const chosen = encoding?.value ?? "auto";
+        return analyzeKafkaCrc(
+          input,
+          chosen === "auto" ? undefined : (chosen as InputEncoding),
+        );
+      },
+    });
+
+    // The selector is part of the input, so changing it re-runs rather than
+    // waiting for a second click.
+    encoding?.addEventListener("change", () => {
+      const input = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (input && input.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

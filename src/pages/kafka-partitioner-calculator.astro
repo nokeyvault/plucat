@@ -115,39 +115,9 @@ const coverage = [
   },
 ];
 
-const faq = [
-  {
-    q: "Will this match my Java producer exactly?",
-    a: "For a record with a key, no explicit partition, and the default partitioner, yes. The algorithm is Utils.toPositive(Utils.murmur2(serializedKey)) % numPartitions and it is implemented here against Kafka's own test vectors. It will not match if you set partitioner.class to something of your own, if you pass a partition to the ProducerRecord constructor, which overrides the partitioner entirely, or if your key serializer produces bytes other than UTF-8 text.",
-  },
-  {
-    q: "Why does my Python producer write the same key somewhere else?",
-    a: "Because confluent-kafka-python is built on librdkafka, which defaults to consistent_random, a CRC32 scheme, rather than murmur2. Set partitioner=murmur2_random to match Java, including its handling of null keys. The same applies to confluent-kafka-go, confluent-kafka-dotnet, node-rdkafka and kcat. Sarama defaults to FNV-1a and needs a custom Partitioner. kafka-python, the pure-Python client, already uses murmur2.",
-  },
-  {
-    q: "Can I add partitions without breaking ordering?",
-    a: "Not for the keys that move, and most of them move. The partition is a remainder, so a new divisor gives a new answer for all but gcd(old, new) / max(old, new) of the key space. Kafka does not relocate the messages already written, so each moved key ends up with its history on one partition and its new records on another. If per-key ordering has to survive, produce to a new topic at the new size and cut consumers over once the old topic is drained.",
-  },
-  {
-    q: "Can I remove partitions?",
-    a: "No. Kafka only supports increasing the count. The comparison here will happily map a smaller count so you can see what a differently sized topic would look like, but shrinking an existing topic means creating a new one and migrating.",
-  },
-  {
-    q: "One partition is much bigger than the others. Is the hash uneven?",
-    a: "Almost never. murmur2 spreads distinct keys well, and this page will tell you when a distribution is beyond what chance explains at your sample size. The two real causes are a small number of keys carrying most of the volume, since a key is pinned to one partition by design, and records with no key at all, which the sticky partitioner sends to one partition per batch.",
-  },
-  {
-    q: "How does it handle a key with a tab, a space or non-ASCII characters in it?",
-    a: "As bytes, which is what the producer does. Nothing is trimmed, because a stray trailing space is one of the two usual reasons a key that should be together is split across partitions, and hiding it would defeat the point. To write a key whose whitespace is deliberate, or an empty key, wrap the line in double quotes and it is read as a JSON string.",
-  },
-  {
-    q: "Is anything I paste uploaded?",
-    a: "No. murmur2 is implemented in the page and runs in your tab. There is no request, no storage and nothing to delete afterwards, which matters because a list of message keys is often a list of customer or account identifiers.",
-  },
-];
 ---
 
-<Tool slug="kafka-partitioner-calculator" faq={faq}>
+<Tool slug="kafka-partitioner-calculator">
   <span slot="intro">
     Paste your message keys and a partition count, and see exactly which
     partition each one lands on: murmur2 with seed 0x9747b28c over the UTF-8 key

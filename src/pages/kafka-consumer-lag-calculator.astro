@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { LAG_SECTIONS } from "../lib/tools/kafka-sizing";
+
+const explainer = {
+  title: "Why consumer lag clears more slowly than expected",
+  intro:
+    "The arithmetic is one subtraction, and the subtraction is the part that gets skipped.",
+  sections: [
+    {
+      heading: "Only the surplus drains the backlog",
+      body: "A consumer group spends its capacity on two things: keeping up with what is arriving now, and working through what is already there. The first has first call on it. What remains, the difference between the consume rate and the produce rate, is the only rate the backlog shrinks at. When that difference is small the catch-up time is enormous even though the group looks fast, and when it is zero or negative there is no catch-up at all.",
+    },
+    {
+      heading: "A thin surplus makes the estimate fragile",
+      body: "If consumers manage 5% more than the arrival rate, the backlog clears at 5% of the consume rate and a modest traffic increase during the catch-up turns a finite answer into never. This is why the useful question is not how long it will take but how much margin there is, and it is why catch-up usually happens overnight rather than during the day.",
+    },
+    {
+      heading: "Consumers past the partition count do nothing",
+      body: "Partition assignment gives each partition to exactly one consumer in a group, so a group larger than the partition count has idle members. Scaling out a lagging consumer group is the first instinct and it stops working precisely at the partition count, which is often lower than the number of pods someone has just added.",
+    },
+    {
+      heading: "Lag can fall because data was deleted",
+      body: "Lag measures the gap between the committed offset and the end of the log, and retention moves the start of the log forward. A consumer far enough behind has its unread records deleted, the gap closes, and the metric recovers with nothing having been processed. The current delay figure on this page is what to compare against your retention: if it is longer, this is already happening.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It assumes both rates hold steady, and real traffic has a daily shape, so if the produce rate has an overnight trough the true answer is better than this one. It also cannot know whether your consumer is slow because of processing, because of a rebalance loop, or because it is being throttled by a quota, and those have different fixes. For whether the consumer configuration itself is the problem, the consumer config linter on this site reads the rebalance budget and the poll timings.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-consumer-lag-calculator">
+  <span slot="intro">
+    How long a backlog takes to clear, and whether it clears at all. A backlog
+    drains from the surplus between the two rates, not from the consume rate,
+    which is why the usual estimate is optimistic.
+  </span>
+
+  <SpecForm slot="tool" sections={LAG_SECTIONS} filename="kafka-consumer-lag.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readLagSpec,
+    generateLagReport,
+    lagNotes,
+    lagDiagram,
+    WARN,
+  } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readLagSpec(data),
+      generate: generateLagReport,
+      notes: lagNotes,
+      diagram: lagDiagram,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Checked against the numbers you typed, not against a cluster",
+      filename: () => "kafka-consumer-lag.txt",
+    });
+  }
+</script>

@@ -1,0 +1,81 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { STORAGE_SECTIONS } from "../lib/tools/kafka-sizing";
+
+const explainer = {
+  title: "Where Kafka disk actually goes",
+  intro:
+    "Four multiplications and two traps. The multiplications are obvious and the traps are what make the estimate wrong by a factor rather than a percentage.",
+  sections: [
+    {
+      heading: "Replication multiplies everything",
+      body: "replication.factor=3 means three full copies of every byte, and it is the first thing forgotten when somebody sizes a cluster from a throughput figure. It multiplies disk directly and it multiplies inter-broker network traffic by the factor minus one, which is a separate cost covered by the cluster sizing calculator on this site.",
+    },
+    {
+      heading: "retention.bytes is per partition",
+      body: "This is one word in the Kafka documentation and it is worth more than any other sentence here. The setting is a per-partition budget, so the topic holds it multiplied by the partition count, and the cluster holds that multiplied by the replication factor. A 100 GB intention on a 50 partition topic at replication factor 3 becomes 15 TB of disk. Both retention.ms and retention.bytes apply, and whichever is reached first wins.",
+    },
+    {
+      heading: "A segment is only deleted once it is closed",
+      body: "Retention does not delete records, it deletes segments, and only after they are closed. An active segment keeps growing until it reaches segment.bytes or segment.ms, so each partition carries up to one extra segment beyond what retention permits, on each replica. Lowering segment.bytes reduces the slack and increases the file count; the report gives both so the trade is visible.",
+    },
+    {
+      heading: "Size for the peak, because retention holds it",
+      body: "Retention keeps the busiest hour for the whole retention window, so an average-based estimate is wrong for as long as the window lasts. If traffic doubles for an hour a day and retention is a week, that hour is on disk seven times over.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your topic count, your actual compression, whether compaction is enabled, or how much of your disk the operating system and the page cache want. A compacted topic behaves differently: its size depends on the number of distinct keys rather than on retention, so these figures are for a delete-policy topic. For the cluster-wide question of how many brokers, and for the replication traffic that comes with the replication factor, the cluster sizing calculator answers the other half.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-storage-calculator">
+  <span slot="intro">
+    The disk a topic needs, and the <code class="font-mono">retention.bytes</code>
+    to set for it. Both figures are given, because the setting is per partition
+    and the intention almost never is.
+  </span>
+
+  <SpecForm slot="tool" sections={STORAGE_SECTIONS} filename="kafka-disk-sizing.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readStorageSpec,
+    generateStorageReport,
+    storageNotes,
+    storageDiagram,
+    WARN,
+  } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readStorageSpec(data),
+      generate: generateStorageReport,
+      notes: storageNotes,
+      diagram: storageDiagram,
+      validate: (output) => ({
+        // False only when no report came back at all, which would be a bug on
+        // our side. A warning about the numbers is the visitor's configuration
+        // rather than our failure, so it counts as a finding instead.
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Checked against the numbers you typed, not against a cluster",
+      filename: () => "kafka-disk-sizing.txt",
+    });
+  }
+</script>

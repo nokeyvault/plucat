@@ -1,0 +1,89 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { TOPIC_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  title: "The two numbers that decide whether the topic stays writable",
+  intro:
+    "replication.factor and min.insync.replicas are usually set at the same time and are almost never thought about together, which is where the outage comes from.",
+  sections: [
+    {
+      heading: "min.insync.replicas is what makes acks=all mean anything",
+      body: "acks=all does not wait for every replica, it waits for the in-sync ones, and min.insync.replicas is how many that has to be. With it at 1, acks=all waits for the leader alone and provides no more durability than acks=1, which makes a carefully configured producer pointless. It is a topic setting rather than a producer setting, so the durability of a write is decided partly by someone who may not have written the producer.",
+    },
+    {
+      heading: "Setting it equal to the replication factor is the classic outage",
+      body: "replication.factor=3 with min.insync.replicas=3 requires every replica to be in sync for a write to succeed, so the topic stops accepting acks=all writes the moment one broker goes down. That includes a routine rolling restart, which means the config looks safe in review and takes the topic offline on the next upgrade. The pairing that works is 3 and 2: it survives one broker being unavailable, and it still refuses a write when two are.",
+    },
+    {
+      heading: "Compaction is a different shape of retention",
+      body: "cleanup.policy=compact keeps the most recent record per key indefinitely, so the size depends on the number of distinct keys rather than on time, and time-based disk estimates do not apply. Every record needs a key, since a null key on a compacted topic is rejected. A delete is a tombstone, a record with a null value, and it survives for delete.retention.ms so consumers get a chance to observe it before it disappears. This generator omits retention.ms entirely on a compact-only topic, because emitting it implies a time bound that does not exist.",
+    },
+    {
+      heading: "max.message.bytes is three settings, not one",
+      body: "Raising the topic limit is necessary and not sufficient. The producer's max.request.size has to be at least as large or it rejects the record before sending it, and the consumer's max.partition.fetch.bytes has to be too or it cannot fetch what was written. Changing one produces an error that points at a different component from the one that needs changing, which is why this is worth stating rather than leaving to be discovered.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your broker defaults, so it cannot tell you which of these settings is already the value you want cluster-wide and therefore does not need a topic override. It also does not know your throughput, which is what decides retention.bytes: the disk and retention calculator on this site produces that number, and remember that the setting is per partition. Partitions and replication factor are arguments to topic creation rather than topic configs, which is why they appear in the command form and not in the properties output.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-topic-config-generator">
+  <span slot="intro">
+    A <code class="font-mono">kafka-topics.sh</code> create command or a topic
+    properties file, with the replication factor and
+    <code class="font-mono">min.insync.replicas</code> checked against each other
+    by the replication safety analyzer on this site.
+  </span>
+
+  <SpecForm slot="tool" sections={TOPIC_SECTIONS} filename="topic-config.sh" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readTopicSpec,
+    generateTopicConfig,
+    topicNotes,
+    checkTopicOutput,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readTopicSpec(data),
+      generate: generateTopicConfig,
+      notes: topicNotes,
+      // Checked from the spec rather than from the rendered output, because the
+      // output can be a shell command and the analyzer reads properties. Checking
+      // the rendered text would silently stop working the moment the command box
+      // is ticked.
+      validate: (_output, spec) => {
+        const result = checkTopicOutput(spec);
+        return { ok: result.ok, findings: result.serious };
+      },
+      checkedBy: "Checked by the replication safety analyzer on this site",
+      filename: (spec) => (spec.emitAsCommand ? "create-topic.sh" : "topic-config.properties"),
+      syncVisibility: (spec, show) => {
+        // Compaction has no time bound, so the retention fields do nothing on a
+        // compact-only topic and leaving them visible implies otherwise.
+        const timeApplies = spec.cleanupPolicy !== "compact";
+        show("retentionValue", timeApplies);
+        show("retentionUnit", timeApplies);
+        show("retentionBytesPerPartition", timeApplies);
+      },
+    });
+  }
+</script>

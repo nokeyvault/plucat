@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { PARTITION_SECTIONS } from "../lib/tools/kafka-sizing";
+
+const explainer = {
+  title: "Choosing a partition count you will not regret",
+  intro:
+    "Three constraints set the floor and only one of them binds. The reason to think about it carefully is that the number is effectively permanent.",
+  sections: [
+    {
+      heading: "Partitions are the unit of parallelism, and the unit of ordering",
+      body: "A partition is one ordered log with one leader. Throughput scales by adding partitions, and so does consumer parallelism, because a partition goes to exactly one consumer in a group. Ordering is guaranteed only within a partition, which means the same property that gives you parallelism is the one that takes away total ordering. Everything else follows from that trade.",
+    },
+    {
+      heading: "The binding constraint is usually the consumer",
+      body: "Producer throughput per partition is generally high and mostly a function of batching. Consumer throughput per partition is whatever your processing allows, and if each record involves a database write or an HTTP call it can be two orders of magnitude lower. The report names which of the three constraints is actually setting the number, because tuning the other two moves nothing.",
+    },
+    {
+      heading: "Adding partitions later rehashes your keys",
+      body: "This is the reason to overshoot. `murmur2(key) % partitionCount` is the default assignment, so increasing the count changes where existing keys land. Any consumer relying on per-key ordering sees that ordering break across the change, and the fix is not a redeploy, it is accepting the gap or rebuilding the topic. If your messages are keyed, treat the count as permanent.",
+    },
+    {
+      heading: "More partitions is not free",
+      body: "Each replica is a set of open files on its broker, each leader is a fetch target, and each partition in a consumer's assignment gets its own fetch buffer, so consumer memory scales with the assignment. The figure to watch is replicas per broker, which is partitions times replication factor divided by brokers, and it is what makes a broker restart slow rather than what makes throughput low.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your key distribution, and a hot key defeats any partition count: if 40% of your traffic shares one key then 40% goes to one partition regardless of how many exist. It also does not know your message size or your retention, which is what the disk and retention calculator on this site is for. Measure the per-partition figures on your own hardware with your own payload before trusting a count derived from them.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-partition-calculator">
+  <span slot="intro">
+    A partition count from throughput, per-partition capacity and consumer group
+    size, with the constraint that actually binds named. Partitions can be added
+    and never removed, so this is a number worth getting right once.
+  </span>
+
+  <SpecForm slot="tool" sections={PARTITION_SECTIONS} filename="kafka-partitions.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readPartitionSpec,
+    generatePartitionReport,
+    partitionNotes,
+    partitionDiagram,
+    WARN,
+  } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readPartitionSpec(data),
+      generate: generatePartitionReport,
+      notes: partitionNotes,
+      diagram: partitionDiagram,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Checked against the numbers you typed, not against a cluster",
+      filename: () => "kafka-partitions.txt",
+    });
+  }
+</script>

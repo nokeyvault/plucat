@@ -120,31 +120,9 @@ buffer.memory default 33554432 must exceed batch.size and max.request.size`,
   ],
 };
 
-const faq = [
-  {
-    q: "Does this send my config anywhere?",
-    a: "No. There is no fetch, no upload and no storage in this page: the rules run in your browser tab and the results are built in the DOM. That is why it is safe to paste a file containing sasl.jaas.config, and it is also why a credential in the file is reported without its value ever being printed back to you.",
-  },
-  {
-    q: "Which Kafka client version does it assume?",
-    a: "Neither, deliberately. Where a default changed, most importantly enable.idempotence in 3.0, the finding names both behaviours and says the file is ambiguous. Picking a version would produce a confident answer that is wrong for half the visitors, and durability is the wrong thing to be confidently wrong about.",
-  },
-  {
-    q: "Can it tell me whether acks=all is enough?",
-    a: "Not on its own, and it says so. acks=all waits for the replicas currently in sync, so the durability it buys is decided by min.insync.replicas and replication.factor, which live on the broker and the topic. The tool names them next to the finding rather than implying it checked them.",
-  },
-  {
-    q: "What about a consumer config, or a topic config?",
-    a: "This page reads producer settings only. A consumer or broker key in the file is reported as being in the wrong place, because a producer does not reject an unknown key: it logs one line at WARN and uses the default, which is how a setting can look configured and behave as though it was never written.",
-  },
-  {
-    q: "Is this the same as validating against my cluster?",
-    a: "No. It reads the file and the relationships between settings. Whether the brokers exist, whether the ACLs allow you to write, and whether the topic's max.message.bytes fits your records are all questions that need the cluster, and kafka-configs.sh with your own credentials is the right tool for those.",
-  },
-];
 ---
 
-<Tool slug="kafka-producer-config-linter" faq={faq}>
+<Tool slug="kafka-producer-config-linter">
   <span slot="intro">
     Paste a producer <code class="font-mono text-[0.95em]">.properties</code> file
     and get the durability, ordering and throughput problems named with the exact

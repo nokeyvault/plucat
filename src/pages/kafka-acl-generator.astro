@@ -1,0 +1,99 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { ACL_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  title: "Why a Kafka ACL is almost never one grant",
+  intro:
+    "Every activity touches more resource types than it sounds like, and the authorization error names the resource the client tried rather than the permission it was missing.",
+  sections: [
+    {
+      heading: "A producer needs DESCRIBE, not just WRITE",
+      body: "The producer fetches topic metadata before it can send anything, so WRITE alone fails at startup with an authorization error naming the topic. That reads as though the topic does not exist, which sends people to check the topic list rather than the ACL. Both operations, always.",
+    },
+    {
+      heading: "A consumer needs the group, and the group is a separate resource type",
+      body: "READ on the topic is not enough: the consumer group is its own resource, and a consumer without READ on it fails when joining the group. This is the single most common Kafka ACL mistake. The error mentions the group id in a way that looks like a configuration typo, so the fix people try first is changing group.id, which creates a new group with the same problem.",
+    },
+    {
+      heading: "A transactional producer needs a third resource type",
+      body: "TransactionalId is neither a topic nor a group, and it needs WRITE and DESCRIBE. Without it initTransactions blocks and then fails, after the producer has already connected successfully, which makes it look like a broker or a network problem rather than a permission. Nothing in a topic-shaped mental model of Kafka authorization includes this.",
+    },
+    {
+      heading: "Streams needs a prefix on its own application.id",
+      body: "A Streams application creates changelog and repartition topics at runtime, named after its application.id, so it needs CREATE, WRITE, READ and DELETE on that prefix rather than on a topic that exists. That makes application.id a security boundary as well as an identity: a generic one grants access to a prefix another team may already be using, and a specific one does not.",
+    },
+    {
+      heading: "Two things that look like security and are not",
+      body: "Restricting by --allow-host is weaker than it appears: a request arriving through a load balancer, a proxy or a VPC endpoint presents that hop's address, so the rule either blocks legitimate traffic or matches something unintended. And --deny-principal wins over every allow, which makes an accidental deny very hard to diagnose, because the principal has an allow ACL that visibly exists and does not work. Grant narrowly rather than denying broadly. Neither is used by this generator.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your cluster's authorizer, whether allow.everyone.if.no.acl.found is set, or what the principal already has. It cannot tell you whether your mTLS principal mapping shortens the distinguished name the way your ACL assumes, which is where mTLS authorization usually goes wrong. Run the --list command at the end of the output to see what was actually granted, and treat that rather than this page as the truth.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-acl-generator">
+  <span slot="intro">
+    The <code class="font-mono">kafka-acls.sh</code> commands an activity really
+    needs, with the reason for each grant above it. The grants people miss are on
+    resource types they were not thinking about.
+  </span>
+
+  <SpecForm slot="tool" sections={ACL_SECTIONS} filename="grant-acls.sh" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readAclSpec,
+    generateAclCommands,
+    aclNotes,
+    aclGrants,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readAclSpec(data),
+      generate: generateAclCommands,
+      notes: aclNotes,
+      // There is no analyzer for a shell script, so the check is structural: that
+      // every grant the tool decided was needed reached the output. A generator
+      // that silently dropped one would otherwise produce a script that looks
+      // complete and grants too little, which is the failure this page exists to
+      // prevent.
+      validate: (output, spec) => {
+        const grants = aclGrants(spec);
+        const missing = grants.filter((g) =>
+          g.resourceType === "cluster"
+            ? !output.includes("--cluster")
+            : !output.includes(`--${g.resourceType} ${g.name}`),
+        );
+        return { ok: missing.length === 0 && grants.length > 0, findings: missing.length };
+      },
+      checkedBy: "Checked that every grant this activity needs reached the script",
+      filename: () => "grant-acls.sh",
+      syncVisibility: (spec, show) => {
+        // Each resource name only applies to the activities that use it, and
+        // leaving them visible implies they are being granted.
+        const a = spec.activity;
+        show("groupId", a === "consume");
+        show("transactionalId", a === "produce-transactional");
+        show("applicationId", a === "streams");
+        show("legacyIdempotent", a === "produce" || a === "produce-transactional");
+      },
+    });
+  }
+</script>

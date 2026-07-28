@@ -1,0 +1,71 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Why sasl.jaas.config is where SASL setups get stuck",
+  intro:
+    "It is one line, it has its own grammar borrowed from Java, and every way it fails produces an error message about something else.",
+  sections: [
+    {
+      heading: "The grammar is not a Kafka property, it is a JAAS entry",
+      body: "The value is `<LoginModule> <controlFlag> [option=value ...];` and each part has rules. The control flag is one of required, requisite, sufficient or optional, and with a single module anything other than required either behaves identically or lets login succeed without this module doing anything. The terminating semicolon is required. Option values are quoted, which is what lets a password contain a space or an equals sign, and it is also why a parser that splits on whitespace reports a working config as broken.",
+    },
+    {
+      heading: "Three settings have to agree and they are in three places",
+      body: "The JAAS entry names a login module. `sasl.mechanism` names a mechanism, and defaults to GSSAPI, which is Kerberos, so leaving it out of a PLAIN setup means the client attempts the wrong thing entirely. `security.protocol` decides whether SASL is attempted at all, and defaults to PLAINTEXT. Any one of the three being wrong produces a symptom that points at the other two, which is why this page wants the whole file.",
+    },
+    {
+      heading: "An unescaped quote eats the rest of the line",
+      body: "A password containing a double quote has to escape it. Without that, the value ends early and every option after it becomes part of the password or is dropped, so a config that looks complete is missing settings with no error to say which. The same applies to a backslash. A semicolon inside a quoted value is fine and does not terminate the entry, which is worth knowing because it looks like it should.",
+    },
+    {
+      heading: "SASL_PLAINTEXT sends PLAIN credentials in the clear",
+      body: "SASL_PLAINTEXT authenticates and does not encrypt. With the PLAIN mechanism that means the password itself crosses the network readable by anything on the path, which is a different risk from SCRAM, where a challenge is exchanged and the password is not sent. Neither is a reason to skip TLS, and the page flags the combination rather than the protocol on its own.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads one line of configuration. It does not contact a broker, verify that credentials work, check that a keytab exists at the path given, or know what your broker's sasl.enabled.mechanisms allows. It also cannot check the options of a vendor login module, and says so rather than guessing. For whether a config will start at all, the producer and consumer linters on this site cover the rest of the file.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-jaas-config-decoder">
+  <span slot="intro">
+    Decode and check a <code class="font-mono">sasl.jaas.config</code> value, or
+    the whole properties file around it. The password is never printed back to
+    you, which is what makes this safe to paste.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="sasl.jaas.config value, or a whole .properties file"
+      placeholder={`security.protocol=SASL_SSL\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required \\\n  username="app" \\\n  password="changeme";`}
+      accept=".properties,.conf,.cfg,.txt,text/plain"
+      runLabel="Decode & check"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaJaas } from "../lib/tools/kafka-jaas";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka JAAS Config Decoder",
+      exportName: "kafka-jaas",
+      analyze: analyzeKafkaJaas,
+    });
+  }
+</script>

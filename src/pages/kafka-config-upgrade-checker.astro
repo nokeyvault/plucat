@@ -1,0 +1,236 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import brokerSet from "../data/kafka-configdef/broker.json";
+
+// Read at build time so the selector cannot drift from the dataset. Astro
+// evaluates frontmatter during the build, so only the option strings reach the
+// page: the JSON itself is not shipped from here.
+const VERSIONS = brokerSet.meta.versions;
+const OLDEST = VERSIONS[0];
+const NEWEST = VERSIONS[VERSIONS.length - 1];
+
+const KINDS = [
+  { value: "auto", label: "Detect from the settings" },
+  { value: "broker", label: "Broker (server.properties)" },
+  { value: "producer", label: "Producer client" },
+  { value: "consumer", label: "Consumer client" },
+  { value: "topic", label: "Topic config" },
+  { value: "streams", label: "Kafka Streams" },
+  { value: "admin", label: "Admin client" },
+  { value: "connect", label: "Connect worker" },
+];
+
+const explainer = {
+  title: "Why a Kafka upgrade breaks a config nobody edited",
+  intro:
+    "Three separate things change between releases, and only one of them is visible in a diff of your own files.",
+  sections: [
+    {
+      heading: "A setting stops existing",
+      body: "Kafka removes configs, and the client does not tell you in a way anybody notices. It logs one line at WARN, \"The configuration 'x' was supplied but isn't a known config.\", and starts. Whatever that setting was tuning goes back to the built-in behaviour. There is no error, no failed health check and nothing in a diff, because your file did not change. 4.0 removed the most at once, since it dropped ZooKeeper mode entirely.",
+    },
+    {
+      heading: "A default moves under a setting you never wrote down",
+      body: "Kafka 3.0 turned the idempotent producer on by default, which changed acks from 1 to all and enable.idempotence from false to true. A producer config that mentioned neither got different durability and different throughput on the same file. 3.0 also raised the consumer session.timeout.ms from 10 to 45 seconds, and 4.0 changed the producer linger.ms from 0 to 5 milliseconds, which moves the latency profile of every default producer. None of these appear in a diff of your config, and all of them appear here.",
+    },
+    {
+      heading: "A value stops being accepted",
+      body: "This is the one that does fail loudly. ConfigDef validates a value against its permitted set and throws a ConfigException at startup rather than ignoring it, so a value that was valid on the old release stops the client dead on the new one. It is the least common of the three and the easiest to fix, because the error names the setting.",
+    },
+    {
+      heading: "Deprecated is not the same as removed",
+      body: "Kafka's ConfigDef carries no deprecation flag, so the only signal is the wording of the documentation. Where a setting's own description says it is deprecated, that is reported as planned work rather than a blocker, along with the release the documentation names for its removal. It is read narrowly on purpose: several settings describe some *other* thing as deprecated while being the recommended replacement themselves, and flagging those would tell you to stop using the setting you should be moving to.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads a .properties file against Kafka's ConfigDef. It does not know your broker count, your topics, your actual throughput or which client library version you run, and it cannot tell you whether a default change matters for your workload, only that it happened. It also cannot see settings belonging to interceptors, metrics reporters or Connect plugins, and it says so rather than calling them mistakes. For the runtime questions, the producer and consumer linters on this site answer a different half.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-config-upgrade-checker">
+  <span slot="intro">
+    Paste a Kafka config, pick the version you run and the one you are moving to,
+    and see what changes. The settings that stop existing, the values that stop
+    being accepted, and the defaults that move under a setting you never wrote
+    down.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="config-kind" class="text-sm font-semibold text-ink-900">
+              Config kind
+            </label>
+            <select
+              id="config-kind"
+              data-config-kind
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {KINDS.map((k) => <option value={k.value}>{k.label}</option>)}
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="from-version" class="text-sm font-semibold text-ink-900">
+              Version you run
+            </label>
+            <select
+              id="from-version"
+              data-from-version
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {
+                VERSIONS.map((v) => (
+                  <option value={v} selected={v === "3.9"}>{v}</option>
+                ))
+              }
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="to-version" class="text-sm font-semibold text-ink-900">
+              Upgrading to
+            </label>
+            <select
+              id="to-version"
+              data-to-version
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {
+                VERSIONS.map((v) => (
+                  <option value={v} selected={v === NEWEST}>{v}</option>
+                ))
+              }
+            </select>
+          </div>
+        </div>
+
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Kafka's own ConfigDef for all {VERSIONS.length} releases from {OLDEST} to
+          {" "}{NEWEST}, compiled into this page. The kind is detected from the
+          settings you paste and the report says which one it used, so override it
+          if the guess is wrong.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Kafka .properties config"
+      placeholder={`# a producer config written for Kafka 2.8\nbootstrap.servers=broker-1:9092,broker-2:9092\nkey.serializer=org.apache.kafka.common.serialization.StringSerializer\nvalue.serializer=org.apache.kafka.common.serialization.StringSerializer\nbatch.size=32768\ncompression.type=snappy\n\n# nothing here mentions acks or enable.idempotence,\n# and both defaults moved in 3.0`}
+      accept=".properties,.conf,.cfg,.txt,text/plain"
+      runLabel="Check upgrade"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { parseProperties } from "../lib/tools/kafka-properties";
+  import { asConfigDefSet, type ConfigDefSet } from "../lib/tools/kafka-configdef";
+  import {
+    analyzeKafkaConfigUpgrade,
+    detectConfigKind,
+    type KafkaConfigKind,
+  } from "../lib/tools/kafka-config-upgrade";
+
+  // Dynamic imports so each kind becomes its own chunk and only the one being
+  // analysed is fetched from our own static assets. A static import of all
+  // seven would put every setting of every kind on this page whether or not it
+  // is ever looked at.
+  const LOADERS: Record<KafkaConfigKind, () => Promise<unknown>> = {
+    broker: () => import("../data/kafka-configdef/broker.json").then((m) => m.default),
+    topic: () => import("../data/kafka-configdef/topic.json").then((m) => m.default),
+    producer: () => import("../data/kafka-configdef/producer.json").then((m) => m.default),
+    consumer: () => import("../data/kafka-configdef/consumer.json").then((m) => m.default),
+    streams: () => import("../data/kafka-configdef/streams.json").then((m) => m.default),
+    admin: () => import("../data/kafka-configdef/admin.json").then((m) => m.default),
+    connect: () => import("../data/kafka-configdef/connect.json").then((m) => m.default),
+  };
+
+  const cache = new Map<KafkaConfigKind, ConfigDefSet>();
+  const load = async (kind: KafkaConfigKind): Promise<ConfigDefSet> => {
+    const cached = cache.get(kind);
+    if (cached) return cached;
+    const set = asConfigDefSet(await LOADERS[kind](), kind);
+    cache.set(kind, set);
+    return set;
+  };
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const kindSelect = document.querySelector<HTMLSelectElement>("[data-config-kind]");
+  const fromSelect = document.querySelector<HTMLSelectElement>("[data-from-version]");
+  const toSelect = document.querySelector<HTMLSelectElement>("[data-to-version]");
+
+  const KIND_VALUES: KafkaConfigKind[] = [
+    "broker",
+    "topic",
+    "producer",
+    "consumer",
+    "streams",
+    "admin",
+    "connect",
+  ];
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Config Upgrade Checker",
+      exportName: "kafka-config-upgrade",
+      analyze: async (input) => {
+        const parsed = parseProperties(input);
+        const detection = detectConfigKind(parsed);
+        const chosen = kindSelect?.value ?? "auto";
+        const kind = (chosen === "auto" ? detection.kind : chosen) as KafkaConfigKind;
+        const set = await load(kind);
+
+        // The other kinds are only needed to answer "this key belongs to a
+        // different config file", so they are loaded only when there is a key
+        // that this kind does not recognise. A clean config never fetches them.
+        const hasUnknown = [...parsed.effective.keys()].some((key) => !(key in set.settings));
+        const others: Array<[KafkaConfigKind, ConfigDefSet]> = hasUnknown
+          ? await Promise.all(
+              KIND_VALUES.filter((k) => k !== kind).map(
+                async (k) => [k, await load(k)] as [KafkaConfigKind, ConfigDefSet],
+              ),
+            )
+          : [];
+
+        return analyzeKafkaConfigUpgrade({
+          src: input,
+          from: fromSelect?.value ?? "3.9",
+          to: toSelect?.value ?? "4.1",
+          kind,
+          set,
+          others,
+          // Only report the detection as a guess when it was actually used.
+          detection: chosen === "auto" ? detection : undefined,
+        });
+      },
+    });
+
+    // The three selectors are part of the input, not settings that need a
+    // second click, so changing one re-runs the check.
+    for (const control of [kindSelect, fromSelect, toSelect]) {
+      control?.addEventListener("change", () => {
+        const input = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (input && input.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

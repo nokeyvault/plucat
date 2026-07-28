@@ -1,0 +1,92 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CONSUMER_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  title: "A consumer config is mostly about two clocks and one commit",
+  intro:
+    "The commit mode decides your delivery semantics, and two separate timeouts decide whether the group thinks you are alive.",
+  sections: [
+    {
+      heading: "The commit mode is the delivery semantics",
+      body: "enable.auto.commit=true, which is the default, commits offsets on a timer whether or not processing finished. A crash between the commit and the end of processing loses those records permanently, which is at-most-once. Committing manually after processing gives at-least-once, where a crash reprocesses instead of losing. Neither is exactly-once on its own: that needs transactions on both the producer and the consumer. This form asks for the semantics rather than for a boolean, because almost nobody who leaves auto-commit on has chosen at-most-once.",
+    },
+    {
+      heading: "Two timeouts, two different failures",
+      body: "session.timeout.ms detects a dead process: heartbeats stop and the group rebalances. max.poll.interval.ms detects a stuck one: the process is alive and heartbeating but has not called poll(), so it is removed anyway. They are separate because a consumer that takes ten minutes on a batch is not dead. The heartbeat interval is emitted as a third of the session timeout, which is the documented relationship, so changing the timeout does not leave the two out of proportion.",
+    },
+    {
+      heading: "max.poll.records times your processing time is a budget",
+      body: "500 records at 100 ms each is 50 seconds, which fits comfortably inside the 5 minute default. The same 500 records at 2 seconds each is 16 minutes and the group rebalances mid-batch, which presents as a consumer that restarts for no reason and reprocesses. Reducing max.poll.records is usually the right fix rather than raising the interval, because a long interval also delays detection of a genuinely stuck consumer.",
+    },
+    {
+      heading: "The cooperative assignor is emitted with a fallback, deliberately",
+      body: "CooperativeStickyAssignor avoids every consumer pausing on every rebalance, and a group already running RangeAssignor cannot switch to it in one rolling restart: mid-restart the old and new members share no common protocol and the group does not form. So the output lists both, cooperative first, which is step one of the documented two-step rollout. Deploy it, wait for every member, then deploy again with the fallback removed. Our own consumer linter flagged the single-assignor form on this generator's output, which is how the fallback got added.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know how long your processing takes per record, which is the number the poll budget depends on, and it cannot tell whether a rebalance is caused by slow processing, a deploy loop or a network problem. It also cannot verify the secret file it references or that the group has permission to read the topic. For a backlog that already exists, the consumer lag calculator on this site answers whether it will ever clear.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-consumer-config-generator">
+  <span slot="intro">
+    A consumer <code class="font-mono">.properties</code> file, with the heartbeat
+    kept in proportion to the session timeout and the commit mode presented as the
+    delivery semantics it actually is.
+  </span>
+
+  <SpecForm slot="tool" sections={CONSUMER_SECTIONS} filename="consumer.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readConsumerSpec,
+    generateConsumerConfig,
+    consumerNotes,
+    checkConsumerOutput,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readConsumerSpec(data),
+      generate: generateConsumerConfig,
+      notes: consumerNotes,
+      validate: (output) => {
+        const result = checkConsumerOutput(output);
+        return { ok: result.ok, findings: result.serious };
+      },
+      checkedBy: "Checked by the consumer config linter on this site",
+      filename: () => "consumer.properties",
+      syncVisibility: (spec, show) => {
+        show("groupInstanceId", spec.staticMembership);
+        const schemaAware = ["Avro", "JsonSchema", "Protobuf"];
+        show(
+          "schemaRegistryUrl",
+          schemaAware.includes(spec.keyDeserializer) || schemaAware.includes(spec.valueDeserializer),
+        );
+        const sasl = spec.security.mode === "sasl_ssl" || spec.security.mode === "sasl_plaintext";
+        const tls = spec.security.mode === "sasl_ssl" || spec.security.mode === "ssl";
+        show("saslMechanism", sasl);
+        show("secretPath", sasl || tls);
+        show("kerberosServiceName", sasl && spec.security.mechanism === "GSSAPI");
+        show("truststorePath", tls);
+        show("mutualTls", spec.security.mode === "sasl_ssl");
+        show("keystorePath", tls && (spec.security.mode === "ssl" || spec.security.mutualTls));
+      },
+    });
+  }
+</script>

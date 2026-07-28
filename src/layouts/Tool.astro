@@ -3,13 +3,17 @@ import Base from "./Base.astro";
 import { SITE_NAME, PARENT_NAME, PARENT_URL } from "../consts";
 import { TOOLS, getTool } from "../data/tools";
 
+// There is deliberately no `faq` prop. The Questions accordion was removed from
+// every tool page on 2026-07-28: see "No Questions section" in
+// src/lib/tools/README.md for the reasoning. A tool page explains itself through
+// its own copy and its ToolExplainer, and a page that needs an accordion of
+// questions to be understood has not been explained properly.
 interface Props {
   slug: string;
   description?: string;
-  faq?: Array<{ q: string; a: string }>;
 }
 
-const { slug, description, faq = [] } = Astro.props;
+const { slug, description } = Astro.props;
 const tool = getTool(slug);
 const meta = description ?? tool.description;
 const siblings = TOOLS.filter(
@@ -32,17 +36,6 @@ const jsonLd: Record<string, unknown>[] = [
   },
 ];
 
-if (faq.length > 0) {
-  jsonLd.push({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faq.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
-    })),
-  });
-}
 ---
 
 <Base title={`${tool.name} | ${SITE_NAME}`} description={meta} jsonLd={jsonLd}>
@@ -72,29 +65,6 @@ if (faq.length > 0) {
   </section>
 
   <slot />
-
-  {
-    faq.length > 0 && (
-      <section class="border-t border-ink-200">
-        <div class="mx-auto max-w-3xl px-6 py-16">
-          <h2 class="text-3xl font-semibold tracking-tight text-ink-900">Questions</h2>
-          <div class="mt-8 divide-y divide-ink-200 border-y border-ink-200">
-            {faq.map((item) => (
-              <details class="group py-4">
-                <summary class="cursor-pointer list-none text-sm font-semibold text-ink-800 marker:hidden">
-                  <span class="flex items-center justify-between gap-4">
-                    {item.q}
-                    <span class="font-mono text-brand-600 transition group-open:rotate-45">+</span>
-                  </span>
-                </summary>
-                <p class="mt-3 text-sm leading-relaxed text-ink-600">{item.a}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-    )
-  }
 
   <section class="border-t border-ink-200">
     <div class="mx-auto max-w-5xl px-6 py-14">

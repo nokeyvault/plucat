@@ -1,0 +1,99 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { PRODUCER_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  title: "The four settings that are one decision",
+  intro:
+    "A producer config is mostly durability, and durability is not four independent switches even though it looks like four settings.",
+  sections: [
+    {
+      heading: "acks, idempotence, retries and in-flight move together",
+      body: "acks=all without idempotence still duplicates on a retry. Idempotence requires acks=all, a retry count above zero and at most five requests in flight, and the client refuses to start if any of those disagree. Exposing them as four fields is how incoherent configs get generated, so this form asks what matters instead and sets all four. Kafka 3.0 turned idempotence on by default, which changed acks from 1 to all at the same time, so the same file behaves differently on a 2.x client.",
+    },
+    {
+      heading: "delivery.timeout.ms is the real bound on retrying",
+      body: "retries defaults to Integer.MAX_VALUE, so it is not what stops a batch retrying: delivery.timeout.ms is. It caps the total time from send() to success or final failure, and when it expires the retries stop regardless of the count. Raising retries without raising this changes nothing at all, which is one of the most common wasted changes in a Kafka config.",
+    },
+    {
+      heading: "There is no password field, and that is the point",
+      body: "The generated config references a mounted secret through Kafka's own FileConfigProvider rather than containing a credential, and the commands to create that file come with it. A .properties file holding a password is as sensitive as the password, and it ends up in an image layer, a ConfigMap, a Helm values file and a git history, each of which is a copy nobody is tracking. The trap that comes with the reference is checked too: without config.providers set, the reference is not resolved and no error is raised, so the literal ${file:...} string is used as the password.",
+    },
+    {
+      heading: "This page checks its own output",
+      body: "Every change runs the generated file back through the producer config linter on this site, and the result is reported under the output. That is not decoration: it caught two real bugs in this generator during development. The first version emitted no key.serializer or value.serializer, which are required and have no default, so the config would not have started. Choose the throughput-first durability option and the linter reports the silent-loss finding on this page, immediately.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your broker version, your topic's min.insync.replicas, or whether your cluster has enough replicas for acks=all to mean what you want. acks=all is only as strong as min.insync.replicas: with that at 1, acks=all waits for one replica and a single disk failure still loses data. It also cannot verify that the secret file exists or that the credentials in it work. For the upgrade question, the config upgrade checker on this site reads the same file against two versions.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-producer-config-generator">
+  <span slot="intro">
+    A producer <code class="font-mono">.properties</code> file, with the four
+    durability settings set together rather than offered separately. No password
+    field: credentials are referenced from a mounted secret.
+  </span>
+
+  <SpecForm slot="tool" sections={PRODUCER_SECTIONS} filename="producer.properties" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readProducerSpec,
+    generateProducerConfig,
+    producerNotes,
+    checkProducerOutput,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readProducerSpec(data),
+      generate: generateProducerConfig,
+      notes: producerNotes,
+      // The generator runs its own output through the producer linter. `serious`
+      // rather than the raw count, because the linter emits informational
+      // findings on a healthy config and the total barely moves between a good
+      // choice and a harmful one.
+      validate: (output) => {
+        const result = checkProducerOutput(output);
+        return { ok: result.ok, findings: result.serious };
+      },
+      checkedBy: "Checked by the producer config linter on this site",
+      filename: () => "producer.properties",
+      syncVisibility: (spec, show) => {
+        // transactional.id is read only when transactions are on, and the schema
+        // registry URL only by the Confluent serializers. Leaving them visible
+        // implies they are doing something.
+        show("transactionalId", spec.transactional);
+        const schemaAware = ["Avro", "JsonSchema", "Protobuf"];
+        show(
+          "schemaRegistryUrl",
+          schemaAware.includes(spec.keySerializer) || schemaAware.includes(spec.valueSerializer),
+        );
+        const sasl = spec.security.mode === "sasl_ssl" || spec.security.mode === "sasl_plaintext";
+        const tls = spec.security.mode === "sasl_ssl" || spec.security.mode === "ssl";
+        show("saslMechanism", sasl);
+        show("secretPath", sasl || tls);
+        show("kerberosServiceName", sasl && spec.security.mechanism === "GSSAPI");
+        show("truststorePath", tls);
+        show("mutualTls", spec.security.mode === "sasl_ssl");
+        show("keystorePath", tls && (spec.security.mode === "ssl" || spec.security.mutualTls));
+      },
+    });
+  }
+</script>

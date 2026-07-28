@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CLUSTER_SECTIONS } from "../lib/tools/kafka-sizing";
+
+const explainer = {
+  title: "What actually decides how many brokers you need",
+  intro:
+    "Three constraints, computed separately, because which one binds changes completely with the shape of the workload.",
+  sections: [
+    {
+      heading: "Replication traffic is the figure people forget",
+      body: "Produce traffic is what clients report. Replication traffic is that multiplied by the replication factor minus one, it crosses the network on every write, and it appears in no client metric at all. At replication factor 3 it is twice the produce traffic, which means the majority of the bytes moving through the cluster are copies. This is also why a cluster that looks comfortable on producer metrics can be saturated.",
+    },
+    {
+      heading: "Consumer fanout multiplies egress",
+      body: "Each consumer group that reads the whole stream sends another full copy out. Three groups reading everything is three times the produce traffic leaving the brokers, on top of replication. Groups are cheap to add and they are not free to serve, and a new group backfilling from the beginning reads the entire retention window as fast as the brokers will allow.",
+    },
+    {
+      heading: "High volume is network bound, long retention is disk bound",
+      body: "A firehose with an hour of retention needs brokers for their network interfaces. A trickle kept for a year needs them for their disks. Most real clusters are somewhere between, and the useful output is not a single number but which of the two is closer, because that is what a bigger machine should be bigger at.",
+    },
+    {
+      heading: "The replication factor sets a hard minimum",
+      body: "Two replicas of one partition cannot share a broker, so the replication factor is a floor no amount of hardware removes. Three brokers is the practical minimum for replication factor 3, and it is worth pairing with min.insync.replicas=2, which then means exactly one broker can be down while writes continue. Four brokers is the first count where a broker can be down and the cluster is still able to lose another without stopping writes.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does not know your partition distribution, whether your leaders are balanced, how much CPU your TLS termination and compression cost, or how big your page cache is. It assumes traffic spreads evenly across brokers, which is what a balanced cluster does and what an unbalanced one does not, and an unbalanced cluster fails at the busiest broker rather than at the average. For the disk figure it takes as input, use the disk and retention calculator on this site.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-cluster-sizing-calculator">
+  <span slot="intro">
+    How many brokers, and which of network, disk or the replication floor decides
+    it. Includes the replication traffic that no producer or consumer metric ever
+    shows.
+  </span>
+
+  <SpecForm slot="tool" sections={CLUSTER_SECTIONS} filename="kafka-cluster-sizing.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readClusterSpec,
+    generateClusterReport,
+    clusterNotes,
+    clusterDiagram,
+    WARN,
+  } from "../lib/tools/kafka-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readClusterSpec(data),
+      generate: generateClusterReport,
+      notes: clusterNotes,
+      diagram: clusterDiagram,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        findings: output.split(WARN).length - 1,
+      }),
+      checkedBy: "Checked against the numbers you typed, not against a cluster",
+      filename: () => "kafka-cluster-sizing.txt",
+    });
+  }
+</script>

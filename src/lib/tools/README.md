@@ -22,6 +22,114 @@ This was got wrong once. The first version shipped as security scanners, and
 the ask was "like a JSON validator: is this valid, what is malformed". If you
 add a tool here, lead with validity.
 
+## The invariant: after deploy, every tool is static and client side
+
+**There is no backend, and nothing may ever call one.** This is the invariant the
+whole site rests on, and it must hold for every tool added from here.
+
+**The hard rule, no exceptions: a tool must never make a request to our own
+server.** No API route, no data endpoint, no serverless function, no form post,
+no "just fetch this JSON from our origin". The only thing the host is ever asked
+for is the static assets the page already references: its HTML, its hashed
+`/_astro/` chunks, the fonts and the sitemap. The server serves files and holds
+nothing. Anything a tool needs must be **bundled into it at build time**, which
+is what `src/data/` is for.
+
+That rule is about ownership, not just privacy. A backend is a thing that can be
+breached, subpoenaed, misconfigured, rate-limited or billed for, and the reason
+these tools are safe to publish is that none of that exists. Adding one endpoint
+retires the promise.
+
+Also required, in anything that ships to a page:
+
+- **No storage.** No `localStorage`, no `sessionStorage`, no `indexedDB`, no
+  cookies. Nothing to leak later and nothing to have to delete.
+- **No third-party subresource.** No CDN script, no external stylesheet, no
+  remote font, no analytics, no embedded iframe. Fonts are self-hosted and
+  bundled. A third party that *loads on the page* sees the visitor's IP and the
+  URL whether or not it is asked to, which is different from a request the
+  visitor chose to make.
+- **No form that can submit.** Every form has no `action`, every `<button>` in
+  one is `type="button"`, and all three mounts (`workbench.ts`,
+  `generator.ts`, `value-generator.ts`) call `preventDefault` on `submit`. This
+  is not cosmetic: a form with no action submits a GET to the current URL, which
+  writes the field values into the query string, the browser history and the
+  host's access log.
+
+### A tool may talk to a third party directly from the browser
+
+This is **allowed** where a tool genuinely needs live data, because the request
+goes from the visitor's browser to that third party and our server is not in the
+path. A JWKS fetched from an issuer to verify a signature, or a registry queried
+for a tag list, would be legitimate this way and impossible any other way.
+
+It is a deliberate exception, not a default, and it comes with conditions:
+
+1. **Never to our origin.** The moment it needs a proxy, a CORS shim or an API
+   key kept server-side, it is a backend and the answer is no. If a third party
+   cannot be called directly from a browser, the tool does not ship.
+2. **Never send what the visitor pasted**, unless sending it *is* the tool's
+   entire purpose and the page says so before they click. A validator that
+   quietly posts the manifest somewhere is the thing this site exists to be an
+   alternative to.
+3. **The visitor starts it.** A distinct action, not on page load and not on
+   every keystroke. Nothing fires while somebody is typing.
+4. **Say so on the page, in the tool, before the request.** Name the host being
+   contacted and what is sent. "Runs entirely in your browser" stops being true
+   for that tool and the copy has to stop saying it.
+5. **Work without it.** The request enriches an answer; it must not be the only
+   path to one. It can fail, be blocked by CORS, or be offline, and the tool
+   still has to return a verdict.
+
+Every tool as of 2026-07-28 needs none of this, and the checks below are all
+clean. A tool that takes the exception must say so in its row here.
+
+**Build time is not the same thing and is not a loophole.**
+`scripts/scrape-kafka-configdef.mjs` fetches kafka.apache.org, on the
+developer's machine, before deploy. Its output is JSON compiled into a static
+chunk, and the visitor's browser makes no request for it. Gathering a dataset
+that way is the preferred answer whenever the data is not genuinely live: it
+costs the visitor nothing and it cannot fail in production.
+
+Two things this does **not** claim, because overclaiming is worse than the gap:
+
+- The host keeps ordinary HTTP access logs, which record that a page was
+  requested and from which IP. That is inherent to web hosting and covers URLs,
+  never pasted content. It is the reason the form rule above matters.
+- The outbound Nuvozy link deliberately omits `noreferrer`, so a visitor who
+  clicks it sends the referring page URL. That is a user-initiated navigation
+  and a deliberate decision recorded in HANDOFF.md, not a background call.
+
+Verify it rather than trusting it. This is the whole check, and it should be run
+against `dist/` before a deploy:
+
+```bash
+# 1. no storage API in any shipped chunk. Expect no output, always.
+grep -rlE "localStorage|sessionStorage|indexedDB|document\.cookie" dist/_astro/*.js
+
+# 1b. any network API at all. Today this is empty. If it is ever not, every hit
+# must be a tool that took the third-party exception above and documented it,
+# and none of them may target our own origin: a relative URL, a leading slash,
+# or plucat.com in a fetch is the failure this check exists to catch.
+grep -rlE "fetch\(|XMLHttpRequest|sendBeacon|new WebSocket|EventSource" dist/_astro/*.js
+grep -rhoE "fetch\(\s*[\"'\`][^\"'\`]*" dist/_astro/*.js   # inspect every target by hand
+
+# 2. every script is same-origin. Expect only /_astro/ paths.
+grep -rhoE '<script[^>]*src="[^"]*"' dist/ --include=*.html | grep -v '"/_astro/' 
+
+# 3. no off-origin subresource and no preconnect. Expect no output.
+grep -rhoE '<(script|link|img|iframe|source|video|audio|embed|object)[^>]*(src|href)="https?://[^"]*"' dist/ --include=*.html \
+  | grep -v 'rel="canonical"' | grep -v 'nuvozy.com'
+
+# 4. no form can submit. Expect no output.
+grep -rnoE '<form[^>]*>' dist/ --include=*.html | grep -E 'action=|method='
+```
+
+Checks 1 through 4 were all clean on 2026-07-28. `schema.org` and
+`tailwindcss.com` do appear in the built output and are inert: the first is a
+JSON-LD `@context` identifier, which is never requested, and the second is a
+license comment in the CSS. Do not "fix" them.
+
 ## Layout
 
 | File | Job |
@@ -74,6 +182,13 @@ add a tool here, lead with validity.
 | `k8s-patch.ts` | The three `kubectl patch` algorithms plus the merge-key table, which only covers built-in kinds. An off-table path is reported, never guessed |
 | `jsonpath.ts` | kubectl's JSONPath dialect, a port of `k8s.io/client-go/util/jsonpath` rather than a JSONPath engine. The bracket-key rule, the filter grammar and the Go printer are where it differs from every generic implementation |
 | `kafka-properties.ts` | Java `.properties` parsing, which is what every Kafka config is. Multi-line continuations, `:` and whitespace separators, escapes, duplicate keys and the BOM. Seven Kafka tools read through this rather than each splitting on `=` |
+| `kafka-configdef.ts` | Reads the versioned ConfigDef dataset in `src/data/kafka-configdef/`: what a setting's type, default and valid values are **in a given version**, when they changed, and when the setting arrived or stopped existing. Holds no data itself, so a page imports only the kind it needs |
+| `kafka-config-generate.ts` | Kafka client config generators, over one shared security block. Emits a config provider reference and never a credential, and each generator runs its own output through the matching linter on this site |
+| `kafka-sizing.ts` | Disk, partition count, broker count and consumer lag arithmetic, with the four spec schemas and reports over it. One module and four pages where the roadmap had eight, because most of the eight were the same three multiplications asked from different directions |
+| `kafka-crc.ts` | CRC32C and CRC32, plus recognising a record batch header. Pure arithmetic with no dependency on the findings types, which is what lets the harness check it against RFC 3720 vectors and a bitwise oracle |
+| `kafka-crc-analyze.ts` | The workbench half of the CRC tool. Verifies a batch's stored checksum rather than only recalculating one, and when it disagrees, names which of the three mistakes produced the number somebody already has |
+| `kafka-jaas.ts` | `sasl.jaas.config` parsed, checked and explained without printing the password. Hand-written parser because an option value is quoted and a real password contains spaces, `=`, quotes and semicolons |
+| `kafka-config-upgrade.ts` | What breaks when a Kafka config moves between versions. The value is not finding the differences, it is being right about the consequence: a client ignores an unknown config, a broker ignores it too except for ZooKeeper mode, and a topic config is rejected outright |
 | `kafka-config-diff.ts` | Two Kafka configs compared as configuration, not as text. `acks=-1` equals `all`, and a removed line is a fallback to a default that moved in 3.0 |
 | `confluent-wire.ts` | The five bytes in front of a Schema Registry payload: magic byte, big-endian schema id, and the protobuf message-index array that moves the payload offset |
 | `kafka-partitioner.ts` | murmur2 with seed `0x9747b28c` over the UTF-8 key bytes, masked and taken modulo the partition count, exactly as the Java client does. librdkafka does not, which is the finding |
@@ -122,6 +237,92 @@ put the Kubernetes validator and the Kubernetes generator in different sections
 of the menu, and someone holding a Kubernetes problem expects to find both in
 one place. Pick the category by what the visitor is holding, not by what the
 tool does to it.
+
+## No Questions section, on any page
+
+**Tool pages have no FAQ accordion, and `Tool.astro` has no `faq` prop.** Removed
+everywhere on 2026-07-28 and not coming back: do not add one to a new tool, and do
+not reintroduce the prop.
+
+Ten pages had one and seventy-six never did, which is most of the argument. A
+`<details>` list of questions is a place to put things that should have been said
+in the copy, and it hides them behind a click while doing it. Everything a
+Questions block was carrying has a better home:
+
+- **"Does my data leave the browser?"** belongs in the intro line and in the
+  client-side invariant above, not answered once per page in collapsed text.
+- **How the thing actually works** belongs in `ToolExplainer`, which is the
+  section built for it, is open by default, and reads as prose rather than as a
+  support page.
+- **What the tool cannot see** belongs in the explainer's last section, which is
+  where every tool already puts it, and in an `info` finding on the result where
+  it affects the answer.
+
+Removing it also drops the `FAQPage` JSON-LD those ten pages emitted. That is a
+deliberate trade and worth knowing rather than discovering: the structured data
+was real, and a rich result built out of questions nobody asked is not worth a
+section that exists to feed it.
+
+## The pipeline: analyse, implement, review
+
+**This is the required process for every tool from 2026-07-28 onward.** It exists
+because the first Kafka wave shipped pages before their assertions and the
+documentation drifted seventeen tools behind, and because every single tool built
+under this process has had a real bug caught by stage three rather than by a
+visitor.
+
+### 1. Analyse, before writing anything
+
+- **What question does somebody arrive with?** If it is not a question, it is not
+  a tool. Write the verdict sentence first: that is the product.
+- **What is the failure mode?** Anyone can print a checksum. The page earns its
+  existence by knowing that Kafka has two of them, that the coverage moved, and
+  that a truncated paste is more likely than corruption. Find the thing that
+  bites people, in the primary source, and make it the centre of the tool.
+- **Does it already exist here?** Check the registry and the roadmap. A thin
+  second page splitting one answer is the fragmentation this site exists to be an
+  alternative to. Fold it into the sibling instead, and record the fold.
+- **Is there a shared foundation?** If two or more planned tools read the same
+  format or do the same arithmetic, **build the foundation first, by hand, and
+  write its harness before any page**. `kafka-properties.ts` was written this way
+  and seven tools read one parser instead of growing seven; the ConfigDef dataset
+  the same, for six. This is the highest-leverage decision available and it is
+  made at analyse time or not at all.
+- **Write the expectations down now**, from the specification, the KIP or the RFC,
+  **before the implementation exists**. This is not optional and it is what makes
+  stage three work: expectations derived from the code under test agree with it
+  while both are wrong.
+
+### 2. Implement
+
+- Pure analysis module, no DOM. `analyze(input) => AnalysisResult`, returning a
+  failing verdict rather than throwing. Datasets are passed in as parameters, not
+  imported, so a page loads only what it uses.
+- Registry entry and page file in the same pass: `Tool.astro` throws
+  `Unknown tool slug` until the entry exists.
+- Fix the analyzer first and write the page copy second. Copy written against a
+  broken analyzer under-claims what the tool does and has to be rewritten.
+- Every non-obvious decision gets a comment saying what was rejected and why.
+
+### 3. Review, and this is the stage that finds things
+
+- **Run the harness. A first all-green run is not evidence.**
+- **Mutation test it.** Apply one breaking edit at a time and confirm the harness
+  fails. Anything that survives is either a missing assertion or an equivalent
+  mutant, and the difference has to be established rather than assumed: label the
+  equivalent ones in the mutation list so the count is not mistaken for a gap.
+  Every tool built under this process has had at least one assertion turn out
+  unable to fail, and two rules turn out unable to fire.
+- **Chase every disagreement to a source.** When an expectation and the
+  implementation differ, one of them is wrong and which one is not obvious. Three
+  ConfigDef expectations were stale knowledge and the data was right; one was a
+  real bug. Do not edit either side until you know which.
+- **Re-derive every count** that goes into the docs, from the filesystem and the
+  registry. Never do arithmetic on the previous number.
+- **Run the four client-side checks** in the invariant section above against
+  `dist/`, plus the em dash and ` ,` sweeps.
+- **Update the docs in the same pass**: the Layout and harness tables here, the
+  counts in `README.md` and `HANDOFF.md`, and `node scripts/roadmap-status.mjs`.
 
 ## The bar for a new tool
 
@@ -434,6 +635,167 @@ Two judgement calls encoded there:
   show instead is the maths, which for the UUID generator is the decoded
   timestamp inside a v7. This applied to the password generator too, and that
   tool was removed after shipping: TOOLS-ROADMAP.md records why.
+- **One removed setting, three different consequences, and they must not be
+  merged.** This is the whole product of the upgrade checker, and getting it
+  backwards would make the tool confidently wrong about whether an upgrade is
+  safe, which is the only thing anyone opens it for.
+
+  A **client** logs `The configuration 'x' was supplied but isn't a known
+  config.` at WARN and starts normally, so a removed producer setting is not a
+  crash, it is tuning silently reverting to a default. That is harder to
+  diagnose than a failure, not easier, and it is `high` rather than `critical`
+  because nothing stops. A **broker** behaves the same way, with one exception. A
+  **topic config is validated and rejected**: `kafka-topics.sh --config` and
+  `AlterConfigs` refuse a key they do not know, so the identical fact is a failed
+  command and is `critical`.
+
+  The broker exception is **ZooKeeper mode**, which 4.0 removed outright. That is
+  not a setting that stopped being read, it is a mode that is gone, so the broker
+  does not start: the one genuine `critical` on a broker, and a migration rather
+  than a config edit. 3.9 is the last release that runs either mode.
+
+  Two smaller calls in the same tool. **A default change is only reported for a
+  setting the config does not set**, because an explicit value is unaffected by a
+  default moving under it, and reporting it anyway is noise on a config that
+  already did the right thing. And **importance is taken as the higher of the two
+  versions, not the target's**: Kafka relabelled `acks` from high to low in 3.0
+  on the reasoning that idempotence now covers it, and trusting that would rank
+  the 1-to-`all` default change as medium.
+- **The Kafka config generators have no password field, and that is the feature.**
+  Eleven roadmap rows are config generators and the roadmap had already decided
+  this for two of them; it applies to all of them. The output references a mounted
+  secret through Kafka's own `FileConfigProvider` and the notes carry the commands
+  to create it. A `.properties` file holding a password is as sensitive as the
+  password, and it ends up in an image layer, a ConfigMap, a Helm values file and
+  a git history. Same reasoning as the Kubernetes generator emitting a
+  `secretKeyRef` and no `Secret`.
+
+  Two details that make it real rather than decorative. `config.providers` and
+  `config.providers.file.class` are **always emitted together with the
+  reference**, because without them the reference silently resolves to the literal
+  string `${file:...}` and authentication fails with bad credentials against a
+  config that looks correct. And the generated config produces a `The
+  configuration 'config.providers' was supplied but isn't a known config` warning
+  at startup, which is expected: providers are resolved by `AbstractConfig` before
+  `ProducerConfig` sees the properties, so they work while not being in that
+  `ConfigDef`. That is in the notes so nobody chases it.
+- **Durability is one decision, not four settings.** `acks`,
+  `enable.idempotence`, `retries` and `max.in.flight.requests.per.connection` are
+  offered as a single choice, because exposing them separately is how incoherent
+  configs get generated: `acks=0` with idempotence on does not start, and
+  `acks=all` without idempotence still duplicates on a retry. The harness asserts
+  that no combination the form can produce is contradictory.
+- **The self check reports serious findings, not a raw count.** The linters emit
+  informational findings on a perfectly healthy config, so the total barely moves
+  between a good choice and a harmful one. The first version of these assertions
+  compared totals and two of them could not fail. `SelfCheck.serious` counts only
+  critical and high, which is what the validation strip should react to and what
+  an assertion can be written against.
+
+  **This is where "generators check themselves" earned its place.** Running the
+  producer generator's own output through `kafka-producer-lint.ts` reported two
+  criticals on the recommended config: it emitted no `key.serializer` or
+  `value.serializer`, which are required, have no default, and would have stopped
+  the client from starting. The consumer linter then reported that
+  `CooperativeStickyAssignor` alone cannot be adopted in a single rolling restart,
+  which is why the output now lists `RangeAssignor` behind it as step one of two.
+  Neither was found by reading the code.
+- **Eight sizing calculators became four pages over one module.** The roadmap
+  carried partition count, disk and retention, cluster sizing, consumer lag,
+  throughput and bandwidth, replication traffic, batching and segment sizing as
+  separate items, and said so on the throughput row: most of them are the same
+  three multiplications asked from different directions. Throughput and
+  replication traffic fold into the cluster page, segment sizing folds into the
+  disk page, and batching stays on the list because it is a latency question
+  rather than a capacity one. Four thin pages splitting one answer is the
+  fragmentation this site exists to be an alternative to.
+
+  Three pieces of arithmetic in there are worth not re-deriving, because each is
+  a thing a naive calculator gets wrong in the expensive direction. **Headroom
+  divides, it does not add**: 30% headroom on 700 GiB is 1000 GiB, not 910, and
+  multiplying under-provisions by exactly the margin you meant to reserve.
+  **Rounding is always up**: mutation testing found two places where the test
+  numbers divided evenly, so `floor` and `ceil` were indistinguishable, and
+  rounding down there provisions a cluster that cannot hold the data. **A lag
+  backlog drains from the surplus**, not the consume rate, so a group that keeps
+  up exactly never clears its backlog and the answer is `never` rather than a
+  large number.
+- **Redaction defaults to hiding, not to recognising.** The JAAS decoder learned
+  this the hard way twice. A denylist of credential-shaped option names leaks:
+  `extra="hunter2"` is not a name that looks like a secret, and a JAAS entry is a
+  credential in its entirety, so any rule that works by recognising secrets
+  prints the one it did not recognise. `kafka-jaas.ts` therefore prints a value
+  **only** when its name is on a short allowlist of things that are definitely
+  not credentials (`username`, `principal`, `keyTab`, the Kerberos flags), and
+  hides everything else including options it has never heard of. An unrecognised
+  option on a login module is more likely to be a token than to be interesting.
+
+  Two distinct fields fall out of that and both are needed: `sensitive` (do not
+  print, default true) and `credential` (this specifically is a password, so
+  suggest a config provider). Merging them either leaks values or suggests
+  FileConfigProvider for every vendor flag.
+- **A checksum that covers its own field can only exist if the field was zeroed.**
+  The CRC tool reports which mistake produced a mismatching checksum, and one
+  candidate was "it covers the whole buffer". That candidate could never fire:
+  every range starting before the CRC field contains the CRC field, so the value
+  would have to be an input to computing itself. A real implementation with that
+  bug zeroes the field first, which is what CRC formats covering their own
+  checksum universally do, and that is the value worth comparing against. The
+  general form is worth remembering: a rule about a self-referential field is
+  unreachable unless it accounts for the zeroing.
+- **No finding ever echoes a configured value.** Not in a title, a detail or a
+  fix. An earlier version redacted by key name, and that is not good enough on
+  its own: a password pasted into the wrong key has an innocent name. Those three
+  strings are what a summary and the markdown export carry off the page, so the
+  invariant is absolute there and testable in one line. The **excerpt** is the
+  single place input is echoed, and it is suppressed entirely for a
+  credential-shaped key. Do not add a "redacted value" helper back: it was
+  deleted because it was both unreachable and the weaker design.
+- **The ConfigDef dataset is scraped from Kafka's own generated docs, not
+  transcribed.** `kafka.apache.org/<version>/generated/<kind>_config.html` is
+  emitted by `ConfigDef` itself at release time, so it is the primary source.
+  Five decisions in it are worth not re-deriving:
+
+  **Kafka annotates duration and size defaults, and that annotation has to come
+  off.** From 2.6 the Default column reads `10000 (10 seconds)` rather than
+  `10000`. Left in place it did two kinds of damage: 110 settings appeared to
+  change their default in 2.6 when only the documentation changed, and every
+  "is this line the default" comparison failed, because a config saying `30000`
+  does not equal the string `30000 (30 seconds)`. The number and the reading are
+  stored as separate fields. The split is anchored on a leading bare number,
+  which is safe rather than lucky: all 197 annotated values across the dataset
+  match that shape, and no default anywhere contains a parenthesis in any other
+  form.
+
+  **A change point means the value changed, and nothing else.** An earlier
+  version also emitted one wherever a setting resumed after an absence. That
+  protected nothing, because `presentIn` already refuses every version inside a
+  gap, and it manufactured false claims: `remote.storage.enable` came out
+  carrying `type: boolean` at 3.0 and again at 3.6, which a page rendering a
+  history states as the type having changed. Found by mutation testing, not by
+  reading.
+
+  **`gaps` exists because five settings really do vanish and come back.** The
+  tiered storage settings shipped in 3.0, were withdrawn for 3.1 through 3.5,
+  and returned in 3.6. A since/until pair cannot describe that, and flattening
+  it tells someone on 3.3 that a setting they cannot configure is available.
+
+  **Entities are decoded after tags are stripped, and the semicolon is
+  optional.** The other order turns `&lt;user&gt;` into a literal `<user>` and
+  the tag stripper then eats the placeholder the sentence is about. And Kafka's
+  own docs ship `&lt;random-UUID&gt` without the semicolon, which browsers
+  render and a strict decoder does not, so `<application.id>-<random-UUID>`
+  arrives truncated. Nine occurrences, all in defaults and descriptions people
+  would notice.
+
+  **Facts and descriptions are separate files, per kind.** Astro splits per
+  page, so a producer linter imports 17 kB instead of the 500 kB a single
+  combined file would put on every page that touches any part of it. The
+  descriptions are kept as blocks rather than a flat string because
+  `partitioner.class` carries its meaning in a nested list that flattens into an
+  unreadable run-on sentence, and they are the wording from the newest version
+  the setting exists in rather than a per-version series, because Kafka rewords
+  them constantly and storing every revision multiplied the file by four.
 
 ## Testing
 
@@ -497,6 +859,12 @@ What exists today, and none of these are scratch:
 | `__check-kafka-replication.ts` | The exact tolerance number for every acks and ISR combination |
 | `__check-kafka-producer-lint.ts` | The startup failures, the ambiguous absent `acks`, and no credential in the output |
 | `__check-kafka-consumer-lint.ts` | The heartbeat ratio boundary, the poll budget, and the cooperative-sticky upgrade |
+| `__check-kafka-configdef.ts` | The 3.0 and 4.0 default changes and removals, written from the KIPs before the dataset was read, plus a structural pass over all 930 settings |
+| `__check-kafka-config-upgrade.ts` | That the three consequences of a removed setting keep three different severities, that a value is never echoed into a finding, and that a default change is suppressed for a setting the config sets explicitly |
+| `__check-kafka-crc.ts` | The RFC 3720 vectors and the catalogue check values, a bitwise oracle at every length 0 to 64 and over 2,000 fuzzed buffers, and a constructed record batch verified, corrupted, truncated and mis-checksummed each way |
+| `__check-kafka-jaas.ts` | The missing semicolon, the module and mechanism mismatch, and a password searched for across the whole serialised result rather than in the fields it was expected in |
+| `__check-kafka-config-generate.ts` | That no password option in any generated config is ever a literal rather than a provider reference, across every durability, protocol and mechanism combination, and that the output passes our own producer and consumer linters |
+| `__check-kafka-sizing.ts` | Hand-computed round numbers for all four calculators, every rounding boundary on a non-divisible input, and each schema driven from its own field list so a renamed field cannot silently fall back to its default |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

@@ -159,6 +159,23 @@ export const mountFormGenerator = <S>(opts: FormGeneratorOptions<S>): void => {
   form.addEventListener("input", update);
   form.addEventListener("change", update);
 
+  // Enter inside the form regenerates rather than submitting. There is no
+  // action attribute and every button is type="button", so a submit would be a
+  // GET to the current URL, which puts the field values in the query string and
+  // therefore in browser history and the host's access log. That breaks the one
+  // promise this site makes.
+  //
+  // This was safe by accident rather than by design until now. HTML implicit
+  // submission only fires when a form holds exactly one single-line text field,
+  // and all of these hold two or more, so Enter did nothing. The first
+  // single-field generator would have quietly reintroduced it, with no visible
+  // symptom beyond a page reload. `workbench.ts` and `value-generator.ts`
+  // already did this; this was the one mount that did not.
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    update();
+  });
+
   opts.onMount?.(root, update);
 
   const copyButton = root.querySelector<HTMLButtonElement>("[data-generator-copy]");
