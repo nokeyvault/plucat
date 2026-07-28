@@ -1,0 +1,151 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The three built-in assignors give different answers to the same question",
+  intro:
+    "Kafka's assignors are implemented here, not approximated, so the assignment shown is the one the group would get. The comparison is the point: the default is rarely the best of the three.",
+  sections: [
+    {
+      heading: "RangeAssignor works per topic, and that concentrates the low partitions",
+      body: "Range sorts the members, then for each topic separately hands out contiguous blocks starting from the first member. Subscribe to five topics of three partitions each with three members and member 0 gets partition 0 of all five. When partition 0 is hot, which on a keyed topic with a skewed key space it often is, that skew lands on the same consumer every time. It is also the default for the plain consumer, which is why this shape is so common.",
+      example: `3 members, topics orders=3 payments=3
+
+range        m0: orders-0 payments-0
+             m1: orders-1 payments-1
+             m2: orders-2 payments-2
+
+# fine here. With uneven partition counts the
+# remainders pile onto the early members instead of
+# averaging out across topics.`,
+    },
+    {
+      heading: "RoundRobinAssignor spreads better and moves almost everything",
+      body: "It lays every partition of every subscribed topic into one list and deals them round robin. The balance across multiple topics is better than range. The cost is that any membership change shifts the deal by one, so nearly every partition moves to a different consumer, which for a stateful consumer means rebuilding nearly every cache.",
+    },
+    {
+      heading: "Stickiness is invisible in a first assignment",
+      body: "With no previous assignment to preserve, the sticky assignors aim purely for balance and produce the same shape as round robin. Their advantage shows up on the second assignment, where they keep members on the partitions they already had. This tool computes assignments from scratch, so it shows you the balance and not the stickiness, and it says so rather than implying otherwise. Balance is only half of why CooperativeStickyAssignor is the right default; the other half is that it revokes only the partitions that move.",
+    },
+    {
+      heading: "Eager against cooperative is a different axis",
+      body: "Range and round robin both use the eager protocol: every partition is revoked from every member before reassignment, including the ones coming straight back. CooperativeStickyAssignor revokes only what moves and pays two rounds for it. The rebalance duration estimator on this site quantifies the difference; this page shows what each one assigns.",
+    },
+    {
+      heading: "More consumers than partitions is permanent waste",
+      body: "Partitions are the ceiling on consumer parallelism. An extra consumer is assigned nothing, and it still joins every rebalance and still counts toward the join barrier, so it makes rebalances slower while consuming nothing. Partitions can be added and never removed, so the count is worth deciding up front.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-consumer-assignment-visualizer">
+  <span slot="intro">
+    See which partitions each consumer in a group would get, under each of Kafka's
+    three built-in assignors. The algorithms are the real ones, so the assignment is
+    what the coordinator would actually hand out.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-1 flex-col gap-1.5" style="min-width: 18rem">
+            <label for="topics" class="text-sm font-semibold text-ink-900">
+              Topics and their partition counts
+            </label>
+            <input
+              id="topics"
+              data-topics
+              type="text"
+              value="orders=6, payments=3"
+              spellcheck="false"
+              class="w-full rounded-lg border border-ink-300 bg-white px-3 py-2 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="assignor" class="text-sm font-semibold text-ink-900">
+              Assignor
+            </label>
+            <select
+              id="assignor"
+              data-assignor
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="range">RangeAssignor (the default)</option>
+              <option value="roundrobin">RoundRobinAssignor</option>
+              <option value="sticky">CooperativeStickyAssignor</option>
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          All three are computed whichever you pick, so the comparison is always in
+          the output. Member ids are sorted the way the coordinator sorts them, which
+          is what makes range's block boundaries land where they do.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Consumer members, one per line"
+      placeholder={`consumer-1\nconsumer-2\nconsumer-3`}
+      accept=".txt,text/plain"
+      runLabel="Assign"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeGroupAssignment, type Assignor } from "../lib/tools/kafka-assign";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const topicsInput = document.querySelector<HTMLInputElement>("[data-topics]");
+  const assignorSelect = document.querySelector<HTMLSelectElement>("[data-assignor]");
+
+  /** `orders=6, payments=3` into a topic-to-partition-count map. */
+  const readTopics = (value: string): Map<string, number> => {
+    const topics = new Map<string, number>();
+    for (const pair of value.split(/[,\n;]/)) {
+      const [left, right] = pair.split("=");
+      const topic = (left ?? "").trim();
+      const count = Number((right ?? "").trim());
+      if (topic !== "" && Number.isFinite(count) && count > 0) topics.set(topic, Math.floor(count));
+    }
+    return topics;
+  };
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Consumer Group Assignment Visualizer",
+      exportName: "kafka-consumer-assignment",
+      analyze: (input) =>
+        analyzeGroupAssignment({
+          members: input
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter((line) => line !== "" && !line.startsWith("#")),
+          topics: readTopics(topicsInput?.value ?? ""),
+          assignor: (assignorSelect?.value ?? "range") as Assignor,
+        }),
+    });
+
+    for (const control of [topicsInput, assignorSelect]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

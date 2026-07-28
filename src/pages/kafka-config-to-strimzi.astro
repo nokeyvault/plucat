@@ -1,0 +1,166 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Half of a server.properties does not belong in spec.kafka.config",
+  intro:
+    "The Strimzi operator generates listeners, storage, authorization and certificates from the resource. Putting one of those settings in the config block is rejected, not merged, so knowing which is which is most of the conversion.",
+  sections: [
+    {
+      heading: "The operator owns anything it generates",
+      body: "listeners, advertised.listeners and everything under listener. come from spec.kafka.listeners. log.dirs comes from spec.kafka.storage. authorizer.class.name and super.users come from spec.kafka.authorization. Every ssl. and sasl. setting comes from the listener definitions, because the operator runs its own CA and issues the certificates. broker.id is assigned per pod. Supply any of these in spec.kafka.config and the operator refuses the resource, which is better than silently overriding you but only if you know why.",
+      example: `# rejected in spec.kafka.config
+listeners             -> spec.kafka.listeners
+log.dirs              -> spec.kafka.storage
+authorizer.class.name -> spec.kafka.authorization
+super.users           -> spec.kafka.authorization.superUsers
+ssl.keystore.location -> managed by the operator's CA
+broker.id             -> assigned per pod`,
+    },
+    {
+      heading: "Node pools are the current shape",
+      body: "Recent Strimzi models brokers and controllers as KafkaNodePool resources with a roles list, alongside one Kafka resource carrying the shared configuration, and it wants the node-pools and kraft annotations enabled. The output here is two pools and one Kafka resource for that reason: a single Kafka resource with a replicas field is the older ZooKeeper-era shape.",
+    },
+    {
+      heading: "Internal topic replication factors have to fit the broker count",
+      body: "The operator creates __consumer_offsets and __transaction_state using the replication factors in spec.kafka.config. If those exceed the broker count the topics cannot be created, and the cluster comes up looking healthy until the first consumer group tries to commit. The replication factor of an existing internal topic cannot be raised afterwards without a reassignment, so this is much cheaper to get right before first start.",
+    },
+    {
+      heading: "Certificates are issued and rotated for you",
+      body: "Strimzi runs a CA and gives every broker and every KafkaUser a certificate, renewing them on a schedule. That is why no ssl. path belongs in the config: a keystore location you supply would be generated over. To bring your own CA you replace the operator's CA Secrets rather than configuring paths, which is a different operation from what a properties file expresses.",
+    },
+    {
+      heading: "What this does not carry across",
+      body: "Listener and storage values in the output are working defaults rather than translations of yours, because those are structured fields with no properties equivalent to derive from: a listener in Strimzi has a name, a type and an authentication block, not a URL. Everything the operator does not own is copied into spec.kafka.config verbatim, and everything it does own is listed at the bottom with the field that replaces it.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-config-to-strimzi">
+  <span slot="intro">
+    Turn a server.properties into Strimzi resources, splitting the settings the
+    operator owns from the ones that belong in spec.kafka.config. An operator-owned
+    key in the config block is rejected rather than merged, which is the part worth
+    knowing before applying anything.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="cluster-name" class="text-sm font-semibold text-ink-900">
+              Cluster name
+            </label>
+            <input
+              id="cluster-name"
+              data-cluster-name
+              type="text"
+              value="my-cluster"
+              spellcheck="false"
+              class="w-44 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="namespace" class="text-sm font-semibold text-ink-900">
+              Namespace
+            </label>
+            <input
+              id="namespace"
+              data-namespace
+              type="text"
+              value="kafka"
+              spellcheck="false"
+              class="w-36 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="replicas" class="text-sm font-semibold text-ink-900">
+              Brokers
+            </label>
+            <input
+              id="replicas"
+              data-replicas
+              type="number"
+              value="3"
+              min="1"
+              step="1"
+              class="w-28 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="storage" class="text-sm font-semibold text-ink-900">
+              Storage per broker, GiB
+            </label>
+            <input
+              id="storage"
+              data-storage
+              type="number"
+              value="100"
+              min="1"
+              step="10"
+              class="w-36 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          The output is two <code>KafkaNodePool</code> resources and one
+          {" "}<code>Kafka</code> resource, which is the shape current Strimzi wants.
+          The disk and retention calculator on this site sizes the storage figure.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="server.properties"
+      placeholder={`broker.id=1\nlisteners=PLAINTEXT://:9092\nlog.dirs=/var/lib/kafka/data\nnum.partitions=6\ndefault.replication.factor=3\nmin.insync.replicas=2\noffsets.topic.replication.factor=3\nlog.retention.hours=168\ncompression.type=producer\nauto.create.topics.enable=false\nauthorizer.class.name=kafka.security.authorizer.AclAuthorizer\nsuper.users=User:admin`}
+      accept=".properties,.conf,.cfg,.txt,text/plain"
+      runLabel="Convert"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeConfigToStrimzi } from "../lib/tools/kafka-migrate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const clusterName = document.querySelector<HTMLInputElement>("[data-cluster-name]");
+  const namespace = document.querySelector<HTMLInputElement>("[data-namespace]");
+  const replicas = document.querySelector<HTMLInputElement>("[data-replicas]");
+  const storage = document.querySelector<HTMLInputElement>("[data-storage]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Config to Strimzi",
+      exportName: "strimzi-kafka",
+      analyze: (input) =>
+        analyzeConfigToStrimzi({
+          src: input,
+          clusterName: clusterName?.value ?? "my-cluster",
+          namespace: namespace?.value ?? "kafka",
+          replicas: Number(replicas?.value ?? 3) || 3,
+          storageGiB: Number(storage?.value ?? 100) || 100,
+        }),
+    });
+
+    for (const control of [clusterName, namespace, replicas, storage]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

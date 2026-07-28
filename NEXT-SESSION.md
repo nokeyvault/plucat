@@ -1,17 +1,48 @@
 # NEXT SESSION: pick up here
 
-Rewritten 2026-07-28. The tree is committed and in a verified green state rather
-than mid-change.
+Rewritten 2026-07-28, and updated through four tool batches the same day. The tree
+is in a verified green state rather than mid-change: build, all harnesses,
+`npm run check`, the type check and the privacy sweeps were all run after the last
+edit, and every count below was re-derived rather than carried forward.
+
+The owner commits and pushes, so do not read anything into the working tree state.
 
 Read this, then [KAFKA.md](KAFKA.md) for what to build next, then
 `src/lib/tools/README.md` for the house rules.
+
+## What "green" does not cover, and read this before trusting the table below
+
+Two gaps, both standing rather than new, and neither visible in any check that
+passes. They are here rather than buried because a table of green ticks invites the
+assumption that everything is verified, and these two are not.
+
+**Nothing on this site has ever been opened in a browser.** Every check is a Node
+harness plus the Astro build. What that verifies is the modules: the analyzers, the
+generators, the arithmetic. What it does not touch is the wiring between a module and
+the DOM, which is real code and is growing: `mountWorkbench` and `mountFormGenerator`,
+the selector `change` handlers that re-run an analysis, the `allowEmpty` option added
+to `workbench.ts` for the reference pages, and the `data-*` hooks on every page. A
+mistake there ships silently, because the module is tested, the page builds, and no
+assertion looks at the seam. This is the largest untested surface here by a wide
+margin. Four harnesses do build a `FormData` the way a browser would and drive
+`readSpec` through it, which covers the read path and not the mount.
+
+**The three reference pages are hand-written facts.** Every logic tool is checked
+against something external: Kafka's own ConfigDef data, its murmur2 vectors, Java's
+published `String.hashCode` values, RFC 3720 CRC vectors. The protocol error codes,
+the client exception causes and the version compatibility rules were written from
+knowledge, and `__check-reference.ts` deliberately checks structure and prose only.
+It carries an assertion saying so, because a harness passing over a dataset it cannot
+validate is worse than no harness if that limit is forgotten. The version
+compatibility facts are the ones most worth spot-checking against Kafka's upgrade
+notes, since an upgrade plan could be built on them.
 
 ## The tree is green, measured not assumed
 
 | Check | Result |
 |---|---|
-| `npm run build` | 136 pages, no errors |
-| 31 harnesses (`__check*.ts`) | all pass |
+| `npm run build` | 146 pages, no errors |
+| 35 harnesses (`__check*.ts`) | all pass |
 | `npm run check` | all consistency checks pass |
 | `npx tsc --noEmit` | no error in any file we own |
 | Registry versus page files | only the 2 `soon` slugs lack a page, as intended |
@@ -19,7 +50,7 @@ Read this, then [KAFKA.md](KAFKA.md) for what to build next, then
 | ` ,` sweep | clean |
 | The five client-side checks in the engine README | clean |
 
-**119 live tools, 136 built pages, 98 modules, 31 harnesses.** Every one of those
+**129 live tools, 146 built pages, 101 modules, 35 harnesses.** Every one of those
 numbers was re-derived at the end of the session, not carried forward, and
 `npm run check` now re-derives them on demand.
 
@@ -163,6 +194,85 @@ Two process problems came out of it, both written up in the engine README:
   re-checked against this: those files are LF, the patterns did apply, and its two
   survivors were the genuine equivalent mutants already documented.
 
+## The avsc question is settled: it works, and it costs 50 kB gzipped
+
+Spiked and measured rather than guessed, because "does avsc run in a browser" was
+the last unknown blocking the Avro and protobuf group. The spike page and its
+dependencies were reverted afterwards, so the tree carries none of it. **The recipe
+below is verified working, not proposed.**
+
+**It builds without any of this and then throws at runtime**, which is the trap.
+Vite externalizes `buffer`, `stream`, `util`, `zlib`, `path` and `events` for the
+browser, so the bundle compiles clean and the first `Buffer.alloc` fails. A build
+that succeeds proves nothing here. Two shims fix it:
+
+```
+npm i avsc buffer util
+
+// astro.config.mjs
+vite: {
+  plugins: [tailwindcss()],
+  resolve: { alias: { buffer: "buffer/", util: "util/" } },
+  define: { "globalThis.Buffer": "Buffer" },
+},
+```
+
+**Verified by running the real built chunk in Node with `globalThis.Buffer`
+deleted**, which is the closest proxy to a browser available without one. A record
+with a string, a double, an array and a null union round-tripped to 21 bytes and
+back, and `type.fingerprint()` worked. Note that avsc uses **unwrapped** unions by
+default: `note: "hi"`, not `note: { string: "hi" }`.
+
+**The cost, measured at each step:** 105 kB raw / 31 kB gzipped with no shims and
+broken, 133 kB / 40 kB with `buffer`, **167 kB / 50 kB with both and working**. For
+comparison, a typical Kafka tool chunk on this site is under 1 kB. Astro splits per
+page, so only pages importing avsc pay it, but 50 kB gzipped is by far the heaviest
+thing here and it is worth deciding deliberately rather than discovering.
+
+**The alternative, if that weight is not acceptable:** hand-write the Avro binary
+codec. Zigzag varints, length-prefixed strings, block-framed arrays and maps, and a
+union index. That is well-specified and vector-testable the way CRC32C and murmur2
+were on this site, and the schema compatibility checker has to be hand-written
+anyway because avsc does not implement Confluent's resolution rules. So the choice
+is really "50 kB for encode and decode" against "write about 400 lines and own it".
+
+## Batch 4: ten more, and the reference pages the category was missing
+
+Three modules, three reference datasets, ten pages, 451 new assertions, 62 of 63
+mutations caught with the survivor proved redundant.
+
+- **`kafka-validate.ts`**: a Connect connector config against the framework keys
+  only, and a consumer group id through Java's `String.hashCode` to find which
+  `__consumer_offsets` partition it lands on and therefore which broker coordinates
+  it.
+- **`kafka-assign.ts`**: partition replicas and leadership across brokers, and
+  Kafka's three built-in consumer assignors implemented rather than approximated.
+- **`kafka-migrate.ts`**: a `server.properties` taken to KRaft, to Strimzi
+  resources, and to a KRaft Docker Compose file.
+- **Three reference datasets**: protocol error codes grouped by whether they are
+  retriable, client exceptions grouped by the causes that actually produce them, and
+  the version compatibility rules with the two 4.0 boundaries.
+
+**Three bugs the review stage caught**, each of which would have shipped:
+
+1. **The Compose generator bound two listeners to the same port.**
+   `INTERNAL://:9092,HOST://:9092` is a broker that refuses to start, so the file it
+   produced could never have come up. The HOST listener now has its own container
+   port, 19092, with only the published host port varying per broker.
+2. **The worst leadership skew produced no finding at all.** One broker leading every
+   partition while another leads none gives a ratio of `Infinity`, and the guard was
+   `Number.isFinite(skew) && skew > 1.5`, so the single most extreme imbalance was
+   the one case that reported nothing. There is now a `skewIsBad` helper and callers
+   are forbidden from comparing the number themselves.
+3. **`Finding` has no `command` field**, and `tsc` said so. That is the second time
+   this session that typechecking caught a property invented by analogy with a
+   different interface.
+
+**And two assertions that could not fail**, both found by mutation testing: a
+JMX-unsafe test string containing several forbidden characters at once, so removing
+any one from the character class still tripped another; and a "finite skew" test case
+where a third broker led nothing, making it another infinite case in disguise.
+
 ## Batch 3: ten more Kafka tools, and two roadmap rows folded
 
 Three modules, ten pages, 790 new assertions, 56 of 58 mutations caught with both
@@ -211,7 +321,7 @@ writing the code:
 
 ## Start here
 
-**Kafka is at 47 done, 32 ready.** Thirty shipped on 2026-07-28, and twenty-seven
+**Kafka is at 57 done, 22 ready.** Thirty shipped on 2026-07-28, and twenty-seven
 of those came from five shared foundations rather than thirty separate efforts:
 
 - **The versioned ConfigDef dataset** plus `kafka-configdef.ts`: 930 settings

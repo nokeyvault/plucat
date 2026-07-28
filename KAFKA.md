@@ -39,7 +39,7 @@ arrived or stopped existing. That last part is the deprecated-config
 checker: 4.0 is KRaft only, so the ZooKeeper settings do not exist there
 rather than merely being discouraged.
 
-**47 done, 32 ready to build, 0 blocked on a decision, 6 declined, 85 total.**
+**57 done, 22 ready to build, 0 blocked on a decision, 6 declined, 85 total.**
 
 Status is measured, not typed: a tool counts as done only when
 `src/pages/<slug>.astro` exists AND the registry carries the slug as `live`.
@@ -53,7 +53,7 @@ Regenerate rather than editing a row by hand:
 node scripts/roadmap-status.mjs
 ```
 
-### Converters (3 of 12 done)
+### Converters (6 of 12 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
@@ -64,9 +64,9 @@ node scripts/roadmap-status.mjs
 | pending | Protobuf to JSON converter | `/protobuf-to-json-converter/` | Needs `protobufjs`, **approved 2026-07-27**. Run npm i first |
 | pending | Protobuf to Avro schema | `/protobuf-to-avro-schema/` | Needs `protobufjs`, **approved 2026-07-27**. Run npm i first |
 | **done** | .properties to YAML converter | `/kafka-properties-to-yaml/` |  |
-| pending | Kafka config to Strimzi CRD | `/kafka-config-to-strimzi/` |  |
-| pending | Kafka config to Docker Compose (KRaft) | `/kafka-docker-compose-generator/` |  |
-| pending | ZooKeeper to KRaft config migrator | `/zookeeper-to-kraft-converter/` |  |
+| **done** | Kafka config to Strimzi CRD | `/kafka-config-to-strimzi/` |  |
+| **done** | Kafka config to Docker Compose (KRaft) | `/kafka-docker-compose-generator/` |  |
+| **done** | ZooKeeper to KRaft config migrator | `/zookeeper-to-kraft-converter/` |  |
 | **done** | Kafka timestamp converter | `/kafka-timestamp-converter/` |  |
 | **done** | Retention unit converter | `/kafka-unit-converter/` | shipped 2026-07-28 as the unit converter, covering durations and sizes together. Kafka expresses one concept in ms, minutes and hours depending on the setting, and the wrong-unit cases are flagged rather than only converted |
 
@@ -107,19 +107,19 @@ node scripts/roadmap-status.mjs
 | **done** | Strimzi KafkaTopic and KafkaUser generator | `/strimzi-resource-generator/` |  |
 | **done** | Exactly-once config generator | `/kafka-exactly-once-config-generator/` |  |
 
-### Validators and linters (5 of 9 done)
+### Validators and linters (7 of 9 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
 | **done** | Topic name validator | `/kafka-topic-name-validator/` |  |
-| pending | Consumer group id validator | `/kafka-group-id-validator/` | may fold into the topic name validator rather than being a thin second page |
+| **done** | Consumer group id validator | `/kafka-group-id-validator/` | may fold into the topic name validator rather than being a thin second page |
 | pending | Avro schema validator | `/avro-schema-validator/` | Needs `avsc`, **approved 2026-07-27**. Run npm i first |
 | pending | Schema compatibility checker | `/schema-compatibility-checker/` | the hardest and most valuable item on the list. avsc does NOT implement Confluent compatibility rules, so reader/writer resolution, defaults and union widening must be written by hand |
 | **done** | Producer config linter | `/kafka-producer-config-linter/` |  |
 | **done** | Consumer config linter | `/kafka-consumer-config-linter/` |  |
 | **done** | Replication safety checker | `/kafka-replication-safety-checker/` |  |
 | **done** | Deprecated config checker by version | `/kafka-config-upgrade-checker/` | shipped 2026-07-28 as the config upgrade checker, which is the same job stated as a question people ask: what breaks when I upgrade. Reads the versioned ConfigDef dataset, and separates the removals that are silently ignored from the ones that stop a broker booting |
-| pending | Connect config validator | `/kafka-connect-config-validator/` |  |
+| **done** | Connect config validator | `/kafka-connect-config-validator/` |  |
 
 ### Calculators and planners (8 of 11 done)
 
@@ -137,12 +137,12 @@ node scripts/roadmap-status.mjs
 | **done** | Rebalance duration estimator | `/kafka-rebalance-time-calculator/` |  |
 | **done** | Managed Kafka cost estimator | `/kafka-cost-estimator/` | **Decided.** BUILD bring-your-own-rates: no bundled price table, so nothing rots. The visitor enters their rates and the page shows what dominates |
 
-### Viewers and analyzers (3 of 8 done)
+### Viewers and analyzers (5 of 8 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
-| pending | Partition assignment visualizer | `/kafka-partition-assignment-visualizer/` |  |
-| pending | Consumer group assignment visualizer | `/kafka-consumer-assignment-visualizer/` |  |
+| **done** | Partition assignment visualizer | `/kafka-partition-assignment-visualizer/` |  |
+| **done** | Consumer group assignment visualizer | `/kafka-consumer-assignment-visualizer/` |  |
 | pending | Streams topology viewer | `/kafka-streams-topology-viewer/` | **Waiting on** the in-house DiagramGraph primitive, decided instead of elkjs. Serves this plus the Kubernetes topology visualizer |
 | pending | Connect pipeline visualizer | `/kafka-connect-pipeline-visualizer/` | **Waiting on** the in-house DiagramGraph primitive, decided instead of elkjs. Serves this plus the Kubernetes topology visualizer |
 | pending | Avro schema diff | `/avro-schema-diff/` | Needs `avsc`, **approved 2026-07-27**. Run npm i first |
@@ -164,16 +164,16 @@ node scripts/roadmap-status.mjs
 | pending | ksqlDB query builder | `/ksqldb-query-builder/` |  |
 | pending | Connect SMT predicate tester | `/kafka-smt-predicate-tester/` |  |
 
-### Reference pages (1 of 9 done)
+### Reference pages (4 of 9 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
-| pending | Protocol error code reference | `/kafka-error-code-reference/` |  |
-| pending | Common exception reference | `/kafka-exception-reference/` |  |
+| **done** | Protocol error code reference | `/kafka-error-code-reference/` |  |
+| **done** | Common exception reference | `/kafka-exception-reference/` |  |
 | pending | Consumer rebalance troubleshooting guide | `/kafka-rebalance-troubleshooting/` |  |
 | pending | Consumer lag troubleshooting guide | `/kafka-consumer-lag-troubleshooting/` |  |
 | pending | JMX metrics reference | `/kafka-jmx-metrics-reference/` |  |
 | **done** | Default config reference by version | `/kafka-default-config-reference/` | wants the versioned ConfigDef dataset |
-| pending | Client and broker compatibility matrix | `/kafka-version-compatibility-matrix/` |  |
+| **done** | Client and broker compatibility matrix | `/kafka-version-compatibility-matrix/` |  |
 | declined | CLI cheat sheet | `/kafka-cli-cheat-sheet/` | **Declined.** superseded by the single CLI command builder, which produces the exact command rather than a list to adapt |
 | pending | Delivery semantics explained | `/kafka-delivery-semantics/` |  |

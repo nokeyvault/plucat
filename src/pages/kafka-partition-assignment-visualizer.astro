@@ -1,0 +1,125 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Replica count is not the load, leadership is",
+  intro:
+    "A cluster can be perfectly even on replicas and badly uneven on leadership, and only the second one decides where the traffic goes.",
+  sections: [
+    {
+      heading: "Leadership follows the first replica in each list",
+      body: "Every produce and every consumer fetch for a partition goes to that partition's leader. The first entry in a replica list is the preferred leader, and a preferred leader election puts leadership back exactly there, so the spread of first replicas is what leadership settles to whatever it happens to be right now. A reassignment that distributes replica sets evenly while starting every list with the same broker gives you an even-looking cluster that fails at one machine.",
+      example: `# even replicas, terrible leadership
+0: [1,2,3]
+1: [1,3,2]
+2: [1,2,3]
+  -> broker 1 holds 3 replicas, same as the others,
+     and leads all three partitions`,
+    },
+    {
+      heading: "Preferred and current leadership are different numbers",
+      body: "After a broker restart, leadership has moved to other replicas and does not come back on its own until auto.leader.rebalance.enable acts on its own schedule, or until you run a preferred election. Paste a kafka-topics --describe output and both columns appear side by side, which is the quickest way to see how much a preferred election would actually change.",
+      example: `kafka-leader-election.sh --bootstrap-server broker:9092 \\
+  --election-type preferred --all-topic-partitions`,
+    },
+    {
+      heading: "Rack awareness is applied at creation, not maintained",
+      body: "With broker.rack set, Kafka spreads a new topic's replicas across racks. A manual reassignment can undo that and nothing recomputes it or complains. A partition whose replicas share a rack loses every copy when that rack does, and with min.insync.replicas=2 it stops accepting writes the moment the rack goes rather than degrading. Give this page a broker-to-rack mapping and it checks every partition against the racks available.",
+    },
+    {
+      heading: "Under-replicated is a different problem from unbalanced",
+      body: "A replica outside the ISR does not count toward acks=all and cannot be elected leader without unclean election. If the in-sync count falls below min.insync.replicas the partition refuses writes, which is the setting working as intended and looks like a producer fault. Worth fixing the lag before touching any configuration, because lowering min.insync.replicas to restore writes trades away exactly the durability it was set for.",
+    },
+    {
+      heading: "What this reads",
+      body: "Either a reassignment JSON, the kind kafka-reassign-partitions takes and produces, or the output of kafka-topics --describe. The second carries current leaders and ISR and so gives a fuller answer. Racks go in the box above as id=rack pairs. Nothing here contacts a cluster: it reads what you paste.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-partition-assignment-visualizer">
+  <span slot="intro">
+    See how partition replicas and leadership actually sit across your brokers.
+    Replica counts can be perfectly even while one broker leads everything, and
+    leadership is what carries the traffic.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-col gap-1.5">
+          <label for="racks" class="text-sm font-semibold text-ink-900">
+            Broker racks, optional
+          </label>
+          <input
+            id="racks"
+            data-racks
+            type="text"
+            placeholder="1=eu-west-1a, 2=eu-west-1b, 3=eu-west-1c"
+            spellcheck="false"
+            class="w-full rounded-lg border border-ink-300 bg-white px-3 py-2 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          />
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Give a rack per broker id and every partition is checked for spreading
+          across them. Leave it empty to skip that check. Rack placement is applied
+          when a topic is created and is not maintained afterwards, so a reassignment
+          can quietly undo it.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Reassignment JSON or kafka-topics --describe output"
+      placeholder={`Topic: orders	Partition: 0	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3\nTopic: orders	Partition: 1	Leader: 1	Replicas: 1,3,2	Isr: 1,3\nTopic: orders	Partition: 2	Leader: 1	Replicas: 1,2,3	Isr: 1,2,3\n\n# or a reassignment JSON:\n# {"version":1,"partitions":[{"topic":"orders","partition":0,"replicas":[1,2,3]}]}`}
+      accept=".json,.txt,text/plain"
+      runLabel="Visualize"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzePartitionAssignment } from "../lib/tools/kafka-assign";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const racksInput = document.querySelector<HTMLInputElement>("[data-racks]");
+
+  /** `1=a, 2=b` into a broker-to-rack map. Malformed pairs are skipped. */
+  const readRacks = (value: string): Map<number, string> => {
+    const racks = new Map<number, string>();
+    for (const pair of value.split(/[,\n;]/)) {
+      const [left, right] = pair.split("=");
+      const id = Number((left ?? "").trim());
+      const rack = (right ?? "").trim();
+      if (Number.isFinite(id) && rack !== "") racks.set(id, rack);
+    }
+    return racks;
+  };
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Partition Assignment Visualizer",
+      exportName: "kafka-partition-assignment",
+      analyze: (input) =>
+        analyzePartitionAssignment({ src: input, racks: readRacks(racksInput?.value ?? "") }),
+    });
+
+    racksInput?.addEventListener("change", () => {
+      const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (box && box.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

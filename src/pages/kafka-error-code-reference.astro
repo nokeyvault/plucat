@@ -1,0 +1,68 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { KAFKA_ERROR_GROUPS } from "../data/kafka-errors";
+
+const explainer = {
+  title: "How to read a Kafka error code",
+  intro:
+    "One question decides what to do: is it retriable. A retriable error in a client log during a rolling restart is the system working, and treating it as a fault is the most common mistake with these.",
+  sections: [
+    {
+      heading: "NOT_LEADER_OR_FOLLOWER is not a fault",
+      body: "Every leader election produces it. A broker restart, a preferred leader election, a partition reassignment: for a few hundred milliseconds the client's metadata is stale, it sends to the old leader, gets this back, refreshes and retries. The produce succeeds. Almost every search result for the name treats it as a problem to fix, and it is only a problem when it persists, which means something quite different: the client cannot reach the new leader, and that is nearly always advertised.listeners pointing at an address the client cannot route to.",
+      example: `# transient, during a restart: ignore
+WARN [Producer clientId=p] Received invalid metadata
+  error in produce request on partition orders-3 due to
+  org.apache.kafka.common.errors.NotLeaderOrFollowerException
+
+# persistent, same message every second: the client
+# cannot reach the leader it was just told about.
+# Compare advertised.listeners against what the client
+# can actually resolve and connect to.`,
+    },
+    {
+      heading: "The one error whose two forms differ",
+      body: "NOT_ENOUGH_REPLICAS, code 19, means the write was refused before being written. NOT_ENOUGH_REPLICAS_AFTER_APPEND, code 20, means it was written to the leader's log and then not acknowledged, because the ISR shrank in between. The first is a clean failure and the second is genuinely ambiguous: the record may survive a leader change or may not. That is the case enable.idempotence exists for, because a retry after it is deduplicated by the broker rather than producing a second copy.",
+    },
+    {
+      heading: "Some codes deliberately tell you less than they know",
+      body: "UNKNOWN_TOPIC_OR_PARTITION is returned both for a topic that does not exist and for one the principal may not describe, so an unauthorized client cannot use error codes to enumerate topics. SASL_AUTHENTICATION_FAILED gives no reason at all, so a wrong username and a wrong password are indistinguishable from outside. In both cases the detail is in the broker log and only there, which is worth knowing before spending an hour on the client side.",
+    },
+    {
+      heading: "MESSAGE_TOO_LARGE involves four settings, and one is easy to miss",
+      body: "The producer's max.request.size, the broker's message.max.bytes, the topic's max.message.bytes and, on the way back, the consumer's fetch limits. Raising some and not others moves the failure rather than fixing it. The subtle one is replica.fetch.max.bytes: leave it behind and the produce succeeds while followers cannot replicate the batch, so the partition goes under-replicated and stays there with no producer-side symptom.",
+      example: `topic    max.message.bytes       = 2097152
+broker   message.max.bytes       = 2097152
+broker   replica.fetch.max.bytes = 2097152   <- this one
+producer max.request.size        = 2097152
+consumer fetch.max.bytes         >= 2097152`,
+    },
+    {
+      heading: "What this page is not",
+      body: "Not the whole Errors enum. That carries well over a hundred entries, most of which only ever appear inside the broker between the controller and its peers, and a list padded to completeness buries the thirty that actually reach a client log. These are the ones you hit, grouped by what you do about them.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-error-code-reference">
+  <span slot="intro">
+    Kafka protocol error codes, grouped by whether they are retriable and what to do
+    about them. The retriable ones fill logs during every rolling restart and mean
+    nothing on their own, which is where most of the confusion with these lives.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={KAFKA_ERROR_GROUPS}
+    searchPlaceholder="Filter by code, name or symptom: 6, NOT_LEADER, coordinator, too large"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

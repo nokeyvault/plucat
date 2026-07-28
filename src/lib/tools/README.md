@@ -188,6 +188,9 @@ license comment in the CSS. Do not "fix" them.
 | `kafka-calc.ts` | The four calculators `kafka-sizing.ts` does not answer: producer batching against buffer.memory, segment and index rolling, rebalance duration, and cost at the visitor's own rates. Deliberately **not** throughput or replication traffic, which `computeCluster` already computes |
 | `kafka-configdef-explore.ts` | Two reference views over the versioned ConfigDef dataset: one setting in one release with its whole change history, and every default in one release with the ones that moved marked |
 | `kafka-inspect.ts` | Four inspections: OAUTHBEARER token claims and refresh arithmetic, record headers and their wire cost, topic regex subscription against Java's semantics, and ACL bindings as a matrix |
+| `kafka-validate.ts` | A Connect connector config against the framework keys only, since plugin settings need the plugin, and a consumer group id against Java's `String.hashCode` to find its coordinator partition |
+| `kafka-assign.ts` | Partition replicas and leadership across brokers from a reassignment JSON or a `--describe` paste, and Kafka's three built-in consumer assignors implemented rather than approximated |
+| `kafka-migrate.ts` | Taking a `server.properties` somewhere else: to KRaft, to Strimzi resources, and a KRaft Docker Compose file. All three name what has no equivalent instead of dropping it |
 | `kafka-convert.ts` | Five small exact Kafka conversions: duration and size units with the unit each setting actually takes, record timestamps, `.properties` to YAML, and the Streams internal topic name formula |
 | `kafka-config-generate.ts` | Nine Kafka config generators, over one shared security block. Emits a config provider reference and never a credential, and each generator runs its own output through the matching linter on this site |
 | `kafka-sizing.ts` | Disk, partition count, broker count and consumer lag arithmetic, with the four spec schemas and reports over it. One module and four pages where the roadmap had eight, because most of the eight were the same three multiplications asked from different directions |
@@ -361,8 +364,15 @@ visitor.
   node as a real NUL, which turned a rewrite into a NUL-for-NUL no-op that reported
   success on all eight files. Use the Grep tool with the literal characters, or put
   the script in a file and build the escape from `String.fromCharCode`.
+- **A file in `src/pages/` whose name starts with `_` is not a route.** Astro
+  excludes it, silently and by design. A throwaway page named `__spike-avsc.astro`
+  therefore built nothing at all, and the build reported its usual page count with no
+  hint that the new file had been skipped. For a scratch page that has to actually
+  build, give it an ordinary name and delete it afterwards.
 - **Update the docs in the same pass**: the Layout and harness tables here, the
   counts in `README.md` and `HANDOFF.md`, and `node scripts/roadmap-status.mjs`.
+  `npm run check` now fails on a count that drifted, in words as well as digits, so
+  this is enforced rather than remembered.
 
 ## The bar for a new tool
 
@@ -417,6 +427,15 @@ a failing verdict rather than throw: a thrown error is treated as a bug on our
 side and says so. `AnalysisResult` carries `verdict`, `findings`, and an
 optional `formatted` source that renders as a copyable panel with a "Use this"
 button.
+
+**`allowEmpty` on `mountWorkbench`, for a tool whose textarea is a filter.** Off
+by default, and that default is right for every paste-and-check tool: an empty box
+is nothing to do, so the mount focuses it instead of running. The reference pages
+are the exception, because their textarea is a *filter* and empty means
+"everything", with the actual question in the selectors above it. Added on
+2026-07-28 for the default config reference and the topic regex tester, where the
+pattern lives in its own input. Reach for it only when empty is a real question,
+not to avoid handling an empty input.
 
 **Rules only fire on literal values.** In Terraform, anything behind a
 variable, local, module input or interpolation is reported by the parser as
@@ -500,6 +519,28 @@ Two judgement calls encoded there:
 
 ## Judgement calls worth not re-litigating
 
+- **A threshold in a harness comes from measuring, not from taste, and a rule that
+  fails shipped working content is usually the rule's fault.** `__check-reference.ts`
+  first capped command-block lines at 76 characters and failed three Kubernetes
+  reference pages that had been live since the split. The panel is
+  `overflow-x-auto`, so a wide line scrolls rather than truncating: width there is a
+  readability preference and not a defect, which makes a tight rule an argument with
+  working pages rather than a check. Measured across all six datasets: crashloop and
+  exit-codes peak at 94, pod-status at 90, and the three Kafka sets at 67 or below
+  because they use backslash continuations. The threshold is 100, which catches a
+  genuinely runaway line and agrees with everything already shipped.
+
+  The same reasoning applies to the entry-count floors in that harness. They are the
+  current sizes, measured, not targets: a dataset may grow, and what the floor catches
+  is an accidental deletion, which on a page that is nothing but data would otherwise
+  be invisible.
+- **A reference dataset gets a structural harness and never a factual one.**
+  `__check-reference.ts` checks duplicate codes, empty groups, missing fields, prose
+  rules and command width. It cannot check whether an error code number or a Java
+  version requirement is correct, and it carries an assertion saying so, because a
+  passing harness over content it cannot validate is worse than no harness once that
+  limit is forgotten. Every logic tool here is checked against an external source;
+  the three Kafka reference pages are the only shipped content that is not.
 - **CIDR nesting is `info`, not a warning.** A subnet inside its VPC is the
   normal case, and the most common thing anyone pastes is exactly that. A
   *partial* overlap stays high, because it is never intentional and can never
@@ -947,6 +988,10 @@ What exists today, and none of these are scratch:
 | `__check-kafka-calc.ts` | Hand-computed figures for all four calculators, the rounding boundaries on non-divisible inputs, that `linger.ms=0` still batches, and that a non-finite input never reaches the report as `NaN` or `Infinity` |
 | `__check-kafka-configdef-explore.ts` | `acks` from both sides of the 3.0 boundary, that unknown, not-yet and removed stay three answers, and that no changed-default row invents a previous value for a setting that did not exist |
 | `__check-kafka-inspect.ts` | That the OAuth signature segment never reaches the output, the refresh floor of `min.period` plus `buffer`, header wire bytes including the varints, that the topic regex is anchored both ends, and DENY precedence in the ACL matrix |
+| `__check-kafka-validate.ts` | Java's `String.hashCode` against published values including the Aa/BB collision, `Integer.MIN_VALUE` through Kafka's mask rather than `Math.abs`, a Filter with no predicate, and that a credential name is printed while its value never is |
+| `__check-kafka-assign.ts` | Kafka's three assignors written out by hand from the algorithms, range's remainder going to the first members, and a leadership skew reported while replicas are perfectly even |
+| `__check-kafka-migrate.ts` | That the ZooKeeper authorizer is swapped and a custom one is not, that nothing without a KRaft equivalent is dropped silently, and that the Compose listeners do not share a port |
+| `__check-reference.ts` | The six reference datasets, structurally: no duplicate code within a page, no empty group, every entry with a meaning long enough to be an explanation, and the house prose rules. Deliberately checks no facts, which is stated as an assertion so it is read rather than assumed |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

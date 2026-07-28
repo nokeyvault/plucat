@@ -115,5 +115,89 @@ for (const dir of ["src/lib/tools", "src/pages", "src/layouts", "src/components"
 }
 report("source files a grep sweep cannot read", unreadable);
 
+// --- 4. the counts written in the docs against the filesystem ---------------
+//
+// "Tool counts are hand-maintained in three places" was a known gap in HANDOFF.md,
+// and the repo has already been wrong in four files at once: a session added ~30
+// pages and 36 modules and did not survive to update the documentation, so every
+// count went stale together and each one looked authoritative. Numbers written by
+// hand drift; this makes the drift fail a check instead of surviving as prose.
+//
+// Words as well as digits, because the docs use both, and mixing them is exactly
+// how one copy gets updated and the other does not.
+
+const kafkaPages = readdirSync(p("src/pages")).filter((f) =>
+  /^(kafka-|zookeeper-|mirrormaker|strimzi|schema-registry|confluent)/.test(f),
+).length;
+
+const NUMBER_WORDS = {
+  24: "twenty-four", 25: "twenty-five", 26: "twenty-six", 27: "twenty-seven",
+  28: "twenty-eight", 29: "twenty-nine", 30: "thirty", 31: "thirty-one",
+  32: "thirty-two", 33: "thirty-three", 34: "thirty-four", 35: "thirty-five",
+  36: "thirty-six", 37: "thirty-seven", 38: "thirty-eight", 39: "thirty-nine",
+  40: "forty",
+};
+const word = (n) => NUMBER_WORDS[n] ?? String(n);
+
+const htmlCount = built
+  ? readdirSync(p("dist"), { recursive: true }).filter((f) => String(f).endsWith(".html")).length
+  : null;
+
+/** [file, pattern with one capture, the value that capture must equal]. */
+const CLAIMS = [
+  // The capture is only the part after "One hundred and", so the expectation is
+  // the word for the remainder rather than for the whole number.
+  ["HANDOFF.md", /\*\*One hundred and ([a-z-]+) live tools\*\*/, word(live.length - 100)],
+  ["HANDOFF.md", /\*\*(\d+) entries: \d+ `live`/, String(slugs.length)],
+  ["HANDOFF.md", /holds \*\*(\d+) analysis modules\*\*/, String(modules.length)],
+  ["HANDOFF.md", /\*\*([a-z-]+) harnesses\*\*, of which/, word(harnesses.length)],
+  ["HANDOFF.md", /measured state is (\d+) live/, String(live.length)],
+  ["HANDOFF.md", /measured state is [^,]+, [^,]+, (\d+) modules/, String(modules.length)],
+  ["HANDOFF.md", /there are \*\*([a-z-]+)\*\* `__check\*\.ts` harnesses/, word(harnesses.length)],
+  ["HANDOFF.md", /against (\d+) modules\./, String(modules.length)],
+  ["HANDOFF.md", /covers all (\d+), with all/, String(modules.length)],
+  ["HANDOFF.md", /\| Kafka \| (\d+) \|/, String(kafkaPages)],
+  ["NEXT-SESSION.md", /\| (\d+) harnesses \(`__check/, String(harnesses.length)],
+  ["NEXT-SESSION.md", /\*\*(\d+) live tools,/, String(live.length)],
+  ["NEXT-SESSION.md", /\*\*[^*]+, (\d+) modules, \d+ harnesses\.\*\*/, String(modules.length)],
+  ["NEXT-SESSION.md", /\*\*[^*]+, \d+ modules, (\d+) harnesses\.\*\*/, String(harnesses.length)],
+  ["README.md", /HTML pages: (\d+) tool pages/, String(live.length)],
+  ["README.md", /entries, (\d+) `live`/, String(live.length)],
+];
+if (htmlCount !== null) {
+  CLAIMS.push(
+    ["HANDOFF.md", /\*\*(\d+) built pages\*\*/, String(htmlCount)],
+    ["HANDOFF.md", /measured state is \d+ live, (\d+) HTML files/, String(htmlCount)],
+    ["NEXT-SESSION.md", /`npm run build` \| (\d+) pages/, String(htmlCount)],
+    ["NEXT-SESSION.md", /\*\*\d+ live tools, (\d+) built pages/, String(htmlCount)],
+  );
+}
+
+const stale = [];
+for (const [file, pattern, expected] of CLAIMS) {
+  if (!existsSync(p(file))) continue;
+  const match = pattern.exec(readFileSync(p(file), "utf8"));
+  if (match === null) {
+    stale.push(`${file}: nothing matched ${pattern}`);
+  } else if (match[1] !== expected) {
+    stale.push(`${file}: says "${match[1]}", measured "${expected}"`);
+  }
+}
+console.log("");
+report("documented counts that no longer match the filesystem", stale);
+
+// The roadmap file is generated, so it only has to agree with what is on disk.
+if (existsSync(p("KAFKA.md"))) {
+  const stated = /\*\*(\d+) done, \d+ ready to build/.exec(readFileSync(p("KAFKA.md"), "utf8"));
+  report(
+    "KAFKA.md done-count against the page files",
+    stated === null
+      ? ["no count line found; run node scripts/roadmap-status.mjs"]
+      : Number(stated[1]) === kafkaPages
+        ? []
+        : [`KAFKA.md says ${stated[1]} done, ${kafkaPages} page files exist`],
+  );
+}
+
 console.log(problems === 0 ? "\nall consistency checks pass" : `\n${problems} problem(s)`);
 if (problems > 0) process.exitCode = 1;

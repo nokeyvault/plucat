@@ -51,11 +51,11 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 One hundred and nine tools, at the root of the site rather than under a `/tools/`
 prefix, because on a tools site the tools *are* the site. The build emits 126
-HTML pages: 119 tool pages, the hub, about, the blog index, one post, 12
+HTML pages: 129 tool pages, the hub, about, the blog index, one post, 12
 category pages, and a 404 that is deliberately not in the sitemap.
 
 `src/data/tools.ts` is the source of truth, not this table. It holds 111
-entries, 119 `live` and 2 `soon`. The per-category counts below are here so a
+entries, 129 `live` and 2 `soon`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |

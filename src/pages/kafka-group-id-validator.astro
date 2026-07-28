@@ -1,0 +1,136 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Which broker coordinates your group, and why the id matters elsewhere",
+  intro:
+    "Kafka puts almost no restriction on a group id, so this is not really a validator in the sense the topic name validator is. The useful answers are where the group's state lands and what the id collides with outside Kafka.",
+  sections: [
+    {
+      heading: "The group id decides which broker coordinates the group",
+      body: "Kafka hashes the group id with Java's String.hashCode, masks the sign off with 0x7fffffff, and takes it modulo the number of __consumer_offsets partitions. The leader of that partition is the group coordinator, and every join, heartbeat and offset commit for the group goes to that one broker. That placement is fixed by the hash: it cannot be moved without changing the group id, and changing the group id abandons the committed offsets. This page computes it exactly rather than approximately, which is why the number matches what the broker does.",
+      example: `partition = (hashCode(groupId) & 0x7fffffff)
+            % offsets.topic.num.partitions
+
+# masked, not Math.abs: in Java, Math.abs of
+# Integer.MIN_VALUE is still negative, and a negative
+# partition number would be a real bug`,
+    },
+    {
+      heading: "Two groups on the same partition fail together",
+      body: "Groups are placed by hash rather than spread deliberately, so two unrelated services can share a coordinator. That is normal and harmless until the broker holding that partition restarts, at which point both groups rebalance at the same moment and both recover at the same moment. When two services appear to have a correlated incident with no shared dependency, a shared coordinator is worth checking.",
+    },
+    {
+      heading: "Kafka does not restrict the characters, and JMX does",
+      body: "The broker accepts any non-empty string. The consumer's own metrics, though, are registered under a JMX ObjectName that contains the group id, and a comma, equals sign, colon, quote, asterisk or question mark is either a separator or a wildcard there. The result is a group that works perfectly and whose metrics fail to register or cannot be queried, so the consumer is healthy and invisible. Since a group cannot be renamed without losing its offsets, this is worth getting right at the start.",
+    },
+    {
+      heading: "offsets.topic.num.partitions cannot be changed later",
+      body: "It is 50 by default and fixed when __consumer_offsets is created. If your cluster was created with a different value, set it above or every partition on this page is wrong. It is also why a development cluster that created the topic with one partition keeps every group on one coordinator forever.",
+    },
+    {
+      heading: "Console consumer groups accumulate",
+      body: "kafka-console-consumer invents a random group id per run unless you pass --group. Each becomes a real group with real state, and on a cluster people debug on they collect in the thousands, which slows group listing and lengthens coordinator loading after a broker restart. They do expire, after offsets.retention.minutes, which is 7 days by default.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-group-id-validator">
+  <span slot="intro">
+    Work out which __consumer_offsets partition a consumer group hashes to, and
+    therefore which broker coordinates it, using Kafka's own hash. Also flags the ids
+    that break JMX metric names, which the broker accepts happily.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="offsets-partitions" class="text-sm font-semibold text-ink-900">
+              offsets.topic.num.partitions
+            </label>
+            <input
+              id="offsets-partitions"
+              data-offsets-partitions
+              type="number"
+              value="50"
+              min="1"
+              step="1"
+              class="w-40 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="brokers" class="text-sm font-semibold text-ink-900">
+              Brokers
+            </label>
+            <input
+              id="brokers"
+              data-brokers
+              type="number"
+              value="3"
+              min="1"
+              step="1"
+              class="w-40 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          The partition count is fixed when <code>__consumer_offsets</code> is
+          created and cannot be altered afterwards, so if your cluster is not on the
+          default 50 this has to match or every result is wrong.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Consumer group ids, one per line"
+      placeholder={`orders-consumer\npayments-consumer\nreporting.etl\nconsole-consumer-91723\nbad,group=id`}
+      accept=".txt,text/plain"
+      runLabel="Check group ids"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeGroupIds } from "../lib/tools/kafka-validate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const offsetsPartitions = document.querySelector<HTMLInputElement>("[data-offsets-partitions]");
+  const brokers = document.querySelector<HTMLInputElement>("[data-brokers]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Consumer Group Id Validator",
+      exportName: "kafka-group-ids",
+      analyze: (input) =>
+        analyzeGroupIds({
+          // Blank lines are kept out of the ids and counted separately by the
+          // analyzer, because an empty group.id is a real and distinct mistake.
+          ids: input.split(/\r?\n/).map((line) => line.trim()).filter((line) => !line.startsWith("#")),
+          offsetsPartitions: Number(offsetsPartitions?.value ?? 50) || 50,
+          brokers: Number(brokers?.value ?? 3) || 1,
+        }),
+    });
+
+    for (const control of [offsetsPartitions, brokers]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

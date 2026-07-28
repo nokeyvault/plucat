@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { KAFKA_VERSION_GROUPS } from "../data/kafka-versions";
+
+const explainer = {
+  title: "Kafka is backwards compatible, with two exceptions that both landed in 4.0",
+  intro:
+    "The rule most people carry is broadly true and stopped being unconditional. Everything on this page is a detail next to the two boundaries in 4.0.",
+  sections: [
+    {
+      heading: "There is no direct upgrade from ZooKeeper to 4.0",
+      body: "Kafka 4.0 runs only in KRaft mode. The migration from ZooKeeper happens on a 3.x release: you upgrade to a version that supports KRaft migration, complete and verify the migration there, and only then take the version step to 4.0. Going straight from a ZooKeeper cluster to 4.0 leaves you with brokers that will not start, and every ZooKeeper setting stops existing rather than being deprecated, so a server.properties carried across fails at startup instead of warning.",
+      example: `# the path, not a shortcut
+ZooKeeper on 3.x
+  -> KRaft migration, still on 3.x
+  -> verify: fully migrated, out of migration mode
+  -> upgrade to 4.0
+
+# the ZooKeeper to KRaft converter on this site reads a
+# server.properties and emits the KRaft equivalent,
+# naming what has no equivalent rather than dropping it`,
+    },
+    {
+      heading: "4.0 brokers refuse clients older than 2.1",
+      body: "This is the one that breaks things nobody was thinking about. Before 4.0, an old client negotiated down through ApiVersions and worked; now the protocol versions it needs are absent and it fails with UnsupportedVersionException. The clients that get caught are the forgotten ones: a service nobody has deployed in three years, a vendor appliance, a pinned library. The brokers can find them for you while they still work, because request metrics are broken down by client software name and version.",
+      example: `# find old clients before the upgrade, not after
+kafka.server:type=ClientMetrics,name=ConnectionCount,
+  clientSoftwareName=*,clientSoftwareVersion=*`,
+    },
+    {
+      heading: "Upgrade clients before brokers",
+      body: "New client against old broker has been supported since 0.10.2, when ApiVersions negotiation arrived, and it is the safer direction despite feeling like the riskier one. Doing clients first removes the old-client floor from the broker upgrade entirely. The only thing that fails in that direction is asking for a feature the broker genuinely lacks, such as transactions against a pre-0.11 broker, and that fails clearly.",
+    },
+    {
+      heading: "The protocol pin is your rollback window",
+      body: "During an upgrade the brokers run mixed versions, so inter.broker.protocol.version stays at the old release until every broker is new. Raising it is a one-way door: once brokers write the newer protocol, the old release cannot read it. That means two rolling restarts, and the gap between them is the only window in which you can go back. In KRaft the same idea is metadata.version, managed as a feature rather than a config.",
+      example: `# restart 1: new binaries, old protocol. Rollback works.
+inter.broker.protocol.version=3.8
+
+# verify the cluster, then remove the line and restart
+# again. After this there is no rollback.
+
+# KRaft
+kafka-features.sh --bootstrap-server broker:9092 describe`,
+    },
+    {
+      heading: "Java and Scala move independently",
+      body: "Kafka 4.0 needs Java 11 for clients and Streams and Java 17 for brokers, Connect and the tools, and drops Java 8 entirely. The client and broker requirements being different is easy to miss: an application on Java 11 can use the 4.0 client and cannot run a 4.0 broker. Scala 2.12 builds are gone too. A library upgrade that quietly needs a newer Java fails with UnsupportedClassVersionError, which does not look like a Kafka problem at all.",
+    },
+    {
+      heading: "Most clients are not the Java one",
+      body: "librdkafka, and everything wrapping it in Python, Go, Node and C#, versions independently of Kafka. So does kafka-python, and so do Connect and Schema Registry, both of which are clients too and both of which are easy to forget because they feel like infrastructure. When checking against the 4.0 floor, the question is which Kafka protocol level the library implements, not how its own version number compares.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-version-compatibility-matrix">
+  <span slot="intro">
+    Which Kafka client and broker versions work together, which direction of mismatch
+    is safe, and the two boundaries in 4.0 that make an upgrade a plan rather than a
+    rolling restart: ZooKeeper removed, and clients older than 2.1 refused.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={KAFKA_VERSION_GROUPS}
+    searchPlaceholder="Filter: 4.0, ZooKeeper, KRaft, librdkafka, Java, protocol"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

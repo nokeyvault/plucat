@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { KAFKA_EXCEPTION_GROUPS } from "../data/kafka-exceptions";
+
+const explainer = {
+  title: "The exception name is usually not enough to act on",
+  intro:
+    "Three exceptions account for most reports, and each one has several unrelated causes with different fixes. The most popular answer online is usually the least common cause.",
+  sections: [
+    {
+      heading: "TimeoutException from send() is usually not about the network",
+      body: "Three different things throw it. Most often the record could not be placed in the accumulator within max.block.ms because buffer.memory is full, which is back pressure: the application is producing faster than the brokers accept. Second, metadata for the topic never arrived, which is what a nonexistent topic looks like with auto-creation off. Only the third, delivery.timeout.ms expiring on a batch that was actually sent, is about the brokers at all. The message text differs for each, and reading it is the whole diagnosis.",
+      example: `"Expiring 3 record(s) for orders-2: 120000 ms has passed
+ since batch creation"
+  -> delivery.timeout.ms. The brokers are the problem.
+
+"Failed to allocate memory within the configured max
+ blocking time 60000 ms"
+  -> buffer.memory is full. Back pressure, not a timeout.
+
+"Topic orders not present in metadata after 60000 ms"
+  -> the topic does not exist, or the ACL hides it.`,
+    },
+    {
+      heading: "CommitFailedException is a symptom, not the event",
+      body: "The event is the consumer being evicted from the group for taking longer than max.poll.interval.ms between polls. The commit fails because the partitions may already belong to another member, so catching and retrying it cannot work. The fix is almost always to process less per poll rather than to raise the interval: raising it postpones the eviction without preventing it, and the loop that results reprocesses the same records forever without ever committing.",
+      example: `# the arithmetic that matters
+max.poll.records x per-record time < max.poll.interval.ms
+
+# 500 records x 1s = 500s against a 300s default,
+# which is an eviction on every single poll`,
+    },
+    {
+      heading: "Two of these are not errors",
+      body: "WakeupException is thrown out of a blocking call because another thread called consumer.wakeup(), which is the intended way to stop a poll loop: KafkaConsumer is not thread safe, so it cannot simply be closed from elsewhere. InterruptException is Kafka's unchecked wrapper around InterruptedException. Both are shutdown signals. Catching WakeupException inside the loop and continuing defeats the only clean way to stop a consumer, and it is a common accident when a catch block is written around the whole body.",
+    },
+    {
+      heading: "A misspelled setting warns, a bad value is fatal",
+      body: "ConfigException means a known setting got an unacceptable value, and the client refuses to start. An unknown setting name, by contrast, produces one WARN line and is then ignored, so the value never takes effect and nothing fails. That asymmetry is the source of a whole class of silent bugs: the config that looks applied and is not. The config explorer on this site will tell you whether a name exists in your release at all.",
+    },
+    {
+      heading: "Fenced means finished",
+      body: "ProducerFencedException and FencedInstanceIdException both mean another instance took your identity, and both mean this instance must stop rather than retry. That is the guarantee working: exactly one live producer per transactional.id, exactly one live member per group.instance.id. If either happens without a deployment in flight, two instances are sharing an id that was supposed to be unique, and the id is being derived from something that is not.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-exception-reference">
+  <span slot="intro">
+    Kafka Java client exceptions, with the causes that actually produce each one.
+    TimeoutException from send() has three unrelated causes and only one of them is
+    about the brokers; CommitFailedException is a symptom of an eviction that
+    happened earlier.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={KAFKA_EXCEPTION_GROUPS}
+    searchPlaceholder="Filter by exception or symptom: Timeout, CommitFailed, fenced, buffer"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

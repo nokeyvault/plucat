@@ -646,6 +646,56 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://plucat.com/kafka-error-code-reference/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-exception-reference/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-version-compatibility-matrix/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-connect-config-validator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-group-id-validator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-partition-assignment-visualizer/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-consumer-assignment-visualizer/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/zookeeper-to-kraft-converter/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-config-to-strimzi/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://plucat.com/kafka-docker-compose-generator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://plucat.com/kafka-jaas-config-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>

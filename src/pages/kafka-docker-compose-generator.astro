@@ -1,0 +1,80 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { COMPOSE_SECTIONS } from "../lib/tools/kafka-migrate";
+
+const explainer = {
+  title: "Why your Compose Kafka works from one place and not the other",
+  intro:
+    "One broker cannot advertise one address that works both inside and outside Docker. That single fact is behind almost every broken Kafka Compose file.",
+  sections: [
+    {
+      heading: "A container and your laptop need different addresses",
+      body: "A client discovers brokers through metadata, and the broker tells it whatever advertised.listeners says. From another container the right answer is kafka-1:9092, resolved on the Compose network. From your machine it is localhost:9092, because that is where the published port lands. There is no single string that is both, so a broker needs two listeners with two advertised addresses. With one listener the cluster works from exactly one of those two places and fails from the other, and the failure looks like a broker problem: the client connects to the bootstrap address, gets metadata pointing somewhere it cannot reach, and times out.",
+      example: `KAFKA_LISTENERS: INTERNAL://:9092,HOST://:9092
+KAFKA_ADVERTISED_LISTENERS:
+  INTERNAL://kafka-1:9092,HOST://localhost:9092
+
+# from a container:  kafka-1:9092
+# from your machine: localhost:9092
+# both work, because the broker advertises both`,
+    },
+    {
+      heading: "Internal topic replication has to fit the broker count",
+      body: "offsets.topic.replication.factor defaults to 3, so on a one or two broker Compose cluster __consumer_offsets cannot be created. The cluster starts, looks healthy, and the first consumer group fails to commit. This generator sets those factors to match the broker count, which means a config that works on one broker will not transfer to a real cluster unchanged, and the output says so.",
+    },
+    {
+      heading: "No ZooKeeper, and no separate format step",
+      body: "The official apache/kafka image runs in KRaft mode and formats its log directory on first start when CLUSTER_ID is set, so there is no kafka-storage command to run. Confluent's cp-kafka uses different environment variable names and its own setup, so a compose file for one is not a compose file for the other. Every node in the cluster needs the same cluster id, and it should be a fresh one from kafka-storage.sh random-uuid rather than a copied example.",
+    },
+    {
+      heading: "Without volumes, down means gone",
+      body: "KRaft keeps the cluster metadata in the log directory alongside the data, so losing that directory loses the formatted state as well as the messages. Without named volumes, docker compose down leaves you recreating the cluster rather than restarting it, which is fine for a throwaway and annoying in a test suite that expects to stop and start.",
+    },
+    {
+      heading: "Two settings here are deliberately wrong for production",
+      body: "group.initial.rebalance.delay.ms is set to 0, which on a real cluster wastes rebalances during a fleet start and on a laptop just removes a three second wait from every test. Combined broker and controller mode puts the quorum on the nodes serving traffic, which is fine locally and not how a production cluster should be laid out. Both are marked in the output rather than left to be discovered when the file gets copied somewhere real.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-docker-compose-generator">
+  <span slot="intro">
+    A KRaft Docker Compose file with no ZooKeeper, and with the dual listener setup
+    that makes it reachable from both another container and your own machine. That
+    addressing is the single most common reason a Compose Kafka does not work.
+  </span>
+
+  <SpecForm slot="tool" sections={COMPOSE_SECTIONS} filename="docker-compose.yml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { readComposeSpec, generateCompose, composeNotes } from "../lib/tools/kafka-migrate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readComposeSpec(data),
+      generate: generateCompose,
+      notes: composeNotes,
+      validate: (output) => ({
+        ok: output.trim() !== "",
+        // The generator marks its own caveats with `# !!`, the same convention the
+        // sizing calculators use, so the validation strip counts those.
+        findings: output.split("# !!").length - 1,
+      }),
+      checkedBy: "Generated from the options above; nothing contacts a registry or a cluster",
+      filename: () => "docker-compose.yml",
+    });
+  }
+</script>

@@ -1,0 +1,139 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Converting the config is the easy half",
+  intro:
+    "Most settings carry across untouched. The ones that do not divide into renames, which are harmless, and settings with no KRaft equivalent at all, which is where a migration goes wrong.",
+  sections: [
+    {
+      heading: "The authorizer class changes, and nothing about its name says so",
+      body: "AclAuthorizer stores and reads ACLs in ZooKeeper, so it cannot work in KRaft; StandardAuthorizer keeps them in the metadata log. A KRaft broker configured with the ZooKeeper authorizer fails to start. Worse, converting the config without running the actual metadata migration leaves you with an authorizing cluster whose ACLs are still in ZooKeeper, which denies everything. This is the single most commonly missed step.",
+      example: `# ZooKeeper mode
+authorizer.class.name=kafka.security.authorizer.AclAuthorizer
+
+# KRaft
+authorizer.class.name=org.apache.kafka.metadata.\\
+  authorizer.StandardAuthorizer`,
+    },
+    {
+      heading: "inter.broker.protocol.version stops doing anything",
+      body: "In KRaft the cluster-wide protocol level is a feature called metadata.version, raised with kafka-features rather than by editing every broker's config. Left in a KRaft server.properties it is simply ignored. That matters because pinning it is what gives a rolling upgrade its rollback window: a config carried across looks pinned and is not.",
+    },
+    {
+      heading: "Log directories have to be formatted before first start",
+      body: "KRaft keeps cluster metadata in the log directory, so kafka-storage format runs once per node with the same cluster id across the whole cluster. A node started against an unformatted directory refuses to start; one formatted with a different cluster id refuses to join. Generate the id once and reuse it everywhere.",
+      example: `KAFKA_CLUSTER_ID=$(bin/kafka-storage.sh random-uuid)
+
+# on every node, with the SAME id
+bin/kafka-storage.sh format \\
+  --cluster-id $KAFKA_CLUSTER_ID \\
+  --config config/server.properties`,
+    },
+    {
+      heading: "An even number of controllers buys nothing",
+      body: "The controller quorum needs a majority, so tolerance is (n-1)/2 rounded down: one controller tolerates no failures, three tolerate one, five tolerate two. Two controllers tolerate no failures and cost twice as much as one, because losing either loses the majority. Three is the answer for almost every cluster.",
+    },
+    {
+      heading: "Combined mode is for laptops",
+      body: "process.roles=broker,controller puts the quorum on the same JVMs serving client traffic, so a broker under load is a controller under load and losing a node loses both roles. It is genuinely fine for development and Kafka's own documentation recommends dedicated controllers for production.",
+    },
+    {
+      heading: "This is not a migration tool",
+      body: "It produces the config a KRaft node needs, which is what you want for a new cluster or as the target state for a real migration. Moving an existing cluster's topics, ACLs and consumer offsets out of ZooKeeper is a separate operation that runs on a 3.x release and must complete before the 4.0 upgrade, because 4.0 has no ZooKeeper support left to migrate from. The version compatibility reference on this site has the ordering.",
+    },
+  ],
+};
+---
+
+<Tool slug="zookeeper-to-kraft-converter">
+  <span slot="intro">
+    Turn a ZooKeeper-mode server.properties into a KRaft one. Every setting is sorted
+    into carries across, renamed, or no equivalent at all, and nothing is dropped
+    silently: the ones with no counterpart are commented with the reason.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="controllers" class="text-sm font-semibold text-ink-900">
+              Controllers in the quorum
+            </label>
+            <input
+              id="controllers"
+              data-controllers
+              type="number"
+              value="3"
+              min="1"
+              max="9"
+              step="1"
+              class="w-40 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <label class="flex items-center gap-2 pb-1 text-sm font-medium text-ink-900">
+            <input
+              type="checkbox"
+              data-combined
+              class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-2 focus:ring-brand-500/30"
+            />
+            Combined broker and controller nodes
+          </label>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Three controllers tolerate one failure; an even number tolerates the same as
+          the odd number below it. Combined mode is for development, where it saves
+          running separate processes.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="ZooKeeper-mode server.properties"
+      placeholder={`broker.id=1\nzookeeper.connect=zk-1:2181,zk-2:2181,zk-3:2181\nzookeeper.connection.timeout.ms=18000\nlisteners=PLAINTEXT://:9092\nadvertised.listeners=PLAINTEXT://broker-1:9092\nlog.dirs=/var/lib/kafka/data\nnum.partitions=6\ndefault.replication.factor=3\nmin.insync.replicas=2\ninter.broker.protocol.version=3.8\nauthorizer.class.name=kafka.security.authorizer.AclAuthorizer\nsuper.users=User:admin`}
+      accept=".properties,.conf,.cfg,.txt,text/plain"
+      runLabel="Convert"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeZkToKraft } from "../lib/tools/kafka-migrate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const controllers = document.querySelector<HTMLInputElement>("[data-controllers]");
+  const combined = document.querySelector<HTMLInputElement>("[data-combined]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "ZooKeeper to KRaft Converter",
+      exportName: "kraft-server-properties",
+      analyze: (input) =>
+        analyzeZkToKraft({
+          src: input,
+          controllers: Number(controllers?.value ?? 3) || 3,
+          combined: combined?.checked === true,
+        }),
+    });
+
+    for (const control of [controllers, combined]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

@@ -1,0 +1,138 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The Connect misconfigurations that do not raise an error",
+  intro:
+    "Connect validates the settings it owns and accepts a great deal that then does nothing, or does something destructive. Those are the ones worth checking before a deploy.",
+  sections: [
+    {
+      heading: "A Filter with no predicate deletes everything",
+      body: "The Filter transformation drops the records its predicate matches. With no predicate it matches every record, so the connector runs, reports RUNNING, consumes the topic and writes nothing. There is no error and no dead letter record, because from Connect's point of view nothing failed. This is the most destructive Connect misconfiguration that produces no signal at all, and it is one missing line away from a working config.",
+      example: `transforms=dropTest
+transforms.dropTest.type=org.apache.kafka.connect.\\
+  transforms.Filter
+# no transforms.dropTest.predicate
+#   -> every record dropped, connector healthy`,
+    },
+    {
+      heading: "A transformation not in the transforms list never runs",
+      body: "The transforms list is both the set and the order. Settings for an alias that is not in it are perfectly valid, perfectly inert, and completely silent: the config is accepted, the connector runs, and the transformation you configured does nothing. It usually happens when an alias is renamed in one place and not the other, and it looks identical to a transformation that is running and having no effect.",
+    },
+    {
+      heading: "errors.tolerance=all without a dead letter queue is silent data loss",
+      body: "With tolerance all and no dead letter topic, a record that fails conversion or a transformation is discarded and the task carries on. The connector stays RUNNING, no metric moves in a way anyone alerts on, and the only trace is a log line if errors.log.enable happens to be on. Pair the tolerance with a dead letter topic and context headers, and give that topic a short retention: it is a diagnostic buffer, not a store.",
+    },
+    {
+      heading: "JsonConverter wraps everything in a schema envelope by default",
+      body: "schemas.enable defaults to true, which means JsonConverter expects and produces {\"schema\": {...}, \"payload\": {...}} rather than plain JSON. A sink reading ordinary JSON fails to deserialize; a source writes records that look wrong to every other consumer of the topic. The default is the surprising direction, and the setting has to be repeated per side: setting it for value does nothing for key.",
+    },
+    {
+      heading: "A literal password here is a password in a Kafka topic",
+      body: "Connect stores connector configs in its config topic in plain text and serves them from the REST API to anything that can reach the worker. A password in a connector config is therefore in a Kafka topic, in every backup of it, and in the topic's history even after the connector is deleted. Config providers exist for this: a ${file:...} reference is resolved by the worker at task start and never stored. This page names the settings that look like credentials and never prints their values.",
+    },
+    {
+      heading: "What this cannot check",
+      body: "Only the framework keys. A connector declares its own settings, so validating those needs the plugin installed, and anything unrecognised here is reported as belonging to the plugin rather than as a mistake. Connect's own endpoint does the rest: PUT /connector-plugins/<class>/config/validate against a worker that has the plugin returns per-setting errors and recommended values.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-connect-config-validator">
+  <span slot="intro">
+    Check a Kafka Connect connector config for the mistakes that do not raise an
+    error: a Filter with no predicate, a transformation missing from the transforms
+    list, errors.tolerance=all with nowhere for bad records to go, and a literal
+    password destined for the config topic.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="partitions" class="text-sm font-semibold text-ink-900">
+              Partitions on the topic, for a sink
+            </label>
+            <input
+              id="partitions"
+              data-partitions
+              type="number"
+              value="0"
+              min="0"
+              step="1"
+              class="w-40 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="brokers" class="text-sm font-semibold text-ink-900">
+              Brokers in the cluster
+            </label>
+            <input
+              id="brokers"
+              data-brokers
+              type="number"
+              value="3"
+              min="0"
+              step="1"
+              class="w-40 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Partitions cap a sink's useful <code>tasks.max</code>; leave it 0 to skip
+          that check. The broker count matters for the dead letter topic, whose
+          replication factor defaults to 3 and fails to create on a smaller cluster.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Connector config"
+      placeholder={`{\n  "name": "orders-sink",\n  "config": {\n    "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",\n    "tasks.max": "4",\n    "topics": "orders",\n    "connection.password": "hunter2",\n    "value.converter": "org.apache.kafka.connect.json.JsonConverter",\n    "errors.tolerance": "all",\n    "transforms": "route",\n    "transforms.route.type": "org.apache.kafka.connect.transforms.RegexRouter"\n  }\n}`}
+      accept=".json,.properties,.txt,text/plain,application/json"
+      runLabel="Validate"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeConnectorConfig } from "../lib/tools/kafka-validate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const partitions = document.querySelector<HTMLInputElement>("[data-partitions]");
+  const brokers = document.querySelector<HTMLInputElement>("[data-brokers]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Connect Config Validator",
+      exportName: "kafka-connect-config",
+      analyze: (input) =>
+        analyzeConnectorConfig({
+          src: input,
+          partitions: Number(partitions?.value ?? 0) || 0,
+          brokers: Number(brokers?.value ?? 3) || 0,
+        }),
+    });
+
+    for (const control of [partitions, brokers]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>
