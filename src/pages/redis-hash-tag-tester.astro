@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "CROSSSLOT is a slot check, not a node check",
+  "intro": "This is the distinction that makes the error confusing. Two keys can be on the same physical node today and still be rejected, because the answer has to remain correct after a resharding that Redis has not performed yet.",
+  "sections": [
+    {
+      "heading": "What requires one slot",
+      "body": "MGET, MSET, MSETNX, DEL with several keys, SUNIONSTORE, ZUNIONSTORE, SMOVE, RENAME, BITOP, any Lua script declaring more than one key in KEYS, and every command inside a MULTI. All of them fail with CROSSSLOT Keys in request don't hash to the same slot if the keys span more than one."
+    },
+    {
+      "heading": "Why not just fetch across nodes",
+      "body": "Redis could route to several nodes and merge, and deliberately does not. A multi-key operation across nodes cannot be atomic, and a Lua script cannot be, so the guarantee people rely on would silently weaken. Refusing is the honest option, and it pushes the decision back to the key design where it belongs."
+    },
+    {
+      "heading": "The accidental pass is the dangerous result",
+      "body": "Two untagged keys can collide into the same slot by coincidence, because CRC16 has only 16,384 outputs. The command works, the test passes, and then somebody renames a key and it breaks in production. If co-location is a requirement rather than a happy accident, it has to be a hash tag."
+    },
+    {
+      "heading": "Tag the entity, not the operation",
+      "body": "The tag should be the thing the keys are about, usually a user or tenant or order id, so that everything belonging to that entity is co-located. Tagging by operation, for example {batch1}, moves the problem: the batch is over quickly and the keys stay clustered forever, which produces hot slots that no resharding can spread out."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It cannot tell you whether the keys exist, how large they are, or whether concentrating them in one slot creates a hot spot. A tag that co-locates ten million keys makes them all one node's problem, and no error will ever mention that. It also does not apply to a standalone Redis, where every key is local and multi-key commands always work."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-hash-tag-tester">
+  <span slot="intro">
+    Paste the keys you want to use in a single command. This says whether they all hash to one slot, and if not, what to change. A multi-key command whose keys span slots is rejected, whatever nodes those slots happen to live on.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+    </div>
+
+    <ToolWorkbench
+      label="Keys you intend to use together, one per line"
+      placeholder={`user:1000:profile\nuser:1000:sessions\nuser:1000:cart`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeHashTag } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Hash Tag Tester",
+      exportName: "redis-hash-tag-tester",
+      analyze: (input) => analyzeHashTag(input),
+    });
+  }
+</script>

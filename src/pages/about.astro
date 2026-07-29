@@ -1,8 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
-import { SITE_NAME, PARENT_NAME, PARENT_URL, PARENT_BLURB } from "../consts";
-import { TOOLS } from "../data/tools";
-const live = TOOLS.filter((t) => t.status === "live").length;
+import { SITE_NAME } from "../consts";
 ---
 
 <Base title={`About | ${SITE_NAME}`} description={`What ${SITE_NAME} is, who builds it, and why every tool runs in your browser.`}>
@@ -15,7 +13,7 @@ const live = TOOLS.filter((t) => t.status === "live").length;
   <div class="mx-auto max-w-3xl px-6 py-12">
     <div class="space-y-5 text-base leading-relaxed text-ink-600">
       <p>
-        {SITE_NAME} is {live} free tools for the config files cloud work runs
+        {SITE_NAME} is a growing set of free tools for the config files cloud work runs
         on. Paste a Terraform file, a Kubernetes manifest, an IAM policy, an
         ARN or a CIDR block, and find out whether it is valid, exactly where it
         is wrong, and what it will actually do.
@@ -59,13 +57,19 @@ const live = TOOLS.filter((t) => t.status === "live").length;
 
       <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">Who builds it</h2>
       <p>
-        {SITE_NAME} is built by
-        <a
-      target="_blank"
-      rel="noopener" href={PARENT_URL} class="font-medium text-brand-600 transition hover:text-brand-700">{PARENT_NAME}</a>,
-        {PARENT_BLURB}. The rules come from the same detector library that
-        scanner runs against live cloud accounts, narrowed to what a file can
-        honestly tell you.
+        {SITE_NAME} is built and maintained by working engineers, for working
+        engineers. Every rule here comes from a specification, an upstream
+        source or a published vector rather than from received wisdom: Kafka's
+        own generated ConfigDef data, the Avro and protobuf specifications,
+        Kubernetes' deprecated API migration guide, RFC test vectors. Where a
+        fact could not be checked against something external, the page says so
+        rather than implying it was.
+      </p>
+      <p>
+        There are no accounts, no analytics, no cookies and no paid tier. That
+        is a deliberate choice rather than a stage we have not reached yet, and
+        <a href="/support/" class="font-medium text-brand-600 transition hover:text-brand-700">support</a>
+        is what keeps it that way.
       </p>
       <p>
         That narrowing is the real distinction between the two. Config

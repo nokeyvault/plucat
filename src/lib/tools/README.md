@@ -96,7 +96,9 @@ Two things this does **not** claim, because overclaiming is worse than the gap:
 - The host keeps ordinary HTTP access logs, which record that a page was
   requested and from which IP. That is inherent to web hosting and covers URLs,
   never pasted content. It is the reason the form rule above matters.
-- The outbound Nuvozy link deliberately omits `noreferrer`, so a visitor who
+- There are no outbound links to a parent product any more: the Nuvozy references were removed on 2026-07-29 and the closing band on every tool page is now a support ask. The only outbound link on the site is the payment link on the support page, and it is a plain `<a href>` for the reason below.
+- A payment widget would be the one piece of third-party code here. Stripe.js, or any embedded checkout, puts a script from another origin and an outbound request into a shipped chunk, which checks 1b and 3 exist to catch. A hosted Payment Link keeps the guarantee whole: the visitor leaves, and this site never sees a request.
+- The old note said the outbound link omitted `noreferrer`, so a visitor who
   clicks it sends the referring page URL. That is a user-initiated navigation
   and a deliberate decision recorded in HANDOFF.md, not a background call.
 
@@ -119,7 +121,7 @@ grep -rhoE '<script[^>]*src="[^"]*"' dist/ --include=*.html | grep -v '"/_astro/
 
 # 3. no off-origin subresource and no preconnect. Expect no output.
 grep -rhoE '<(script|link|img|iframe|source|video|audio|embed|object)[^>]*(src|href)="https?://[^"]*"' dist/ --include=*.html \
-  | grep -v 'rel="canonical"' | grep -v 'nuvozy.com'
+  | grep -v 'rel="canonical"'
 
 # 4. no form can submit. Expect no output.
 grep -rnoE '<form[^>]*>' dist/ --include=*.html | grep -E 'action=|method='
@@ -258,6 +260,20 @@ license comment in the CSS. Do not "fix" them.
 | `k8s-overlay.ts` | The workbench half of the four overlay and templating tools. Same split as `avro-analyze.ts` over `avro-schema.ts` |
 | `k8s-cluster.ts` | Five small Kubernetes tools sharing a file the way `kafka-convert.ts` does: node affinity, cluster CIDR planning, cost at the visitor's own rates, Secret encoding and the apiVersion checker |
 | `kafka-compression.ts` | Codec ratios measured on the visitor's own bytes, because ratio depends almost entirely on the data. Measures a batch rather than a record, since that is what Kafka compresses. Reports zstd as unmeasurable rather than estimating it |
+| `support-amount.ts` | Which checkout link a chosen amount goes to. Works in minor units because a hosted payment link cannot be handed an amount in the URL, so each preset needs its own link and anything else must route to a pay-what-you-want link rather than to a tier charging a different price |
+| `support-modal.ts` | Mounts the amount picker on a native `<dialog>`, so the focus trap, ESC and inert background come from the browser. Every trigger stays a real anchor, so the no-JavaScript path still reaches a payment page |
+| `redis-slot.ts` | Redis Cluster hash slots: CRC16/XMODEM masked to 16,384, plus the hash tag rules. Transcribed from keyHashSlot, including the three ways a tag silently does nothing. Differentially tested against `cluster-key-slot`, which disagrees on one case (`{}` followed by a later `}`) where it, not this, is wrong |
+| `resp.ts` | RESP2 and RESP3, decode and encode. Strict about a bare LF and about a bulk length that disagrees with the data, because those are what a real capture gets wrong and what a real client rejects. Works on bytes throughout, since a bulk length counts bytes |
+| `redis-glob.ts` | A direct port of Redis's `stringmatchlen`, not a regex translation and not minimatch. Carries the `skipLongerMatches` memo from the C, without which a pattern like `a*a*a*b` is exponential and hangs the page |
+| `redis-units.ts` | redis.conf memory suffixes, where `k` is 1000 and `kb` is 1024, plus TTL conversion and the -1 and -2 sentinels that are replies rather than durations |
+| `redis-connection.ts` | Redis connection URLs, where the path is a database index rather than a path, and stream IDs, where the first half is a millisecond timestamp |
+| `redis-analyze.ts` | The seam between those five and the workbench for the ten Redis pages. Holds the judgement about what counts as a finding: an inert hash tag is one, a key with no braces is not |
+| `redis-conf.ts` | redis.conf parsing plus the directive metadata around it. Handles the three things a whitespace split gets wrong: quoted values, directives that accumulate rather than replace, and a duplicated scalar where only the last one counts. Also carries the notify-keyspace-events flags, where `A` selects no channel and excludes `n` and `m` |
+| `redis-acl.ts` | ACL rules, applied strictly left to right the way Redis does, so `-@dangerous +@all` is correctly reported as granting everything. Audits for the mistakes that widen a rule set silently: order, nopass, cleartext passwords, and commands granted with no key pattern |
+| `redis-info.ts` | INFO, SLOWLOG and the derived numbers INFO does not print: hit ratio, memory against maxmemory, and whether the fragmentation ratio is below 1, which means swapping. The SLOWLOG parser reads by value type rather than indentation, because redis-cli nests the command array and puts two markers on one physical line |
+| `redis-cluster.ts` | CLUSTER NODES parsing and slot coverage. `myself` is a flag rather than a role, and bracketed slots are migrating rather than owned, so counting them as coverage would hide a stuck resharding behind a healthy result |
+| `redis-ops-analyze.ts` | The seam between those four and the workbench for the second batch of ten Redis pages |
+| `tool-examples.ts` | Loads a worked example into the tool above it. Reads the sample out of the rendered `<pre>` rather than a data attribute, so the text on screen is the single source of truth and the page still teaches with JavaScript off |
 
 `data/tools.ts` is the registry. It feeds the hub page, the nav dropdown, the
 sitemap and the related-tools strip, so **adding a tool is one registry entry
@@ -1081,6 +1097,10 @@ What exists today, and none of these are scratch:
 | `__check-go-template.ts` | Go truthiness, where an empty map and an empty list are FALSE and JavaScript disagrees, `indent` against `nindent`, pipeline argument order, and that every unimplemented construct is REPORTED rather than silently skipped |
 | `__check-k8s-overlay.ts` | Kustomize transformer ORDER, that anything needing a filesystem is reported rather than dropped, commonLabels reaching the immutable selector, Helm SemVer rules, and that a preferred node-affinity rule excludes nothing |
 | `__check-kafka-compression.ts` | Everything around the codecs rather than the codecs themselves: that a batch is built before measuring, the ratio arithmetic at both boundaries, and that zstd is reported as unmeasurable rather than estimated |
+| `__check-support-amount.ts` | That no amount ever reaches a fixed-price link charging something else, that parsing rounds rather than truncates (573 of 10000 two-decimal amounts undercharge by a cent under `Math.trunc`), and that a missing link disables the button rather than degrading to a tier |
+| `__check-redis.ts` | That the hash slot is exactly Redis's, that RESP rejects what a real client rejects, that glob matching is `stringmatchlen` rather than shell glob, and that `k` and `kb` differ. 214 assertions, 33 of 34 mutations caught |
+| `__check-redis-ops.ts` | ACL rule ordering, config quoting and accumulation, slot coverage arithmetic to the single slot, and that migrating slots are not counted as owned. 170 assertions |
+| `__check-examples.ts` | That every worked example still demonstrates what its label claims: each `expectFinding` is run through the real analyzer and must fire. Also that no example is orphaned by a rename, and that at least one per tool shows a problem |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

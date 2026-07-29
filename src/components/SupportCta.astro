@@ -1,0 +1,68 @@
+---
+// The closing band on a tool page and a category page.
+//
+// One component rather than two copies, because it replaced two blocks that
+// were already near-identical and drifting: one said "This reads a file" and
+// the other "These read a file", and the paragraph under them had diverged.
+// ManifestDiff.astro carries a note about exactly this happening.
+//
+// The ask is deliberately soft. Every tool here is free, works offline once
+// loaded, and uploads nothing, and the case for supporting it is that those
+// three things cost time rather than that the visitor owes anything. A band
+// that guilts somebody who came to validate a YAML file is worse than no band.
+
+import { SITE_NAME, SUPPORT_URL } from "../consts";
+
+interface Props {
+  /** Slightly different framing on a category page, which lists many tools. */
+  plural?: boolean;
+}
+
+const { plural = false } = Astro.props;
+---
+
+<section class="border-t border-ink-200 bg-ink-50">
+  <div class="mx-auto max-w-3xl px-6 py-14">
+    <h2 class="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
+      {plural ? "These tools are" : "This tool is"}
+      <span class="gradient-text">free, and stay that way.</span>
+    </h2>
+
+    <p class="mt-4 text-base leading-relaxed text-ink-600">
+      {SITE_NAME} is built for the person who already knows their job and needs
+      the detail nobody writes down: which setting actually bites, which default
+      changed in which release, and what a tool cannot see. There are no
+      accounts, no analytics and no tracking, nothing you paste leaves your
+      browser, and there is no paid tier holding anything back.
+    </p>
+
+    <p class="mt-4 text-base leading-relaxed text-ink-600">
+      That is a deliberate choice and it is paid for with time. If any of it has
+      saved you an afternoon, a one-off contribution helps keep it maintained,
+      which mostly means chasing upstream releases as defaults change.
+    </p>
+
+    <div class="mt-7 flex flex-wrap items-center gap-3">
+      <a
+        target="_blank"
+        rel="noopener"
+        href={SUPPORT_URL}
+        data-support-open
+        class="inline-flex items-center gap-2 rounded-xl bg-ink-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-ink-900/15 transition hover:bg-ink-800"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+        </svg>
+        Support {SITE_NAME}
+        <span aria-hidden="true">↗</span>
+      </a>
+
+      <a
+        href="/support/"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-ink-300 bg-white px-5 py-3 text-sm font-semibold text-ink-800 transition hover:border-ink-400 hover:text-ink-900"
+      >
+        Other ways to help
+      </a>
+    </div>
+  </div>
+</section>

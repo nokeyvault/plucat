@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Categories are the right tool, and two of them are traps",
+  "intro": "Granting individual commands does not survive Redis adding new ones. Categories do, which makes them the maintainable choice, with two caveats worth knowing before you rely on them.",
+  "sections": [
+    {
+      "heading": "Start from +@all and subtract",
+      "body": "For an administrative user, +@all -@dangerous is clear and self-maintaining. For an application user the opposite is better: start from nothing and add +@read +@write +@keyspace, so a new Redis version cannot silently widen what the user can do."
+    },
+    {
+      "heading": "@slow is not what it sounds like",
+      "body": "It means every command not in @fast, which includes a great many ordinary commands. -@slow is far more restrictive than people expect and breaks applications in ways that look unrelated to the ACL."
+    },
+    {
+      "heading": "@dangerous is a judgement, not a guarantee",
+      "body": "It covers FLUSHALL, KEYS, CONFIG, SHUTDOWN, DEBUG and similar. It is a curated list maintained by Redis, so it is a good default and not a security boundary you can reason about from first principles. Check what it contains on your version with ACL CAT dangerous."
+    },
+    {
+      "heading": "Rules are applied atomically",
+      "body": "ACL SETUSER either applies every rule or none of them. A single unknown category rejects the whole command and the user is left exactly as it was, which is safe but means a typo produces no change rather than a partial one."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It cannot evaluate a selector's contents, which is a Redis 7.0 feature for granting independent permission sets. It also cannot tell you whether the permissions are appropriate: only that they are probably not what the rules appear to say. ACL LOG on a running server shows what a user was actually denied, which is the best evidence for widening a rule set."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-acl-validator">
+  <span slot="intro">
+    Paste ACL rules to find the ones that do not do what they look like. The reference list of categories is below the findings, since choosing the right category is most of writing a good rule set.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="ACL rules, one user per line"
+      placeholder={`user app on >s3cret ~app:* +@read +@write\nuser admin on nopass ~* -@dangerous +@all`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Audit"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeAclValidate } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis ACL Validator",
+      exportName: "redis-acl-validator",
+      analyze: (input) => analyzeAclValidate(input),
+    });
+  }
+</script>

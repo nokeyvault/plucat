@@ -6,6 +6,7 @@ import "@fontsource/jetbrains-mono/latin-700.css";
 import "../styles/global.css";
 import Nav from "../components/Nav.astro";
 import Footer from "../components/Footer.astro";
+import SupportModal from "../components/SupportModal.astro";
 import { SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, ALLOW_INDEX } from "../consts";
 
 interface Props {
@@ -75,5 +76,6 @@ const structured = [websiteSchema, ...perPage];
       <slot />
     </main>
     <Footer />
+    <SupportModal />
   </body>
 </html>

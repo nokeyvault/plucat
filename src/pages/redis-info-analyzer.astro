@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Almost every counter here is a total, not a rate",
+  "intro": "This is the most common mistake made with INFO, and it makes a single sample much less useful than it looks.",
+  "sections": [
+    {
+      "heading": "Counters run from the last restart",
+      "body": "keyspace_hits, keyspace_misses, expired_keys, evicted_keys and total_commands_processed all count from startup or the last CONFIG RESETSTAT. On an instance up for a month, a hit ratio that collapsed an hour ago is invisible: the month of good numbers averages it away. Take two samples a minute apart and subtract."
+    },
+    {
+      "heading": "A fragmentation ratio below 1 is the worst number here",
+      "body": "Above 1 means the allocator holds more than the data needs, which is normal slightly above 1 and worth attention above about 1.5. BELOW 1 means part of the dataset has been swapped to disk by the operating system. Redis is single threaded, so a page fault stalls every client, and latency becomes wildly unpredictable. This is a hardware or capacity problem, not a Redis tuning one."
+    },
+    {
+      "heading": "Evicted and expired are different events",
+      "body": "expired_keys counts keys whose TTL elapsed, which is intended. evicted_keys counts keys removed to stay under maxmemory, which for anything treated as a datastore is silent data loss. When a key has vanished and nobody knows why, these two counters are the only thing that distinguishes the causes."
+    },
+    {
+      "heading": "rdb_last_bgsave_status is a write-availability signal",
+      "body": "If it is not ok and stop-writes-on-bgsave-error is yes, which is the default, Redis refuses every write with MISCONF. The cause is usually a full disk or a permissions problem on dir, and the symptom the application sees is total write failure with an error that does not mention disks."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It reads one snapshot of one instance. It cannot see trends, other nodes in a cluster, what the application is actually doing, or which keys are responsible for the memory. MEMORY DOCTOR and LATENCY DOCTOR on the server answer questions this cannot."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-info-analyzer">
+  <span slot="intro">
+    Paste the output of INFO, or INFO all. This computes the ratios nobody remembers the formula for and flags the values that mean something is wrong, with what to do about each.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="INFO output"
+      placeholder={`# Server\nredis_version:7.2.4\n# Memory\nused_memory:1073741824\nmaxmemory:2147483648\nmem_fragmentation_ratio:0.85\n# Stats\nkeyspace_hits:9000\nkeyspace_misses:41000\nevicted_keys:12043`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeInfo } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis INFO Analyzer",
+      exportName: "redis-info-analyzer",
+      analyze: (input) => analyzeInfo(input),
+    });
+  }
+</script>

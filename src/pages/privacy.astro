@@ -1,0 +1,138 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE_NAME, SITE_URL, CONTACT_EMAIL } from "../consts";
+
+// Written to be checkable rather than to be comprehensive. Every claim below is
+// something a reader can verify from the page source or from their own network
+// tab, which is the only kind of privacy policy worth publishing for a site
+// like this one. The usual boilerplate about "we may share data with partners"
+// is absent because there is no data and there are no partners.
+const updated = "29 July 2026";
+---
+
+<Base
+  title={`Privacy | ${SITE_NAME}`}
+  description={`${SITE_NAME} collects nothing. No accounts, no analytics, no cookies, and nothing you paste ever leaves your browser.`}
+>
+  <section class="border-b border-ink-200">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <h1 class="text-4xl font-semibold tracking-tight text-ink-900">Privacy</h1>
+      <p class="mt-4 text-lg leading-relaxed text-ink-600">
+        The short version: {SITE_NAME} collects nothing about you, and nothing
+        you paste into a tool ever leaves your browser.
+      </p>
+      <p class="mt-2 text-sm text-ink-500">Last updated {updated}</p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <div class="space-y-5 text-base leading-relaxed text-ink-600">
+      <h2 class="text-xl font-semibold tracking-tight text-ink-900">
+        What we collect
+      </h2>
+      <p>
+        Nothing. There are no accounts, no sign-in, no analytics, no tracking
+        pixels, no advertising, no cookies and no local storage. We do not know
+        who you are, how many of you there are, or which tools you use.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        What happens to what you paste
+      </h2>
+      <p>
+        It stays in the tab. Every tool on this site is a piece of JavaScript
+        that runs in your browser: the file you paste is parsed, analysed and
+        rendered locally, and no part of it is transmitted anywhere. There is no
+        API, no upload endpoint and no server-side processing, because this site
+        has no server beyond one that hands over static files.
+      </p>
+      <p>
+        That is a structural property rather than a promise about our intentions.
+        You can confirm it: open your browser's network tab, paste something into
+        any tool, and run it. There is no request.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Cookies
+      </h2>
+      <p>
+        There are none, which is why there is no cookie banner. Nothing is
+        written to <code class="font-mono text-[0.95em]">document.cookie</code>,
+        to localStorage, to sessionStorage or to IndexedDB. Anything you type is
+        gone when you close the tab.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Third parties
+      </h2>
+      <p>
+        This site loads no third-party scripts, no external fonts, no embedded
+        widgets and no analytics services. Fonts are served from this domain.
+        The only third party involved anywhere is the payment provider on the
+        support page, and only if you deliberately follow that link: it takes
+        you to their own hosted page, so no payment code runs here and no
+        request is made from this site. Their privacy policy governs what
+        happens after you leave.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Server logs
+      </h2>
+      <p>
+        This site is served as static files by a commercial hosting provider,
+        and like essentially every web server theirs records standard access
+        logs: the requesting IP address, the page requested, the time, and the
+        user agent. We do not read these for analytics and we cannot connect
+        them to anything you did inside a tool, because nothing you do inside a
+        tool produces a request. They are retained under the host's own policy
+        rather than ours.
+      </p>
+      <p>
+        This is the one item on the page we do not fully control, and it is
+        listed rather than omitted because a privacy policy that quietly leaves
+        out the hosting layer is not an honest one.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Your rights
+      </h2>
+      <p>
+        Rights of access, correction, deletion and portability all exist under
+        GDPR and similar laws, and here they are moot: we hold no personal data,
+        so there is nothing to access, correct, delete or export. If you believe
+        otherwise, write to us and we will tell you exactly what we have, which
+        we expect will be nothing.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Children
+      </h2>
+      <p>
+        This site is aimed at software and infrastructure engineers. It collects
+        no data from anybody, of any age.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Changes
+      </h2>
+      <p>
+        If this ever changes, the date at the top changes with it. Adding
+        analytics would mean changing this page first, and it would be visible in
+        the page source on the day it happened.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Contact
+      </h2>
+      <p>
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          class="font-medium text-brand-600 transition hover:text-brand-700"
+        >
+          {CONTACT_EMAIL}
+        </a>{" "}
+        for anything on this page. The site is {SITE_URL}.
+      </p>
+    </div>
+  </div>
+</Base>

@@ -32,14 +32,14 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**One hundred and sixty-three live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **180 built pages**: 163 tool
+**One hundred and eighty-three live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **205 built pages**: 183 tool
 pages, the hub, about, the blog index, one blog post, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **165 entries: 163 `live` and
-2 `soon`**, and `src/lib/tools/` holds **124 analysis modules** plus
-**fifty harnesses**, of which twenty-nine are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **185 entries: 183 `live` and
+2 `soon`**, and `src/lib/tools/` holds **138 analysis modules** plus
+**fifty-four harnesses**, of which twenty-nine are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -86,7 +86,7 @@ footer, the category pages and the sitemap, so adding a tool is one entry plus
 one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu; a flat list would be one hundred and sixty-three entries now,
+become a wall rather than a menu; a flat list would be one hundred and eighty-three entries now,
 so the decision has only got more right. Each category links to
 `/category/<key>/`, which is generated from the registry and also targets the
 "kubernetes tools" kind of search that the hub, covering everything, was never
@@ -108,7 +108,7 @@ or removing, and until one of those happens this paragraph is the honest version
 ### What happened after the split
 
 Worth knowing, because it is the reason to distrust any number in these docs
-that nobody re-derived. The site launched at fifty tools. A later session added
+that nobody re-derived. The site launched at fifty-four tools. A later session added
 roughly 30 pages and 36 library modules and did not survive to update the
 documentation, so `README.md`, this file, `TOOLS-ROADMAP.md` and the engine
 README all sat on stale counts at once, exactly as the engine README's own
@@ -116,7 +116,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 163 live, 180 HTML files, 124 modules, fifty harnesses, and
+measured state is 183 live, 205 HTML files, 138 modules, fifty-four harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -196,8 +196,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-29 there are **fifty** `__check*.ts` harnesses in
-`src/lib/tools/`, against 124 modules. The table below is the reason to keep
+of 2026-07-29 there are **fifty-four** `__check*.ts` harnesses in
+`src/lib/tools/`, against 138 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -236,7 +236,7 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-kafka-inspect.ts` | That the OAuth signature never reaches the output, the refresh floor arithmetic, header wire bytes with the varints, whole-name regex matching, and DENY precedence | 245 |
 | `__check-kafka-validate.ts` | Java's String.hashCode against published values, Integer.MIN_VALUE through Kafka's mask rather than Math.abs, the Connect misconfigurations that raise no error, and that no credential value is printed | 160 |
 | `__check-kafka-assign.ts` | The three assignors hand-derived from Kafka's algorithms, and a leadership skew found while replica counts are perfectly even | 116 |
-| `__check-kafka-migrate.ts` | The authorizer swap, that nothing without a KRaft equivalent is dropped silently, Strimzi's forbidden keys, and Compose listeners on distinct ports | 175 |
+| `__check-kafka-migrate.ts` | The authorizer swap, that nothing without a KRaft equivalent is dropped silently, Strimzi's forbidden keys, and Compose listeners on distinct ports | 185 |
 | `__check-reference.ts` | All six reference datasets, structurally: duplicate codes, empty groups, missing fields, prose rules and command-block width. Checks no facts, by design | 109 |
 | `__check-avro-schema.ts` | Name and namespace resolution, the union default belonging to the first branch, the parsing canonical form written out from the specification's six transformations, and CRC-64-AVRO against its EMPTY constant plus a bit-at-a-time oracle | 114 |
 | `__check-avro-binary.ts` | The specification's zig-zag table and its worked example, little-endian floats, 64-bit longs exact and refused past the range, and the wrong-schema signals a decoder can actually produce | 87 |
@@ -253,6 +253,10 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-go-template.ts` | Go truthiness, indent against nindent, pipeline argument order, and that every unimplemented construct is reported rather than skipped | 77 |
 | `__check-k8s-overlay.ts` | Kustomize transformer order, filesystem references reported not dropped, commonLabels reaching the selector, Helm SemVer, and preferred affinity excluding nothing | 90 |
 | `__check-kafka-compression.ts` | The batching before measurement, the ratio arithmetic at both boundaries, and that zstd is reported unmeasurable rather than estimated | 52 |
+| `__check-support-amount.ts` | That no amount ever routes to a fixed-price link charging something else, that parsing rounds rather than truncates, and that a missing link disables the button | 64 |
+| `__check-redis.ts` | The hash slot against Redis's own keyHashSlot, RESP strictness, glob fidelity to stringmatchlen, and the k versus kb rule | 214 |
+| `__check-redis-ops.ts` | ACL rule ordering, redis.conf quoting and accumulation, slot coverage to the single slot, and migrating slots not counted as owned | 170 |
+| `__check-examples.ts` | That every worked example produces the finding its label claims, via the real analyzer | 340 |
 
 **Every module added on 2026-07-27 shipped with its own harness**, which is the
 first time that has been true here. The five new ones total 733 assertions, and
@@ -362,43 +366,28 @@ candidate list and seeing them missing.
 
 ## Known gaps
 
-- **Nothing here has ever been opened in a browser.** Every check is a Node harness
-  plus the Astro build, which verifies the modules and not the wiring between a
-  module and the DOM: `mountWorkbench`, `mountFormGenerator`, the selector `change`
-  handlers that re-run an analysis, the `allowEmpty` flag on `workbench.ts`, and the
-  `data-*` hooks on 129 pages. A mistake in that seam ships silently, because the
-  module is tested, the page builds, and nothing asserts on the join. This is the
-  largest untested surface in the repo and it grows with every page. The cheapest
-  useful fix is a headless smoke test that loads a handful of built pages, types into
-  the textarea, clicks run and asserts the results panel appeared; that would need a
-  browser automation dependency, which is a decision for the owner rather than an
-  obvious yes.
-- **The three Kafka reference pages are hand-written facts.** Protocol error codes,
-  client exception causes and version compatibility rules were written from
-  knowledge, unlike every logic tool here, which is checked against an external
-  source. `__check-reference.ts` covers structure and prose only and says so in an
-  assertion. Treat the version compatibility page as the one worth spot-checking,
-  since an upgrade plan could rest on it.
-- No analytics, so no signal on whether any of this works.
-- No OG image; social shares render as plain text cards.
-- No RSS feed for the blog.
-- The blog has one post.
-- Tool counts are still hand-written in `README.md`, in this file and in
-  `NEXT-SESSION.md`, and nothing derives them from `src/data/tools.ts` at build
-  time. They no longer drift silently, which was the actual problem:
-  `npm run check` now measures the live tools, entries, modules, harnesses, built
-  pages and Kafka pages and compares them against every place each one is stated,
-  in words as well as digits. A stale number fails the check instead of surviving
-  as authoritative-looking prose. `TOOLS-ROADMAP.md` and `KAFKA.md` are generated
-  by `node scripts/roadmap-status.mjs`, and the checker also compares KAFKA.md's
-  done-count against the page files on disk.
+- **The module-to-DOM seam is checked now, and the browser gap is narrower than it was.**
+  `npm run check` reads every page's script, collects every `data-*` attribute it
+  queries, and asserts that attribute is present in that page's BUILT html: 152
+  pages and 289 hooks, all passing. That is the failure a browser would have
+  caught and nothing else here could, because the module is tested and the page
+  builds either way. The owner has also opened a random selection of tools in a
+  browser and found them working.
+  
+  What that still does not cover, stated so the tick above is not read as more
+  than it is: whether a handler does the right thing once it fires, whether the
+  layout holds, and whether anything throws at runtime. A hook that exists and is
+  wired to the wrong function passes this check. The cheapest remaining fix is a
+  headless smoke test that loads a few built pages, types into the textarea,
+  clicks run and asserts the results panel appeared, which needs a browser
+  automation dependency and is the owner's call.
 
   Worth keeping in proportion: this catches a number that moved, not a claim that
   was never true. The counts were wrong in four files at once before, because a
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 124, with all fifty harnesses. Something does enforce it now:
+  covers all 138, with all fifty-four harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

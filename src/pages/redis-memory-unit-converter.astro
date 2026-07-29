@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "The b is not decoration",
+  "intro": "redis.conf documents this in a comment block at the top of the file, and almost nobody reads it. The rule is simple and the consequences are not.",
+  "sections": [
+    {
+      "heading": "The rule",
+      "body": "1k is 1000 bytes and 1kb is 1024. 1m is 1000000 and 1mb is 1048576. 1g is 1000000000 and 1gb is 1073741824. Units are case insensitive, so 1GB and 1gb are identical, and a bare number is bytes. The suffix without b is the decimal one, which is the opposite of what most people assume."
+    },
+    {
+      "heading": "Why it matters for maxmemory",
+      "body": "maxmemory 1g gives you 73,741,824 bytes less than maxmemory 1gb, about seven percent. Capacity planning is done in binary units because that is what free and top report, so a config written with a decimal suffix reaches its limit sooner than the plan said. The symptom is eviction starting earlier than expected, or OOM errors on a box that looks like it has headroom."
+    },
+    {
+      "heading": "maxmemory 0 is unlimited, not maxmemory -1",
+      "body": "Zero means no limit, which on a 64-bit build is the default. A negative value is a parse error rather than a synonym for unlimited. Running with no limit and no eviction policy is how a Redis instance ends up killed by the kernel's OOM killer instead of evicting."
+    },
+    {
+      "heading": "The limit is not the whole process",
+      "body": "maxmemory bounds the dataset as Redis accounts for it. Replication buffers, client output buffers, the AOF rewrite buffer and allocator fragmentation all sit outside it, so the resident size of the process is reliably larger than the limit. A container memory limit set equal to maxmemory will be hit."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It converts units and does not know your dataset. How much memory a given number of keys actually uses depends on the data types, on the encoding thresholds those types fall under, and on allocator rounding, none of which is visible from a config value."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-memory-unit-converter">
+  <span slot="intro">
+    Paste redis.conf memory values and get the byte count for each, in every unit. Where a value uses a decimal suffix, the difference from the binary one is shown in bytes and percent, because that difference is the single most common mistake in a Redis config.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+    </div>
+
+    <ToolWorkbench
+      label="Memory values, one per line"
+      placeholder={`1gb\n1g\n512mb\n100mb\n2048`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeMemoryUnit } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Memory Unit Converter",
+      exportName: "redis-memory-unit-converter",
+      analyze: (input) => analyzeMemoryUnit(input),
+    });
+  }
+</script>

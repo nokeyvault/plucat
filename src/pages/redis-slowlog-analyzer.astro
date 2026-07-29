@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Every entry here is time the whole server spent on one client",
+  "intro": "Redis executes commands one at a time on a single thread. A slow command does not merely have high latency for the client that issued it; it adds that latency to every other client waiting behind it.",
+  "sections": [
+    {
+      "heading": "The log is a small ring buffer",
+      "body": "It keeps slowlog-max-len entries, 128 by default, and discards older ones. On a busy instance that can be a few seconds of history, so an empty or short slow log is not evidence that nothing is slow. Raise the length, and lower slowlog-log-slower-than from its 10,000 microsecond default when hunting something smaller."
+    },
+    {
+      "heading": "The recorded time excludes I/O",
+      "body": "It measures execution only, not the time spent reading the request from the socket or writing the reply back. A command that returns a large result can take far longer in wall-clock terms than the slow log shows, and that transmission time also blocks the server."
+    },
+    {
+      "heading": "The usual offenders are O(N) by design",
+      "body": "KEYS scans the entire keyspace. HGETALL and SMEMBERS return an entire collection. LRANGE key 0 -1 returns an entire list. DEL of a huge collection frees every element synchronously, which UNLINK avoids by doing it in a background thread. None of these are bugs; they are the documented cost, met with a larger collection than expected."
+    },
+    {
+      "heading": "Scripts count as one command",
+      "body": "A Lua script blocks for its entire duration. lua-time-limit does not stop it; it only controls when the server starts answering other clients with BUSY, and at that point the only remedies are SCRIPT KILL or, if the script has written anything, SHUTDOWN NOSAVE."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "SLOWLOG GET has no stable machine-readable format, so unusual client output may not parse. The log records what was slow, not why the data grew, and it cannot show commands that were fast individually but arrived in overwhelming volume. LATENCY HISTORY and LATENCY DOCTOR cover the events that are not command execution at all, such as fork time during BGSAVE."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-slowlog-analyzer">
+  <span slot="intro">
+    Paste redis-cli SLOWLOG GET output. Commands are grouped and ranked by total blocking time, and each carries the specific reason that command tends to be slow.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="SLOWLOG GET output"
+      placeholder={`1) 1) (integer) 14\n   2) (integer) 1700000000\n   3) (integer) 15000\n   4) 1) "KEYS"\n      2) "*"\n   5) "127.0.0.1:53892"`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeSlowlog } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis SLOWLOG Analyzer",
+      exportName: "redis-slowlog-analyzer",
+      analyze: (input) => analyzeSlowlog(input),
+    });
+  }
+</script>

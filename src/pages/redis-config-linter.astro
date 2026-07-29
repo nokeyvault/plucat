@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "The four failures worth checking before anything else",
+  "intro": "Redis ships with defaults chosen for a developer laptop, not for a server. Most production problems come from a small number of them being left alone.",
+  "sections": [
+    {
+      "heading": "An exposed instance with no password",
+      "body": "protected-mode refuses outside connections while there is no password and no bind, which contains a default install. Adding a bind line or turning protected-mode off removes that guard, and an unauthenticated Redis reachable from a network is remote code execution rather than merely a data leak: CONFIG SET dir plus SAVE writes a file anywhere the process can write."
+    },
+    {
+      "heading": "No maxmemory",
+      "body": "With no limit Redis grows until the kernel's OOM killer terminates the process, losing everything not persisted. A limit turns that into either eviction or a clear OOM error to the client. Set it to roughly 60 to 70 percent of the host, because replication buffers, client output buffers and the fork that BGSAVE performs all live outside the limit."
+    },
+    {
+      "heading": "noeviction on something used as a cache",
+      "body": "noeviction is the default, and at the limit it refuses writes while reads keep working. For a datastore that is correct. For a cache it is an outage, and because it is the default it arrives by omission rather than by decision. The volatile- policies have a sharper version of the same trap: if no key has a TTL there is nothing eligible to evict, so they behave exactly like noeviction."
+    },
+    {
+      "heading": "Persistence off by accident",
+      "body": "appendonly defaults to no, and save \"\" disables snapshots. Together they mean a restart loses everything. That is a reasonable choice for a cache and a serious one for anything else, and the file should say which it is."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It reads one file. It cannot see included files, command line arguments, runtime CONFIG SET changes, your network topology, or whether the port is actually reachable from anywhere dangerous. A clean result here means these particular rules found nothing, not that the deployment is safe."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-config-linter">
+  <span slot="intro">
+    Paste a redis.conf and get the problems that cause real incidents, in severity order. Each finding says what breaks, not merely that a setting differs from a default.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="redis.conf"
+      placeholder={`port 6379\nbind 0.0.0.0\nmaxmemory 1g\nappendonly no\nsave ""`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Lint"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeConfLint } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Production Config Linter",
+      exportName: "redis-config-linter",
+      analyze: (input) => analyzeConfLint(input),
+    });
+  }
+</script>

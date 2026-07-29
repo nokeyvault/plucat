@@ -36,7 +36,7 @@ const live = TOOLS.filter((t) => t.status === "live").length;
       </h1>
       <p class="mt-4 text-base leading-relaxed text-ink-600">
         Either the address has a typo in it, or a tool that used to live here has
-        been renamed. All {live} tools are listed below and on the
+        been renamed. Every tool is listed below and on the
         <a class="font-semibold text-brand-600 underline decoration-brand-600/30 underline-offset-2 hover:decoration-brand-600" href="/">
           home page</a>.
       </p>
@@ -56,7 +56,6 @@ const live = TOOLS.filter((t) => t.status === "live").length;
               <h3 class="text-base font-semibold tracking-tight text-ink-900 group-hover:text-brand-700">
                 {category.name}
               </h3>
-              <span class="font-mono text-xs text-ink-500">{category.count}</span>
             </div>
             <p class="mt-2 text-sm leading-relaxed text-ink-600">{category.blurb}</p>
           </a>

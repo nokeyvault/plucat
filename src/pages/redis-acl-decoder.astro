@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Rules apply left to right, and that is the whole difficulty",
+  "intro": "An ACL is not a set of permissions, it is a sequence of edits to one. The order decides the result, and the result is what Redis enforces regardless of how the sequence reads.",
+  "sections": [
+    {
+      "heading": "+@all after a revocation undoes it",
+      "body": "-@dangerous +@all grants everything, because +@all came last. +@all -@dangerous is the restrictive one. Nothing warns about the first form, and ACL GETUSER shows the resulting permission set rather than the mistake, so reviewing the output does not catch it either."
+    },
+    {
+      "heading": "Keys, channels and commands are three independent axes",
+      "body": "A user with +@all and no ~ pattern can run every command and touch no keys. The resulting error is NOPERM naming the key, which reads as a key problem rather than a missing grant, and sends people to the wrong place. Since Redis 7.0 the same applies to channels, because acl-pubsub-default changed to resetchannels."
+    },
+    {
+      "heading": "nopass is not the same as no access",
+      "body": "nopass means ANY password authenticates, including an empty one. It is unrestricted access for anyone who can reach the port, not a locked account. off is the locked one."
+    },
+    {
+      "heading": "The password forms differ in what leaks",
+      "body": "The > form takes clear text, which then exists in the config file, in shell history if it was typed, and in any log that captured the command. The # form takes a SHA-256 hash, so the clear text never appears. ACL GETUSER shows existing password hashes, which is how you convert without knowing the original."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It reads the rules you paste. It does not know which commands are in which category on your server version, since categories gain commands as Redis adds them, and it cannot tell you whether a key pattern matches your actual keys. ACL DRYRUN on a real server answers the specific question of whether a given user may run a given command on a given key."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-acl-decoder">
+  <span slot="intro">
+    Paste an ACL line, from a config file or an ACL SETUSER command, and see what each rule does and what the user ends up with. Both the user prefix and bare rules are accepted.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="ACL rules, one user per line"
+      placeholder={`user app on >s3cret ~app:* +@read +@write\nuser admin on nopass ~* -@dangerous +@all`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Decode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeAclDecode } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis ACL Rule Decoder",
+      exportName: "redis-acl-decoder",
+      analyze: (input) => analyzeAclDecode(input),
+    });
+  }
+</script>

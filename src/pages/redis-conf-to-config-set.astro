@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "CONFIG SET changes memory, not the file",
+  "intro": "This is the detail that turns a good fix into a future incident, and it catches experienced people because nothing about the command suggests it.",
+  "sections": [
+    {
+      "heading": "Nothing you set survives a restart",
+      "body": "CONFIG SET changes the running server only. The file is untouched, so the next restart, whenever and for whatever reason it happens, reverts everything. The classic version of this is a memory limit raised during an incident at 3am and undone weeks later by an unrelated deploy, with nobody connecting the two."
+    },
+    {
+      "heading": "CONFIG REWRITE is the other half",
+      "body": "It writes the running configuration back to the config file, preserving comments and structure. It requires that Redis was started with a config file: an instance started with command line arguments only has nowhere to write, and the command errors."
+    },
+    {
+      "heading": "Some directives genuinely need a restart",
+      "body": "port, bind, databases, cluster-enabled, io-threads and appendfilename are fixed at startup. CONFIG SET on those returns an error naming the parameter rather than accepting and ignoring it, so nothing fails silently, but a script that assumes success will do the wrong thing."
+    },
+    {
+      "heading": "appendonly is settable, and it does real work",
+      "body": "CONFIG SET appendonly yes starts an AOF rewrite immediately, which forks the process. On a large dataset that is a memory spike and a latency event, so it is not a change to make casually during peak traffic."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "Whether your server accepts a given parameter depends on its version, and directives are renamed between versions: hash-max-ziplist-entries became hash-max-listpack-entries in 7.0, with the old name kept as an alias. This page does not know your version, so it cannot tell you which spelling yours wants."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-conf-to-config-set">
+  <span slot="intro">
+    Paste a redis.conf and get the CONFIG SET commands that apply it live. Directives that need a restart are commented out with the reason, because CONFIG SET on a read-only parameter is an error rather than a no-op.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="redis.conf"
+      placeholder={`maxmemory 2gb\nmaxmemory-policy allkeys-lru\nappendonly yes\nport 6380`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeConfToConfigSet } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "redis.conf to CONFIG SET",
+      exportName: "redis-conf-to-config-set",
+      analyze: (input) => analyzeConfToConfigSet(input),
+    });
+  }
+</script>

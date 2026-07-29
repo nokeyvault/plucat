@@ -16,6 +16,7 @@ import {
   type Severity,
 } from "./findings";
 import { renderDiagram } from "./diagram";
+import { mountToolExamples } from "./tool-examples";
 
 export interface WorkbenchOptions {
   /** The element carrying data-tool-root. */
@@ -59,6 +60,20 @@ const FILTER_OFF =
 
 export const mountWorkbench = (opts: WorkbenchOptions): void => {
   const { root, analyze, toolName, exportName } = opts;
+
+  // Worked examples are wired from here rather than from ToolExamples.astro or
+  // from Tool.astro, and that is not a stylistic choice. Astro emitted neither:
+  // a script inside ToolExamples.astro was dropped because that component's
+  // whole template is one conditional expression, and a script in Tool.astro
+  // was dropped because a layout wrapping <Base> has no place to put one. Both
+  // builds reported success while every "Load this" button was inert.
+  //
+  // This module already ships on every page that has a workbench, because the
+  // page's own script imports it, so the loader is guaranteed to arrive with
+  // the tool it drives. Tools built on something other than the workbench will
+  // need their own call; there are none today.
+  const exampleRoot = document.querySelector<HTMLElement>("[data-tool-examples]");
+  if (exampleRoot !== null) mountToolExamples(exampleRoot);
 
   const q = <T extends HTMLElement>(name: string) =>
     root.querySelector<T>(`[data-tool-${name}]`);

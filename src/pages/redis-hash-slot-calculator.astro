@@ -1,0 +1,105 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "The slot is the routing decision, and the tag is the only lever on it",
+  "intro": "Redis Cluster does not hash keys to nodes. It hashes them to one of 16,384 slots, and slots are assigned to nodes. That indirection is what makes resharding possible without rehashing every key, and it is why co-location has to be expressed in the key name itself.",
+  "sections": [
+    {
+      "heading": "CRC16, masked, and nothing else",
+      "body": "HASH_SLOT = CRC16(key) mod 16384, using the XMODEM variant: polynomial 0x1021, initial value zero, no reflection and no final XOR. There is no seed, no per-cluster salt and no configuration. The same key gives the same slot on every Redis Cluster that has ever existed, which is why this can be computed here with no server."
+    },
+    {
+      "heading": "A hash tag replaces the key with a substring",
+      "body": "If a key contains a { followed later by a }, with at least one byte between them, Redis hashes ONLY what is between them. {user1000}:profile and {user1000}:sessions both hash user1000, so both land in the same slot and a multi-key command over them is legal. Without the braces they are two unrelated keys in two unrelated slots."
+    },
+    {
+      "heading": "Three ways a tag silently does nothing",
+      "body": "It is the FIRST { and then the FIRST } after it, so {a}{b} hashes a and nothing else. Empty braces are not a tag, so {}foo hashes the whole key including the braces. A { with no } after it is not a tag either. In all three cases Redis reports no error and the key is simply distributed as though the braces were ordinary characters, which is the failure this page exists to make visible."
+    },
+    {
+      "heading": "Keys are bytes",
+      "body": "The CRC is computed over the UTF-8 bytes of the key, not its characters. A key containing any non-ASCII character hashes differently than a naive implementation that walks JavaScript string indices would suggest, and a client that gets this wrong routes to the wrong node."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It cannot tell you which node owns a slot. Slot-to-node assignment lives in the cluster and changes with every resharding, so the node column here assumes an even split purely to illustrate distribution. For the real mapping, use CLUSTER NODES or CLUSTER SLOTS against your cluster. It also cannot know whether your cluster is running in cluster mode at all: on a standalone Redis, slots are not used and every key is local."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-hash-slot-calculator">
+  <span slot="intro">
+    Paste keys and get the slot Redis Cluster will route each one to. The slot is CRC16 of the key masked to 16,384, and a hash tag narrows what gets hashed, which is the whole mechanism behind co-locating keys.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="slot-nodes" class="text-sm font-semibold text-ink-900">
+            Primary nodes
+          </label>
+        <select
+          id="slot-nodes"
+          data-slot-nodes
+          class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        >
+          <option value="3">3 primaries</option>
+          <option value="4">4 primaries</option>
+          <option value="5">5 primaries</option>
+          <option value="6">6 primaries</option>
+          <option value="8">8 primaries</option>
+          <option value="10">10 primaries</option>
+          <option value="12">12 primaries</option>
+        </select>
+        </div>
+        <p class="max-w-xl text-xs leading-relaxed text-ink-600">
+          Only used for the node column. An even split is a guess: the real ranges come from CLUSTER NODES, and after any resharding they will not be even.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Keys, one per line"
+      placeholder={`user:1000:profile\n{user1000}:profile\n{user1000}:sessions\nsession:abc123`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Hash"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeHashSlot } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const nodes = document.querySelector<HTMLSelectElement>("[data-slot-nodes]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Hash Slot Calculator",
+      exportName: "redis-hash-slot-calculator",
+      analyze: (input) => analyzeHashSlot(input, Number(nodes?.value ?? 3)),
+    });
+    nodes?.addEventListener("change", () => {
+      const field = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (field && field.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

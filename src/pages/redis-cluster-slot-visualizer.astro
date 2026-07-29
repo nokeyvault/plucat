@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "An even slot split is not an even load",
+  "intro": "Slots are the unit of assignment, not the unit of work. Evening them out is necessary and nowhere near sufficient, which is why a rebalanced cluster can still have one node at capacity.",
+  "sections": [
+    {
+      "heading": "Keys are not spread evenly across slots",
+      "body": "CRC16 distributes random key names well, and real key names are not random. A hash tag concentrates every key sharing that tag into one slot by design, so a tag used by a large tenant puts all of that tenant's data on one node. No amount of rebalancing moves it, because moving the slot moves all of it together."
+    },
+    {
+      "heading": "Slot count is not data size either",
+      "body": "One slot can hold a single small string or a hash with millions of fields. Two nodes with an identical slot count can differ by an order of magnitude in memory, and the slot count will keep looking correct throughout."
+    },
+    {
+      "heading": "Rebalancing moves data",
+      "body": "redis-cli --cluster rebalance migrates keys slot by slot while the cluster serves traffic. It is safe and it is not free: it costs network, CPU and a stream of ASK redirects during the move. Doing it during peak traffic to fix a problem that appeared during peak traffic tends to make the peak worse first."
+    },
+    {
+      "heading": "Adding a node does nothing on its own",
+      "body": "A new primary joins with zero slots and stays idle until slots are moved to it. This surprises people who expect joining a cluster to be like joining a load balancer pool."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It counts slots. It cannot see how many keys are in each, how much memory each node uses, or where the traffic goes. The slot count is the only part of the picture visible from CLUSTER NODES, and it is the least informative part of it. Compare with used_memory per node from INFO before deciding anything."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-cluster-slot-visualizer">
+  <span slot="intro">
+    Paste CLUSTER NODES output to see the slot share per primary, the deviation from an even split, and any unassigned ranges. Useful before and after a rebalance.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="CLUSTER NODES output"
+      placeholder={`07c37df 10.0.0.4:6379@16379 slave e7d1eec 0 1426238317239 4 connected\n67ed2db 10.0.0.2:6379@16379 master - 0 1426238316232 2 connected 5461-10922\n292f8b3 10.0.0.3:6379@16379 master - 0 1426238318243 3 connected 10923-16383\ne7d1eec 10.0.0.1:6379@16379 myself,master - 0 0 1 connected 0-5460`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Show"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeClusterSlots } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Cluster Slot Distribution",
+      exportName: "redis-cluster-slot-visualizer",
+      analyze: (input) => analyzeClusterSlots(input),
+    });
+  }
+</script>

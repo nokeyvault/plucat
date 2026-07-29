@@ -326,6 +326,383 @@ const header = (title, intro, counts) => [
   "",
 ];
 
+
+// --- Docker ------------------------------------------------------------------
+//
+// Collisions found by cross-checking all 240 proposed slugs against the registry
+// and the pages directory BEFORE any of this was written down. Four rows here
+// already exist in some form, and two of them were not flagged in the brief.
+const DOCKER = [
+  ["Converters", [
+    ["docker run to Docker Compose", "docker-run-to-compose", {}],
+    ["Docker Compose to docker run", "compose-to-docker-run", {}],
+    ["Docker Compose to Kubernetes", "docker-compose-to-kubernetes", {
+      note: "already built. The brief listed this as planned; it shipped earlier and is live",
+    }],
+    ["Dockerfile to Docker Compose scaffold", "dockerfile-to-compose", {}],
+    ["Compose to Buildx bake file", "compose-to-buildx-bake", {
+      blockedOn: "the hcl2json WASM wrapper, which Terraform needs too. Build it once, in whichever set is built first, and reuse",
+    }],
+    ["Shell form to exec form (CMD/ENTRYPOINT)", "dockerfile-shell-exec-form-converter", {
+      note: "pairs with the CMD/ENTRYPOINT tester and the PID 1 page. Shell form means PID 1 is /bin/sh -c, which is the root of most \"my container ignores SIGTERM\" reports",
+    }],
+    ["-v to --mount syntax converter", "docker-volume-mount-converter", {}],
+    [".env to Compose environment:", "env-to-compose-environment", {}],
+    ["CPU limit converter (--cpus to quota/period/shares)", "docker-cpu-limit-converter", {
+      note: "--cpus=1.5 is sugar for --cpu-quota=150000 --cpu-period=100000. --cpu-shares is a relative weight, default 1024, meaningful only under contention. Say so on the page: a lot of people read it as a limit",
+    }],
+    ["Memory unit converter (b/k/m/g)", "docker-memory-unit-converter", {}],
+    ["Compose version migrator (v2/v3 to compose-spec)", "compose-version-migrator", {}],
+    ["Multi-stage build refactorer", "dockerfile-multistage-converter", {}],
+  ]],
+  ["Encoders / Decoders", [
+    ["Container image reference parser", "container-image-reference-parser", {
+      note: "ALREADY BUILT under this slug, not the proposed docker-image-reference-parser. The brief called this the sleeper hit of the set and did not know it existed. Do not build a second page: audit the existing one for the two rules that matter (first component is a registry host only if it contains . or : or is exactly localhost, and repo path components are lowercase only) and extend it if either is missing",
+    }],
+    [".dockerconfigjson encoder / decoder", "dockerconfigjson-decoder", {
+      conflict: "overlaps /kubernetes-image-pull-secret-generator/, which already generates this and explains the index.docker.io/v1/ and leading-dot traps. The brief's own guidance is one canonical page with cross-links rather than two thin duplicates. Recommend extending that page to decode as well as generate and linking it from the Docker hub, which makes this row a change to an existing tool rather than a new slug",
+    }],
+    ["Image manifest viewer (paste JSON)", "docker-manifest-viewer", {
+      note: "paste-only by necessity. Docker Hub's manifest and token endpoints send no permissive CORS headers, so a browser cannot fetch them. Ask for docker manifest inspect output",
+    }],
+    ["Image config / history decoder", "docker-image-config-viewer", {}],
+    ["Digest verifier (sha256 of pasted content)", "docker-digest-verifier", {
+      note: "crypto.subtle.digest, no dependency. Needs a secure context, which HTTPS already provides",
+    }],
+    ["Registry bearer token decoder (scope claims)", "docker-registry-token-decoder", {}],
+    ["Compose interpolation tester (${VAR:-default})", "compose-variable-interpolation-tester", {}],
+  ]],
+  ["Generators", [
+    ["Dockerfile generator (by language/runtime)", "dockerfile-generator", {}],
+    ["Docker Compose generator", "docker-compose-generator", {
+      note: "cross-link with /kafka-docker-compose-generator/, which is the Kafka-specific KRaft one. Different enough to keep separate, close enough that neither should pretend the other does not exist",
+    }],
+    ["Multi-stage Dockerfile generator", "multistage-dockerfile-generator", {}],
+    [".dockerignore generator", "dockerignore-generator", {}],
+    ["HEALTHCHECK generator", "docker-healthcheck-generator", {}],
+    ["Non-root user directive generator", "dockerfile-nonroot-user-generator", {}],
+    ["BuildKit cache mount generator", "buildkit-cache-mount-generator", {}],
+    ["Build secret mount generator", "buildkit-secret-mount-generator", {}],
+    ["OCI label generator (org.opencontainers.image.*)", "oci-image-labels-generator", {}],
+    ["daemon.json generator", "docker-daemon-json-generator", {}],
+    ["Logging driver config generator", "docker-logging-driver-generator", {}],
+    ["Registry mirror / proxy config generator", "docker-registry-mirror-generator", {}],
+    ["Compose healthcheck + depends_on generator", "compose-depends-on-generator", {}],
+    ["Compose profiles generator", "compose-profiles-generator", {}],
+    ["Buildx bake file generator", "buildx-bake-generator", { blockedOn: "the hcl2json WASM wrapper" }],
+    ["Docker network config generator", "docker-network-generator", {}],
+  ]],
+  ["Validators / Linters", [
+    ["Dockerfile linter (hadolint-style rules)", "dockerfile-linter", {
+      note: "ALREADY BUILT and live. Not flagged in the brief. Check its rule coverage against hadolint before treating this row as finished",
+    }],
+    ["Dockerfile security linter", "dockerfile-security-linter", {
+      note: "distinct from the linter above: root user, :latest, secrets in ENV. Keep the rule sets separate so neither page buries the other's findings",
+    }],
+    ["Compose file validator (schema)", "docker-compose-validator", {
+      dep: "ajv",
+      note: "compose-spec ships a JSON schema. Drive it with ajv, same pattern as the Kubernetes schema validator. Schema alone misses the errors people actually hit, so hand-code the semantic ones: dependency cycles, port collisions, and depends_on service_healthy pointing at a service with no healthcheck",
+    }],
+    ["Image tag / repository name validator", "docker-image-name-validator", {
+      note: "tags are [\\w][\\w.-]{0,127}; repo path components are lowercase only. A capital letter is the classic error",
+    }],
+    ["Container name validator", "docker-container-name-validator", {}],
+    ["Deprecated instruction checker (MAINTAINER, ADD vs COPY)", "dockerfile-deprecation-checker", {}],
+    ["Layer cache efficiency analyzer", "dockerfile-cache-analyzer", {}],
+    [".dockerignore coverage checker", "dockerignore-coverage-checker", {}],
+  ]],
+  ["Calculators / Planners", [
+    ["Image size estimator (base + layers)", "docker-image-size-calculator", {}],
+    ["Base image size comparator (alpine/slim/distroless)", "docker-base-image-comparison", {
+      note: "curated dated dataset, refreshed periodically, never a live lookup. Label it with the capture date on the page",
+    }],
+    ["Layer count and squash impact calculator", "docker-layer-calculator", {}],
+    ["Build time / cache hit estimator", "docker-build-time-calculator", {}],
+    ["Container memory limit planner", "docker-memory-limit-calculator", {}],
+    ["CPU shares to effective CPU calculator", "docker-cpu-shares-calculator", {}],
+    ["Docker network subnet calculator", "docker-network-subnet-calculator", {}],
+    ["Registry storage cost estimator", "docker-registry-storage-calculator", {}],
+    ["Pull rate limit planner (Hub anonymous vs authenticated)", "docker-hub-rate-limit-calculator", {}],
+  ]],
+  ["Viewers / Analyzers", [
+    ["Dockerfile layer visualizer", "dockerfile-layer-visualizer", {}],
+    ["Compose service dependency graph", "compose-dependency-graph", { note: "uses the in-house DiagramGraph primitive built for Kafka" }],
+    ["Compose network / port map viewer", "compose-network-viewer", {}],
+    ["Dockerfile diff", "dockerfile-diff", { note: "the ManifestDiff component again" }],
+    ["Compose file diff", "docker-compose-diff", { note: "the ManifestDiff component again" }],
+    ["Compose override merge previewer (-f a -f b)", "compose-override-merge-previewer", {
+      note: "the strongest row in the set. Merge semantics are per-key: scalars replace, mappings merge, sequences differ by field. Transcribe the spec's merge section into a table and drive the previewer off it rather than inferring. Real daily pain point with no good browser tool",
+    }],
+    ["Image history analyzer (paste docker history)", "docker-history-analyzer", {}],
+    ["Build context size analyzer (paste file list)", "docker-build-context-analyzer", {}],
+    ["Volume and bind mount map viewer", "docker-volume-map-viewer", {}],
+  ]],
+  ["Testers / Builders", [
+    [".dockerignore pattern tester", "dockerignore-pattern-tester", {
+      note: "Go filepath.Match plus ** and ! exceptions, via moby/patternmatcher. minimatch diverges on leading /, ** depth and exception ordering. Port the ~200 lines or state the divergences, same honesty caveat as the JSONPath and Java-regex testers",
+    }],
+    ["CMD / ENTRYPOINT interaction tester", "docker-cmd-entrypoint-tester", {
+      note: "the whole value is the 2x2 of shell vs exec form crossed with the override rules: run args replace CMD but append to ENTRYPOINT, and shell-form ENTRYPOINT swallows CMD entirely. Render the final argv and say whether PID 1 will be /bin/sh -c",
+    }],
+    ["Port publishing syntax tester (-p forms)", "docker-port-mapping-tester", {}],
+    ["Restart policy simulator (backoff timing)", "docker-restart-policy-simulator", {}],
+    ["Env var precedence tester (ENV vs -e vs env_file)", "docker-env-precedence-tester", {}],
+    ["docker run command builder", "docker-run-command-builder", { note: "the CLI-builder template again" }],
+    ["docker build / buildx command builder", "docker-build-command-builder", { note: "the CLI-builder template again" }],
+    ["docker compose command builder", "docker-compose-command-builder", { note: "the CLI-builder template again" }],
+    ["Docker CLI flag explainer (paste a command)", "docker-command-explainer", {}],
+    ["Registry path builder (ECR/GCR/GHCR/ACR)", "container-registry-path-builder", {}],
+  ]],
+  ["Reference pages", [
+    ["Container exit code reference", "docker-exit-code-reference", {
+      note: "125 daemon/CLI failure, 126 found but not executable, 127 not found, 128+n signal. 137 SIGKILL usually OOM, 139 SIGSEGV, 143 SIGTERM. Link 137 to the OOMKilled guide",
+    }],
+    ["Dockerfile instruction reference", "dockerfile-instruction-reference", {}],
+    ["Compose file reference (compose-spec keys)", "docker-compose-file-reference", {}],
+    ["Docker CLI cheat sheet", "docker-cli-cheat-sheet", {}],
+    ["Compose CLI cheat sheet", "docker-compose-cheat-sheet", {}],
+    ["ADD vs COPY explained", "dockerfile-add-vs-copy", {}],
+    ["CMD vs ENTRYPOINT explained", "docker-cmd-vs-entrypoint", {}],
+    ["Bind mount vs volume vs tmpfs", "docker-volumes-vs-bind-mounts", {}],
+    ["Docker network driver reference", "docker-network-drivers", {}],
+    ["PID 1 and signal handling guide", "docker-pid-1-signal-handling", {}],
+    ["OOMKilled troubleshooting guide", "docker-oomkilled-guide", {}],
+    ["Build cache invalidation guide", "docker-build-cache-guide", {}],
+    ["Base image selection guide", "docker-base-image-guide", {}],
+  ]],
+];
+
+// --- Terraform ---------------------------------------------------------------
+const TERRAFORM = [
+  ["Converters", [
+    ["HCL to JSON converter (.tf to .tf.json)", "hcl-to-json-converter", { dep: "@cdktf/hcl2json" }],
+    [".tfvars to JSON / YAML converter", "tfvars-to-json-converter", { dep: "@cdktf/hcl2json" }],
+    [".tfvars to TF_VAR_ env vars", "tfvars-to-env-vars", {}],
+    ["CloudFormation to Terraform", "cloudformation-to-terraform", {}],
+    ["ARM template to Terraform", "arm-template-to-terraform", {}],
+    ["Kubernetes YAML to Terraform", "kubernetes-yaml-to-terraform", {}],
+    ["Docker Compose to Terraform", "docker-compose-to-terraform", {}],
+    ["count to for_each refactorer", "terraform-count-to-foreach", {}],
+    ["Resource blocks to import blocks", "terraform-import-block-generator", {}],
+    ["Terraform to OpenTofu migration checker", "terraform-to-opentofu-migration", {}],
+    ["State version upgrade inspector", "terraform-state-version-converter", {}],
+  ]],
+  ["Encoders / Decoders", [
+    ["State file viewer (terraform.tfstate)", "terraform-state-viewer", {
+      note: "state routinely contains unencrypted secrets. This is the strongest zero-network-calls argument on the whole site: put the never-leaves-your-browser line above the fold, not in the footer",
+    }],
+    ["Plan JSON viewer (terraform show -json)", "terraform-plan-json-viewer", {
+      note: "build ONE plan-JSON parser and ship six pages off it: this, the diff viewer, the drift analyzer, the change summary, the cost estimator and the state explorer. resource_changes[].change.actions gives create/update/delete/replace directly",
+    }],
+    ["Lock file viewer (.terraform.lock.hcl)", "terraform-lock-file-viewer", {}],
+    ["Resource address parser / builder", "terraform-resource-address-parser", {}],
+    ["Version constraint parser (~>, >=, !=)", "terraform-version-constraint-parser", {}],
+    ["Module source string parser", "terraform-module-source-parser", {}],
+    ["base64gzip encoder / decoder", "terraform-base64gzip-decoder", { note: "native CompressionStream, no dependency" }],
+    ["Backend config decoder", "terraform-backend-config-decoder", {}],
+  ]],
+  ["Generators", [
+    ["Provider block generator", "terraform-provider-block-generator", {}],
+    ["Backend config generator (S3/GCS/azurerm/HTTP)", "terraform-backend-generator", {}],
+    ["Module scaffold generator", "terraform-module-generator", {}],
+    ["variables.tf generator", "terraform-variables-generator", {}],
+    ["outputs.tf generator", "terraform-outputs-generator", {}],
+    ["dynamic block generator", "terraform-dynamic-block-generator", {}],
+    ["lifecycle block builder", "terraform-lifecycle-block-generator", {}],
+    ["moved block generator", "terraform-moved-block-generator", {}],
+    ["Precondition / postcondition generator", "terraform-check-block-generator", {}],
+    [".gitignore for Terraform", "terraform-gitignore-generator", {}],
+    ["CI workflow generator (Actions / GitLab)", "terraform-ci-workflow-generator", {}],
+    ["Atlantis config generator", "atlantis-yaml-generator", {}],
+    ["terraform-docs config generator", "terraform-docs-config-generator", {}],
+    ["Remote state data source generator", "terraform-remote-state-generator", {}],
+  ]],
+  ["Validators / Linters", [
+    ["HCL syntax validator", "hcl-validator", {
+      conflict: "/terraform-scanner/ already ships as the Terraform Validator and Formatter. Decide whether this is a separate syntax-only page or a rename and extension of that one, before building a second page competing for the same query",
+    }],
+    ["Terraform linter (tflint-style rules)", "terraform-linter", {}],
+    ["Security linter (open SGs, public buckets, plaintext secrets)", "terraform-security-linter", {}],
+    ["Naming convention validator", "terraform-naming-convention-validator", {}],
+    ["Variables to tfvars completeness checker", "terraform-variables-checker", {}],
+    ["Version constraint tester", "terraform-version-constraint-tester", {}],
+    ["Deprecated syntax checker (by version)", "terraform-deprecation-checker", {}],
+    ["Module source validator", "terraform-module-source-validator", {}],
+    ["State file integrity checker", "terraform-state-validator", {}],
+  ]],
+  ["Calculators / Planners", [
+    ["cidrsubnet / cidrhost calculator", "terraform-cidrsubnet-calculator", {
+      note: "exact math, worth its own page separate from the function playground. cidrsubnet(prefix, newbits, netnum) extends the prefix and sets the new bits to netnum. IPv6 needs BigInt",
+    }],
+    ["VPC subnet plan generator", "terraform-vpc-subnet-planner", {
+      conflict: "/vpc-subnet-planner/ already exists in the general category. Either this one earns its slug by emitting HCL and cidrsubnet calls rather than a plain table, or it is a tab on the existing page. Two near-identical planners competing for the same query is the failure mode to avoid",
+    }],
+    ["Plan change summary", "terraform-plan-summary", {}],
+    ["count / for_each expansion calculator", "terraform-resource-count-calculator", {}],
+    ["Cost estimator (from plan JSON)", "terraform-cost-estimator", {
+      note: "no pricing API from a browser, no CORS. Curated dated dataset for the top ~50 resource types, labelled an estimate",
+    }],
+    ["Apply duration and parallelism estimator", "terraform-parallelism-calculator", {}],
+    ["State file size analyzer", "terraform-state-size-analyzer", {}],
+  ]],
+  ["Viewers / Analyzers", [
+    ["Plan diff viewer", "terraform-plan-diff-viewer", {}],
+    ["Dependency graph viewer (from terraform graph DOT)", "terraform-graph-viewer", {
+      note: "real graphs are enormous. Default to collapsing modules and let people expand. DiagramGraph may not scale here; measure before reaching for a WASM Graphviz",
+    }],
+    ["Module dependency visualizer", "terraform-module-graph-viewer", {}],
+    ["State resource explorer", "terraform-state-explorer", {}],
+    ["State diff (two state files)", "terraform-state-diff", {}],
+    ["Drift analyzer (plan JSON to drift-only view)", "terraform-drift-analyzer", {}],
+    ["Provider version matrix viewer", "terraform-provider-version-viewer", {}],
+  ]],
+  ["Testers / Builders", [
+    ["HCL function playground", "terraform-function-tester", {
+      note: "the flagship page of the set. No browser terraform console exists and people want one constantly. Implement the ~40 that matter by hand and state plainly which are unsupported: a tool that silently gets timeadd wrong is worse than one that says not implemented",
+    }],
+    ["templatefile / template tester", "terraform-templatefile-tester", {}],
+    ["for expression tester", "terraform-for-expression-tester", {}],
+    ["regex / regexall tester (Go RE2)", "terraform-regex-tester", {
+      note: "third RE2-vs-JS page after the Java-regex and JSONPath testers. Time to write one shared regex-dialect-differences explainer all three link to",
+    }],
+    ["Interpolation and type conversion tester", "terraform-interpolation-tester", {}],
+    ["CLI command builder", "terraform-command-builder", {}],
+    ["terraform import command builder", "terraform-import-command-builder", {}],
+    ["terraform state mv command builder", "terraform-state-mv-builder", {}],
+    ["Workspace / target flag builder", "terraform-target-flag-builder", {}],
+  ]],
+  ["Reference pages", [
+    ["Built-in function reference", "terraform-function-reference", {}],
+    ["Meta-argument reference", "terraform-meta-arguments-reference", {}],
+    ["Error message reference", "terraform-error-reference", {}],
+    ["CLI cheat sheet", "terraform-cli-cheat-sheet", {}],
+    ["State command reference", "terraform-state-command-reference", {}],
+    ["count vs for_each guide", "terraform-count-vs-foreach", {}],
+    ["Moving and renaming resources guide", "terraform-moved-block-guide", {}],
+    ["Version constraint syntax guide", "terraform-version-constraints", {}],
+    ["Terraform vs OpenTofu comparison", "terraform-vs-opentofu", {}],
+  ]],
+];
+
+// --- Redis -------------------------------------------------------------------
+const REDIS = [
+  ["Converters", [
+    ["RESP protocol encoder / decoder", "resp-protocol-decoder", {
+      note: "hand-written, no dependency. + simple string, - error, : integer, $ bulk, * array, plus RESP3's % map, ~ set, , double, _ null. An hour of work and there is no good browser tool",
+    }],
+    ["Redis command to RESP bytes", "redis-command-to-resp", {}],
+    ["Redis connection URL parser", "redis-url-parser", {}],
+    ["redis.conf to CONFIG SET commands", "redis-conf-to-config-set", {}],
+    ["Memory unit converter (b/kb/mb/gb vs KiB/MiB)", "redis-memory-unit-converter", {}],
+    ["TTL converter (s / ms / human-readable)", "redis-ttl-converter", {}],
+    ["Keyspace notification flag builder / decoder", "redis-keyspace-notification-flags", {}],
+    ["Redis config to Helm values / K8s manifest", "redis-config-to-kubernetes", {}],
+    ["Sentinel to Cluster migration planner", "redis-sentinel-to-cluster", {}],
+  ]],
+  ["Encoders / Decoders", [
+    ["RESP2 to RESP3 reply decoder", "resp3-decoder", {}],
+    ["CRC16 hash slot calculator", "redis-hash-slot-calculator", {
+      note: "HASH_SLOT = CRC16(key) mod 16384, XMODEM variant, poly 0x1021, init 0x0000. If the key contains {...} with non-empty content only that substring is hashed, and that rule is what people come looking for. Show the raw slot and the hash-tagged slot side by side. ~40 lines, exactly correct",
+    }],
+    ["Lua script SHA1 calculator (for EVALSHA)", "redis-script-sha1-calculator", { note: "crypto.subtle, no library" }],
+    ["ACL rule decoder / explainer", "redis-acl-decoder", {}],
+    ["Bitmap / bitfield viewer", "redis-bitmap-viewer", {}],
+    ["Stream ID parser (ms-seq)", "redis-stream-id-parser", {}],
+    ["CLUSTER NODES output parser", "redis-cluster-nodes-parser", {}],
+  ]],
+  ["Generators", [
+    ["redis.conf generator", "redis-conf-generator", {}],
+    ["ACL rule generator (ACL SETUSER)", "redis-acl-generator", {}],
+    ["Sentinel config generator", "redis-sentinel-config-generator", {}],
+    ["Cluster config generator", "redis-cluster-config-generator", {}],
+    ["Docker Compose generator (standalone / cluster / sentinel)", "redis-docker-compose-generator", {}],
+    ["TLS config generator", "redis-tls-config-generator", {}],
+    ["Persistence config generator (RDB + AOF)", "redis-persistence-config-generator", {}],
+    ["Eviction / maxmemory config generator", "redis-maxmemory-config-generator", {}],
+    ["Client config generator (redis-py / ioredis / Lettuce / go-redis)", "redis-client-config-generator", {}],
+    ["Lua script scaffold generator", "redis-lua-script-generator", {}],
+    ["Rate limiter script generator", "redis-rate-limiter-generator", {}],
+    ["Distributed lock snippet generator", "redis-distributed-lock-generator", {
+      note: "ship the Redlock caveats on the page, not as a footnote. A lock generator that does not mention the contested safety argument is the kind of tool that causes an outage",
+    }],
+  ]],
+  ["Validators / Linters", [
+    ["redis.conf validator", "redis-conf-validator", {}],
+    ["Production config linter", "redis-config-linter", {}],
+    ["Key naming convention validator", "redis-key-name-validator", {}],
+    ["ACL rule validator", "redis-acl-validator", {}],
+    ["Cluster-unsafe command checker", "redis-cluster-compatibility-checker", {}],
+    ["Lua script linter", "redis-lua-script-linter", {}],
+    ["Command availability checker (by version)", "redis-command-version-checker", {}],
+    ["Deprecated command / config checker", "redis-deprecation-checker", {}],
+  ]],
+  ["Calculators / Planners", [
+    ["Memory usage estimator (per data type and encoding)", "redis-memory-calculator", {
+      note: "must be version-aware and honest. Overhead depends on encoding, which flips on hash-max-listpack-entries and friends, and 7.0 replaced ziplist with listpack. Version selector, show which encoding the inputs land in, and label the output a range not a figure",
+    }],
+    ["Key count to memory calculator", "redis-key-memory-calculator", {}],
+    ["Hash / Set / ZSet encoding threshold calculator", "redis-encoding-threshold-calculator", {
+      note: "the page that explains why a million small hashes suddenly ate 8 GB",
+    }],
+    ["Bitmap memory calculator", "redis-bitmap-memory-calculator", {}],
+    ["HyperLogLog size and error calculator", "redis-hyperloglog-calculator", {}],
+    ["Cluster sizing calculator", "redis-cluster-sizing-calculator", {}],
+    ["RDB / AOF disk sizing calculator", "redis-persistence-size-calculator", {}],
+    ["Replication bandwidth calculator", "redis-replication-bandwidth-calculator", {}],
+    ["Connection pool sizing calculator", "redis-connection-pool-calculator", {}],
+    ["Pipeline vs round-trip latency calculator", "redis-pipeline-calculator", {}],
+    ["Eviction impact simulator", "redis-eviction-simulator", {}],
+    ["Cache hit rate to backend load calculator", "redis-cache-hit-rate-calculator", {}],
+    ["Managed Redis cost estimator", "redis-cost-estimator", { note: "bring-your-own-rates, same shape as the Kafka cost tool" }],
+  ]],
+  ["Viewers / Analyzers", [
+    ["INFO output analyzer", "redis-info-analyzer", {
+      note: "the highest-traffic page in the set. Compute the derived numbers nobody remembers: hit ratio from keyspace_hits/misses, fragmentation from mem_fragmentation_ratio and flag that under 1 means swapping, evicted_keys, rdb_last_bgsave_status, connected_clients vs maxclients, replication lag. Ship with a canned sample so the page is never an empty box",
+    }],
+    ["SLOWLOG analyzer", "redis-slowlog-analyzer", {}],
+    ["MEMORY STATS / MEMORY DOCTOR analyzer", "redis-memory-stats-analyzer", {}],
+    ["--bigkeys / --memkeys analyzer", "redis-bigkeys-analyzer", {}],
+    ["CLIENT LIST analyzer", "redis-client-list-analyzer", {}],
+    ["LATENCY report analyzer", "redis-latency-analyzer", {}],
+    ["Cluster slot distribution visualizer", "redis-cluster-slot-visualizer", {}],
+    ["Keyspace analyzer (prefix breakdown)", "redis-keyspace-analyzer", {}],
+    ["redis.conf diff", "redis-config-diff", { note: "the ManifestDiff component again" }],
+  ]],
+  ["Testers / Builders", [
+    ["Glob pattern tester (KEYS / SCAN MATCH)", "redis-glob-pattern-tester", {
+      note: "NOT POSIX glob. Redis implements its own stringmatchlen: *, ?, [...], [^...], ranges and backslash escapes, but no ** and no brace expansion. Port the function, do not reach for minimatch",
+    }],
+    ["Lua script tester (in-browser Lua VM)", "redis-lua-script-tester", {
+      dep: "fengari",
+      note: "stub redis.call and redis.pcall against an in-memory fake keyspace. One of very few genuinely differentiated tools on this list",
+    }],
+    ["Hash tag tester ({user1}:profile co-location)", "redis-hash-tag-tester", {}],
+    ["SET options builder (EX/PX/NX/XX/KEEPTTL/GET)", "redis-set-command-builder", {}],
+    ["Sorted set range query builder", "redis-zrange-builder", {}],
+    ["Stream command builder (XADD / XREADGROUP / XAUTOCLAIM)", "redis-stream-command-builder", {}],
+    ["redis-cli command builder", "redis-cli-command-builder", {}],
+    ["redis-benchmark command builder", "redis-benchmark-command-builder", {}],
+    ["SCAN iteration planner", "redis-scan-planner", {}],
+    ["Expiry and active expiration simulator", "redis-expiry-simulator", {}],
+    ["Consumer group / pending entries simulator", "redis-consumer-group-simulator", {}],
+  ]],
+  ["Reference pages", [
+    ["Error reply reference", "redis-error-reference", {}],
+    ["Command reference by version", "redis-command-reference", {}],
+    ["Time complexity (Big-O) table", "redis-command-complexity-reference", {}],
+    ["Eviction policy reference", "redis-eviction-policies", {}],
+    ["INFO field reference", "redis-info-field-reference", {}],
+    ["Data type selection guide", "redis-data-type-guide", {}],
+    ["Memory optimization guide", "redis-memory-optimization", {}],
+    ["Persistence guide (RDB vs AOF vs both)", "redis-persistence-guide", {}],
+    ["Cluster vs Sentinel vs standalone", "redis-cluster-vs-sentinel", {}],
+    ["Keyspace notification reference", "redis-keyspace-notifications", {}],
+    ["redis.conf directive reference", "redis-conf-reference", {}],
+    ["CLI cheat sheet", "redis-cli-cheat-sheet", {}],
+    ["Redis vs Valkey comparison", "redis-vs-valkey", {}],
+  ]],
+];
+
 // KAFKA.md
 const kafkaCounts = tally(KAFKA);
 writeFileSync(
@@ -437,3 +814,87 @@ console.log(
   `KUBERNETES.md ${live.length} built, ${k8sCounts.pending} pending, ${k8sCounts.blocked} blocked` +
     (k8sCounts.broken ? `, ${k8sCounts.broken} BROKEN` : ""),
 );
+
+// DOCKER.md, TERRAFORM.md, REDIS.md
+const EXTRA = [
+  ["DOCKER.md", "Docker tools", DOCKER, [
+    "The Docker candidate list with measured status. The most fully client-side",
+    "set so far: almost nothing here needs a network call, and the few rows that",
+    "would have are paste-driven instead.",
+    "",
+    "**Registry APIs are not reachable from a browser.** Docker Hub's token and",
+    "manifest endpoints send no permissive CORS headers, so any tool that wanted",
+    "to fetch a manifest or real layer sizes would work for some registries and",
+    "mysteriously fail on Hub. Every such row takes pasted CLI output instead,",
+    "which keeps the zero-network-calls promise intact and is the more honest",
+    "design regardless.",
+    "",
+    "**Dockerfile parsing wants `dockerfile-ast`** (rcjsuen), the parser behind",
+    "the Docker language server. It gives instruction ranges, flags and heredocs,",
+    "and handles line continuations and `# syntax=` directives. Hand-rolling this",
+    "goes wrong quickly.",
+    "",
+    "**Three rows already exist**, two of which the brief did not flag. See the",
+    "notes on those rows before building anything near them.",
+    "",
+    "**/docker-run-to-kubernetes/ is live and is not a row here.** It belongs to",
+    "the Kubernetes set by output format, so the count above excludes it.",
+
+  ]],
+  ["TERRAFORM.md", "Terraform tools", TERRAFORM, [
+    "The Terraform candidate list with measured status.",
+    "",
+    "**`@cdktf/hcl2json` is the load-bearing dependency**, a WASM build of the Go",
+    "HCL parser, and it saves hand-writing an HCL2 parser. It is the same WASM the",
+    "Docker set needs for Buildx bake files, so whichever set is built first should",
+    "build the wrapper and the other should reuse it. A few hundred KB, so",
+    "lazy-load it per page.",
+    "",
+    "**Plan JSON is the highest-leverage input.** The schema is versioned and",
+    "documented, and one parser feeds six pages: plan viewer, plan diff, drift",
+    "analyzer, change summary, cost estimator and state explorer.",
+    "",
+    "**State and plan files routinely contain unencrypted secrets.** This is the",
+    "strongest argument for the whole site's zero-network-calls design, and on",
+    "these pages it belongs above the fold rather than in a footnote.",
+    "",
+    "**OpenTofu is worth covering rather than ignoring.** The fork means Terraform",
+    "queries increasingly have two answers.",
+    "",
+    "**The count above says 0 done, and that is literally true for this list, but",
+    "/terraform-scanner/ is already live** as the Terraform Validator and",
+    "Formatter. It is not a row here because the HCL syntax validator row is a",
+    "decision about whether to extend it or build alongside it.",
+
+  ]],
+  ["REDIS.md", "Redis tools", REDIS, [
+    "The Redis candidate list with measured status. Nothing in this set has been",
+    "started, and `redis` is not yet a category in the registry.",
+    "",
+    "**`commands.json` is the single dataset.** Redis ships full machine-readable",
+    "command metadata: arity, key specs, ACL categories, since-version and",
+    "complexity strings. Scrape it once into a versioned JSON file and it drives",
+    "the command reference, the Big-O table, every command builder, the version",
+    "checker and the cluster-safety checker. Same play as Kafka's ConfigDef: one",
+    "dataset, ten pages.",
+    "",
+    "**Memory estimation must be version-aware and labelled a range.** Encoding",
+    "thresholds and jemalloc size-class rounding decide the real number, and 7.0",
+    "replaced ziplist with listpack, so the figures differ by version.",
+    "",
+    "**Valkey is the same situation as OpenTofu**: the fork split the search",
+    "intent, and a comparison page plus a compatibility note costs almost nothing.",
+  ]],
+];
+
+for (const [file, title, list, intro] of EXTRA) {
+  const counts = tally(list);
+  writeFileSync(
+    join(root, file),
+    [...header(title, intro, counts), ...renderGroups(list)].join("\n"),
+  );
+  console.log(
+    `${file.padEnd(13)} ${counts.done} done, ${counts.pending} ready to build, ${counts.blocked} blocked, ${counts.declined} declined, ${counts.total} total` +
+      (counts.broken ? `, ${counts.broken} BROKEN` : ""),
+  );
+}

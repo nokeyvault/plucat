@@ -1,7 +1,12 @@
 ---
 import Base from "./Base.astro";
-import { SITE_NAME, PARENT_NAME, PARENT_URL } from "../consts";
+import { SITE_NAME } from "../consts";
+import SupportCta from "../components/SupportCta.astro";
+import ToolExamples from "../components/ToolExamples.astro";
+import ToolMistakes from "../components/ToolMistakes.astro";
 import { TOOLS, getTool } from "../data/tools";
+import { TOOL_EXAMPLES } from "../data/tool-examples";
+import { TOOL_MISTAKES } from "../data/tool-mistakes";
 
 // There is deliberately no `faq` prop. The Questions accordion was removed from
 // every tool page on 2026-07-28: see "No Questions section" in
@@ -15,6 +20,13 @@ interface Props {
 
 const { slug, description } = Astro.props;
 const tool = getTool(slug);
+
+// Examples and mistakes are driven from data keyed by slug, so a new tool picks
+// them up by adding an entry and nothing else. That is why twenty Redis pages
+// gained both without twenty page edits, and why the next batch will too.
+// Order is fixed by TOOL-PAGE-PATTERN.md: tool, examples, mistakes, explainer.
+const examples = TOOL_EXAMPLES[slug] ?? [];
+const mistakes = TOOL_MISTAKES[slug] ?? [];
 const meta = description ?? tool.description;
 const siblings = TOOLS.filter(
   (t) => t.slug !== slug && t.status === "live" && t.category === tool.category,
@@ -64,6 +76,9 @@ const jsonLd: Record<string, unknown>[] = [
     <slot name="tool" />
   </section>
 
+  <ToolExamples examples={examples} />
+  <ToolMistakes mistakes={mistakes} />
+
   <slot />
 
   <section class="border-t border-ink-200">
@@ -107,26 +122,6 @@ const jsonLd: Record<string, unknown>[] = [
     </div>
   </section>
 
-  <section class="border-t border-ink-200 bg-ink-50">
-    <div class="mx-auto max-w-3xl px-6 py-14">
-      <h2 class="text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl">
-        This reads a file. <span class="gradient-text">{PARENT_NAME} reads the account.</span>
-      </h2>
-      <p class="mt-4 text-base leading-relaxed text-ink-600">
-        Config describes what you meant to build. A scan describes what is
-        actually running: the resources created by hand, the drift since the
-        last apply, and what all of it costs per month. {PARENT_NAME} connects
-        read-only, sweeps every region of one account, and prices each finding.
-      </p>
-      <a
-      target="_blank"
-      rel="noopener"
-        href={PARENT_URL}
-        class="mt-7 inline-flex items-center gap-1.5 rounded-xl bg-ink-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-ink-900/15 transition hover:bg-ink-800"
-      >
-        Scan a real account
-        <span aria-hidden="true">↗</span>
-      </a>
-    </div>
-  </section>
+  <SupportCta />
+
 </Base>

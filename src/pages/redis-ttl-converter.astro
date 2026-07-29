@@ -1,0 +1,100 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "TTL answers three different questions with one number",
+  "intro": "A positive reply is a remaining lifetime. The two negative replies are not lifetimes at all, and treating them as numbers is how a monitoring dashboard ends up with a negative average TTL.",
+  "sections": [
+    {
+      "heading": "-1 means the key exists and will never expire",
+      "body": "Usually this is intentional. When it is not, the cause is almost always a plain SET: SET overwrites a key's expiry, so a code path that refreshes a value with SET rather than SET ... KEEPTTL silently makes it permanent. PERSIST does the same thing deliberately."
+    },
+    {
+      "heading": "-2 means the key does not exist",
+      "body": "It may have expired, it may have been evicted under maxmemory pressure, or it may never have been written. TTL cannot distinguish those, and neither can EXISTS. Eviction and expiry look identical from the outside, which is why an unexplained -2 usually needs the INFO stats for evicted_keys and expired_keys to resolve."
+    },
+    {
+      "heading": "EXPIRE takes whole seconds",
+      "body": "Sub-second lifetimes need PEXPIRE. EXPIRE rounds, so a value under a second becomes zero or one rather than what you meant. Setting a key and its expiry in one call with SET key value EX or PX is both fewer round trips and atomic, which matters because a SET followed by a separate EXPIRE can leave a permanent key if the process dies between them."
+    },
+    {
+      "heading": "Expiry is lazy plus sampled",
+      "body": "A key with a past expiry is not deleted at that instant. Redis removes it when something touches it, and separately samples random keys twenty times a second to expire a fraction of those found dead. So a key can be logically gone while still occupying memory, which is why memory does not drop the moment a large batch of TTLs passes."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It converts numbers. It does not know when a key was written, so it cannot tell you the absolute time a key expires, and it cannot tell you whether a TTL you are about to set is longer than the key will survive under your eviction policy."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-ttl-converter">
+  <span slot="intro">
+    Paste TTL values, either bare numbers or durations like 3d, and get milliseconds, seconds, a human reading and the commands that set them. The two sentinel replies are called out rather than converted.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="ttl-unit" class="text-sm font-semibold text-ink-900">
+            Read numbers as
+          </label>
+        <select
+          id="ttl-unit"
+          data-ttl-unit
+          class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        >
+          <option value="seconds">Seconds (what TTL returns)</option>
+          <option value="milliseconds">Milliseconds (what PTTL returns)</option>
+        </select>
+        </div>
+        <p class="max-w-xl text-xs leading-relaxed text-ink-600">
+          TTL returns seconds, PTTL returns milliseconds. A duration like 3d or 90m is understood whichever is selected.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="TTL values, one per line"
+      placeholder={`3600\n86400\n-1\n-2\n3d`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeTtl } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const unit = document.querySelector<HTMLSelectElement>("[data-ttl-unit]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis TTL Converter",
+      exportName: "redis-ttl-converter",
+      analyze: (input) => analyzeTtl(input, (unit?.value ?? 'seconds')),
+    });
+    unit?.addEventListener("change", () => {
+      const field = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (field && field.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

@@ -2,14 +2,16 @@
 //
 //   node scripts/check-consistency.mjs
 //
-// Four things nothing else enforces:
+// Five things nothing else enforces:
 //
 //   1. every live registry entry has a page and a built page, and no "soon" entry
 //      is linked anywhere in the output
 //   2. every module and harness has a row in the doc tables
 //   3. no source file is invisible to grep, which would make every text sweep
 //      report it clean without ever reading it
-//   4. the harness glob is `__check*.ts`, not `__check-*.ts`; the hyphenated form
+//   4. every data-* hook a page script queries exists in that page BUILT html,
+//      which is the module-to-DOM seam and was the largest untested surface here
+//   5. the harness glob is `__check*.ts`, not `__check-*.ts`; the hyphenated form
 //      omits `__check.ts` itself, and a run-everything loop using it reported
 //      twenty-seven passes while never building the oldest harness here
 //
@@ -49,7 +51,7 @@ const pages = readdirSync(p("src/pages"))
   .map((f) => f.replace(/\.astro$/, ""));
 
 /** Pages that are deliberately not tools. */
-const NOT_TOOLS = new Set(["index", "about", "404", "blog", "sitemap"]);
+const NOT_TOOLS = new Set(["index", "about", "404", "blog", "sitemap", "support", "privacy", "terms", "contact"]);
 
 const built = existsSync(p("dist"));
 const html = (slug) => p("dist", slug, "index.html");
@@ -142,22 +144,30 @@ const kafkaSlugs = [
   .map((m) => m[1]);
 const kafkaPages = kafkaSlugs.filter((slug) => pages.includes(slug)).length;
 
-const NUMBER_WORDS = {
-  24: "twenty-four", 25: "twenty-five", 26: "twenty-six", 27: "twenty-seven",
-  28: "twenty-eight", 29: "twenty-nine", 30: "thirty", 31: "thirty-one",
-  32: "thirty-two", 33: "thirty-three", 34: "thirty-four", 35: "thirty-five",
-  36: "thirty-six", 37: "thirty-seven", 38: "thirty-eight", 39: "thirty-nine",
-  40: "forty", 41: "forty-one", 42: "forty-two", 43: "forty-three",
-  44: "forty-four", 45: "forty-five", 46: "forty-six", 47: "forty-seven",
-  48: "forty-eight", 49: "forty-nine", 50: "fifty", 51: "fifty-one",
-  52: "fifty-two", 53: "fifty-three", 54: "fifty-four", 55: "fifty-five",
-  56: "fifty-six", 57: "fifty-seven", 58: "fifty-eight", 59: "fifty-nine",
-  60: "sixty", 61: "sixty-one", 62: "sixty-two", 63: "sixty-three",
-  64: "sixty-four", 65: "sixty-five", 66: "sixty-six", 67: "sixty-seven",
-  68: "sixty-eight", 69: "sixty-nine", 70: "seventy", 71: "seventy-one",
-  72: "seventy-two", 73: "seventy-three", 74: "seventy-four", 75: "seventy-five",
+// Number words, generated rather than typed.
+//
+// This was a literal table running 24 to 75. When the tool count passed 175 the
+// lookup for the remainder fell through to String(n) and this check started
+// demanding digits inside a sentence written in words, which is a check quietly
+// breaking rather than failing. Generating it removes the ceiling.
+const ONES = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+  "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+  "seventeen", "eighteen", "nineteen",
+];
+const TENS = [
+  "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+];
+
+/** 0 to 99 in words, hyphenated the way the prose in these files is written. */
+const numberWord = (n) => {
+  if (!Number.isInteger(n) || n < 0 || n > 99) return String(n);
+  if (n < 20) return ONES[n];
+  const tens = TENS[Math.floor(n / 10)];
+  const rest = n % 10;
+  return rest === 0 ? tens : `${tens}-${ONES[rest]}`;
 };
-const word = (n) => NUMBER_WORDS[n] ?? String(n);
+const word = numberWord;
 
 const htmlCount = built
   ? readdirSync(p("dist"), { recursive: true }).filter((f) => String(f).endsWith(".html")).length
@@ -218,6 +228,223 @@ if (existsSync(p("KAFKA.md"))) {
         : [`KAFKA.md says ${stated[1]} done, ${kafkaPages} page files exist`],
   );
 }
+
+// --- the module-to-DOM seam -------------------------------------------------
+//
+// The largest untested surface in this repo used to be this one: every page's
+// script queries `data-*` attributes, and nothing asserted that the element it
+// goes looking for is on the page it ships. A mistake there is invisible to
+// every other check here, because the module is tested and the page builds.
+//
+// It cannot be tested by running the modules. It CAN be tested by reading the
+// built HTML, which is what a visitor actually gets.
+//
+// The BUILT HTML is the only authority. A hook may come from the page's own
+// markup or from any component it renders, and which of those it is does not
+// matter to a visitor. An earlier version also demanded the hook appear in the
+// page's own source unless it matched a hand-maintained list of component
+// prefixes; that list was incomplete and reported two working pages as broken,
+// which is the worse failure, because a check nobody trusts gets switched off.
+const seamProblems = [];
+let seamHooks = 0;
+let seamPages = 0;
+
+if (built) {
+  for (const file of readdirSync(p("src/pages")).filter((f) => f.endsWith(".astro"))) {
+    const slug = file.replace(/\.astro$/, "");
+    const source = readFileSync(p(`src/pages/${file}`), "utf8");
+
+    const scriptStart = source.indexOf("<script>");
+    if (scriptStart === -1) continue;
+    seamPages += 1;
+
+    const htmlPath = slug === "index" ? p("dist/index.html") : p(`dist/${slug}/index.html`);
+    const html = existsSync(htmlPath) ? readFileSync(htmlPath, "utf8") : null;
+
+    const queried = new Set();
+    for (const m of source.slice(scriptStart).matchAll(/querySelector(?:All)?(?:<[^>]*>)?\(\s*["'`]\[(data-[a-z0-9-]+)\]/gi)) {
+      queried.add(m[1]);
+    }
+
+    for (const hook of queried) {
+      seamHooks += 1;
+      if (html === null) {
+        seamProblems.push(`${slug}: queries [${hook}] and has no built HTML to check against`);
+        continue;
+      }
+      if (!html.includes(hook)) {
+        seamProblems.push(`${slug}: script queries [${hook}] and it is NOT in the built HTML`);
+      }
+    }
+  }
+
+  console.log(`\nDOM seam: ${seamPages} pages with a script, ${seamHooks} data-* hooks`);
+  report("page scripts querying an element their built HTML does not contain", seamProblems);
+}
+
+// --- the support link is configured ----------------------------------------
+//
+// The support button and the contribute section render unconditionally, so a
+// placeholder URL would ship as a dead link on every page of the site.
+//
+// The earlier design hid the feature instead, and that was the wrong shape: it
+// turned a missing config value into a silent downgrade, so the site was ready
+// to launch saying "contributions are not open yet" and nothing anywhere said
+// that was a two-minute gap rather than a decision. Failing loudly here is the
+// version that cannot be missed, and it matches how every other check in this
+// file behaves.
+// Every preset amount needs its OWN link, because a hosted payment link cannot
+// be handed an amount in the URL. A placeholder among them is worse than a dead
+// link: the $5 button would open a page charging something else, so this checks
+// all of them and checks they are distinct.
+const constsSource = readFileSync(p("src/consts.ts"), "utf8");
+
+const isPlaceholder = (url) =>
+  url === "" || url.includes("REPLACE") || url.includes("example.com");
+
+const supportMatch = /SUPPORT_URL\s*=\s*"([^"]*)"/.exec(constsSource);
+const supportUrl = supportMatch === null ? "" : supportMatch[1];
+
+const tierBlock = /SUPPORT_TIERS\s*=\s*\[([\s\S]*?)\]/.exec(constsSource);
+const tiers = [...(tierBlock === null ? "" : tierBlock[1]).matchAll(
+  /\{\s*amount:\s*([\d.]+)\s*,\s*url:\s*"([^"]*)"\s*\}/g,
+)].map((m) => ({ amount: m[1], url: m[2] }));
+
+const unset = [];
+if (isPlaceholder(supportUrl)) {
+  unset.push(
+    "SUPPORT_URL holds " + (supportUrl || "(empty)") +
+      "; this is the pay-what-you-want link and the no-JavaScript fallback",
+  );
+}
+for (const tier of tiers) {
+  if (isPlaceholder(tier.url)) {
+    unset.push(`the $${tier.amount} tier holds ${tier.url || "(empty)"}`);
+  }
+}
+if (tiers.length === 0) unset.push("SUPPORT_TIERS is empty or could not be parsed");
+
+report(
+  "support links are still placeholders, so support buttons are dead links",
+  unset,
+);
+
+// Two tiers sharing a URL would charge the same amount from different buttons,
+// which is the exact bug the one-link-per-amount design exists to avoid. Only
+// meaningful once real links are in, so placeholders are excluded.
+const realUrls = tiers.filter((t) => !isPlaceholder(t.url)).map((t) => t.url);
+const dupes = realUrls.filter((u, i) => realUrls.indexOf(u) !== i);
+report(
+  "two support tiers point at the same link, so a button charges the wrong amount",
+  [...new Set(dupes)].map(
+    (u) => u + " is used by more than one amount in SUPPORT_TIERS",
+  ),
+);
+
+// --- worked examples and common mistakes ------------------------------------
+//
+// The CONTENT of an example is checked by __check-examples.ts, which runs each
+// one through the real analyzer and fails if the finding it claims to
+// demonstrate does not fire. What is checked here is the seam that harness
+// cannot see: that every slug with content is a real live tool.
+//
+// A rename is the failure mode. Rename a tool and its examples keep validating
+// perfectly against an analyzer while rendering on no page at all, because
+// Tool.astro looks them up by a slug that no longer exists.
+//
+// Coverage is REPORTED, not failed. Failing it would break the build for ~160
+// tools on the day the pattern landed, which would train everybody to ignore
+// it. See TOOL-PAGE-PATTERN.md for the backfill order.
+const exampleSource = readFileSync(p("src/data/tool-examples.ts"), "utf8");
+const mistakeSource = readFileSync(p("src/data/tool-mistakes.ts"), "utf8");
+
+const keyedSlugs = (source) =>
+  [...source.matchAll(/^  "([a-z0-9-]+)":\s*\[/gm)].map((m) => m[1]);
+
+const exampleSlugs = keyedSlugs(exampleSource);
+const mistakeSlugs = keyedSlugs(mistakeSource);
+
+report(
+  "example slugs that are not a live tool",
+  exampleSlugs.filter((s) => !live.includes(s)),
+);
+report(
+  "mistake slugs that are not a live tool",
+  mistakeSlugs.filter((s) => !live.includes(s)),
+);
+
+const pct = (n) => `${((n / live.length) * 100).toFixed(0)}%`;
+console.log(
+  `\ntool page pattern: examples on ${exampleSlugs.length}/${live.length} (${pct(exampleSlugs.length)}), ` +
+    `mistakes on ${mistakeSlugs.length}/${live.length} (${pct(mistakeSlugs.length)})`,
+);
+
+// --- the Docker / Terraform / Redis roadmaps are not stale -------------------
+//
+// These three are generated by scripts/roadmap-status.mjs, which is NOT part of
+// the build, so the only thing keeping them true is somebody remembering to run
+// it. That is exactly the failure this repo keeps having: TOOLS-ROADMAP.md said
+// "Built (50)" while 67 existed, and its Tier A table said "Six shipped" while
+// twelve were.
+//
+// The check is cheap because the file states its own count: re-derive the done
+// count from the registry and the pages directory and compare. It starts
+// passing trivially at 0 done and becomes load-bearing the moment the first
+// tool in any of these sets is built without regenerating.
+const registryForRoadmaps = readFileSync(p("src/data/tools.ts"), "utf8");
+const liveSlugs = new Set(
+  [...registryForRoadmaps.matchAll(
+    /slug:\s*"([a-z0-9-]+)"[\s\S]{0,900}?status:\s*"live"/g,
+  )].map((m) => m[1]),
+);
+
+const roadmapStale = [];
+for (const file of ["DOCKER.md", "TERRAFORM.md", "REDIS.md"]) {
+  if (!existsSync(p(file))) continue;
+  const source = readFileSync(p(file), "utf8");
+  const stated = /\*\*(\d+) done, \d+ ready to build/.exec(source);
+  if (stated === null) {
+    roadmapStale.push(`${file}: no count line; run node scripts/roadmap-status.mjs`);
+    continue;
+  }
+  // Every slug the file lists, and how many of those are actually built.
+  const slugs = [...source.matchAll(/\| `\/([a-z0-9-]+)\/` \|/g)].map((m) => m[1]);
+  const built = slugs.filter(
+    (s) => liveSlugs.has(s) && existsSync(p(`src/pages/${s}.astro`)),
+  ).length;
+  if (Number(stated[1]) !== built) {
+    roadmapStale.push(
+      `${file}: says ${stated[1]} done, ${built} of its ${slugs.length} slugs are live with a page`,
+    );
+  }
+}
+report("roadmap files that no longer match the tree", roadmapStale);
+
+// --- the support dialog is still centred ------------------------------------
+//
+// A native <dialog> is centred by the browser's own `dialog { margin: auto }`,
+// and Tailwind's preflight resets `margin:0` on `*`, which silently overrides
+// it and pins the dialog to the top left corner. That is a real regression this
+// site shipped once, and no other check here would catch it: the markup is
+// valid, the seam check passes, and every harness is green while the modal sits
+// in the wrong corner.
+//
+// So the centring classes are asserted in the BUILT HTML. If someone rewrites
+// the class list and drops them, this fails instead of the layout quietly
+// breaking again.
+const modalTag = /<dialog[^>]*data-support-modal[^>]*>/.exec(
+  readFileSync(p("dist/index.html"), "utf8"),
+);
+const REQUIRED_CENTRING = ["fixed", "inset-0", "m-auto", "h-fit"];
+report(
+  "the support dialog lost the classes that centre it, so it pins to a corner",
+  modalTag === null
+    ? ["no [data-support-modal] element in dist/index.html"]
+    : REQUIRED_CENTRING.filter((c) => !new RegExp(`(^|["' ])${c}(["' ]|$)`).test(modalTag[0])).map(
+        (c) =>
+          `"${c}" is missing; the browser centres a modal with margin:auto and Tailwind preflight resets it to 0`,
+      ),
+);
 
 console.log(problems === 0 ? "\nall consistency checks pass" : `\n${problems} problem(s)`);
 if (problems > 0) process.exitCode = 1;

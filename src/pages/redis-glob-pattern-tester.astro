@@ -1,0 +1,104 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Redis implements its own matcher, and the differences are the point",
+  "intro": "Almost every glob library you might reach for behaves differently from Redis in at least one way that matters. These are the differences that change a result.",
+  "sections": [
+    {
+      "heading": "There is no **",
+      "body": "Redis collapses consecutive stars, so a** is exactly a*. There is no recursive-descent star because Redis keys have no path structure: the colons in user:1000:profile are a naming convention, not syntax the matcher knows anything about. A single * already crosses them."
+    },
+    {
+      "heading": "Braces are not alternation",
+      "body": "{a,b} matches those five literal characters. Redis has no brace expansion at all. In cluster mode braces mean a hash tag, which decides routing and is an entirely separate mechanism, so a pattern written with shell habits can accidentally interact with slot selection."
+    },
+    {
+      "heading": "An unterminated bracket is not an error",
+      "body": "The pattern [abc is not rejected. Redis walks to the end of the pattern and the class still matches its members, so [abc matches a. Nothing reports this, and the pattern quietly means something other than it looks like."
+    },
+    {
+      "heading": "Matching is on bytes",
+      "body": "? matches exactly one byte, not one character, so it does not match a multi-byte character like é: that needs two. A range like [a-z] compares byte values. Any pattern relying on non-ASCII behaviour is fragile, and a reversed range like [z-a] is silently swapped rather than rejected."
+    },
+    {
+      "heading": "Use SCAN, not KEYS",
+      "body": "KEYS walks the entire keyspace in one blocking operation. On a large instance that is a visible stall for every other client, and it is the classic way to cause an incident with a read-only command. SCAN with MATCH does bounded work per call and returns a cursor. The filtering happens after the scan, so a MATCH that excludes almost everything still costs a full traversal, just spread out."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It matches the keys you paste. It does not know your keyspace, so it cannot tell you how many keys a pattern would return or how long the scan would take. A pattern that looks selective here can still traverse millions of keys on a real instance."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-glob-pattern-tester">
+  <span slot="intro">
+    Enter a pattern and paste keys to test it against. Matching uses a direct port of Redis's own matcher, so the answer is what KEYS or SCAN MATCH would actually return rather than what a shell or a JavaScript glob library would.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div
+        class="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm"
+      >
+        <div class="flex flex-col gap-1.5">
+          <label for="glob-pattern" class="text-sm font-semibold text-ink-900">
+            Pattern
+          </label>
+        <input
+          id="glob-pattern"
+          data-glob-pattern
+          type="text"
+          value="user:*:profile"
+          spellcheck="false"
+          class="w-72 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        />
+        </div>
+        <p class="max-w-xl text-xs leading-relaxed text-ink-600">
+          Matched with Redis's own stringmatchlen, ported directly. Not minimatch, and not a regex.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Keys to test, one per line"
+      placeholder={`user:1000:profile\nuser:1000:session\nadmin:1:profile\ncache:user:1000`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Match"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeGlob } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const pattern = document.querySelector<HTMLInputElement>("[data-glob-pattern]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Glob Pattern Tester",
+      exportName: "redis-glob-pattern-tester",
+      analyze: (input) => analyzeGlob(input, pattern?.value ?? '*'),
+    });
+    pattern?.addEventListener("input", () => {
+      const field = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (field && field.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

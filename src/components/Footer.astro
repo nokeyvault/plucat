@@ -1,6 +1,6 @@
 ---
-import { SITE_NAME, PARENT_NAME, PARENT_URL, PARENT_BLURB } from "../consts";
-import { TOOLS_BY_CATEGORY, LIVE_TOOLS } from "../data/tools";
+import { SITE_NAME, LEGAL_LINKS } from "../consts";
+import { TOOLS_BY_CATEGORY } from "../data/tools";
 const year = new Date().getFullYear();
 
 // Categories, not the tools themselves.
@@ -29,7 +29,7 @@ const categories = TOOLS_BY_CATEGORY.map((group) => ({
         href="/"
         class="text-sm font-medium text-brand-600 transition hover:text-brand-700"
       >
-        All {LIVE_TOOLS.length} tools
+        All tools
       </a>
     </div>
 
@@ -40,7 +40,7 @@ const categories = TOOLS_BY_CATEGORY.map((group) => ({
             <a href={`/category/${group.key}/`} class="group block">
               <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700">
                 {group.name}
-                <span class="ml-1.5 font-normal text-ink-500">{group.liveCount}</span>
+
               </span>
               <span class="mt-0.5 block text-xs leading-relaxed text-ink-600">
                 {group.blurb}
@@ -51,18 +51,31 @@ const categories = TOOLS_BY_CATEGORY.map((group) => ({
       }
     </ul>
 
-    <div class="mt-12 flex flex-col gap-4 border-t border-ink-200 pt-6 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between">
-      <p>
-        &copy; {year} {SITE_NAME}. Everything here runs in your browser.
+    <div class="mt-12 border-t border-ink-200 pt-6">
+      <p class="text-sm leading-relaxed text-ink-600">
+        Free, open to everyone, and paid for with time.
+        <a href="/support/" class="font-medium text-brand-600 transition hover:text-brand-700">Support it</a>
+        if it has saved you an afternoon.
       </p>
-      <p>
-        Built by
-        <a
-      target="_blank"
-      rel="noopener" href={PARENT_URL} class="font-medium text-brand-600 transition hover:text-brand-700">
-          {PARENT_NAME}
-        </a>, {PARENT_BLURB}.
-      </p>
+
+      <div class="mt-4 flex flex-col gap-3 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          &copy; {year} {SITE_NAME}. Everything here runs in your browser.
+        </p>
+
+        <ul class="flex flex-wrap items-center gap-x-1 gap-y-1">
+          {
+            LEGAL_LINKS.map((link, index) => (
+              <li class="flex items-center gap-1">
+                {index > 0 && <span aria-hidden="true" class="text-ink-300">&middot;</span>}
+                <a href={link.href} class="transition hover:text-ink-900">
+                  {link.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </div>
   </div>
 </footer>

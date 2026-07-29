@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Four things in a Redis URL are not what they look like",
+  "intro": "The scheme is registered with IANA and the shape is stable, but several parts behave differently from the HTTP URLs everyone's intuition comes from.",
+  "sections": [
+    {
+      "heading": "The path is a database index",
+      "body": "redis://host/2 means database 2, not a resource called 2. Redis ships with sixteen databases numbered 0 to 15, and anything higher needs the databases directive raised. Redis Cluster supports database 0 only, so a URL carrying any other index cannot work against a cluster."
+    },
+    {
+      "heading": "rediss with two s is TLS",
+      "body": "A single s is the ordinary plaintext scheme. The typo is invisible, produces a working connection, and sends your password across the network in the clear. Nothing in Redis will ever mention it, because from the server's point of view nothing is wrong."
+    },
+    {
+      "heading": "The password can appear with no username",
+      "body": "redis://:secret@host is the pre-ACL form and is still what most clients expect for a server using requirepass. With Redis 6 ACLs there is also a username, and the default user is literally called default. A username with no password authenticates nothing."
+    },
+    {
+      "heading": "Credentials in a URL leak by default",
+      "body": "A connection string lands in shell history, process listings, container environment inspection, crash dumps and any log that records configuration. A password containing @ or / that was not percent-encoded is worse still: the URL parses into something else entirely rather than failing, so the client silently connects to the wrong host or database."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It parses the string and never connects, so it cannot tell you whether the host resolves, whether the port is open, whether TLS is actually configured on the server, or whether the credentials are correct. It also cannot know which query parameters your particular client supports, since those are a client convention rather than part of the scheme."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-url-parser">
+  <span slot="intro">
+    Paste a Redis connection URL to see exactly what a client will do with it: which host and port, which database, which credentials, and whether the connection is encrypted.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+    </div>
+
+    <ToolWorkbench
+      label="Connection URL"
+      placeholder={`rediss://default:s3cret@redis.example.com:6380/2`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Parse"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeRedisUrl } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Connection URL Parser",
+      exportName: "redis-url-parser",
+      analyze: (input) => analyzeRedisUrl(input),
+    });
+  }
+</script>

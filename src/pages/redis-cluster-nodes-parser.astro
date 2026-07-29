@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "The format is dense, and three fields are read wrongly",
+  "intro": "Each line is one node, space separated, with the slot list at the end. Most of it is self-explanatory and these three are not.",
+  "sections": [
+    {
+      "heading": "myself is a flag, not a role",
+      "body": "The flags field is comma separated and the node you asked carries myself alongside its real role, as myself,master. Comparing the whole field against master fails on exactly one line in every output, which is the line describing the node you connected to."
+    },
+    {
+      "heading": "Slots in brackets are not owned",
+      "body": "[slot-<-nodeid] means importing and [slot->-nodeid] means exporting, both during a resharding. Counting them as coverage makes a half-finished migration look like a healthy cluster. During a migration a key that has already moved answers ASK rather than MOVED, and a client must send ASKING and retry once WITHOUT updating its slot map, because the slot has not actually changed owner yet."
+    },
+    {
+      "heading": "The bus port is a separate firewall rule",
+      "body": "The endpoint is ip:port@busport, and the bus port is the client port plus 10000. Nodes gossip on it, and blocking it while allowing the client port produces a cluster where every node believes every other node is down, with clients able to connect to all of them."
+    },
+    {
+      "heading": "Coverage is binary",
+      "body": "With cluster-require-full-coverage set to yes, which is the default, a single unassigned slot makes the whole cluster refuse requests rather than only the affected range. That is a deliberate choice favouring consistency, and it means the difference between healthy and down can be one slot out of 16,384."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "This is one node's view of the cluster, taken at one moment. Nodes disagree during a failover or a partition, so a node marked fail here may be healthy from another node's perspective. It also cannot see key distribution within slots: an even slot split says nothing about whether the load is even."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-cluster-nodes-parser">
+  <span slot="intro">
+    Paste the output of CLUSTER NODES. This resolves the topology, counts slot coverage exactly, and reports the conditions that stop a cluster serving: unassigned slots, failed nodes and primaries with no replica.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="CLUSTER NODES output"
+      placeholder={`07c37df 10.0.0.4:6379@16379 slave e7d1eec 0 1426238317239 4 connected\n67ed2db 10.0.0.2:6379@16379 master - 0 1426238316232 2 connected 5461-10922\n292f8b3 10.0.0.3:6379@16379 master - 0 1426238318243 3 connected 10923-16383\ne7d1eec 10.0.0.1:6379@16379 myself,master - 0 0 1 connected 0-5460`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Parse"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeClusterNodes } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "CLUSTER NODES Parser",
+      exportName: "redis-cluster-nodes-parser",
+      analyze: (input) => analyzeClusterNodes(input),
+    });
+  }
+</script>

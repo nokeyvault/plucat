@@ -1,0 +1,121 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE_NAME, SUPPORT_URL, CONTACT_EMAIL } from "../consts";
+
+---
+
+<Base
+  title={`Support ${SITE_NAME}`}
+  description={`${SITE_NAME} is free, with no accounts, no analytics and no paid tier. Here is why, and how to help keep it that way.`}
+>
+  <section class="border-b border-ink-200">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <h1 class="text-4xl font-semibold tracking-tight text-ink-900">
+        Support {SITE_NAME}
+      </h1>
+      <p class="mt-4 text-lg leading-relaxed text-ink-600">
+        Every tool here is free, with no accounts, no analytics, no cookies and
+        no paid tier holding anything back. That is a choice, and this page is
+        about what it costs and how you can help.
+      </p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <div class="space-y-5 text-base leading-relaxed text-ink-600">
+      <h2 class="text-xl font-semibold tracking-tight text-ink-900">
+        What your support actually pays for
+      </h2>
+      <p>
+        Not hosting, which is a rounding error: this is a static site with no
+        server, no database and no runtime. What it pays for is the part that
+        does not finish, which is keeping the tools <em>correct</em> as the
+        things they describe change underneath them.
+      </p>
+      <p>
+        Kafka changes defaults between releases and the config data has to be
+        re-scraped. Kubernetes removes an API version every year or so and the
+        deprecation table has to follow it. A specification gets a clarification
+        and a parser has to change with it. None of that is visible from the
+        outside, and all of it is the difference between a tool that is right
+        and one that was right in 2026.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Ways to help that are not money
+      </h2>
+      <p>
+        Genuinely more useful than a contribution, and listed first for that
+        reason:
+      </p>
+      <ul class="list-disc space-y-2 pl-6">
+        <li>
+          <strong class="font-semibold text-ink-800">Tell us when a tool is wrong.</strong>
+          A specific case that produces a wrong answer is worth more than
+          anything else on this page. Every tool states what it cannot see, and
+          if one of those statements is itself wrong, that is the bug worth
+          hearing about first.
+        </li>
+        <li>
+          <strong class="font-semibold text-ink-800">Tell us what is missing.</strong>
+          The best tools here exist because somebody described a problem that
+          kept costing them an afternoon.
+        </li>
+        <li>
+          <strong class="font-semibold text-ink-800">Pass it to someone who needs it.</strong>
+          There is no marketing budget and no tracking, so word of mouth is
+          genuinely the whole distribution strategy.
+        </li>
+      </ul>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Contribute
+      </h2>
+      <p>
+        One-off, whatever it is worth to you, and nothing changes if you do not:
+        there is no supporter tier, no badge, no priority and nothing unlocked.
+        Every tool stays exactly as available as it is now, to everybody.
+      </p>
+      <p>
+        Payment is handled entirely by Stripe, on their own hosted page. This
+        site loads no payment script and receives no request from it, which is
+        the same guarantee every tool page makes and is not one worth breaking
+        for a donate button. Card details never touch anything here, because
+        there is no "here" for them to touch.
+      </p>
+
+      <a
+        target="_blank"
+        rel="noopener"
+        href={SUPPORT_URL}
+        data-support-open
+        class="mt-2 inline-flex items-center gap-2 rounded-xl bg-ink-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-ink-900/15 transition hover:bg-ink-800"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+        </svg>
+        Contribute
+        <span aria-hidden="true">↗</span>
+      </a>
+
+      <p class="text-sm text-ink-500">
+        Opens Stripe in a new tab. Cancel any time before confirming and nothing
+        is charged.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Get in touch
+      </h2>
+      <p>
+        A bug, a missing tool, or a correction:
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          class="font-medium text-brand-600 transition hover:text-brand-700"
+        >
+          {CONTACT_EMAIL}
+        </a>. There is no contact form here, because a form needs somewhere to
+        send data and this site has no server to send it to.
+      </p>
+    </div>
+  </div>
+</Base>

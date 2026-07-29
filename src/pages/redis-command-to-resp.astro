@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "A client always sends an array of bulk strings",
+  "intro": "Whatever the reply will look like, the request is uniform: an array whose elements are the command name and its arguments, each as a length-prefixed bulk string. There is no separate syntax for different commands.",
+  "sections": [
+    {
+      "heading": "Why not the inline form",
+      "body": "Redis does accept a plain whitespace-delimited line, which is how you can talk to it over telnet. No client uses it, because an inline command cannot carry a value containing a space, a newline or a null byte, and it has no way to express an empty argument. The array form has none of those limits."
+    },
+    {
+      "heading": "Quoting decides the argument count",
+      "body": "SET k hello world is four arguments and an error; SET k \"hello world\" is three and works. redis-cli splits on whitespace outside quotes, honours single and double quotes, and processes backslash escapes inside double quotes only. Getting this wrong is the usual cause of a wrong number of arguments error."
+    },
+    {
+      "heading": "The byte count is the cost",
+      "body": "Every command carries roughly fourteen bytes of framing plus the length prefix of each argument. For large values that is noise, but for a pipeline of small commands it is most of the traffic, which is the real argument for MSET over repeated SET and for pipelining over round trips."
+    },
+    {
+      "heading": "Command names are case insensitive, keys are not",
+      "body": "set and SET are the same command. mykey and MyKey are two different keys. This bites hardest when a config file or an environment variable changes case somewhere in a deployment pipeline."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It does not validate the command. An unknown command, a wrong argument count for a real command, or a key of the wrong type all encode perfectly here and fail at the server. It also does not know your server version, so it cannot say whether a command exists yet."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-command-to-resp">
+  <span slot="intro">
+    Type commands as you would in redis-cli and get the RESP bytes that go on the wire. Useful for writing a client, for building a test fixture, and for working out why a command with quotes is not doing what you expected.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+    </div>
+
+    <ToolWorkbench
+      label="Commands, one per line"
+      placeholder={`SET mykey "hello world"\nGET mykey\nEXPIRE mykey 3600`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Encode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeCommandToResp } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Command to RESP",
+      exportName: "redis-command-to-resp",
+      analyze: (input) => analyzeCommandToResp(input),
+    });
+  }
+</script>

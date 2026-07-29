@@ -29,7 +29,10 @@ export interface SearchRecord {
 const normalise = (text: string): string =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-export const mountToolSearch = (root: HTMLElement): void => {
+export const mountToolSearch = (
+  root: HTMLElement,
+  providedRecords?: SearchRecord[],
+): void => {
   const input = root.querySelector<HTMLInputElement>("[data-search-input]");
   const results = root.querySelector<HTMLElement>("[data-search-results]");
   const list = root.querySelector<HTMLElement>("[data-search-list]");
@@ -38,14 +41,22 @@ export const mountToolSearch = (root: HTMLElement): void => {
   const dataNode = root.querySelector<HTMLScriptElement>("[data-search-data]");
   const clear = root.querySelector<HTMLButtonElement>("[data-search-clear]");
 
-  if (!input || !results || !list || !dataNode) return;
+  if (!input || !results || !list) return;
 
-  let records: SearchRecord[] = [];
-  try {
-    records = JSON.parse(dataNode.textContent ?? "[]") as SearchRecord[];
-  } catch {
-    return;
+  // Records come from the caller when the search lives in the nav, where they
+  // are imported as a module so the browser gets ONE cached chunk instead of
+  // 99 kB of JSON inlined into every page. The script-tag path is kept for a
+  // single-page mount, which is how this started.
+  let records: SearchRecord[] = providedRecords ?? [];
+  if (providedRecords === undefined) {
+    if (!dataNode) return;
+    try {
+      records = JSON.parse(dataNode.textContent ?? "[]") as SearchRecord[];
+    } catch {
+      return;
+    }
   }
+  if (records.length === 0) return;
 
   // The category sections the hub renders. They are hidden while a query is
   // active rather than filtered in place, because a partially filtered
@@ -159,6 +170,29 @@ export const mountToolSearch = (root: HTMLElement): void => {
     input.focus();
     input.select();
   });
+
+  // Clicking away closes the panel.
+  //
+  // Only matters for the nav mount, where the results float over the page and
+  // would otherwise sit there after the visitor has moved on. On a page mount
+  // the results are a section in the flow and `[data-search-dismiss]` is absent,
+  // so this does nothing, which is why it is gated on the attribute rather than
+  // on a flag the caller has to remember to pass.
+  const dismissable = root.querySelector("[data-search-dismiss]") !== null;
+  if (dismissable) {
+    document.addEventListener("click", (event) => {
+      if (input.value.trim() === "") return;
+      const target = event.target as Node | null;
+      if (target && (results.contains(target) || input.contains(target))) return;
+      // Not clearing the query: reopening on focus with the previous search
+      // still there is what a visitor who clicked away by accident expects.
+      results.hidden = true;
+    });
+
+    input.addEventListener("focus", () => {
+      if (input.value.trim() !== "") results.hidden = false;
+    });
+  }
 
   // A query in the URL, so a search can be linked to: /?q=cronjob
   const fromUrl = new URLSearchParams(window.location.search).get("q");

@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "RESP is five types, or fourteen if the connection said HELLO 3",
+  "intro": "The protocol is deliberately trivial to parse: every part is either terminated by CRLF or prefixed with its length. That simplicity is why a decoder can be exact, and why the interesting failures are all about bytes rather than grammar.",
+  "sections": [
+    {
+      "heading": "The RESP2 types",
+      "body": "A leading + is a simple string, - an error, : an integer, $ a bulk string with a byte-length prefix, and * an array with an element count. That is the entire protocol. $-1 is a null bulk string and *-1 a null array, which are distinct from an empty string and an empty array and mean the key was absent."
+    },
+    {
+      "heading": "What RESP3 adds, and why it is opt-in",
+      "body": "Redis 6 added _ null, # boolean, , double, ( big number, ! blob error, = verbatim string, % map, ~ set, > push and | attribute. A connection speaks RESP2 until the client sends HELLO 3, because changing reply shapes underneath an existing client would break it. The practical difference is that a map arrives as a real map rather than a flat array the client has to pair up."
+    },
+    {
+      "heading": "The length prefix counts BYTES",
+      "body": "This is the single most common decoder bug. $5 means five bytes, not five characters, so a bulk string holding é is $2 and one holding an emoji is $4. Any implementation that used a string length instead works perfectly until the first non-ASCII value and then desynchronises the whole stream."
+    },
+    {
+      "heading": "A bulk string can contain anything, including CRLF",
+      "body": "Because it is length-prefixed, there is nothing to escape. A value containing carriage returns, newlines or null bytes is transmitted literally. This is also why clients never use the inline command form, which is whitespace-delimited and cannot carry such a value."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It decodes bytes and does not know which command produced them, so it cannot tell you that an array of three bulk strings was an XRANGE result rather than an LRANGE one. It also cannot tell a RESP2 stream that happens to use no RESP3 types from a RESP3 connection, because on the wire they are identical until one appears."
+    }
+  ]
+};
+---
+
+<Tool slug="resp-protocol-decoder">
+  <span slot="intro">
+    Paste a RESP capture and get the decoded structure with byte offsets. Both protocol versions are supported, and error replies are explained rather than merely displayed. Escaped \\r\\n from a log or a blog post is accepted as well as real CRLF.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+    </div>
+
+    <ToolWorkbench
+      label="RESP bytes"
+      placeholder={`*3\\r\\n$3\\r\\nSET\\r\\n$5\\r\\nmykey\\r\\n$7\\r\\nmyvalue\\r\\n`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Decode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeResp } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "RESP Protocol Decoder",
+      exportName: "resp-protocol-decoder",
+      analyze: (input) => analyzeResp(input),
+    });
+  }
+</script>

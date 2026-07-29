@@ -1,0 +1,56 @@
+---
+// Common mistakes, rendered from src/data/tool-mistakes.ts.
+//
+// Static markup, no script. This is the block the site's whole claim rests on,
+// so it sits between the tool and the explainer where somebody scanning for
+// "what am I getting wrong" will actually find it. Most of this content used to
+// exist inside explainer prose, three paragraphs into a section named something
+// else, which is the same as not being on the page.
+//
+// The fixed shape is the discipline: a mistake that cannot be written as
+// what / why / instead is usually a preference rather than a mistake.
+
+import type { ToolMistake } from "../data/tool-mistakes";
+
+interface Props {
+  mistakes: ToolMistake[];
+}
+
+const { mistakes } = Astro.props;
+---
+
+{
+  mistakes.length > 0 && (
+    <section class="border-t border-ink-200">
+      <div class="mx-auto max-w-3xl px-6 py-14">
+        <h2 class="text-2xl font-semibold tracking-tight text-ink-900">
+          Common mistakes
+        </h2>
+        <p class="mt-3 text-base leading-relaxed text-ink-600">
+          These are the ones that fail silently. The config is accepted, nothing
+          raises an error, and the consequence arrives later.
+        </p>
+
+        <ol class="mt-8 space-y-8">
+          {mistakes.map((item, index) => (
+            <li class="relative border-l-2 border-ink-200 pl-6">
+              <span
+                class="absolute -left-[13px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-white"
+                aria-hidden="true"
+              >
+                {index + 1}
+              </span>
+              <h3 class="text-base font-semibold leading-snug text-ink-900">
+                {item.mistake}
+              </h3>
+              <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.why}</p>
+              <p class="mt-2.5 text-sm leading-relaxed text-ink-800">
+                <span class="font-semibold text-brand-700">Instead:</span> {item.instead}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}

@@ -1,0 +1,97 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE_NAME, CONTACT_EMAIL } from "../consts";
+
+// No form, and the page says why rather than leaving the reader to wonder. A
+// form needs somewhere to POST, and the hard rule for this site is that nothing
+// calls our own server; a third-party form service would put a script from
+// another origin on the page, which is the one thing every tool here promises
+// does not happen.
+---
+
+<Base
+  title={`Contact | ${SITE_NAME}`}
+  description={`How to reach ${SITE_NAME}: report a tool that gives a wrong answer, suggest a missing tool, or ask about privacy.`}
+>
+  <section class="border-b border-ink-200">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <h1 class="text-4xl font-semibold tracking-tight text-ink-900">Contact</h1>
+      <p class="mt-4 text-lg leading-relaxed text-ink-600">
+        One address, read by a person.
+      </p>
+      <a
+        href={`mailto:${CONTACT_EMAIL}`}
+        class="mt-6 inline-flex items-center gap-2 rounded-xl bg-ink-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-ink-900/15 transition hover:bg-ink-800"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+          <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+          <path d="m22 6-10 7L2 6" />
+        </svg>
+        {CONTACT_EMAIL}
+      </a>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <div class="space-y-5 text-base leading-relaxed text-ink-600">
+      <h2 class="text-xl font-semibold tracking-tight text-ink-900">
+        What is most useful to send
+      </h2>
+      <p>
+        <strong class="font-semibold text-ink-800">A tool that gave a wrong
+        answer.</strong> This is the most valuable message this address
+        receives. Include what you pasted, what the tool said, and what the real
+        system did instead. Every tool here states what it cannot see, and if one
+        of those statements is itself wrong, that is worth knowing before anyone
+        else relies on it.
+      </p>
+      <p>
+        <strong class="font-semibold text-ink-800">A tool that is
+        missing.</strong> The best tools here exist because somebody described a
+        problem that kept costing them an afternoon. The useful version is the
+        problem rather than the proposed solution.
+      </p>
+      <p>
+        <strong class="font-semibold text-ink-800">A correction to an
+        explanation.</strong> Every page carries prose about how something
+        actually behaves, drawn from specifications and upstream sources. If a
+        claim is out of date, or was never right, please say so and point at
+        what it should be.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Why there is no form
+      </h2>
+      <p>
+        A contact form has to send what you type somewhere, and this site has no
+        server to send it to: it is static files and nothing else, which is the
+        same property that lets every tool promise your data never leaves the
+        tab. Using a third-party form service would put a script from another
+        origin on the page, which is precisely the thing that promise rules out.
+      </p>
+      <p>
+        An email address is less convenient and keeps both promises intact, so
+        that is the trade taken here.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        What not to send
+      </h2>
+      <p>
+        Please redact credentials, tokens, private keys and internal hostnames
+        before sending a sample. A reduced example that still reproduces the
+        problem is more useful than a real file anyway, and email is not a secure
+        channel.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Response times
+      </h2>
+      <p>
+        This is maintained alongside other work, so replies are not immediate and
+        there is no support commitment. A reproducible wrong answer gets looked
+        at first.
+      </p>
+    </div>
+  </div>
+</Base>

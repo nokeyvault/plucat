@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "RESP3 changes the shape of replies, not just their encoding",
+  "intro": "The protocol version is negotiated per connection with HELLO. A client that never sends HELLO 3 gets RESP2 forever, and the same command returns a different structure on each, which is why a library upgrade can change your code's behaviour without any server change.",
+  "sections": [
+    {
+      "heading": "A map stops being a flat array",
+      "body": "On RESP2, a command like CONFIG GET or XPENDING returns an array of alternating keys and values, and every client pairs them up itself. On RESP3 the same reply is a real map. Client libraries usually surface this as a dictionary rather than a list, which is the change most likely to break code that indexed the array by position."
+    },
+    {
+      "heading": "A set stops being an array",
+      "body": "SMEMBERS on RESP2 returns an array, which implies an order that does not exist. On RESP3 it returns a set, and a client is free to hand you an unordered collection. Code that relied on the incidental ordering of a RESP2 array will not survive that, and nothing will warn it."
+    },
+    {
+      "heading": "Push messages become distinguishable",
+      "body": "On RESP2, a pub/sub message is an ordinary array, so a client has to track subscription state to know whether the thing it just read was a reply or a message. RESP3 gives push its own type, which is what makes client-side caching invalidation possible at all."
+    },
+    {
+      "heading": "Doubles and booleans stop being strings",
+      "body": "ZSCORE on RESP2 returns a bulk string the client parses; on RESP3 it is a double. A boolean is an integer 1 or 0 on RESP2 and a real boolean on RESP3. Neither loses information, but the type your code receives changes."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It cannot tell you whether your client sent HELLO 3, only what the bytes in front of it use. If a reply contains no RESP3-only types it is identical on both versions, and this page will say so rather than guess. Whether your server supports RESP3 at all depends on it being Redis 6 or newer."
+    }
+  ]
+};
+---
+
+<Tool slug="resp3-decoder">
+  <span slot="intro">
+    Paste a reply and see which types are RESP3-only, and what a RESP2 connection would have sent in their place. This is the page for working out why a result changed shape after a client upgrade.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+    </div>
+
+    <ToolWorkbench
+      label="RESP bytes"
+      placeholder={`%2\\r\\n$6\\r\\nserver\\r\\n$5\\r\\nredis\\r\\n$7\\r\\nversion\\r\\n$5\\r\\n7.2.4\\r\\n`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Compare"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeResp3 } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "RESP2 vs RESP3 Reply Decoder",
+      exportName: "resp3-decoder",
+      analyze: (input) => analyzeResp3(input),
+    });
+  }
+</script>

@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Three things about the file format that are not obvious",
+  "intro": "redis.conf looks like a flat list of settings. It is close to that, and the places where it is not are where configurations quietly do something other than what they read as.",
+  "sections": [
+    {
+      "heading": "The last occurrence wins, with no warning",
+      "body": "Set maxmemory twice and Redis uses the second one. It does not complain, it does not log anything, and the first line stays in the file looking authoritative. This is the usual explanation for an edit that appears to have been ignored: it was made above another copy of the same directive."
+    },
+    {
+      "heading": "Some directives are meant to repeat",
+      "body": "save takes one line per snapshot schedule, and client-output-buffer-limit one per client class. For these, repetition is the syntax rather than an override, so a tool that treats the file as a simple key-value map reports the wrong persistence policy. save \"\" on its own line disables snapshotting entirely, which only reads correctly if the quoting was understood."
+    },
+    {
+      "heading": "Quoting is real",
+      "body": "Redis parses config lines with the same splitter it uses for inline commands, so double quotes allow spaces and backslash escapes, and single quotes allow spaces without escapes. An unbalanced quote is a startup failure rather than a warning, and there is no partial load: the server refuses to start at all."
+    },
+    {
+      "heading": "include is positional",
+      "body": "An include is processed where it appears, so a file included at the END overrides everything above it, and one at the top is overridden by everything below. Most people assume the opposite. Anything in an included file is invisible to this page."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "This carries a curated list of directives rather than a guessed complete one, so a directive it does not recognise is reported as unrecognised rather than as invalid. It also cannot see command line overrides, which beat the file, or anything set at runtime with CONFIG SET, which beats both until a restart."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-conf-validator">
+  <span slot="intro">
+    Paste a redis.conf to see how Redis will actually read it. The file format has three details that a quick glance misses: values can be quoted, some directives accumulate rather than replace, and a duplicated scalar silently keeps only the last one.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="redis.conf"
+      placeholder={`port 6379\nbind 0.0.0.0\nmaxmemory 1g\nappendonly no\nsave ""`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Validate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeConfValidate } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "redis.conf Validator",
+      exportName: "redis-conf-validator",
+      analyze: (input) => analyzeConfValidate(input),
+    });
+  }
+</script>

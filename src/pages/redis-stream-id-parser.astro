@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "An ID is a time and a tiebreak, and the special forms are not IDs at all",
+  "intro": "Stream IDs are ms-seq, where ms is a Unix millisecond timestamp taken from the server clock and seq disambiguates entries added within the same millisecond. IDs strictly increase, which is what makes range queries and consumer groups work.",
+  "sections": [
+    {
+      "heading": "The classic bug: seconds instead of milliseconds",
+      "body": "An ID built from a seconds timestamp is a thousand times too small, so it sorts before every genuine entry in the stream. XRANGE from that ID quietly returns the entire stream rather than the recent slice you wanted, and XADD with it fails because it is smaller than the current top. The symptom is a consumer that reprocesses everything."
+    },
+    {
+      "heading": "> and $ are not interchangeable",
+      "body": "In XREADGROUP, > means entries never delivered to any consumer in this group. Any other ID, including 0, means that consumer's PENDING entries instead, so passing 0 makes a consumer re-read its own unacknowledged messages forever without ever seeing new ones. In XREAD, $ means only entries added after this call, and it is not valid for XREADGROUP."
+    },
+    {
+      "heading": "A bare millisecond means different things at each end",
+      "body": "In XRANGE, a start of 1700000000000 means sequence 0 of that millisecond, while an end of the same number means the maximum sequence. That asymmetry is deliberate and makes a bare timestamp behave as the whole millisecond. Redis 6.2 added exclusive ranges written with a leading parenthesis."
+    },
+    {
+      "heading": "Let the server generate IDs",
+      "body": "XADD with * takes the server's clock and guarantees the ID increases, including handling the case where the clock has not advanced since the last entry by bumping the sequence. A client-generated ID has to beat the current top or the write is rejected, and coordinating that across producers is not worth doing."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It reads IDs and does not know your stream, so it cannot say whether an ID exists in it, whether it has been trimmed away by MAXLEN, or whether it is still pending for some consumer. The timestamp comes from whichever server generated it, so a clock skew between servers is invisible here."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-stream-id-parser">
+  <span slot="intro">
+    Paste stream IDs to see the time each one refers to and what its sequence number means. The special forms are explained too, because choosing the wrong one is the most common streams bug.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+    </div>
+
+    <ToolWorkbench
+      label="Stream IDs, one per line"
+      placeholder={`1700000000000-0\n1700000000000-1\n1700000000\n$\n>`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Parse"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeStreamId } from "../lib/tools/redis-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Stream ID Parser",
+      exportName: "redis-stream-id-parser",
+      analyze: (input) => analyzeStreamId(input),
+    });
+  }
+</script>

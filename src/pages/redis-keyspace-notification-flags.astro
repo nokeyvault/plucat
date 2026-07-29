@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Two flags choose the channel, the rest choose the events",
+  "intro": "The value is a string of single-character flags with no separator, and it fails silently in two specific ways that produce no error and no events.",
+  "sections": [
+    {
+      "heading": "Without K or E, nothing is published",
+      "body": "K selects __keyspace@<db>__:<key> channels, where the channel names the key and the message is the event. E selects __keyevent@<db>__:<event> channels, where the channel names the event and the message is the key. Setting event classes without either produces total silence, and notify-keyspace-events A is the most common way to do it."
+    },
+    {
+      "heading": "A is not all",
+      "body": "A expands to g$lshzxetd, deliberately excluding n for new-key events and m for key-miss events, both because they are very high volume. Anyone who set A expecting key-miss events receives none and has nothing to debug, because the configuration is valid and accepted."
+    },
+    {
+      "heading": "Expired events are late, sometimes very late",
+      "body": "The expired event fires when the key is actually removed, not when its TTL passes. Removal happens either lazily on the next access or via a sampling cycle running ten times a second over a subset of keys with TTLs. A key nobody touches can wait a noticeable time for its event, so this is not a scheduler."
+    },
+    {
+      "heading": "Delivery is fire and forget",
+      "body": "These are ordinary pub/sub messages. A message published while no subscriber is connected is discarded, with no buffer, no replay and no acknowledgement. Any disconnection is silent data loss for the consumer, which makes notifications unsuitable for anything that must not be missed. A stream with a consumer group has acknowledgement and replay."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "It decodes the flag string. It cannot tell you whether a subscriber exists, whether it keeps up, or what volume your workload would produce. Enabling A on a write-heavy instance can publish more messages than the workload itself, and the cost falls on the same single thread serving commands."
+    }
+  ]
+};
+---
+
+<Tool slug="redis-keyspace-notification-flags">
+  <span slot="intro">
+    Enter a notify-keyspace-events value to see exactly which events it publishes and on which channels. Both the bare flag string and the whole config line are accepted.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Flag string, or the whole config line"
+      placeholder={`notify-keyspace-events "KEA"`}
+      accept=".txt,.conf,.log,text/plain"
+      runLabel="Decode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKeyspaceFlags } from "../lib/tools/redis-ops-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Keyspace Notification Flags",
+      exportName: "redis-keyspace-notification-flags",
+      analyze: (input) => analyzeKeyspaceFlags(input),
+    });
+  }
+</script>

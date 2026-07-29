@@ -1,0 +1,150 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE_NAME, CONTACT_EMAIL } from "../consts";
+
+const updated = "29 July 2026";
+---
+
+<Base
+  title={`Terms | ${SITE_NAME}`}
+  description={`The terms covering use of ${SITE_NAME}: free to use, provided as is, and never a substitute for testing against your own systems.`}
+>
+  <section class="border-b border-ink-200">
+    <div class="mx-auto max-w-3xl px-6 py-14">
+      <h1 class="text-4xl font-semibold tracking-tight text-ink-900">
+        Terms of use
+      </h1>
+      <p class="mt-4 text-lg leading-relaxed text-ink-600">
+        Free to use for anything, including commercial work. Provided as is, and
+        never a substitute for testing against your own systems.
+      </p>
+      <p class="mt-2 text-sm text-ink-500">Last updated {updated}</p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl px-6 py-12">
+    <div class="space-y-5 text-base leading-relaxed text-ink-600">
+      <h2 class="text-xl font-semibold tracking-tight text-ink-900">
+        Using the tools
+      </h2>
+      <p>
+        Every tool on {SITE_NAME} is free to use, with no account and no licence
+        to accept. You may use the output in commercial work, in client work and
+        in anything you publish. There is no attribution requirement, though it
+        is always welcome.
+      </p>
+      <p>
+        You may not present {SITE_NAME} as your own product, and you may not
+        automate bulk requests against this site in a way that degrades it for
+        other people. Neither is likely to come up: every tool runs entirely in
+        your browser, so once a page has loaded there is nothing left to request.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        No warranty, and what that means in practice
+      </h2>
+      <p>
+        The tools are provided as is, without warranty of any kind. That is the
+        standard phrase, and here is what it actually means for this site.
+      </p>
+      <p>
+        Every tool states what it cannot see, and those statements are the
+        important part. A validator that reports no problems has checked what it
+        says it checks and nothing more: it has not seen your cluster version,
+        your broker's configuration, your schema registry, your actual data or
+        your traffic. A generator produces a starting point that is correct
+        against the rules it knows, not a configuration that is right for your
+        environment.
+      </p>
+      <p>
+        Several tools are explicit that they implement a subset of something, or
+        that a particular value cannot be computed in a browser and is reported
+        as unavailable rather than guessed. Those notes are load-bearing. Read
+        them before relying on an answer, and check anything that matters against
+        the real system: <code class="font-mono text-[0.95em]">kubectl apply
+        --dry-run=server</code>, <code class="font-mono text-[0.95em]">helm
+        template</code>, your own cluster, your own broker.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Liability
+      </h2>
+      <p>
+        To the fullest extent permitted by law, we accept no liability for loss
+        or damage arising from use of this site or its output, including
+        configuration that behaved differently in your environment from what a
+        tool suggested. Where liability cannot be excluded by law, it is limited
+        to the amount you paid to use the site, which is nothing.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Security and secrets
+      </h2>
+      <p>
+        Nothing you paste leaves your browser, which is set out on the
+        <a href="/privacy/" class="font-medium text-brand-600 transition hover:text-brand-700">privacy page</a>
+        and is verifiable from your own network tab. That said, treat this as you
+        would any tool: prefer redacted samples over live credentials, and be
+        aware that anything you paste is in your browser's memory and may reach
+        your clipboard, your screenshots or your session recording software if
+        you run any.
+      </p>
+      <p>
+        Some tools deliberately refuse to smooth over a security decision. Where
+        one warns you that an output should not be committed to a repository,
+        that warning is the useful part of the tool.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Availability
+      </h2>
+      <p>
+        There is no uptime commitment and no support obligation. Because the
+        tools run in your browser, a page you already have open keeps working
+        even if the site itself is unreachable.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Contributions
+      </h2>
+      <p>
+        A contribution through the
+        <a href="/support/" class="font-medium text-brand-600 transition hover:text-brand-700">support page</a>
+        is a voluntary gift rather than a purchase. It buys no feature, no
+        support commitment and no priority, and nothing is withheld from anyone
+        who does not contribute. Contributions are non-refundable, and payment is
+        handled entirely by the payment provider under their own terms.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Third-party names
+      </h2>
+      <p>
+        Kubernetes, Kafka, Terraform, Docker, Helm, AWS and other product names
+        belong to their respective owners and are used here descriptively, to say
+        which format a tool reads. {SITE_NAME} is not affiliated with, endorsed
+        by or sponsored by any of them.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Changes
+      </h2>
+      <p>
+        These terms may change, and the date at the top changes with them.
+        Continued use after a change means the current version applies.
+      </p>
+
+      <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
+        Contact
+      </h2>
+      <p>
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          class="font-medium text-brand-600 transition hover:text-brand-700"
+        >
+          {CONTACT_EMAIL}
+        </a>
+      </p>
+    </div>
+  </div>
+</Base>

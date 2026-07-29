@@ -1,0 +1,1 @@
+const t="Plucat",s="https://plucat.com",E="$",R=[{amount:1,url:"https://buy.stripe.com/REPLACE_TIER_1"},{amount:2,url:"https://buy.stripe.com/REPLACE_TIER_2"},{amount:5,url:"https://buy.stripe.com/REPLACE_TIER_5"},{amount:10,url:"https://buy.stripe.com/REPLACE_TIER_10"}],_="https://buy.stripe.com/REPLACE_WITH_PAYMENT_LINK";export{E as S,_ as a,R as b,t as c,s as d};
