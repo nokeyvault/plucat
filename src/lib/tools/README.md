@@ -1078,6 +1078,8 @@ What exists today, and none of these are scratch:
 | `__check-diagram-graph.ts` | A layout has no external oracle, so this asserts the invariants instead: every forward edge advances a layer, layering is longest-path not shortest, cycles terminate and are marked, crossing reduction genuinely reduces crossings against declaration order, and the whole thing is deterministic |
 | `__check-kafka-visualize.ts` | The `Topology#describe()` format exactly as Java prints it, the sub-topology count that is the repartition count, and that a Connect source and sink draw their stages in mirrored order |
 | `__check-ksqldb-smt.ts` | That `TopicNameMatches` is a FULL match so `orders` does not match `orders-eu`, that `negate` inverts the gate, that a tombstone is a null value and an empty value is not, and that every generated ksqlDB statement passes the tool's own check |
+| `__check-go-template.ts` | Go truthiness, where an empty map and an empty list are FALSE and JavaScript disagrees, `indent` against `nindent`, pipeline argument order, and that every unimplemented construct is REPORTED rather than silently skipped |
+| `__check-k8s-overlay.ts` | Kustomize transformer ORDER, that anything needing a filesystem is reported rather than dropped, commonLabels reaching the immutable selector, Helm SemVer rules, and that a preferred node-affinity rule excludes nothing |
 | `__check-kafka-compression.ts` | Everything around the codecs rather than the codecs themselves: that a batch is built before measuring, the ratio arithmetic at both boundaries, and that zstd is reported as unmeasurable rather than estimated |
 
 A scratch harness written to chase one bug should still be deleted. The

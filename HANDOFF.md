@@ -39,7 +39,7 @@ pages, the hub, about, the blog index, one blog post, 12 category pages under
 excluded on purpose, and is reached through the `ErrorDocument` line in
 `public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **165 entries: 163 `live` and
 2 `soon`**, and `src/lib/tools/` holds **124 analysis modules** plus
-**forty-eight harnesses**, of which twenty-nine are committed.
+**fifty harnesses**, of which twenty-nine are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -116,7 +116,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 163 live, 180 HTML files, 124 modules, forty-eight harnesses, and
+measured state is 163 live, 180 HTML files, 124 modules, fifty harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -196,7 +196,7 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-29 there are **forty-eight** `__check*.ts` harnesses in
+of 2026-07-29 there are **fifty** `__check*.ts` harnesses in
 `src/lib/tools/`, against 124 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
@@ -250,6 +250,8 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-diagram-graph.ts` | The layout invariants, since a layout has no oracle: forward edges advance a layer, layering is longest-path, cycles terminate and are marked, crossing reduction beats declaration order, and it is deterministic | 79 |
 | `__check-kafka-visualize.ts` | The describe() format as Java prints it, sub-topologies as the repartition count, and Connect source and sink drawing their stages in mirrored order | 71 |
 | `__check-ksqldb-smt.ts` | TopicNameMatches as a full match, negate inverting the gate, a tombstone being a null value, and every generated statement passing the tool's own check | 58 |
+| `__check-go-template.ts` | Go truthiness, indent against nindent, pipeline argument order, and that every unimplemented construct is reported rather than skipped | 77 |
+| `__check-k8s-overlay.ts` | Kustomize transformer order, filesystem references reported not dropped, commonLabels reaching the selector, Helm SemVer, and preferred affinity excluding nothing | 90 |
 | `__check-kafka-compression.ts` | The batching before measurement, the ratio arithmetic at both boundaries, and that zstd is reported unmeasurable rather than estimated | 52 |
 
 **Every module added on 2026-07-27 shipped with its own harness**, which is the
@@ -396,7 +398,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 124, with all forty-eight harnesses. Something does enforce it now:
+  covers all 124, with all fifty harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

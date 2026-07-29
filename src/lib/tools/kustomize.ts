@@ -75,6 +75,22 @@ const asStringMap = (value: unknown): Record<string, string> => {
   return out;
 };
 
+/**
+ * Every top-level field a kustomization may carry.
+ *
+ * Used to recognise one written without `apiVersion` and `kind`, which is how
+ * most of them are written. It must stay exhaustive: a field missing from here
+ * means a kustomization using only that field is not recognised at all, and its
+ * transformers are silently skipped while the build reports success.
+ */
+const KUSTOMIZATION_FIELDS = [
+  "resources", "bases", "components", "namespace", "namePrefix", "nameSuffix",
+  "commonLabels", "labels", "commonAnnotations", "images", "replicas",
+  "patches", "patchesStrategicMerge", "patchesJson6902",
+  "configMapGenerator", "secretGenerator", "generatorOptions",
+  "configurations", "crds", "vars", "openapi", "buildMetadata",
+];
+
 /** Split the documents into the kustomization and everything else. */
 export const splitInput = (
   documents: unknown[],
@@ -90,10 +106,14 @@ export const splitInput = (
       kustomization = value;
       continue;
     }
-    // A kustomization.yaml is often written with no apiVersion or kind at all.
+    // A kustomization.yaml is often written with no apiVersion or kind at all,
+    // so it has to be recognised by its fields. The list has to cover EVERY
+    // top-level field, not the common ones: a kustomization holding only a
+    // `configMapGenerator` was not recognised at all, and the generator was
+    // silently ignored while the file looked processed.
     if (
       kustomization === undefined &&
-      ("resources" in value || "namePrefix" in value || "commonLabels" in value || "patchesStrategicMerge" in value)
+      KUSTOMIZATION_FIELDS.some((field) => field in value)
     ) {
       kustomization = value;
       continue;

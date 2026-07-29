@@ -1,7 +1,7 @@
 # NEXT SESSION: pick up here
 
 Rewritten 2026-07-29, after the batch that finished the Kafka roadmap. The tree is in a verified green
-state rather than mid-change: the build, all forty-eight harnesses, `npm run check`, the
+state rather than mid-change: the build, all fifty harnesses, `npm run check`, the
 type check, a 136-mutation pass and the privacy sweeps were all run after the last
 edit, and every count below was re-derived rather than carried forward.
 
@@ -49,7 +49,7 @@ in its header.
 | Check | Result |
 |---|---|
 | `npm run build` | 180 pages, no errors |
-| 48 harnesses (`__check*.ts`) | all pass |
+| 50 harnesses (`__check*.ts`) | all pass |
 | Mutation pass over the new work | 136 applied, 130 caught, 6 documented equivalent or dead, 0 never applied |
 | Differential against the real protobuf compiler | 109 cases, 108 agree, 1 deliberate divergence |
 | Golden JSON vectors vs the conformance implementation | 33 of 33 match |
@@ -60,7 +60,7 @@ in its header.
 | ` ,` sweep | clean |
 | The five client-side checks in the engine README | clean |
 
-**163 live tools, 180 built pages, 124 modules, 48 harnesses.** Every one of those
+**163 live tools, 180 built pages, 124 modules, 50 harnesses.** Every one of those
 numbers was re-derived at the end of the session, and `npm run check` re-derives them
 on demand.
 
@@ -167,6 +167,36 @@ required for that.
   character makes a file binary to grep, so every repo-wide text sweep skips it and
   reports clean without reading a byte. `npm run check` caught it, which is what that
   check exists for. They are `\uXXXX` escapes now.
+
+## The harness debt from the Kubernetes batch is closed
+
+The twelve-tool Kubernetes batch shipped without harnesses, which broke the
+standard every previous batch met. That is now fixed:
+
+- **`__check-go-template.ts`**, 77 assertions. Weighted towards the cases where a
+  wrong answer looks right: Go's truthiness, where an empty map and an empty list
+  are FALSE and JavaScript disagrees; `indent` against `nindent`; pipeline
+  argument order; and that every unimplemented construct is REPORTED rather than
+  silently skipped, which is the module's load-bearing promise.
+- **`__check-k8s-overlay.ts`**, 90 assertions over Kustomize, the Helm chart
+  validator, the values diff and the five cluster tools.
+
+**Two mutation passes, 68 applied, 68 caught after three rounds.** They found
+five real gaps the green first runs had not, and the harness itself found a real
+bug: `splitInput` did not recognise a kustomization whose only field was a
+`configMapGenerator`, so the generator was silently ignored while the build
+reported success. The field list is exhaustive now and says why it must stay so.
+
+**Three of the five gaps were the same shape**, and it is worth hunting for
+deliberately: a test where the correct and the mutated code agree on every input
+tried. An image with a registry port AND a tag cannot distinguish
+`lastColon > lastSlash` from `lastColon !== -1`, because the two agree whenever a
+tag is present; only an untagged image can. A `nodeSelectorTerm` whose
+expressions every node either matches entirely or fails entirely cannot
+distinguish AND from OR. A `CREATE ... AS SELECT` cannot show that `EMIT CHANGES`
+is forced if every test spec has the flag on anyway. In each case the assertion
+was real and the input was not discriminating, which is the commonest reason a
+mutation survives a harness that is otherwise sound.
 
 ## Start here
 
