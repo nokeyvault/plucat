@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-cluster-sizing-calculator">
+  <span slot="intro">
+    Give the dataset size and the memory per node. The result assumes only part of each node is usable for data, because replication buffers, client buffers and the fork a save performs all live outside maxmemory.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`dataset: 400gb\nnode-memory: 64gb\nreplicas: 1\nusable-fraction: 0.6`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeClusterSizing } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Cluster Sizing",
+      exportName: "redis-cluster-sizing-calculator",
+      analyze: (input) => analyzeClusterSizing(input),
+    });
+  }
+</script>

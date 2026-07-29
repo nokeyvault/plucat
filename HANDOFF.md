@@ -1,4 +1,4 @@
-# HANDOFF: Plucat state (updated 2026-07-28)
+# HANDOFF: CloudOps Toolkit state (updated 2026-07-28)
 
 Point-in-time snapshot so this can be picked up cold. Purpose and strategy are
 in [WHY.md](WHY.md); how to run it is in [README.md](README.md); the rule
@@ -18,13 +18,13 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## Not launched
 
-- **Domain not bought yet.** The name is **Plucat** and the site is built for
-  `plucat.com`: `astro.config.mjs` defaults to it and `SITE_URL` in
+- **Domain not bought yet.** The name is **CloudOps Toolkit** and the site is built for
+  `cloudopstoolkit.com`: `astro.config.mjs` defaults to it and `SITE_URL` in
   `src/consts.ts` matches. Canonicals, the sitemap and JSON-LD all derive from
   those, so the registration and DNS are the blocking step, not a code change.
   `SITE` still overrides the origin for a preview or staging host.
 - **Nothing links here yet.** The product site deliberately does not link to
-  this one until `plucat.com` resolves, because a broken nav item is worse than
+  this one until `cloudopstoolkit.com` resolves, because a broken nav item is worse than
   no nav item. That link is a one-line change on that side, and it is documented
   there; nothing in this repo needs to change for it.
 - **No analytics.** Nothing measures whether visitors run a tool. This is the
@@ -32,14 +32,14 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**One hundred and eighty-three live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **205 built pages**: 183 tool
+**One hundred and ninety-six live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **218 built pages**: 196 tool
 pages, the hub, about, the blog index, one blog post, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **185 entries: 183 `live` and
-2 `soon`**, and `src/lib/tools/` holds **138 analysis modules** plus
-**fifty-four harnesses**, of which twenty-nine are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **198 entries: 196 `live` and
+2 `soon`**, and `src/lib/tools/` holds **140 analysis modules** plus
+**fifty-five harnesses**, of which twenty-nine are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -86,7 +86,7 @@ footer, the category pages and the sitemap, so adding a tool is one entry plus
 one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu; a flat list would be one hundred and eighty-three entries now,
+become a wall rather than a menu; a flat list would be one hundred and ninety-six entries now,
 so the decision has only got more right. Each category links to
 `/category/<key>/`, which is generated from the registry and also targets the
 "kubernetes tools" kind of search that the hub, covering everything, was never
@@ -108,7 +108,7 @@ or removing, and until one of those happens this paragraph is the honest version
 ### What happened after the split
 
 Worth knowing, because it is the reason to distrust any number in these docs
-that nobody re-derived. The site launched at fifty-four tools. A later session added
+that nobody re-derived. The site launched at fifty-five tools. A later session added
 roughly 30 pages and 36 library modules and did not survive to update the
 documentation, so `README.md`, this file, `TOOLS-ROADMAP.md` and the engine
 README all sat on stale counts at once, exactly as the engine README's own
@@ -116,7 +116,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 183 live, 205 HTML files, 138 modules, fifty-four harnesses, and
+measured state is 196 live, 218 HTML files, 140 modules, fifty-five harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -196,8 +196,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-29 there are **fifty-four** `__check*.ts` harnesses in
-`src/lib/tools/`, against 138 modules. The table below is the reason to keep
+of 2026-07-29 there are **fifty-five** `__check*.ts` harnesses in
+`src/lib/tools/`, against 140 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -236,7 +236,7 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-kafka-inspect.ts` | That the OAuth signature never reaches the output, the refresh floor arithmetic, header wire bytes with the varints, whole-name regex matching, and DENY precedence | 245 |
 | `__check-kafka-validate.ts` | Java's String.hashCode against published values, Integer.MIN_VALUE through Kafka's mask rather than Math.abs, the Connect misconfigurations that raise no error, and that no credential value is printed | 160 |
 | `__check-kafka-assign.ts` | The three assignors hand-derived from Kafka's algorithms, and a leadership skew found while replica counts are perfectly even | 116 |
-| `__check-kafka-migrate.ts` | The authorizer swap, that nothing without a KRaft equivalent is dropped silently, Strimzi's forbidden keys, and Compose listeners on distinct ports | 185 |
+| `__check-kafka-migrate.ts` | The authorizer swap, that nothing without a KRaft equivalent is dropped silently, Strimzi's forbidden keys, and Compose listeners on distinct ports | 198 |
 | `__check-reference.ts` | All six reference datasets, structurally: duplicate codes, empty groups, missing fields, prose rules and command-block width. Checks no facts, by design | 109 |
 | `__check-avro-schema.ts` | Name and namespace resolution, the union default belonging to the first branch, the parsing canonical form written out from the specification's six transformations, and CRC-64-AVRO against its EMPTY constant plus a bit-at-a-time oracle | 114 |
 | `__check-avro-binary.ts` | The specification's zig-zag table and its worked example, little-endian floats, 64-bit longs exact and refused past the range, and the wrong-schema signals a decoder can actually produce | 87 |
@@ -257,6 +257,7 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-redis.ts` | The hash slot against Redis's own keyHashSlot, RESP strictness, glob fidelity to stringmatchlen, and the k versus kb rule | 214 |
 | `__check-redis-ops.ts` | ACL rule ordering, redis.conf quoting and accumulation, slot coverage to the single slot, and migrating slots not counted as owned | 170 |
 | `__check-examples.ts` | That every worked example produces the finding its label claims, via the real analyzer | 340 |
+| `__check-redis-capacity.ts` | jemalloc rounding, the encoding cliff position, binary units, and that no sizing page renders NaN | 100 |
 
 **Every module added on 2026-07-27 shipped with its own harness**, which is the
 first time that has been true here. The five new ones total 733 assertions, and
@@ -387,7 +388,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 138, with all fifty-four harnesses. Something does enforce it now:
+  covers all 140, with all fifty-five harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

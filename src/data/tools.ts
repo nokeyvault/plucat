@@ -112,7 +112,7 @@ export const TOOLS: Tool[] = [
     short: "Terraform validator",
     tagline: "Does it parse, and is it formatted?",
     description:
-      "Check Terraform for syntax errors and get the exact line: unclosed braces, unterminated strings and heredocs. Then see how terraform fmt would format it, with the corrected file ready to copy. Runs in your browser.",
+      "Check Terraform for syntax errors and get the exact line: unclosed braces, unterminated strings and heredocs.",
     icon: "M12 2 2 7l10 5 10-5-10-5Z M2 17l10 5 10-5 M2 12l10 5 10-5",
     status: "live",
     category: "terraform",
@@ -136,7 +136,7 @@ export const TOOLS: Tool[] = [
     short: "YAML validator",
     tagline: "Is this YAML valid, and where is it wrong?",
     description:
-      "Validate Kubernetes YAML and get the exact line and column of any syntax error, in plain language. Catches tabs, indentation mistakes, the values YAML quietly turns into booleans and octals, and removed API versions. Runs in your browser.",
+      "Validate Kubernetes YAML and get the exact line and column of any syntax error, in plain language.",
     icon: "M12 2.5 20 7v10l-8 4.5L4 17V7l8-4.5Z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
     status: "live",
     category: "kubernetes",
@@ -144,7 +144,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "iam-policy-analyzer",
-    name: "IAM Policy Validator & Analyzer",
+    name: "AWS IAM Policy Validator & Analyzer",
     short: "IAM validator",
     tagline: "Valid JSON? And what does it grant?",
     description:
@@ -184,7 +184,7 @@ export const TOOLS: Tool[] = [
     short: "Network policy viewer",
     tagline: "What can reach what, and what just broke",
     description:
-      "Resolve NetworkPolicies to see what they actually permit and which pods they flip to default-deny. Flags the missing DNS rule that silently breaks every outbound connection, and egress to the cloud metadata endpoint.",
+      "Resolve NetworkPolicies to see what they actually permit and which pods they flip to default-deny.",
     icon: "M12 2v6 M12 16v6 M5 12H2 M22 12h-3 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M6.5 6.5 9 9 M17.5 17.5 15 15",
     status: "live",
     category: "kubernetes",
@@ -232,7 +232,7 @@ export const TOOLS: Tool[] = [
     short: "Deployment generator",
     tagline: "See the capacity dip before you deploy",
     description:
-      "Generate a Deployment and see the capacity envelope your rollout settings actually produce, drawn to scale. Explains why maxSurge rounds up and maxUnavailable rounds down, that the selector is immutable, and that a failed rollout never rolls itself back.",
+      "Generate a Deployment and see the capacity envelope your rollout settings actually produce, drawn to scale.",
     icon: "M4 6h16v5H4z M4 13h16v5H4z M8 8.5h.01 M8 15.5h.01",
     status: "live",
     category: "kubernetes",
@@ -256,7 +256,7 @@ export const TOOLS: Tool[] = [
     short: "StatefulSet generator",
     tagline: "Stable names, and volumes that outlive you",
     description:
-      "Generate a StatefulSet with its volume claim template and the headless Service it requires. Explains why the PVCs are never deleted by scaling down, how OrderedReady lets one stuck pod block every pod after it, and which fields are immutable.",
+      "Generate a StatefulSet with its volume claim template and the headless Service it requires.",
     icon: "M4 6h16v4H4z M4 14h16v4H4z M7 8h.01 M7 16h.01 M12 10v4",
     status: "live",
     category: "kubernetes",
@@ -264,11 +264,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-pod-status-reference",
-    name: "Pod Status Reference",
+    name: "Kubernetes Pod Status Reference",
     short: "Pod status",
     tagline: "Only five of these are real phases",
     description:
-      "What every value in the kubectl STATUS column means, and where the real reason lives. Kubernetes defines five phases; everything else, CrashLoopBackOff included, is kubectl synthesising a more useful string from container statuses.",
+      "What every value in the kubectl STATUS column means, and where the real reason lives.",
     icon: "M4 6h16v12H4z M8 10h8 M8 14h5 M4 6l8 6 8-6",
     status: "live",
     category: "kubernetes",
@@ -276,11 +276,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-qos-class-calculator",
-    name: "QoS Class Calculator",
+    name: "Kubernetes QoS Class Calculator",
     short: "QoS calculator",
     tagline: "And where you sit in the eviction order",
     description:
-      "Work out whether a pod is Guaranteed, Burstable or BestEffort, and which container demoted it. One sidecar missing a limit takes the whole pod out of Guaranteed, and QoS is immutable once the pod exists.",
+      "Work out whether a pod is Guaranteed, Burstable or BestEffort, and which container demoted it.",
     icon: "M4 20V9 M10 20V4 M16 20v-8 M22 20H2 M7 6l3-3 3 3",
     status: "live",
     category: "kubernetes",
@@ -288,7 +288,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-node-capacity-calculator",
-    name: "Node Capacity Planner",
+    name: "Kubernetes Node Capacity Planner",
     short: "Node capacity",
     tagline: "Allocatable is not capacity",
     description:
@@ -300,7 +300,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-max-pods-calculator",
-    name: "Max Pods per Node Calculator",
+    name: "Kubernetes Max Pods per Node Calculator",
     short: "Max pods",
     tagline: "The ENI limit, not the 110 default",
     description:
@@ -312,11 +312,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-label-selector-tester",
-    name: "Label Selector Tester",
+    name: "Kubernetes Label Selector Tester",
     short: "Selector tester",
     tagline: "Which key failed, not just that one did",
     description:
-      "Test a label selector against a set of objects and see exactly which key failed and why. Covers matchExpressions operators, and the difference between an empty selector that matches everything and an absent one that matches nothing.",
+      "Test a label selector against a set of objects and see exactly which key failed and why.",
     icon: "M4 7h16 M4 12h10 M4 17h7 M15 15l3 3 4-5",
     status: "live",
     category: "kubernetes",
@@ -324,11 +324,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-taint-toleration-tester",
-    name: "Taint & Toleration Tester",
+    name: "Kubernetes Taint & Toleration Tester",
     short: "Taint tester",
     tagline: "Tolerations permit, they do not attract",
     description:
-      "Work out which pods can schedule onto which tainted nodes, and what toleration would fix a rejection. Explains why a toleration never pulls a pod towards a node, which is the most common misunderstanding here.",
+      "Work out which pods can schedule onto which tainted nodes, and what toleration would fix a rejection.",
     icon: "M12 3 4 6v6c0 5 3.4 9.2 8 10 4.6-.8 8-5 8-10V6l-8-3Z M9 11h6 M12 8v6",
     status: "live",
     category: "kubernetes",
@@ -336,11 +336,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-name-validator",
-    name: "Resource Name Validator",
+    name: "Kubernetes Resource Name Validator",
     short: "Name validator",
     tagline: "RFC 1123 subdomain, label, or 1035",
     description:
-      "Check Kubernetes object names against the rule that actually applies to them. A Service may not contain a dot where a ConfigMap may, some fields require a leading letter, and a long Deployment name breaks the pod names it generates.",
+      "Check Kubernetes object names against the rule that actually applies to them.",
     icon: "M4 7h16v10H4z M8 11h8 M8 14h4",
     status: "live",
     category: "kubernetes",
@@ -348,11 +348,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-label-validator",
-    name: "Label & Annotation Validator",
+    name: "Kubernetes Label & Annotation Validator",
     short: "Label validator",
     tagline: "Why your image tag is not a legal label",
     description:
-      "Validate label keys, label values and annotations against their real limits. A label value is capped at 63 characters and may not contain a slash, which is why a URL or an image reference belongs in an annotation.",
+      "Validate label keys, label values and annotations against their real limits.",
     icon: "M20 12 12 4H5a1 1 0 0 0-1 1v7l8 8Z M8.5 8.5h.01",
     status: "live",
     category: "kubernetes",
@@ -360,11 +360,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "container-image-reference-parser",
-    name: "Container Image Reference Parser",
+    name: "Docker Container Image Reference Parser",
     short: "Image parser",
     tagline: "Is that a registry or a Docker Hub user?",
     description:
-      "Break an image reference into registry, namespace, repository, tag and digest, fully qualified. The first path component is only a registry if it has a dot or a colon, which is why myregistry/app quietly resolves to Docker Hub.",
+      "Break an image reference into registry, namespace, repository, tag and digest, fully qualified.",
     icon: "M4 8.5 12 4l8 4.5v7L12 20l-8-4.5Z M12 12v8 M4 8.5 12 13l8-4.5",
     status: "live",
     category: "docker",
@@ -372,11 +372,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "crashloopbackoff-guide",
-    name: "CrashLoopBackOff Guide",
+    name: "Kubernetes CrashLoopBackOff Guide",
     short: "CrashLoopBackOff",
     tagline: "The status is a timer, not a cause",
     description:
-      "Where to actually look when a pod is in CrashLoopBackOff, in the order that finds it fastest. Covers the back-off schedule that only resets after ten minutes of uptime, and the causes that leave nothing useful in the logs.",
+      "Where to actually look when a pod is in CrashLoopBackOff, in the order that finds it fastest.",
     icon: "M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v4.5 M12 16h.01",
     status: "live",
     category: "kubernetes",
@@ -384,7 +384,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-exit-code-reference",
-    name: "Pod Exit Code Reference",
+    name: "Kubernetes Pod Exit Code Reference",
     short: "Exit codes",
     tagline: "137 is not always OOMKilled",
     description:
@@ -396,11 +396,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-tls-certificate-decoder",
-    name: "TLS Certificate Decoder",
+    name: "Kubernetes TLS Certificate Decoder",
     short: "TLS decoder",
     tagline: "When it expires, and what it covers",
     description:
-      "Decode a certificate or a Kubernetes TLS Secret in your browser: expiry, subject alternative names, key size and chain order. Browsers ignore commonName entirely, so a certificate with no SAN is rejected outright, and that is reported first.",
+      "Decode a certificate or a Kubernetes TLS Secret in your browser: expiry, subject alternative names, key size and chain order.",
     icon: "M12 2 4 5v6c0 5 3.4 9.2 8 10 4.6-.8 8-5 8-10V5l-8-3Z M8.5 11.5h7 M8.5 14.5h4",
     status: "live",
     category: "kubernetes",
@@ -408,11 +408,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-service-account-token-decoder",
-    name: "ServiceAccount Token Decoder",
+    name: "Kubernetes ServiceAccount Token Decoder",
     short: "SA token decoder",
     tagline: "Bound or legacy, and when it dies",
     description:
-      "Decode a Kubernetes ServiceAccount token and see which account it belongs to, which pod it is bound to, and when it expires. Legacy tokens have no expiry at all and cannot be revoked, which is reported as what it is.",
+      "Decode a Kubernetes ServiceAccount token and see which account it belongs to, which pod it is bound to, and when it expires.",
     icon: "M4 6h16v4H4z M4 14h9v4H4z M17 14h3v4h-3z M7 8h.01 M7 16h.01",
     status: "live",
     category: "kubernetes",
@@ -420,7 +420,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-image-pull-secret-generator",
-    name: "imagePullSecret Generator",
+    name: "Kubernetes imagePullSecret Generator",
     short: "imagePullSecret",
     tagline: "The registry URL nobody gets right",
     description:
@@ -432,7 +432,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "cert-manager-certificate-generator",
-    name: "cert-manager Certificate Generator",
+    name: "Kubernetes cert-manager Certificates",
     short: "cert-manager generator",
     tagline: "Issuer scope, and the rate limit that costs a week",
     description:
@@ -444,11 +444,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "flux-helmrelease-generator",
-    name: "Flux HelmRelease Generator",
+    name: "Kubernetes Flux HelmRelease Generator",
     short: "Flux generator",
     tagline: "With the source it cannot work without",
     description:
-      "Generate a Flux HelmRelease together with its HelmRepository or GitRepository source. Explains why sourceRef defaults to the wrong namespace, why a semver range upgrades itself with no git change, and that drift detection is off by default.",
+      "Generate a Flux HelmRelease together with its HelmRepository or GitRepository source.",
     icon: "M12 3a9 9 0 1 0 9 9 M12 12 19 5 M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z M5.5 18.5 9 15",
     status: "live",
     category: "kubernetes",
@@ -456,7 +456,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "helm-chart-generator",
-    name: "Helm Chart Scaffold Generator",
+    name: "Kubernetes Helm Chart Scaffold Generator",
     short: "Helm scaffold",
     tagline: "Chart.yaml, values, and working templates",
     description:
@@ -468,11 +468,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "argocd-application-generator",
-    name: "Argo CD Application Generator",
+    name: "Kubernetes Argo CD Application Generator",
     short: "Argo CD generator",
     tagline: "The defaults that are off, turned on",
     description:
-      "Generate an Argo CD Application with pruning, self-healing and the delete finalizer set deliberately. Explains why the object must live in Argo CD's namespace, why deleting a file from git deletes nothing, and why Synced does not mean Healthy.",
+      "Generate an Argo CD Application with pruning, self-healing and the delete finalizer set deliberately.",
     icon: "M12 3a9 9 0 1 0 9 9 M12 3v9l6.5 6.5 M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z M17 3l4 2-2 4",
     status: "live",
     category: "kubernetes",
@@ -484,7 +484,7 @@ export const TOOLS: Tool[] = [
     short: "Ingress generator",
     tagline: "pathType, and the TLS secret that fails quietly",
     description:
-      "Generate an Ingress with the required pathType on every path, an ingressClassName rather than the deprecated annotation, and TLS wired correctly. Explains why a missing TLS secret makes the controller serve its own self-signed certificate instead of erroring.",
+      "Generate an Ingress with the required pathType on every path, an ingressClassName rather than the deprecated annotation, and TLS wired correctly.",
     icon: "M12 3v5 M5 21v-6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6 M9 8h6 M3 21h18",
     status: "live",
     category: "kubernetes",
@@ -520,7 +520,7 @@ export const TOOLS: Tool[] = [
     short: "Probe generator",
     tagline: "How long it gets to start before liveness kills it",
     description:
-      "Generate liveness, readiness and startup probes, with the startup budget worked out and drawn to scale. Explains why initialDelaySeconds delays every later check too, and why a liveness probe that touches the database restarts every replica at once.",
+      "Generate liveness, readiness and startup probes, with the startup budget worked out and drawn to scale.",
     icon: "M3 12h4l2-7 4 14 2-7h6",
     status: "live",
     category: "kubernetes",
@@ -532,7 +532,7 @@ export const TOOLS: Tool[] = [
     short: "PVC generator",
     tagline: "Access modes your storage can actually do",
     description:
-      "Generate a PersistentVolumeClaim, with the access mode checked against what real storage backends support. EBS and Azure Disk cannot do ReadWriteMany, and a PVC asking for it stays Pending forever with nothing explaining why.",
+      "Generate a PersistentVolumeClaim, with the access mode checked against what real storage backends support.",
     icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3v10c0 1.7-3.6 3-8 3s-8-1.3-8-3Z M4 7c0 1.7 3.6 3 8 3s8-1.3 8-3 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
     status: "live",
     category: "kubernetes",
@@ -544,7 +544,7 @@ export const TOOLS: Tool[] = [
     short: "ResourceQuota generator",
     tagline: "And the LimitRange that stops it breaking deploys",
     description:
-      "Generate a ResourceQuota with the matching LimitRange, because the two are only safe together. The moment a quota sets requests.cpu, every pod without one is rejected, and the next deploy fails in a way that looks like the deploy broke.",
+      "Generate a ResourceQuota with the matching LimitRange, because the two are only safe together.",
     icon: "M4 5h16v14H4z M4 10h16 M9 10v9 M12 5v5",
     status: "live",
     category: "kubernetes",
@@ -556,7 +556,7 @@ export const TOOLS: Tool[] = [
     short: "CronJob generator",
     tagline: "The fields that decide whether it runs",
     description:
-      "Generate a CronJob with a timezone, a starting deadline and a hard timeout. Explains the 100 missed schedules cliff that stops a CronJob permanently, why overlapping runs are the default, and the 52 character name limit that silently breaks every Job it creates.",
+      "Generate a CronJob with a timezone, a starting deadline and a hard timeout.",
     icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 7.5V12l3 1.8 M17 3.5l2.5 2 M7 3.5 4.5 5.5",
     status: "live",
     category: "kubernetes",
@@ -580,7 +580,7 @@ export const TOOLS: Tool[] = [
     short: "RBAC generator",
     tagline: "And what it actually grants",
     description:
-      "Generate a Role or ClusterRole with its binding, checked by our own RBAC analyzer. Names the escalating verbs, the core API group that is an empty string, and why resourceNames does not restrict list or watch.",
+      "Generate a Role or ClusterRole with its binding, checked by our own RBAC analyzer.",
     icon: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M3 20a6 6 0 0 1 12 0 M17 11l2 2 4-4 M18 17h5",
     status: "live",
     category: "kubernetes",
@@ -592,7 +592,7 @@ export const TOOLS: Tool[] = [
     short: "PDB generator",
     tagline: "Can this budget ever be satisfied?",
     description:
-      "Generate a PodDisruptionBudget and find out how many pods it actually leaves evictable. Catches the budgets that make kubectl drain retry forever, the fixed minAvailable that deadlocks on scale-down, and the empty selector that inverted meaning in policy/v1.",
+      "Generate a PodDisruptionBudget and find out how many pods it actually leaves evictable.",
     icon: "M12 3 4 6v6c0 5 3.4 9.2 8 10 4.6-.8 8-5 8-10V6l-8-3Z M9 12h6 M12 9v6",
     status: "live",
     category: "kubernetes",
@@ -604,7 +604,7 @@ export const TOOLS: Tool[] = [
     short: "Deprecation checker",
     tagline: "What breaks on the next upgrade",
     description:
-      "Paste your manifests, pick a target version, and see which objects stop applying and which break later. Covers every API removal through 1.32, plus the field changes a version bump does not fix: the required pathType, the HPA target shape, and the PodDisruptionBudget selector that inverts meaning.",
+      "Paste your manifests, pick a target version, and see which objects stop applying and which break later.",
     icon: "M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
     status: "live",
     category: "kubernetes",
@@ -612,11 +612,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubeconfig-viewer",
-    name: "Kubeconfig Viewer",
+    name: "Kubernetes Kubeconfig Viewer",
     short: "Kubeconfig viewer",
     tagline: "Read it without handing it to anyone",
     description:
-      "See every context, cluster and user in a kubeconfig, with client certificate expiry decoded from the certificate itself. Flags system:masters, exec plugins that run code on your machine, and the fact that Kubernetes has no certificate revocation at all.",
+      "See every context, cluster and user in a kubeconfig, with client certificate expiry decoded from the certificate itself.",
     icon: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z M14.5 9.5a2 2 0 1 0-2.8 1.8L9 14v1.5h1.5L11 15h1v-1h1l.8-.8a2 2 0 0 0 .7-3.7Z",
     status: "live",
     category: "kubernetes",
@@ -628,7 +628,7 @@ export const TOOLS: Tool[] = [
     short: "Quantity parser",
     tagline: "What 512Mi, 100m and 1e3 actually mean",
     description:
-      "Convert and validate Kubernetes resource quantities: millicores to cores, Mi to MB, and every suffix the API server accepts. Catches memory: 500m, which is half a byte rather than 500 megabytes, and the MB and K suffixes that are rejected outright.",
+      "Convert and validate Kubernetes resource quantities: millicores to cores, Mi to MB, and every suffix the API server accepts.",
     icon: "M4 7h16 M4 12h10 M4 17h13 M18 15l3 2-3 2",
     status: "live",
     category: "kubernetes",
@@ -636,11 +636,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-yaml-splitter",
-    name: "Multi-Document YAML Splitter",
+    name: "Kubernetes Multi-Document YAML Splitter",
     short: "YAML splitter",
     tagline: "One file per object, in apply order",
     description:
-      "Split a multi-document manifest into one file per object, with the original text preserved comment for comment. Names each file in apply order, and flags the objects defined twice, where the second silently wins.",
+      "Split a multi-document manifest into one file per object, with the original text preserved comment for comment.",
     icon: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
     status: "live",
     category: "kubernetes",
@@ -648,7 +648,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "env-to-configmap",
-    name: ".env to ConfigMap & Secret",
+    name: "Kubernetes .env to ConfigMap & Secret",
     short: ".env converter",
     tagline: "Split the credentials out on the way",
     description:
@@ -664,7 +664,7 @@ export const TOOLS: Tool[] = [
     short: "Secret decoder",
     tagline: "See what is actually in there",
     description:
-      "Decode the base64 in a Kubernetes Secret manifest and see every value in plain text, with the credentials it recognises called out. Runs entirely in your browser, which is the only sane place to paste a Secret.",
+      "Decode the base64 in a Kubernetes Secret manifest and see every value in plain text, with the credentials it recognises called out.",
     icon: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z M8.5 12h7 M8.5 15h4",
     status: "live",
     category: "kubernetes",
@@ -676,7 +676,7 @@ export const TOOLS: Tool[] = [
     short: "CIDR calculator",
     tagline: "How many hosts, and does it overlap?",
     description:
-      "Work out network, broadcast, netmask and usable hosts for any IPv4 CIDR, with the AWS host count that is five lower than the standard one. Paste several and it checks them for overlaps.",
+      "Work out network, broadcast, netmask and usable hosts for any IPv4 CIDR, with the AWS host count that is five lower than the standard one.",
     icon: "M3 12h18 M12 3v18 M5.6 5.6l12.8 12.8 M18.4 5.6 5.6 18.4",
     status: "live",
     category: "general",
@@ -712,7 +712,7 @@ export const TOOLS: Tool[] = [
     short: "Cron generator",
     tagline: "Pick a schedule, get the expression",
     description:
-      "Build a cron expression from a form, optionally wrapped in a complete Kubernetes CronJob with hardened defaults. It refuses the combinations that look right and silently skip runs.",
+      "Build a cron expression from a form, optionally wrapped in a complete Kubernetes CronJob with hardened defaults.",
     icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 7.5v4.5l3 1.8 M9.5 12h5",
     status: "live",
     category: "general",
@@ -724,7 +724,7 @@ export const TOOLS: Tool[] = [
     short: "JSON validator",
     tagline: "Valid? And where exactly is it wrong?",
     description:
-      "Validate and format JSON with the exact line and column of any error, named for what it actually is: trailing comma, single quotes, unquoted key, comment. Also catches large integers that silently lose precision.",
+      "Validate and format JSON with the exact line and column of any error, named for what it actually is: trailing comma, single quotes, unquoted key, comment.",
     icon: "M8 4H6a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2 M16 4h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-2",
     status: "live",
     category: "data",
@@ -736,7 +736,7 @@ export const TOOLS: Tool[] = [
     short: "YAML validator",
     tagline: "The line, the column, and the reason",
     description:
-      "Validate any YAML and get the exact position of a syntax error in plain language. Catches tabs, indentation that does not line up, and the unquoted values YAML quietly turns into booleans and octals.",
+      "Validate any YAML and get the exact position of a syntax error in plain language.",
     icon: "M4 6h16 M4 12h10 M4 18h13 M18 9l3 3-3 3",
     status: "live",
     category: "data",
@@ -748,7 +748,7 @@ export const TOOLS: Tool[] = [
     short: "YAML/JSON converter",
     tagline: "Either direction, and what it costs",
     description:
-      "Convert YAML to JSON or back, with the direction detected automatically and key order preserved. Tells you what the conversion loses: comments, anchors, the document separator.",
+      "Convert YAML to JSON or back, with the direction detected automatically and key order preserved.",
     icon: "M4 8h13l-3-3 M20 16H7l3 3",
     status: "live",
     category: "data",
@@ -772,7 +772,7 @@ export const TOOLS: Tool[] = [
     short: "Timestamp",
     tagline: "Seconds or milliseconds? It says which",
     description:
-      "Convert a Unix timestamp or a date into every other representation, in UTC and your own timezone. Units are detected from the digit count and named, and the 2038 limit is flagged.",
+      "Convert a Unix timestamp or a date into every other representation, in UTC and your own timezone.",
     icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 7.5V12l3.5 2",
     status: "live",
     category: "encoding",
@@ -808,7 +808,7 @@ export const TOOLS: Tool[] = [
     short: "CSP evaluator",
     tagline: "Does this policy actually stop anything?",
     description:
-      "Paste a Content-Security-Policy header and find out what it really enforces. Flags unsafe-inline, wildcards and data: script sources, and the directives like base-uri and frame-ancestors that do not fall back to default-src.",
+      "Paste a Content-Security-Policy header and find out what it really enforces.",
     icon: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z M9.5 12.5l1.8 1.8 3.7-3.8",
     status: "live",
     category: "web",
@@ -820,7 +820,7 @@ export const TOOLS: Tool[] = [
     short: "JWT decoder",
     tagline: "Read the claims, and what is wrong with them",
     description:
-      "Decode a JWT header and payload in your browser, with every timestamp turned into a real date and a plain answer on whether it has expired. Flags alg: none, missing expiry, long lifetimes and secrets sitting in the payload.",
+      "Decode a JWT header and payload in your browser, with every timestamp turned into a real date and a plain answer on whether it has expired.",
     icon: "M4 6h16v4H4z M4 14h9v4H4z M17 14h3v4h-3z",
     status: "live",
     category: "encoding",
@@ -832,7 +832,7 @@ export const TOOLS: Tool[] = [
     short: "Hash generator",
     tagline: "MD5 through SHA-512, and which to trust",
     description:
-      "Generate MD5, SHA-1, SHA-256, SHA-384 and SHA-512 digests of any text in your browser. Says which algorithms are broken and why, and explains the trailing-newline difference that makes this disagree with sha256sum.",
+      "Generate MD5, SHA-1, SHA-256, SHA-384 and SHA-512 digests of any text in your browser.",
     icon: "M9 3 7 21 M17 3l-2 18 M4 8.5h17 M3 15.5h17",
     status: "live",
     category: "cryptography",
@@ -844,7 +844,7 @@ export const TOOLS: Tool[] = [
     short: "Algorithm chooser",
     tagline: "The right one, and the wrong ones",
     description:
-      "Which cryptographic algorithm for which job, with real parameters: password storage, API keys, encryption at rest, signing, key derivation, MACs and randomness. Includes the two cases where the usual advice is applied too hard.",
+      "Which cryptographic algorithm for which job, with real parameters: password storage, API keys, encryption at rest, signing, key derivation, MACs and randomness.",
     icon: "M12 3 4 7v6c0 5 3.4 8.9 8 10 4.6-1.1 8-5 8-10V7l-8-4Z M12 8v5 M12 16h.01",
     status: "live",
     category: "cryptography",
@@ -856,7 +856,7 @@ export const TOOLS: Tool[] = [
     short: "UUID generator",
     tagline: "v4 for random, v7 for sortable",
     description:
-      "Generate UUIDs in bulk, version 4 or the newer time-ordered version 7, in any format you need. Explains why a random UUID makes a poor primary key and shows the timestamp embedded in every v7 value.",
+      "Generate UUIDs in bulk, version 4 or the newer time-ordered version 7, in any format you need.",
     icon: "M4 7h16v10H4z M8 11h.01 M12 11h.01 M16 11h.01 M8 14h8",
     status: "live",
     category: "secrets",
@@ -864,11 +864,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "iam-policy-evaluator",
-    name: "IAM Policy Evaluator",
+    name: "AWS IAM Policy Evaluator",
     short: "IAM evaluator",
     tagline: "Is this actually allowed?",
     description:
-      "Paste your IAM policies, name an action, resource and principal, and get a straight allowed or denied with the exact statement that decided it. Evaluates AWS's real precedence locally: explicit deny wins, NotAction, wildcards, SCPs and permissions boundaries.",
+      "Paste your IAM policies, name an action, resource and principal, and get a straight allowed or denied with the exact statement that decided it.",
     icon: "M12 3 4 6v6c0 5 3.4 9.2 8 10 4.6-.8 8-5 8-10V6l-8-3Z M9 12.5l2 2 4.5-4.5",
     status: "live",
     category: "aws",
@@ -888,11 +888,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "s3-bucket-policy-analyzer",
-    name: "S3 Bucket Policy Analyzer",
+    name: "AWS S3 Bucket Policy Analyzer",
     short: "S3 policy analyzer",
     tagline: "Is this bucket actually public?",
     description:
-      "Paste an S3 bucket policy and get a straight answer on whether anyone on the internet can read, write or list it, plus the guardrails it is missing. Runs in your browser.",
+      "Paste an S3 bucket policy and get a straight answer on whether anyone on the internet can read, write or list it, plus the guardrails it is missing.",
     icon: "M4 7h16l-1.4 12.3a2 2 0 0 1-2 1.7H7.4a2 2 0 0 1-2-1.7Z M4 7c0-1.6 3.6-2.9 8-2.9s8 1.3 8 2.9-3.6 2.9-8 2.9S4 8.6 4 7Z",
     status: "live",
     category: "aws",
@@ -900,11 +900,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "s3-bucket-policy-generator",
-    name: "S3 Bucket Policy Generator",
+    name: "AWS S3 Bucket Policy Generator",
     short: "S3 policy generator",
     tagline: "Pick a pattern, get a safe policy",
     description:
-      "Generate an S3 bucket policy for private, CloudFront, cross-account or public-read access, with HTTPS-only, SSE-KMS, VPC endpoint and organization guardrails. Checked by our own analyzer before you see it.",
+      "Generate an S3 bucket policy for private, CloudFront, cross-account or public-read access, with HTTPS-only, SSE-KMS, VPC endpoint and organization guardrails.",
     icon: "M4 7h16l-1.4 12.3a2 2 0 0 1-2 1.7H7.4a2 2 0 0 1-2-1.7Z M4 7c0-1.6 3.6-2.9 8-2.9s8 1.3 8 2.9-3.6 2.9-8 2.9S4 8.6 4 7Z M12 11v6 M9 14h6",
     status: "live",
     category: "aws",
@@ -951,7 +951,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "ingress-to-gateway-api",
-    name: "Ingress to Gateway API Converter",
+    name: "Kubernetes Ingress to Gateway API",
     short: "Ingress to Gateway API",
     tagline: "Which annotations silently stop working",
     description:
@@ -979,7 +979,7 @@ export const TOOLS: Tool[] = [
     short: "Patch tester",
     tagline: "Which --type, and what it deletes",
     description:
-      "Apply a patch to a Kubernetes object as strategic, merge or json and see the resulting object plus every field that changed. A merge patch replaces whole lists, which is how a one-line image bump deletes a sidecar. Runs in your browser.",
+      "Apply a patch to a Kubernetes object as strategic, merge or json and see the resulting object plus every field that changed.",
     icon: "M3 5h11v11H3z M6 9h5 M6 12h3 M14 13h7v7h-7z M17.5 15v3 M16 16.5h3",
     status: "live",
     category: "kubernetes",
@@ -987,11 +987,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubectl-jsonpath-tester",
-    name: "kubectl JSONPath Tester",
+    name: "Kubernetes kubectl JSONPath Tester",
     short: "JSONPath tester",
     tagline: "kubectl's dialect, not generic JSONPath",
     description:
-      "Test a kubectl -o jsonpath template against real kubectl get output and see exactly what it would print. Implements k8s.io/client-go/util/jsonpath rather than generic JSONPath: the {} wrapper, range and end, escaped dots in label and annotation keys, and the filters kubectl actually supports. Explains why a path that matches nothing prints nothing and exits 0.",
+      "Test a kubectl -o jsonpath template against real kubectl get output and see exactly what it would print.",
     icon: "M9 4H7a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h2 M9.5 12h.01 M13 12h.01 M16.5 12h.01 M19 9.5 21.5 12 19 14.5",
     status: "live",
     category: "kubernetes",
@@ -999,7 +999,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "confluent-wire-format-decoder",
-    name: "Confluent Wire Format Decoder",
+    name: "Kafka Confluent Wire Format Decoder",
     short: "Wire format decoder",
     tagline: "The five junk bytes in front of your payload",
     description:
@@ -1039,7 +1039,7 @@ export const TOOLS: Tool[] = [
     short: "Replication safety",
     tagline: "How many brokers can you lose",
     description:
-      "Work out exactly how many broker failures a topic survives before writes are refused and before an acknowledged write is lost, from replication.factor, min.insync.replicas, acks and unclean.leader.election.enable read together. Runs in your browser.",
+      "Work out exactly how many broker failures a topic survives before writes are refused and before an acknowledged write is lost, from replication.",
     icon: "M3 3h18v5H3z M3 9.5h18v5H3z M3 16h18v5H3z M7 5.5h.01 M7 12h.01 M7 18.5h.01",
     status: "live",
     category: "kafka",
@@ -1063,7 +1063,7 @@ export const TOOLS: Tool[] = [
     short: "Message decoder",
     tagline: "The first five bytes are usually not data",
     description:
-      "Decode a Kafka record payload from base64 or hex and find out what it actually is. A payload written through a schema registry starts with a zero magic byte and a four byte schema id, so reading the whole buffer as JSON fails on the header and reading it as text shows mojibake at the front. The header is identified, the schema id is read, and the rest is decoded where that is possible without the schema.",
+      "Decode a Kafka record payload from base64 or hex and find out what it actually is.",
     icon: "M4 7h16v10H4z M8 7v10 M12 10h6 M12 13h4",
     status: "live",
     category: "kafka",
@@ -1075,7 +1075,7 @@ export const TOOLS: Tool[] = [
     short: "Connect source generator",
     tagline: "tasks.max is a ceiling, not a count",
     description:
-      "Generate the JSON for a Kafka Connect source connector, with the task count you will actually get rather than the one you asked for. A JDBC source creates one task per table however high tasks.max is set, no polling mode can see a delete, and a source connector has no dead letter queue because the record does not exist yet. No password in the output.",
+      "Generate the JSON for a Kafka Connect source connector, with the task count you will actually get rather than the one you asked for.",
     icon: "M4 6h6v12H4z M14 9l6 3-6 3z M10 12h4",
     status: "live",
     category: "kafka",
@@ -1087,7 +1087,7 @@ export const TOOLS: Tool[] = [
     short: "Connect sink generator",
     tagline: "A dead letter queue with no context headers is a pile of records",
     description:
-      "Generate the JSON for a Kafka Connect sink connector with a dead letter queue that is actually diagnosable. Without context headers a dead letter record carries the payload and no indication of why it failed. errors.tolerance=all with no queue configured discards failures silently, which reads as a healthy connector quietly losing data. No password in the output.",
+      "Generate the JSON for a Kafka Connect sink connector with a dead letter queue that is actually diagnosable.",
     icon: "M14 6h6v12h-6z M4 9l6 3-6 3z M10 12h4",
     status: "live",
     category: "kafka",
@@ -1099,7 +1099,7 @@ export const TOOLS: Tool[] = [
     short: "SMT builder",
     tagline: "The order is the transforms list",
     description:
-      "Build a single message transform chain and see what each transform does to a record that does not match its expectations. The chain runs in the order of the transforms list rather than the order of the blocks, so reordering the list changes the record while changing nothing else. Filter without a predicate drops every record, a narrowing Cast overflows silently, and ReplaceField's include list drops anything not named.",
+      "Build a single message transform chain and see what each transform does to a record that does not match its expectations.",
     icon: "M4 8h4l3 8h4l3-8h2 M4 16h4",
     status: "live",
     category: "kafka",
@@ -1107,11 +1107,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "mirrormaker2-config-generator",
-    name: "MirrorMaker 2 Config Generator",
+    name: "Kafka MirrorMaker 2 Config Generator",
     short: "MirrorMaker 2",
     tagline: "It renames every topic by default",
     description:
-      "Generate a MirrorMaker 2 configuration, and see what your topics are called on the other side. DefaultReplicationPolicy prefixes every topic with the source cluster alias, so orders becomes us-east.orders and a consumer pointed at orders finds nothing. IdentityReplicationPolicy keeps the name and removes the loop protection that prefix provides. The topics setting is a regex, not a glob.",
+      "Generate a MirrorMaker 2 configuration, and see what your topics are called on the other side.",
     icon: "M7 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M17 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M10 10h4 M14 12h-4",
     status: "live",
     category: "kafka",
@@ -1123,7 +1123,7 @@ export const TOOLS: Tool[] = [
     short: "Reassignment generator",
     tagline: "The throttle is not optional",
     description:
-      "Generate the reassignment JSON and the three commands that go with it, including the throttle. A reassignment moves every byte of every partition it touches while the cluster serves traffic, and without a throttle it starves ordinary replication and can push partitions below min.insync.replicas. The verify step removes the throttle, and skipping it limits normal replication indefinitely.",
+      "Generate the reassignment JSON and the three commands that go with it, including the throttle.",
     icon: "M4 7h10l-3-3 M20 17H10l3 3 M4 7v4 M20 17v-4",
     status: "live",
     category: "kafka",
@@ -1147,7 +1147,7 @@ export const TOOLS: Tool[] = [
     short: "mTLS generator",
     tagline: "The certificate is the identity",
     description:
-      "Generate the keytool and openssl commands for a Kafka mTLS client, plus the config, with no password in it. The principal derived from the certificate is what every ACL must match, and without a mapping rule that is the full distinguished name including field order. Import the CA before the signed certificate, and know that ssl.client.auth=requested accepts an anonymous connection.",
+      "Generate the keytool and openssl commands for a Kafka mTLS client, plus the config, with no password in it.",
     icon: "M12 3l7 4v5c0 4-3 7-7 8-4-1-7-4-7-8V7z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 14v3",
     status: "live",
     category: "kafka",
@@ -1155,11 +1155,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "schema-registry-config-generator",
-    name: "Schema Registry Config Generator",
+    name: "Kafka Schema Registry Config Generator",
     short: "Schema Registry",
     tagline: "The compatibility direction is your deployment order",
     description:
-      "Generate a Confluent Schema Registry configuration, with the compatibility level explained as what it actually decides: which side you can deploy first. BACKWARD means consumers first and FORWARD means producers first, and getting it the wrong way round produces a deserialization failure during a deploy that passed every test. auto.register.schemas is off, because on it lets any producer change the contract.",
+      "Generate a Confluent Schema Registry configuration, with the compatibility level explained as what it actually decides: which side you can deploy first.",
     icon: "M6 4h9l3 3v13H6z M9 9h6 M9 12h6 M9 15h4",
     status: "live",
     category: "kafka",
@@ -1171,7 +1171,7 @@ export const TOOLS: Tool[] = [
     short: "Exactly-once generator",
     tagline: "Half of it is worse than none",
     description:
-      "Generate the complete set of configuration exactly-once needs: the broker settings, the producer, the consumer, and the part that cannot be configured at all. Any one piece missing gives at-least-once while every setting looks correct, and the pipeline works until a failure. Committing offsets through the consumer rather than the transaction breaks the guarantee with every property set right.",
+      "Generate the complete set of configuration exactly-once needs: the broker settings, the producer, the consumer, and the part that cannot be configured at all.",
     icon: "M4 12l5 5L20 6 M4 7l5 5",
     status: "live",
     category: "kafka",
@@ -1231,7 +1231,7 @@ export const TOOLS: Tool[] = [
     short: "Unit converter",
     tagline: "log.retention.hours does not take milliseconds",
     description:
-      "Paste Kafka settings and see each duration and size converted, with the unit that setting actually takes. Kafka expresses the same concept in milliseconds, minutes and hours depending on the setting name, so a value copied from one into another is wrong by a factor of thousands and is still a legal number the broker accepts without comment. The obvious cases are flagged outright.",
+      "Paste Kafka settings and see each duration and size converted, with the unit that setting actually takes.",
     icon: "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h2 M19 12h2",
     status: "live",
     category: "kafka",
@@ -1243,7 +1243,7 @@ export const TOOLS: Tool[] = [
     short: "Timestamp converter",
     tagline: "Two sentinels and two meanings",
     description:
-      "Convert Kafka record timestamps, which are milliseconds since the epoch, from whichever unit you have. A bare number could be seconds, milliseconds, microseconds or nanoseconds, and a seconds value read as milliseconds lands in 1970, which looks like a plausible bug rather than an impossible date. Also explains why the same field means event time or ingestion time depending on one topic setting.",
+      "Convert Kafka record timestamps, which are milliseconds since the epoch, from whichever unit you have.",
     icon: "M12 8v4l3 2 M5 5l14 14 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
     status: "live",
     category: "kafka",
@@ -1267,7 +1267,7 @@ export const TOOLS: Tool[] = [
     short: "Streams topic predictor",
     tagline: "Create them before Streams does",
     description:
-      "Predict the changelog and repartition topics a Kafka Streams application will create, from its application.id. The names are fully determined, so the topics can be created in advance with the right replication factor, cleanup policy and ACLs instead of being auto-created at runtime with the broker defaults. A changelog must be compacted and a repartition must not, and the 249 character limit applies to the derived name.",
+      "Predict the changelog and repartition topics a Kafka Streams application will create, from its application.",
     icon: "M4 6h7 M4 12h16 M4 18h7 M15 3l4 3-4 3 M15 15l4 3-4 3",
     status: "live",
     category: "kafka",
@@ -1339,7 +1339,7 @@ export const TOOLS: Tool[] = [
     short: "Disk and retention",
     tagline: "retention.bytes is per partition",
     description:
-      "Work out the disk a Kafka topic needs from its throughput, retention and replication factor, and the retention.bytes to set for it. retention.bytes is per partition rather than per topic, which is the single most expensive misreading in Kafka configuration, and a segment is only deleted once closed, so a partition holds more than its budget allows. Both are in the arithmetic.",
+      "Work out the disk a Kafka topic needs from its throughput, retention and replication factor, and the retention.",
     icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3v10c0 1.7-3.6 3-8 3s-8-1.3-8-3z M4 7c0 1.7 3.6 3 8 3s8-1.3 8-3 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
     status: "live",
     category: "kafka",
@@ -1351,7 +1351,7 @@ export const TOOLS: Tool[] = [
     short: "Partition count",
     tagline: "The number you can never reduce",
     description:
-      "Choose a partition count from target throughput, per-partition throughput and consumer group size, and see which of the three actually binds. Partitions can be added and never removed, and adding them rehashes keys so per-key ordering breaks across the change, which makes this one of the few Kafka numbers worth overshooting deliberately.",
+      "Choose a partition count from target throughput, per-partition throughput and consumer group size, and see which of the three actually binds.",
     icon: "M4 6h16 M4 12h16 M4 18h16 M9 3v18 M15 3v18",
     status: "live",
     category: "kafka",
@@ -1363,7 +1363,7 @@ export const TOOLS: Tool[] = [
     short: "Cluster sizing",
     tagline: "The traffic no client metric shows",
     description:
-      "Size a Kafka cluster on network, disk and the replication floor at once, and see which binds. Replication carries the produce traffic times the replication factor minus one between brokers, which is invisible to every producer and consumer metric, so a network budget built from client figures alone comes out low by exactly that much. Cross-zone replication is costed too.",
+      "Size a Kafka cluster on network, disk and the replication floor at once, and see which binds.",
     icon: "M12 3v4 M12 17v4 M3 12h4 M17 12h4 M8 8l-2-2 M16 8l2-2 M8 16l-2 2 M16 16l2 2 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
     status: "live",
     category: "kafka",
@@ -1375,7 +1375,7 @@ export const TOOLS: Tool[] = [
     short: "Consumer lag",
     tagline: "Whether it ever clears, not just when",
     description:
-      "Work out how long a Kafka consumer backlog takes to clear, and whether it clears at all. A backlog drains from the surplus between the consume rate and the produce rate, not from the consume rate, so dividing lag by throughput gives a comforting number that describes nothing. If there is no surplus the answer is not a large number, it is never.",
+      "Work out how long a Kafka consumer backlog takes to clear, and whether it clears at all.",
     icon: "M3 17l6-6 4 4 8-8 M17 7h4v4 M3 21h18",
     status: "live",
     category: "kafka",
@@ -1387,7 +1387,7 @@ export const TOOLS: Tool[] = [
     short: "Batching",
     tagline: "linger.ms=0 still batches",
     description:
-      "Work out how large your producer batches actually get, and which of batch.size, linger.ms or the in-flight request limit ends them. linger.ms=0 does not mean unbatched: the sender waits for an in-flight slot, so batch size is decided by round trip time rather than by config. Also checks batch.size times your partition count against buffer.memory, which is the overflow that makes send() block and then throw.",
+      "Work out how large your producer batches actually get, and which of batch.",
     icon: "M3 6h18 M3 12h12 M3 18h6 M19 14v6 M16 17h6",
     status: "live",
     category: "kafka",
@@ -1411,7 +1411,7 @@ export const TOOLS: Tool[] = [
     short: "Rebalance time",
     tagline: "What a rolling restart really costs",
     description:
-      "How long a consumer group rebalance takes, split into detecting the departure, waiting for the slowest member to poll, and assigning. A killed consumer costs the full session.timeout.ms and a clean close costs nothing, so most slow rebalances are really SIGKILLed consumers. Shows what static membership removes, which is the rebalances themselves rather than their duration.",
+      "How long a consumer group rebalance takes, split into detecting the departure, waiting for the slowest member to poll, and assigning.",
     icon: "M4 12a8 8 0 0 1 8-8 8 8 0 0 1 7 4 M20 12a8 8 0 0 1-8 8 8 8 0 0 1-7-4 M19 4v4h-4 M5 20v-4h4",
     status: "live",
     category: "kafka",
@@ -1447,7 +1447,7 @@ export const TOOLS: Tool[] = [
     short: "Defaults",
     tagline: "What moved under a config you never edited",
     description:
-      "Every Kafka default for a release you choose, filterable by name and importance, or narrowed to just the defaults that changed from the previous release. A changed default only affects configs that never set the value, which is why it goes unnoticed: your file did not change and the behaviour did. 3.0 moved enable.idempotence and acks together; 4.0 moved linger.ms from 0 to 5.",
+      "Every Kafka default for a release you choose, filterable by name and importance, or narrowed to just the defaults that changed from the previous release.",
     icon: "M4 5h16 M4 10h16 M4 15h10 M4 20h6 M18 17l2 2 3-4",
     status: "live",
     category: "kafka",
@@ -1471,7 +1471,7 @@ export const TOOLS: Tool[] = [
     short: "Record headers",
     tagline: "Headers are a list, not a map",
     description:
-      "Decode Kafka record headers and see what each costs on the wire, including the varint lengths the broker writes. Duplicate keys are legal because headers are an ordered list, and every client resolves them differently: lastHeader takes the last, plenty of application code takes the first. Recognises Connect dead letter, W3C tracing and Spring Kafka headers, and counts the total against max.message.bytes.",
+      "Decode Kafka record headers and see what each costs on the wire, including the varint lengths the broker writes.",
     icon: "M4 6h16 M4 11h16 M4 16h9 M17 14v6 M14 17h6",
     status: "live",
     category: "kafka",
@@ -1507,7 +1507,7 @@ export const TOOLS: Tool[] = [
     short: "Error codes",
     tagline: "Retriable is not a fault",
     description:
-      "Kafka protocol error codes grouped by whether they are retriable and what to do about each. NOT_LEADER_OR_FOLLOWER and LEADER_NOT_AVAILABLE fill logs during every rolling restart and mean nothing on their own, which is where most confusion with these lives. Includes the difference between NOT_ENOUGH_REPLICAS and its AFTER_APPEND form, which is the difference between a clean failure and an ambiguous one.",
+      "Kafka protocol error codes grouped by whether they are retriable and what to do about each.",
     icon: "M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
     status: "live",
     category: "kafka",
@@ -1519,7 +1519,7 @@ export const TOOLS: Tool[] = [
     short: "Exceptions",
     tagline: "One name, several causes",
     description:
-      "Kafka Java client exceptions with the causes that actually produce them. TimeoutException from send() has three unrelated causes and only one is about the brokers: usually buffer.memory is full, which is back pressure rather than a timeout. CommitFailedException is a symptom of an eviction that already happened, so retrying the commit cannot work.",
+      "Kafka Java client exceptions with the causes that actually produce them.",
     icon: "M4 5h16v14H4z M8 9h8 M8 13h5 M15.5 15.5 18 18 M17 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
     status: "live",
     category: "kafka",
@@ -1531,7 +1531,7 @@ export const TOOLS: Tool[] = [
     short: "Compatibility",
     tagline: "Two hard boundaries, both in 4.0",
     description:
-      "Which Kafka client and broker versions work together, and which direction of mismatch is safe. Kafka 4.0 removed ZooKeeper, so there is no direct upgrade from a ZooKeeper cluster to it, and dropped support for clients older than 2.1, which turns a previously graceful degradation into a hard failure. Covers the protocol pin that is your only rollback window, and the Java and Scala requirements that move separately.",
+      "Which Kafka client and broker versions work together, and which direction of mismatch is safe.",
     icon: "M4 7h6v10H4z M14 5h6v14h-6z M10 12h4 M7 4v3 M17 19v2",
     status: "live",
     category: "kafka",
@@ -1555,7 +1555,7 @@ export const TOOLS: Tool[] = [
     short: "Group id",
     tagline: "Which broker coordinates the group",
     description:
-      "Work out which __consumer_offsets partition a group id hashes to, and therefore which broker coordinates it, using Kafka's own String.hashCode and 0x7fffffff mask. Kafka puts no character restriction on a group id, but JMX does: a comma or equals sign gives you a group that works perfectly and whose metrics never register.",
+      "Work out which __consumer_offsets partition a group id hashes to, and therefore which broker coordinates it, using Kafka's own String.",
     icon: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
     status: "live",
     category: "kafka",
@@ -1567,7 +1567,7 @@ export const TOOLS: Tool[] = [
     short: "Partition layout",
     tagline: "Leadership is the load, not replicas",
     description:
-      "See how partition replicas and leadership sit across your brokers, from a reassignment JSON or kafka-topics --describe output. A cluster can be perfectly even on replica count and badly uneven on leadership, because leadership follows the first replica in each list, and only leadership carries client traffic. Also checks rack spread, which is applied at topic creation and not maintained afterwards.",
+      "See how partition replicas and leadership sit across your brokers, from a reassignment JSON or kafka-topics --describe output.",
     icon: "M3 3h7v7H3z M14 3h7v4h-7z M14 10h7v4h-7z M3 14h7v7H3z M14 17h7v4h-7z",
     status: "live",
     category: "kafka",
@@ -1579,7 +1579,7 @@ export const TOOLS: Tool[] = [
     short: "Group assignment",
     tagline: "The three assignors disagree",
     description:
-      "Which partitions each consumer would get, under RangeAssignor, RoundRobinAssignor and CooperativeStickyAssignor, computed with Kafka's real algorithms. Range works per topic and starts from the first member every time, so across several topics the same consumer holds partition 0 of all of them, which matters when partition 0 is the hot one.",
+      "Which partitions each consumer would get, under RangeAssignor, RoundRobinAssignor and CooperativeStickyAssignor, computed with Kafka's real algorithms.",
     icon: "M4 6h16 M4 12h10 M4 18h6 M18 10v8 M15 13h6",
     status: "live",
     category: "kafka",
@@ -1587,7 +1587,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "zookeeper-to-kraft-converter",
-    name: "ZooKeeper to KRaft Config Converter",
+    name: "Kafka ZooKeeper to KRaft Config Converter",
     short: "ZK to KRaft",
     tagline: "The authorizer class nobody changes",
     description:
@@ -1639,7 +1639,7 @@ export const TOOLS: Tool[] = [
     short: "CRC32C calculator",
     tagline: "Which CRC, over which bytes",
     description:
-      "Compute CRC32C and CRC32 over any bytes, or paste a whole record batch and have its stored checksum verified. Kafka switched from CRC32 to CRC32C with message format v2, and the v2 checksum covers from the attributes field rather than the whole batch, so a mismatch is usually the wrong algorithm, the wrong range or a truncated copy rather than corrupt data. The report names which.",
+      "Compute CRC32C and CRC32 over any bytes, or paste a whole record batch and have its stored checksum verified.",
     icon: "M12 3a9 9 0 1 0 9 9 M12 3v9l6 3 M4.5 7.5 3 6",
     status: "live",
     category: "kafka",
@@ -1663,7 +1663,7 @@ export const TOOLS: Tool[] = [
     short: "Config diff",
     tagline: "Which change actually changed something",
     description:
-      "Compare two Kafka configs by what they mean rather than by their text. acks=-1 and acks=all are named as the same setting, key order and duplicate keys are resolved the way a client resolves them, and a deleted line is reported as the fallback to a default that it is, including the defaults that moved in Kafka 3.0. Credential values are never shown.",
+      "Compare two Kafka configs by what they mean rather than by their text.",
     icon: "M4 4h7v16H4z M13 4h7v16h-7z M6.5 9h2 M15.5 9h2 M6.5 13h2 M15.5 13h2 M15.5 16.5h2",
     status: "live",
     category: "kafka",
@@ -1683,11 +1683,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "avro-schema-validator",
-    name: "Avro Schema Validator",
+    name: "Kafka Avro Schema Validator",
     short: "Avro validator",
     tagline: "The defaults Avro accepts and rejects",
     description:
-      "Check an Avro schema and get the exact path to what is wrong, not a bare message. Then the part a parser will not tell you: a union default belongs to the FIRST branch, so [\"null\",\"string\"] with a default of \"\" is rejected by any parser since 1.9 and accepted by everything older. Also the enum with no default that breaks the moment a symbol is added, and the logical type on the wrong base type, which Avro ignores in silence.",
+      "Check an Avro schema and get the exact path to what is wrong, not a bare message.",
     icon: "M12 3l9 16H3z M12 9v5 M12 17h.01",
     status: "live",
     category: "kafka",
@@ -1695,7 +1695,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "schema-compatibility-checker",
-    name: "Schema Compatibility Checker",
+    name: "Kafka Schema Compatibility Checker",
     short: "Schema compatibility",
     tagline: "What the registry will say, before you ask it",
     description:
@@ -1707,11 +1707,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "avro-schema-diff",
-    name: "Avro Schema Diff",
+    name: "Kafka Avro Schema Diff",
     short: "Schema diff",
     tagline: "Which direction each change breaks",
     description:
-      "Two Avro schemas compared as schemas rather than as text, with the direction each change breaks worked out from Avro's resolution rules. A field added with a default is safe and one without is not; a union branch added breaks forward and removing one breaks backward; a namespace move breaks nothing the registry checks and everything downstream of it.",
+      "Two Avro schemas compared as schemas rather than as text, with the direction each change breaks worked out from Avro's resolution rules.",
     icon: "M9 3H5a2 2 0 0 0-2 2v4 M15 3h4a2 2 0 0 1 2 2v4 M9 21H5a2 2 0 0 1-2-2v-4 M15 21h4a2 2 0 0 0 2-2v-4 M8 12h8",
     status: "live",
     category: "kafka",
@@ -1723,7 +1723,7 @@ export const TOOLS: Tool[] = [
     short: "Node affinity",
     tagline: "Required excludes, preferred only scores",
     description:
-      "Describe your nodes, paste a pod, and see which nodes it can land on and why the rest cannot. A required rule that matches nothing leaves the pod Pending forever with no error at apply time; a preferred rule that matches nothing changes nothing at all. nodeSelectorTerms are ORed and the expressions inside one term are ANDed, which reads backwards from most selector syntax. Gt and Lt exist in node affinity and nowhere else.",
+      "Describe your nodes, paste a pod, and see which nodes it can land on and why the rest cannot.",
     icon: "M12 2 2 7l10 5 10-5-10-5Z M2 17l10 5 10-5 M2 12l10 5 10-5",
     status: "live",
     category: "kubernetes",
@@ -1731,7 +1731,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "helm-values-diff",
-    name: "Helm Values Diff",
+    name: "Kubernetes Helm Values Diff",
     short: "Values diff",
     tagline: "A missing key is a third value",
     description:
@@ -1747,7 +1747,7 @@ export const TOOLS: Tool[] = [
     short: "Well-known labels",
     tagline: "Which ones anything actually reads",
     description:
-      "The well-known Kubernetes labels grouped by whether anything reads them. topology.kubernetes.io/zone drives topology spread, volume binding and in-zone routing; app.kubernetes.io/* is a convention no controller reads. The trap: any label used in a Deployment's selector is immutable, so a common label added through Kustomize or Helm breaks the next apply with `field is immutable` and the only way out is delete and recreate.",
+      "The well-known Kubernetes labels grouped by whether anything reads them.",
     icon: "M20.6 13.4 12 22l-9-9V4a1 1 0 0 1 1-1h9l7.6 7.6a2 2 0 0 1 0 2.8Z M7 7h.01",
     status: "live",
     category: "kubernetes",
@@ -1759,7 +1759,7 @@ export const TOOLS: Tool[] = [
     short: "API versions",
     tagline: "One removal had no replacement",
     description:
-      "Which apiVersion a kind takes and what was removed when, from the upstream deprecated API migration guide. Every entry is a move to a new group or version except PodSecurityPolicy, which was deleted in 1.25 with no successor object at all. PodDisruptionBudget inverted the meaning of an empty selector at the same release, going from protecting nothing to blocking every eviction in the namespace.",
+      "Which apiVersion a kind takes and what was removed when, from the upstream deprecated API migration guide.",
     icon: "M4 6h16 M4 12h16 M4 18h16 M18 4v4 M18 16v4",
     status: "live",
     category: "kubernetes",
@@ -1767,11 +1767,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-pod-service-cidr-calculator",
-    name: "Pod and Service CIDR Calculator",
+    name: "Kubernetes Pod and Service CIDR",
     short: "Cluster CIDRs",
     tagline: "Fixed at cluster creation",
     description:
-      "Pod and service CIDR sizing, the per-node mask and the node ceiling that falls out of them. A /16 pod CIDR with a /24 per node allows 256 nodes and no more, and neither range can be changed on a running cluster on any managed distribution. Checks the per-node address count against kubelet's default maxPods of 110, and catches an overlap between the two ranges, which produces intermittent failures that are close to undiagnosable from inside the cluster.",
+      "Pod and service CIDR sizing, the per-node mask and the node ceiling that falls out of them.",
     icon: "M9 3H5a2 2 0 0 0-2 2v4 M15 3h4a2 2 0 0 1 2 2v4 M9 21H5a2 2 0 0 1-2-2v-4 M15 21h4a2 2 0 0 0 2-2v-4 M9 9h6v6H9z",
     status: "live",
     category: "kubernetes",
@@ -1783,7 +1783,7 @@ export const TOOLS: Tool[] = [
     short: "Secret encoder",
     tagline: "base64 is not encryption",
     description:
-      "base64-encode values into a Secret manifest, in your browser and nowhere else. The warning leads rather than follows: anyone who can read the manifest can read the value, a Secret in git is a credential published permanently to every clone and every backup, and a Secret is not encrypted at rest either without an EncryptionConfiguration on the API server. Points at Sealed Secrets and External Secrets, which put an encrypted or referenced value in git instead.",
+      "base64-encode values into a Secret manifest, in your browser and nowhere else.",
     icon: "M2 18v3h3l8.4-8.4a5 5 0 1 0-3-3L2 18Z M16.5 7.5h.01",
     status: "live",
     category: "kubernetes",
@@ -1795,7 +1795,7 @@ export const TOOLS: Tool[] = [
     short: "Version checker",
     tagline: "Will this apply on that cluster",
     description:
-      "Check every apiVersion in a manifest against a target cluster version. Deliberately not a field-level OpenAPI check: that would mean shipping megabytes of schema and being wrong whenever your cluster differs from the bundled copy, and the apiVersion half is what actually breaks applies between releases. Names the removal release, the replacement, and the two cases where the schema changed with it rather than only the version line.",
+      "Check every apiVersion in a manifest against a target cluster version.",
     icon: "M9 12l2 2 4-4 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
     status: "live",
     category: "kubernetes",
@@ -1803,11 +1803,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubernetes-go-template-tester",
-    name: "Go Template Tester",
+    name: "Kubernetes Go Template Tester",
     short: "Go templates",
     tagline: "Go truthiness is not JavaScript's",
     description:
-      "Render a Helm template against values in your browser, with a subset of Go text/template plus about forty Sprig functions. Anything not implemented is named at the line it appeared rather than silently dropped, because an engine that quietly skips a construct produces output that looks complete and is wrong. Go treats an empty map and an empty list as false, which is what a chart guarding on .Values.resources relies on. Parses its own output and reports when the result is not valid YAML.",
+      "Render a Helm template against values in your browser, with a subset of Go text/template plus about forty Sprig functions.",
     icon: "M8 3H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2 M16 3h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2",
     status: "live",
     category: "kubernetes",
@@ -1827,11 +1827,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kubectl-cheat-sheet",
-    name: "kubectl Cheat Sheet",
+    name: "Kubernetes kubectl Cheat Sheet",
     short: "kubectl",
     tagline: "By the question, not the verb",
     description:
-      "kubectl grouped by what you are trying to find out rather than by command. Leads with the four flags whose absence gives a wrong answer instead of an error: logs --previous, which is the only way to read the container that already died in a crash loop; --dry-run=server, which validates against the real API server where the client form checks almost nothing; auth can-i --as, which answers an RBAC question in one command; and debug, which attaches a shell to a distroless container that has none.",
+      "kubectl grouped by what you are trying to find out rather than by command.",
     icon: "M4 17l6-6-6-6 M12 19h8",
     status: "live",
     category: "kubernetes",
@@ -1839,7 +1839,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "kustomize-build",
-    name: "Kustomize Build",
+    name: "Kubernetes Kustomize Build",
     short: "Kustomize",
     tagline: "Transformers run in kustomize's order",
     description:
@@ -1851,7 +1851,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "helm-chart-validator",
-    name: "Helm Chart Validator",
+    name: "Kubernetes Helm Chart Validator",
     short: "Chart validator",
     tagline: "version is SemVer, appVersion is not",
     description:
@@ -1903,7 +1903,7 @@ export const TOOLS: Tool[] = [
     short: "JMX metrics",
     tagline: "The fifteen that matter",
     description:
-      "The Kafka JMX metrics worth alerting on, grouped by the question each answers. Kafka exposes several hundred MBeans and about fifteen earn a dashboard. The one to take away: UnderReplicatedPartitions and UnderMinIsrPartitionCount are different alerts, and only the second means writes have already stopped. Also covers why ActiveControllerCount is summed rather than read per broker, and why scraping per-topic metrics has taken clusters down.",
+      "The Kafka JMX metrics worth alerting on, grouped by the question each answers.",
     icon: "M3 3v18h18 M8 17V9 M13 17V5 M18 17v-6",
     status: "live",
     category: "kafka",
@@ -1915,7 +1915,7 @@ export const TOOLS: Tool[] = [
     short: "Delivery semantics",
     tagline: "Exactly-once has a consumer half",
     description:
-      "At-most-once, at-least-once and exactly-once, with the settings that actually produce each. Exactly-once is a property of a pipeline rather than of a producer: isolation.level defaults to read_uncommitted, so a transactional producer whose consumer uses the default gets none of the guarantee and the pipeline appears to work. Covers the 3.0 default changes, why transactional.id must be stable across restarts, and why min.insync.replicas is what makes acks=all mean what people assume.",
+      "At-most-once, at-least-once and exactly-once, with the settings that actually produce each.",
     icon: "M20 6 9 17l-5-5 M14 4h6v6",
     status: "live",
     category: "kafka",
@@ -1923,11 +1923,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "ksqldb-query-builder",
-    name: "ksqlDB Query Builder",
+    name: "Kafka ksqlDB Query Builder",
     short: "ksqlDB builder",
     tagline: "It looks like SQL and the rules are not",
     description:
-      "Build a ksqlDB statement with the rules attached to the choices that trigger them. EMIT CHANGES is what separates a push query that never completes from a pull query that can only read a materialised table by key. A join needs the same key AND the same partition count, and ksqlDB checks only the first, producing missing rows rather than an error. A stream-stream join must carry WITHIN. PARTITION BY is a full round trip through the broker. KEY_FORMAT is separate from VALUE_FORMAT and defaults to a raw key with no schema.",
+      "Build a ksqlDB statement with the rules attached to the choices that trigger them.",
     icon: "M4 6h16 M4 12h16 M4 18h10 M14 16l3 3 4-5",
     status: "live",
     category: "kafka",
@@ -1939,7 +1939,7 @@ export const TOOLS: Tool[] = [
     short: "SMT predicates",
     tagline: "negate reads backwards",
     description:
-      "Describe a record, paste your predicate config, and get told which transforms actually run. A predicate gates one transform rather than filtering records, and negate inverts the gate rather than the predicate, so the two settings read backwards together. TopicNameMatches is a Java full match, so `orders` does not match `orders-eu`. A tombstone is a null value and an empty value is not one. A predicate attached to nothing is silently inert.",
+      "Describe a record, paste your predicate config, and get told which transforms actually run.",
     icon: "M9 12l2 2 4-4 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
     status: "live",
     category: "kafka",
@@ -1971,7 +1971,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "protobuf-binary-decoder",
-    name: "Protobuf Binary Decoder",
+    name: "Kafka Protobuf Binary Decoder",
     short: "Protobuf decoder",
     tagline: "Works without the .proto",
     description:
@@ -1983,7 +1983,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "protobuf-to-json-converter",
-    name: "Protobuf JSON Converter",
+    name: "Kafka Protobuf JSON Converter",
     short: "Protobuf JSON",
     tagline: "Why your JSON does not round-trip",
     description:
@@ -1995,7 +1995,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "protobuf-to-avro-schema",
-    name: "Protobuf to Avro Schema",
+    name: "Kafka Protobuf to Avro Schema",
     short: "Protobuf to Avro",
     tagline: "What does not survive the conversion",
     description:
@@ -2007,11 +2007,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "avro-binary-decoder",
-    name: "Avro Binary Decoder",
+    name: "Kafka Avro Binary Decoder",
     short: "Avro decoder",
     tagline: "Wrong schema, no error",
     description:
-      "Decode an Avro payload against its schema, byte by byte with an offset per field. Avro binary carries no field names, lengths or tags, so the wrong schema does not fail: it returns plausible garbage. The signals that do exist are here as the verdict rather than a footnote: bytes left over, a union index that cannot exist, a length that runs past the buffer. Confluent's five-byte wire header is detected and removed.",
+      "Decode an Avro payload against its schema, byte by byte with an offset per field.",
     icon: "M4 7h16 M4 12h16 M4 17h10 M18 15l3 2-3 2",
     status: "live",
     category: "kafka",
@@ -2019,11 +2019,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "avro-to-json-converter",
-    name: "Avro JSON Converter",
+    name: "Kafka Avro JSON Converter",
     short: "Avro JSON",
     tagline: "Why the console producer rejects your line",
     description:
-      "Convert between the Avro JSON encoding and plain JSON, in either direction, against a schema. The difference is union wrapping: the Avro form writes {\"string\": \"abc\"} and names a record, enum or fixed branch by its fullname, which is what kafka-avro-console-producer and the REST proxy expect and what a hand-written line usually gets wrong. Unions that no plain JSON can resolve are named rather than guessed at.",
+      "Convert between the Avro JSON encoding and plain JSON, in either direction, against a schema.",
     icon: "M8 3H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2 M16 3h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2",
     status: "live",
     category: "kafka",
@@ -2031,11 +2031,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "avro-schema-to-sample-data",
-    name: "Avro Sample Data Generator",
+    name: "Kafka Avro Sample Data Generator",
     short: "Sample data",
     tagline: "Records that actually serialize",
     description:
-      "Generate sample records from an Avro schema, one JSON document per line, in either the plain form or the Avro JSON encoding a producer takes. Every record is serialized against the schema before it is shown, so anything the schema cannot represent is reported rather than printed. Deterministic: the same schema always gives the same records, so a change in the output means a change in the schema.",
+      "Generate sample records from an Avro schema, one JSON document per line, in either the plain form or the Avro JSON encoding a producer takes.",
     icon: "M4 4h16v4H4z M4 12h16v4H4z M7 6h.01 M7 14h.01",
     status: "live",
     category: "kafka",
@@ -2043,7 +2043,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "json-to-avro-schema",
-    name: "JSON to Avro Schema",
+    name: "Kafka JSON to Avro Schema",
     short: "Infer a schema",
     tagline: "What JSON cannot tell you",
     description:
@@ -2055,11 +2055,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "json-schema-to-avro",
-    name: "JSON Schema to Avro",
+    name: "Kafka JSON Schema to Avro",
     short: "JSON Schema to Avro",
     tagline: "What does not survive the conversion",
     description:
-      "Convert a JSON Schema to an Avro schema, with every keyword that has no Avro equivalent listed rather than dropped quietly. Avro describes a wire format, not a validation language, so minimum, pattern and maxItems stop being enforced the moment you convert. Optional properties become [\"null\", T] with a default of null, which is the only shape that makes a field genuinely optional.",
+      "Convert a JSON Schema to an Avro schema, with every keyword that has no Avro equivalent listed rather than dropped quietly.",
     icon: "M4 7V5a2 2 0 0 1 2-2h2 M20 7V5a2 2 0 0 0-2-2h-2 M4 17v2a2 2 0 0 0 2 2h2 M20 17v2a2 2 0 0 1-2 2h-2 M8 12h8",
     status: "live",
     category: "kafka",
@@ -2095,7 +2095,7 @@ export const TOOLS: Tool[] = [
     short: "Hash slot",
     tagline: "Which of the 16,384 slots does this key land in?",
     description:
-      "CRC16 of the key, masked to 16,384 slots, exactly as Redis Cluster routes it. Shows the slot with and without the hash tag, so you can see whether the braces you wrote are doing anything at all.",
+      "CRC16 of the key, masked to 16,384 slots, exactly as Redis Cluster routes it.",
     icon: "M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6 5.6 18.4",
     status: "live",
     category: "redis",
@@ -2115,11 +2115,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "resp-protocol-decoder",
-    name: "RESP Protocol Decoder",
+    name: "Redis RESP Protocol Decoder",
     short: "RESP decoder",
     tagline: "Read what the server actually sent",
     description:
-      "Decode RESP2 and RESP3 into the structure redis-cli would print, with byte offsets. Reports a bare LF, a truncated bulk string and a length prefix that disagrees with the data, which are the three things a real capture gets wrong.",
+      "Decode RESP2 and RESP3 into the structure redis-cli would print, with byte offsets.",
     icon: "M4 6h16 M4 12h10 M4 18h13 M18 10l3 2-3 2",
     status: "live",
     category: "redis",
@@ -2127,7 +2127,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "resp3-decoder",
-    name: "RESP2 vs RESP3 Reply Decoder",
+    name: "Redis RESP2 vs RESP3 Reply Decoder",
     short: "RESP3",
     tagline: "What the same reply looks like on each protocol",
     description:
@@ -2143,7 +2143,7 @@ export const TOOLS: Tool[] = [
     short: "Command to RESP",
     tagline: "Exactly what your client puts on the socket",
     description:
-      "Turn a redis-cli command into the RESP bytes a client actually sends, with the byte count. Handles quoting the way redis-cli does, which is where an argument count goes wrong.",
+      "Turn a redis-cli command into the RESP bytes a client actually sends, with the byte count.",
     icon: "M4 17l6-6-6-6 M12 19h8",
     status: "live",
     category: "redis",
@@ -2155,7 +2155,7 @@ export const TOOLS: Tool[] = [
     short: "Glob tester",
     tagline: "Redis globs are not shell globs",
     description:
-      "Test a KEYS or SCAN MATCH pattern against real key names, using Redis's own matcher. No brace expansion, no **, and an unterminated bracket is not an error, all of which differ from what people expect.",
+      "Test a KEYS or SCAN MATCH pattern against real key names, using Redis's own matcher.",
     icon: "M4 12h4l3-8 4 16 3-8h2",
     status: "live",
     category: "redis",
@@ -2167,7 +2167,7 @@ export const TOOLS: Tool[] = [
     short: "URL parser",
     tagline: "The path is the database number",
     description:
-      "Break a redis:// or rediss:// URL into its parts and flag what is wrong with it. The path is a database index rather than a path, and one missing s is the difference between TLS and plaintext.",
+      "Break a redis:// or rediss:// URL into its parts and flag what is wrong with it.",
     icon: "M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2",
     status: "live",
     category: "redis",
@@ -2191,7 +2191,7 @@ export const TOOLS: Tool[] = [
     short: "TTL converter",
     tagline: "-1 and -2 are not durations",
     description:
-      "Convert TTL values between seconds, milliseconds and human durations, and get the EXPIRE or PEXPIRE command to set them. Recognises the two sentinel replies that are not times at all.",
+      "Convert TTL values between seconds, milliseconds and human durations, and get the EXPIRE or PEXPIRE command to set them.",
     icon: "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
     status: "live",
     category: "redis",
@@ -2203,7 +2203,7 @@ export const TOOLS: Tool[] = [
     short: "Stream IDs",
     tagline: "The first half is a millisecond timestamp",
     description:
-      "Parse stream IDs into a timestamp and a sequence, and explain the special forms. Catches an ID built from seconds instead of milliseconds, which sorts before every real entry.",
+      "Parse stream IDs into a timestamp and a sequence, and explain the special forms.",
     icon: "M4 6h16 M4 12h16 M4 18h16 M8 4v4 M14 10v4 M11 16v4",
     status: "live",
     category: "redis",
@@ -2251,7 +2251,7 @@ export const TOOLS: Tool[] = [
     short: "ACL decoder",
     tagline: "What does this user actually get?",
     description:
-      "Read an ACL rule set the way Redis does, left to right, and see what each rule contributes. Rules are order sensitive, so a set that reads as restrictive can grant everything.",
+      "Read an ACL rule set the way Redis does, left to right, and see what each rule contributes.",
     icon: "M15 7a4 4 0 1 0-8 0 M5 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2 M18 8v6 M15 11h6",
     status: "live",
     category: "redis",
@@ -2275,7 +2275,7 @@ export const TOOLS: Tool[] = [
     short: "INFO analyzer",
     tagline: "The numbers INFO does not print",
     description:
-      "Paste INFO output and get the derived values: hit ratio, memory against maxmemory, and whether the fragmentation ratio means swapping. With the thresholds that separate normal from a symptom.",
+      "Paste INFO output and get the derived values: hit ratio, memory against maxmemory, and whether the fragmentation ratio means swapping.",
     icon: "M3 3v18h18 M7 15l4-4 3 3 5-6",
     status: "live",
     category: "redis",
@@ -2287,7 +2287,7 @@ export const TOOLS: Tool[] = [
     short: "SLOWLOG",
     tagline: "What blocked everyone else",
     description:
-      "Paste SLOWLOG GET output to group slow commands by type, rank them by total blocking time, and get the known cause for each. Redis is single threaded, so this is time every other client spent waiting.",
+      "Paste SLOWLOG GET output to group slow commands by type, rank them by total blocking time, and get the known cause for each.",
     icon: "M12 7v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M3 3l3 3",
     status: "live",
     category: "redis",
@@ -2295,11 +2295,11 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "redis-cluster-nodes-parser",
-    name: "CLUSTER NODES Parser",
+    name: "Redis CLUSTER NODES Parser",
     short: "CLUSTER NODES",
     tagline: "Read the topology, and find the gap",
     description:
-      "Parse CLUSTER NODES output into a readable topology and check slot coverage. One unassigned slot stops the cluster serving, and finding it by eye across 16,384 is not realistic.",
+      "Parse CLUSTER NODES output into a readable topology and check slot coverage.",
     icon: "M12 3v6 M12 15v6 M5.6 7.8l4.2 2.4 M14.2 13.8l4.2 2.4 M18.4 7.8l-4.2 2.4 M9.8 13.8l-4.2 2.4",
     status: "live",
     category: "redis",
@@ -2319,7 +2319,7 @@ export const TOOLS: Tool[] = [
   },
   {
     slug: "redis-keyspace-notification-flags",
-    name: "Keyspace Notification Flags",
+    name: "Redis Keyspace Notification Flags",
     short: "Notification flags",
     tagline: "Why your events never arrive",
     description:
@@ -2328,6 +2328,162 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "redis",
     keyword: "redis notify-keyspace-events flags decoder",
+  },
+  {
+    slug: "redis-memory-calculator",
+    name: "Redis Memory Calculator",
+    short: "Memory",
+    tagline: "The encoding decides, not the data",
+    description:
+      "Estimate memory for a keyspace, as a range. The encoding a collection lands in changes the answer by two to three times, and it flips on a threshold you can configure.",
+    icon: "M4 7h16v10H4z M8 7v10 M12 7v10 M16 7v10",
+    status: "live",
+    category: "redis",
+    keyword: "redis memory calculator estimate keyspace",
+  },
+  {
+    slug: "redis-key-memory-calculator",
+    name: "Redis Key Count to Memory",
+    short: "Key memory",
+    tagline: "The fixed cost per key",
+    description:
+      "How much memory N string keys take, at several scales. Every key costs roughly 100 bytes before its value, which is why a million tiny keys is mostly bookkeeping.",
+    icon: "M15 7a4 4 0 1 0-8 0 M9 11h6l3 3-3 3H9Z",
+    status: "live",
+    category: "redis",
+    keyword: "redis key count memory per key overhead",
+  },
+  {
+    slug: "redis-encoding-threshold-calculator",
+    name: "Redis Encoding Threshold Calculator",
+    short: "Encoding cliff",
+    tagline: "One field more, several times the memory",
+    description:
+      "Find the exact point where a hash, set or sorted set stops using the compact encoding. Crossing it costs 1.5 to 3.4 times the memory, and nothing warns you.",
+    icon: "M3 17l6-6 4 4 8-8 M17 7h4v4",
+    status: "live",
+    category: "redis",
+    keyword: "redis listpack ziplist encoding threshold hash-max-listpack-entries",
+  },
+  {
+    slug: "redis-bitmap-memory-calculator",
+    name: "Redis Bitmap Memory Calculator",
+    short: "Bitmap",
+    tagline: "Sized by the highest bit, not the set ones",
+    description:
+      "A Redis bitmap is a plain string, so SETBIT at offset one million allocates 125 KB immediately even with one bit set.",
+    icon: "M4 6h4v4H4z M10 6h4v4h-4z M16 6h4v4h-4z M4 14h4v4H4z M16 14h4v4h-4z",
+    status: "live",
+    category: "redis",
+    keyword: "redis bitmap memory setbit sparse dense",
+  },
+  {
+    slug: "redis-hyperloglog-calculator",
+    name: "Redis HyperLogLog Calculator",
+    short: "HyperLogLog",
+    tagline: "12 KB whether you count a thousand or a billion",
+    description:
+      "Compare a HyperLogLog against an exact set for counting distinct values. The size is capped at 12 KB and the error is fixed at 0.81%, whatever the cardinality.",
+    icon: "M3 12h4l3-7 4 14 3-7h4",
+    status: "live",
+    category: "redis",
+    keyword: "redis hyperloglog pfcount memory cardinality",
+  },
+  {
+    slug: "redis-cluster-sizing-calculator",
+    name: "Redis Cluster Sizing",
+    short: "Cluster sizing",
+    tagline: "Only 60% of each node is usable",
+    description:
+      "Work out how many primaries and replicas a dataset needs. The usable fraction of each node is the assumption most cluster plans get wrong.",
+    icon: "M12 3v6 M12 15v6 M5.6 7.8l4.2 2.4 M14.2 13.8l4.2 2.4 M18.4 7.8l-4.2 2.4 M9.8 13.8l-4.2 2.4",
+    status: "live",
+    category: "redis",
+    keyword: "redis cluster sizing nodes primaries replicas",
+  },
+  {
+    slug: "redis-persistence-size-calculator",
+    name: "Redis RDB and AOF Size Calculator",
+    short: "Persistence size",
+    tagline: "The fork needs memory, not disk",
+    description:
+      "Estimate RDB and AOF disk needs, including the peak during a rewrite when both copies exist.",
+    icon: "M4 6h16v12H4z M8 10h8 M8 14h5",
+    status: "live",
+    category: "redis",
+    keyword: "redis rdb aof disk size persistence sizing",
+  },
+  {
+    slug: "redis-replication-bandwidth-calculator",
+    name: "Redis Replication Bandwidth Calculator",
+    short: "Replication",
+    tagline: "How long the backlog actually covers",
+    description:
+      "Work out replication traffic per replica and how many seconds of disconnection the backlog covers before a full resync of the whole dataset is forced.",
+    icon: "M4 8h12l-3-3 M20 16H8l3 3",
+    status: "live",
+    category: "redis",
+    keyword: "redis replication bandwidth repl-backlog-size full resync",
+  },
+  {
+    slug: "redis-connection-pool-calculator",
+    name: "Redis Connection Pool Calculator",
+    short: "Pool sizing",
+    tagline: "More connections is not more throughput",
+    description:
+      "Size a client connection pool against maxclients and against what a single-threaded server can actually do.",
+    icon: "M6 3v12a3 3 0 0 0 3 3h6 M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+    status: "live",
+    category: "redis",
+    keyword: "redis connection pool size maxclients",
+  },
+  {
+    slug: "redis-pipeline-calculator",
+    name: "Redis Pipeline Calculator",
+    short: "Pipelining",
+    tagline: "It removes round trips, not work",
+    description:
+      "Compare sequential commands against pipelined batches. The saving is network round trips, which is why pipelining transforms performance over a network and barely helps over a socket.",
+    icon: "M4 12h6 M14 12h6 M10 8l4 4-4 4",
+    status: "live",
+    category: "redis",
+    keyword: "redis pipeline batching round trip latency",
+  },
+  {
+    slug: "redis-cache-hit-rate-calculator",
+    name: "Redis Cache Hit Rate Calculator",
+    short: "Hit rate",
+    tagline: "99% to 90% is ten times the backend load",
+    description:
+      "Translate a cache hit rate into backend request rate and average latency.",
+    icon: "M3 3v18h18 M7 15l4-4 3 3 5-6",
+    status: "live",
+    category: "redis",
+    keyword: "redis cache hit rate backend load stampede",
+  },
+  {
+    slug: "redis-eviction-simulator",
+    name: "Redis Eviction Policy Simulator",
+    short: "Eviction",
+    tagline: "volatile- with no TTLs is noeviction",
+    description:
+      "Work out what happens at maxmemory under each policy. The trap is volatile-lru with keys that have no TTL, which silently behaves exactly like refusing writes.",
+    icon: "M3 6h18 M8 6V4h8v2 M6 6l1 14h10l1-14 M10 11v5 M14 11v5",
+    status: "live",
+    category: "redis",
+    keyword: "redis eviction policy maxmemory volatile allkeys lru",
+  },
+  {
+    slug: "redis-cost-estimator",
+    name: "Redis Cost Estimator",
+    short: "Cost",
+    tagline: "Your rates, so nothing goes stale",
+    description:
+      "Estimate the monthly cost of a Redis deployment from rates you supply. No price table is bundled, because any table shipped in a tool is wrong within months.",
+    icon: "M12 2v20 M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
+    status: "live",
+    category: "redis",
+    keyword: "redis cost estimator monthly cloud",
   },
 ];
 

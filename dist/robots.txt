@@ -3,4 +3,4 @@ Allow: /
 
 # The Sitemap directive has to be an absolute URL, so it hardcodes the
 # production origin rather than following the SITE override.
-Sitemap: https://plucat.com/sitemap.xml
+Sitemap: https://cloudopstoolkit.com/sitemap.xml

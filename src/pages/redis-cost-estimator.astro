@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-cost-estimator">
+  <span slot="intro">
+    Enter your own rates and the shape of the deployment. Compute, egress and backup are separated, because egress is frequently the surprise.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`nodes: 6\nnode-hourly: 0.25\nnode-memory: 32gb\negress-gib-month: 2000\negress-per-gib: 0.09\nbackup-gib: 500\nbackup-per-gib-month: 0.023`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeCost } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Cost Estimator",
+      exportName: "redis-cost-estimator",
+      analyze: (input) => analyzeCost(input),
+    });
+  }
+</script>

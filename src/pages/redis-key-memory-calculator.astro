@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-key-memory-calculator">
+  <span slot="intro">
+    Give an average key and value size and see the total at several scales, plus how much of it is overhead rather than data.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`keys: 1000000\nkey-bytes: 30\nvalue-bytes: 100`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKeyMemory } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Key Count to Memory",
+      exportName: "redis-key-memory-calculator",
+      analyze: (input) => analyzeKeyMemory(input),
+    });
+  }
+</script>

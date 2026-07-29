@@ -76,7 +76,7 @@ the product, the honest form is the subfolder they came from, not a subdomain.
 
 ## Name and domain
 
-**Plucat, at `plucat.com`.** Deliberately not descriptive: a keyword domain
+**CloudOps Toolkit, at `cloudopstoolkit.com`.** Deliberately not descriptive: a keyword domain
 would date the moment the tool mix changes, and the tools have to be findable
 by their own page titles regardless. It ends in `cat`, which quietly echoes the
 Unix command on a site whose core action is pasting a file to read it: a nod

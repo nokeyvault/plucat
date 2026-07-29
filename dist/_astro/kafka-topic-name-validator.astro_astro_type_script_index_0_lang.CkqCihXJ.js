@@ -1,1 +1,0 @@
-import{m as a}from"./workbench.Dbp4hTkt.js";import{v as t}from"./kafka-topic-name.D4TBISjW.js";import"./findings.CSKbcC-9.js";import"./consts.CZCFHQ_g.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&a({root:o,toolName:"Kafka Topic Name Validator",analyze:t,exportName:"topic-name-check"});

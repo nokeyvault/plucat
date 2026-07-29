@@ -8,6 +8,16 @@ Read this before adding a tool. It is short on purpose.
 
 ---
 
+## Also required: SEE-STANDARDS.md
+
+A new tool must meet the metadata rules in `SEO-STANDARDS.md` at the point it
+is added. In short: description under 160 characters with the keyword in the
+first clause, the platform name in the title, and the slug describing what the
+page actually does. Those three are cheap at authoring time and expensive to
+retrofit across 196 pages, which is the position the site is in now.
+
+---
+
 ## The order of a tool page
 
 ```
@@ -185,7 +195,7 @@ Regenerate with `npm run check`, which prints both numbers and names what is
 still open.
 
 **Examples: 100 of the 108 tools that can take them (93%).**
-**Mistakes: 100 of 183 live tools (55%).**
+**Mistakes: 183 of 183 live tools (100%). Complete.**
 
 The two denominators differ and that is the point. The example loader is mounted
 from `mountWorkbench`, so a tool built on something else cannot have examples.
@@ -211,12 +221,11 @@ tool and delete its row.
 
 ### Mistakes backfill
 
-The remaining 83 tools are generators, reference pages and guides. They can all
-take a `ToolMistakes` block, since it is static markup with no loader and no
-workbench requirement. That is the next tranche of this work and it is writing
-rather than engineering: three to five entries each in the what / why / instead
-shape, sourced from the explainer prose those pages already carry.
+**Complete.** All 183 live tools carry a Common mistakes block, 544 entries in
+total, three per tool. Two `soon` placeholders were written and then removed:
+they have no page, so the block would have rendered nowhere, and the slug guard
+in `npm run check` caught them.
 
-Do it in batches by category, not all at once, and keep the quality bar. A
-templated mistake is worse than no mistake, because it dilutes the one thing
-that makes these pages worth reading.
+Adding a tool now means adding its mistakes at the same time. The check reports
+the coverage on every run, so a gap is visible immediately rather than
+accumulating.

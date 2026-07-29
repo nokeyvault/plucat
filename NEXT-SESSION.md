@@ -1,5 +1,21 @@
 # Next session
 
+## Site-wide audit backlog, 2026-07-29
+
+An external audit produced a list of SEO, markup and performance issues. The
+findings were re-measured rather than taken on trust, and three were WORSE than
+reported: 188 descriptions over 160 characters (not 185), 63 titles missing the
+category keyword (not 27), and 121 pages with an empty h2.
+
+Two claims were wrong and two recommendations were declined with reasons. All of
+it, including the backlog in priority order, is in **SEO-STANDARDS.md**. Read
+that before acting on any further audit of the same kind.
+
+Three Tier 1 items are DONE: the grammar bug, the .htaccess canonical block, and the domain and brand rename. The rest is not started. Tier 1 is mechanical and sitewide, and
+the grammar bug plus the empty h2 are single template fixes covering every tool
+page.
+
+
 ## Where the tool page pattern stands, 2026-07-29
 
 **Read `TOOL-PAGE-PATTERN.md` first.** It is the contract for every new tool
@@ -19,26 +35,23 @@ page and it records the traps already hit. This section is only the status.
 
 ### Coverage
 
-**Examples: 100 of the 108 tools that can take them (93%).** 205 examples, every
+**Examples: 100 of the 108 tools that can take them (93%).** 218 examples, every
 `expectFinding` probed against the real analyzer rather than guessed.
-**Mistakes: 100 of 183 live tools (55%).**
+**Mistakes: 196 of 196 live tools (100%), 544 entries. Complete.**
 
 `npm run check` prints both numbers and NAMES the eight tools still without
 examples. The reason for each is in TOOL-PAGE-PATTERN.md; none is an oversight.
 
 ### The next batch of this work
 
-**The examples work is essentially done.** What remains is the mistakes
-backfill for the 83 generator, reference and guide pages, which need no
-workbench and no loader: add an entry to `src/data/tool-mistakes.ts` keyed by
-slug and Tool.astro renders it.
+**The tool page pattern is finished.** Examples cover every tool that can
+structurally take one, and mistakes cover all 196. What remains under this
+heading is only the eight tools listed in TOOL-PAGE-PATTERN.md that cannot take
+examples, each with a recorded reason.
 
-1. Work in batches by category, three to five mistakes each, in the
-   what / why / instead shape.
-2. Source them from the ToolExplainer prose those pages already carry. This is
-   mostly promotion, not new writing.
-3. Run `npm run check`. The coverage line moves and the slug guard catches a
-   rename.
+Adding a new tool now means adding both at the same time. `npm run check`
+prints the coverage on every run and names anything missing, so a gap shows up
+immediately rather than accumulating.
 
 If you add examples to any of the eight open tools, add the slug to
 `ANALYZERS` in `__check-examples.ts` too, and probe for the real finding ids
@@ -115,8 +128,8 @@ in its header.
 
 | Check | Result |
 |---|---|
-| `npm run build` | 205 pages, no errors |
-| 54 harnesses (`__check*.ts`) | all pass |
+| `npm run build` | 218 pages, no errors |
+| 55 harnesses (`__check*.ts`) | all pass |
 | Mutation pass over the new work | 136 applied, 130 caught, 6 documented equivalent or dead, 0 never applied |
 | Differential against the real protobuf compiler | 109 cases, 108 agree, 1 deliberate divergence |
 | Golden JSON vectors vs the conformance implementation | 33 of 33 match |
@@ -127,7 +140,7 @@ in its header.
 | ` ,` sweep | clean |
 | The five client-side checks in the engine README | clean |
 
-**183 live tools, 205 built pages, 138 modules, 54 harnesses.** Every one of those
+**196 live tools, 218 built pages, 140 modules, 55 harnesses.** Every one of those
 numbers was re-derived at the end of the session, and `npm run check` re-derives them
 on demand.
 
@@ -367,14 +380,14 @@ they get forgotten.
 
 ## Still open, and genuinely the owner's call
 
-1. **`dist/` is tracked**, and every build rewrites all 205 HTML files, so each
+1. **`dist/` is tracked**, and every build rewrites all 218 HTML files, so each
    commit buries the source change under generated diff. Fix is
    `echo "dist/" >> .gitignore` then `git rm -r --cached dist`. Deliberately not
    done, because changing what a pushed repo tracks is the owner's call.
 2. **`.astro/` is tracked**, and it is Astro's generated type cache. It dirties the
    working tree after every build. Same fix, and this one is unambiguous.
 3. **`tool-search.ts`** is 168 finished lines that nothing calls. The navigation gap
-   is real at 183 tools: the hub shows six per category, and Kafka alone now has 79.
+   is real at 196 tools: the hub shows six per category, and Kafka alone now has 79.
    Wire it up or delete it. This is the most user-visible item on the list.
 4. **The "delete the harness afterwards" rule** in `src/lib/tools/README.md` is now
    contradicted by twenty-nine committed harnesses. The rule has deliberately not
@@ -390,7 +403,7 @@ Reaffirmed by this session, which found six real bugs and three assertions that 
 not fail, all after a green first run.
 
 - **A first all-green harness run is not evidence.** Mutate the library and confirm
-  the harness catches it. The 54-mutation pass here took twenty minutes and found
+  the harness catches it. The 55-mutation pass here took twenty minutes and found
   three dead assertions and one real defect that reading the code had not.
 - **A mutation that never applied is not a survivor, and the runner must say so.**
   Normalise the pattern to the file's line endings and print `PATTERN NOT FOUND`
@@ -424,9 +437,9 @@ whether a perfectly ordinary schema reports three incompatibilities or none.
 ## Commands
 
 ```bash
-cd "D:/Personal/Projects/nokeyvault-projects/Github/plucat"
+cd "D:/Personal/Projects/nokeyvault-projects/Github/cloudopstoolkit"
 
-npm run build            # expect 205 pages, no errors
+npm run build            # expect 218 pages, no errors
 npm run check            # registry, docs tables, grep-readable sources, counts
 node scripts/roadmap-status.mjs   # regenerate KAFKA.md and KUBERNETES.md
 
@@ -492,6 +505,6 @@ the one legitimate occurrence in the repo.
   or a script file that reads its content from another file.
 - Fix analyzers first, write page copy second. Page copy written against a broken
   analyzer under-claims what the tool does, and the copy then has to be revisited.
-- **The ConfigDef scrape caches to `$TEMP/plucat-kafka-configdef-cache`.** If a parse
+- **The ConfigDef scrape caches to `$TEMP/cloudopstoolkit-kafka-configdef-cache`.** If a parse
   looks wrong, delete that directory and re-run without `--offline` before suspecting
   the parser: a half-written cache file would be read back as truth.

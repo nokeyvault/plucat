@@ -82,7 +82,7 @@ if (!available) {
   process.exit(0);
 }
 
-const dir = mkdtempSync(join(tmpdir(), "plucat-x509-"));
+const dir = mkdtempSync(join(tmpdir(), "cot-x509-"));
 
 try {
   openssl(

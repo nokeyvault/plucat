@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-pipeline-calculator">
+  <span slot="intro">
+    Give the command count and the network round-trip time. The result shows the sequential and pipelined timings and where the difference comes from.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`commands: 100000\nrtt-ms: 0.5\npipeline-depth: 200\nserver-time-ms: 0.02`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzePipeline } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Pipeline Calculator",
+      exportName: "redis-pipeline-calculator",
+      analyze: (input) => analyzePipeline(input),
+    });
+  }
+</script>

@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-memory-calculator">
+  <span slot="intro">
+    Describe the keys and get a memory range, with the encoding that decides it named. Every figure is a range, because the exact number depends on allocator behaviour and on data this cannot see.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`type: hash\nkeys: 1000000\nkey-bytes: 24\nfields: 20\nfield-bytes: 12\nvalue-bytes: 32\nversion: 7.2`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeMemory } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Memory Calculator",
+      exportName: "redis-memory-calculator",
+      analyze: (input) => analyzeMemory(input),
+    });
+  }
+</script>

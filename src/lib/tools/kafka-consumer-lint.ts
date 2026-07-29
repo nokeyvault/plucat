@@ -453,11 +453,15 @@ const plural = (n: number, word: string): string =>
 
 /**
  * Read `# ms-per-record=25` out of the file. Accepts `#` or `!` since Java
- * treats both as comments, and an optional `plucat:` prefix for anyone who
- * wants it obvious that the line is for this page.
+ * treats both as comments, and an optional prefix for anyone who wants it
+ * obvious that the line is for this page.
+ *
+ * The prefix is deliberately NOT the brand name. A brand-named directive goes
+ * stale the moment the site is renamed, which has already happened once here.
+ * `lint:` cannot.
  */
 const readMsPerRecordDirective = (src: string): number | undefined => {
-  const match = /^[ \t]*[#!][ \t]*(?:plucat:[ \t]*)?ms[-.]per[-.]record[ \t]*[=:][ \t]*([0-9]+(?:\.[0-9]+)?)/im.exec(
+  const match = /^[ \t]*[#!][ \t]*(?:lint:[ \t]*)?ms[-.]per[-.]record[ \t]*[=:][ \t]*([0-9]+(?:\.[0-9]+)?)/im.exec(
     src,
   );
   if (!match) return undefined;

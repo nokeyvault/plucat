@@ -35,7 +35,36 @@ const others = TOOLS.filter(
   (t) => t.slug !== slug && t.status === "live" && t.category !== tool.category,
 ).slice(0, 4);
 
+// BreadcrumbList, and NOT FAQPage.
+//
+// The breadcrumb is rendered above, so this markup describes something a
+// visitor can see, which is what Google's structured data policy requires.
+//
+// FAQPage has been recommended twice and declined twice. The measurement that
+// settles it: 3 of 702 explainer headings across the site are phrased as
+// questions. Marking that content up as a Q&A would be declaring 699
+// non-questions to be questions, which is a policy violation with a real
+// penalty attached, against an AI Overviews benefit Google has never confirmed.
+// See SEO-STANDARDS.md.
 const jsonLd: Record<string, unknown>[] = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "All tools",
+        item: new URL("/", Astro.site).toString(),
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: tool.short,
+        item: new URL(`/${tool.slug}/`, Astro.site).toString(),
+      },
+    ],
+  },
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",

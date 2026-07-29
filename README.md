@@ -1,10 +1,10 @@
-# Plucat
+# CloudOps Toolkit
 
 Free browser-side developer tools for cloud config, plus a blog. A standalone
 static site, built by the team behind [Nuvozy](https://www.nuvozy.com) and
 deployed independently of it.
 
-> **Name and domain: Plucat, at `plucat.com`.** Everything user-facing reads
+> **Name and domain: CloudOps Toolkit, at `cloudopstoolkit.com`.** Everything user-facing reads
 > from `SITE_NAME` in `src/consts.ts` and every absolute URL from `SITE_URL`
 > there or the `site` in `astro.config.mjs`, which takes `SITE` from the
 > environment for preview and staging hosts. The domain purchase and DNS are
@@ -45,17 +45,17 @@ the host's own 404 page and no compression.
 Enabling an HTTPS redirect before a certificate exists makes the site
 unreachable, and the www choice has to agree with `SITE_URL` in `src/consts.ts`
 or the redirect and the canonical tag disagree. Uncomment both together once
-`plucat.com` resolves.
+`cloudopstoolkit.com` resolves.
 
 ## What is here
 
 One hundred and sixty-three tools, at the root of the site rather than under a
 `/tools/` prefix, because on a tools site the tools *are* the site. The build
-emits 184 HTML pages: 183 tool pages, the hub, about, the blog index, one post,
+emits 184 HTML pages: 196 tool pages, the hub, about, the blog index, one post,
 12 category pages, and a 404 that is deliberately not in the sitemap.
 
 `src/data/tools.ts` is the source of truth, not this table. It holds 165
-entries, 183 `live` and 2 `soon`. The per-category counts below are here so a
+entries, 196 `live` and 2 `soon`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
@@ -129,7 +129,7 @@ live cloud accounts, narrowed to what a file can honestly say without seeing
 the account. Every tool page ends with that distinction and links back:
 config describes what you meant to build, a scan describes what is running.
 
-**Nuvozy does not link here yet, deliberately**: `plucat.com` is not live and
+**Nuvozy does not link here yet, deliberately**: `cloudopstoolkit.com` is not live and
 this site has not launched, so a nav item there would ship broken. Adding it is
 a one-line change on that side and needs nothing from this repo.
 

@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-persistence-size-calculator">
+  <span slot="intro">
+    Give the dataset size and the write rate. The output covers RDB size, AOF growth, and the peak disk a rewrite needs, plus the memory the fork requires.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`dataset: 20gb\nwrites-per-second: 8000\nbytes-per-write: 150\nauto-aof-rewrite-percentage: 100`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzePersistenceSize } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "RDB and AOF Size Calculator",
+      exportName: "redis-persistence-size-calculator",
+      analyze: (input) => analyzePersistenceSize(input),
+    });
+  }
+</script>

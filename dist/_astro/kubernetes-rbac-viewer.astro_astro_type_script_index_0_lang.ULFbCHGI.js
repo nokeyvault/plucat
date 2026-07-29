@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C0ULU552.js";import{a as t}from"./rbac.B6NlSDoc.js";import"./findings.CcSFcu9F.js";import"./consts.D5ewjxM6.js";import"./diagram.CgGmbGCr.js";import"./js-yaml.B7BmobBU.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Kubernetes RBAC Permission Viewer",analyze:t,exportName:"rbac-report"});

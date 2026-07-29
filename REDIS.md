@@ -17,7 +17,7 @@ replaced ziplist with listpack, so the figures differ by version.
 **Valkey is the same situation as OpenTofu**: the fork split the search
 intent, and a comparison page plus a compatibility note costs almost nothing.
 
-**20 done, 62 ready to build, 0 blocked on a decision, 0 declined, 82 total.**
+**33 done, 49 ready to build, 0 blocked on a decision, 0 declined, 82 total.**
 
 Status is measured, not typed: a tool counts as done only when
 `src/pages/<slug>.astro` exists AND the registry carries the slug as `live`.
@@ -87,23 +87,23 @@ node scripts/roadmap-status.mjs
 | pending | Command availability checker (by version) | `/redis-command-version-checker/` |  |
 | pending | Deprecated command / config checker | `/redis-deprecation-checker/` |  |
 
-### Calculators / Planners (0 of 13 done)
+### Calculators / Planners (13 of 13 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
-| pending | Memory usage estimator (per data type and encoding) | `/redis-memory-calculator/` | must be version-aware and honest. Overhead depends on encoding, which flips on hash-max-listpack-entries and friends, and 7.0 replaced ziplist with listpack. Version selector, show which encoding the inputs land in, and label the output a range not a figure |
-| pending | Key count to memory calculator | `/redis-key-memory-calculator/` |  |
-| pending | Hash / Set / ZSet encoding threshold calculator | `/redis-encoding-threshold-calculator/` | the page that explains why a million small hashes suddenly ate 8 GB |
-| pending | Bitmap memory calculator | `/redis-bitmap-memory-calculator/` |  |
-| pending | HyperLogLog size and error calculator | `/redis-hyperloglog-calculator/` |  |
-| pending | Cluster sizing calculator | `/redis-cluster-sizing-calculator/` |  |
-| pending | RDB / AOF disk sizing calculator | `/redis-persistence-size-calculator/` |  |
-| pending | Replication bandwidth calculator | `/redis-replication-bandwidth-calculator/` |  |
-| pending | Connection pool sizing calculator | `/redis-connection-pool-calculator/` |  |
-| pending | Pipeline vs round-trip latency calculator | `/redis-pipeline-calculator/` |  |
-| pending | Eviction impact simulator | `/redis-eviction-simulator/` |  |
-| pending | Cache hit rate to backend load calculator | `/redis-cache-hit-rate-calculator/` |  |
-| pending | Managed Redis cost estimator | `/redis-cost-estimator/` | bring-your-own-rates, same shape as the Kafka cost tool |
+| **done** | Memory usage estimator (per data type and encoding) | `/redis-memory-calculator/` | must be version-aware and honest. Overhead depends on encoding, which flips on hash-max-listpack-entries and friends, and 7.0 replaced ziplist with listpack. Version selector, show which encoding the inputs land in, and label the output a range not a figure |
+| **done** | Key count to memory calculator | `/redis-key-memory-calculator/` |  |
+| **done** | Hash / Set / ZSet encoding threshold calculator | `/redis-encoding-threshold-calculator/` | the page that explains why a million small hashes suddenly ate 8 GB |
+| **done** | Bitmap memory calculator | `/redis-bitmap-memory-calculator/` |  |
+| **done** | HyperLogLog size and error calculator | `/redis-hyperloglog-calculator/` |  |
+| **done** | Cluster sizing calculator | `/redis-cluster-sizing-calculator/` |  |
+| **done** | RDB / AOF disk sizing calculator | `/redis-persistence-size-calculator/` |  |
+| **done** | Replication bandwidth calculator | `/redis-replication-bandwidth-calculator/` |  |
+| **done** | Connection pool sizing calculator | `/redis-connection-pool-calculator/` |  |
+| **done** | Pipeline vs round-trip latency calculator | `/redis-pipeline-calculator/` |  |
+| **done** | Eviction impact simulator | `/redis-eviction-simulator/` |  |
+| **done** | Cache hit rate to backend load calculator | `/redis-cache-hit-rate-calculator/` |  |
+| **done** | Managed Redis cost estimator | `/redis-cost-estimator/` | bring-your-own-rates, same shape as the Kafka cost tool |
 
 ### Viewers / Analyzers (3 of 9 done)
 

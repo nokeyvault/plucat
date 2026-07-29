@@ -1,4 +1,4 @@
-<!-- Plucat mark: the same prompt chevron the nav uses, on near-black so it
+<!-- CloudOps Toolkit mark: the same prompt chevron the nav uses, on near-black so it
      stays legible in a light or dark browser chrome. Orange is brand-500,
      matching --color-brand-500 in src/styles/global.css; the old amber
      #fbbf24 was left over from the rejected amber theme. -->

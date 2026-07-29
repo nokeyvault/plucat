@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-cache-hit-rate-calculator">
+  <span slot="intro">
+    Give the request rate and hit rate. The result shows what reaches the backend, at your hit rate and at several others, because that sensitivity is the thing worth planning for.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`requests-per-second: 50000\nhit-rate: 97\nbackend-latency-ms: 40\ncache-latency-ms: 0.3`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeCacheHitRate } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Cache Hit Rate Calculator",
+      exportName: "redis-cache-hit-rate-calculator",
+      analyze: (input) => analyzeCacheHitRate(input),
+    });
+  }
+</script>

@@ -850,4 +850,586 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Using MD5 to detect tampering", why: "Collisions are trivially constructible, so an attacker can produce a different file with the same digest. It is fine as a non-adversarial checksum and useless as a security control.", instead: "SHA-256 for anything an attacker could influence." },
     { mistake: "Comparing digests with a normal equality check", why: "A byte-by-byte comparison returns early on the first difference, which leaks how much of the value matched.", instead: "Use a constant-time comparison from your language's crypto library." },
   ],
+
+  // --- backfill: generators, calculators and reference pages ---------------
+
+  "iam-policy-evaluator": [
+    { mistake: "Reading an Allow as the final answer", why: "Evaluation is: explicit Deny wins, then an SCP or permission boundary can remove it, then a resource policy can grant it. An Allow in the identity policy is one input of several.", instead: "Check the boundaries and the resource policy too. A permission that works in one account can fail in another with the same identity policy." },
+    { mistake: "Forgetting the resource policy can grant on its own", why: "For S3, KMS and a few others, a resource policy can permit a principal with no matching identity policy at all. Cross-account access usually works this way.", instead: "Evaluate both sides when the principal is in another account." },
+    { mistake: "Assuming NotAction means Deny", why: "NotAction in an Allow grants everything EXCEPT the listed actions, which is almost always wider than intended.", instead: "Prefer listing actions explicitly. NotAction is for a small number of genuine exclusions." },
+  ],
+
+  "s3-bucket-policy-generator": [
+    { mistake: "Making a bucket public to serve static files", why: "Principal * grants to the entire internet, and the bucket then also answers ListBucket if that is permitted. Almost every S3 leak starts here.", instead: "Use CloudFront with origin access control and keep the bucket private." },
+    { mistake: "Omitting the deny on insecure transport", why: "Without an explicit Deny on aws:SecureTransport false, the bucket accepts plain HTTP.", instead: "Add that Deny to every bucket policy as a matter of course." },
+    { mistake: "Granting on the bucket ARN when objects were meant", why: "arn:aws:s3:::bucket covers bucket-level actions and arn:aws:s3:::bucket/* covers objects. GetObject on the bucket ARN grants nothing.", instead: "List both, with the right actions on each." },
+  ],
+
+
+
+  "which-cryptography-algorithm": [
+    { mistake: "Choosing an algorithm before the threat model", why: "The right primitive depends on what you are defending against. Encryption does not give integrity, hashing does not give secrecy, and signing does not give confidentiality.", instead: "State the property you need first, then pick." },
+    { mistake: "Using a general-purpose hash for passwords", why: "SHA-256 is designed to be fast, which is exactly wrong here. A GPU tries billions of candidates a second.", instead: "bcrypt, scrypt or Argon2, which are deliberately slow and salted." },
+    { mistake: "Implementing the construction yourself", why: "The primitive is rarely the weakness. Mode of operation, IV reuse, padding and key management are where real breaks happen.", instead: "Use a vetted library at the highest level it offers, such as libsodium's secretbox rather than raw AES." },
+  ],
+
+  "cron-expression-generator": [
+    { mistake: "Setting both day-of-month and day-of-week", why: "When both are restricted cron ORs them, so the job runs on both rather than on their intersection.", instead: "Leave one as *, or use two schedules." },
+    { mistake: "Assuming the schedule runs in your timezone", why: "Kubernetes CronJobs ran in the controller's timezone, usually UTC, until spec.timeZone arrived in 1.27. Most other cron runs in the host's.", instead: "Set the timezone explicitly where supported, and write UTC otherwise." },
+    { mistake: "Scheduling more often than the job takes", why: "With concurrencyPolicy Allow, which is the default, runs overlap and accumulate until something falls over.", instead: "Set Forbid, and make the interval longer than the worst-case duration." },
+  ],
+
+  "vpc-subnet-planner": [
+    { mistake: "Forgetting the five addresses AWS reserves", why: "Every subnet loses the network address, the VPC router, DNS, one reserved for future use, and broadcast. A /28 gives eleven usable, not sixteen.", instead: "Subtract five when sizing, and avoid subnets smaller than /28." },
+    { mistake: "Allocating overlapping ranges across environments", why: "Peering and transit gateways refuse overlapping CIDRs, and the discovery happens when two teams first need to connect.", instead: "Allocate from one plan up front, including environments that seem unrelated today." },
+    { mistake: "Sizing subnets for today's pod count", why: "The subnet CIDR cannot be changed after creation. On EKS every pod takes an address from it, so a subnet sized for nodes runs out at the pod level.", instead: "Size generously. Address space inside a private VPC is free." },
+  ],
+
+  "avro-schema-diff": [
+    { mistake: "Assuming a compatible change is compatible in both directions", why: "Adding a field with a default is backward compatible and not forward compatible. Which one you need depends on whether readers or writers upgrade first.", instead: "Decide the deployment order first, then pick the compatibility mode that matches it." },
+    { mistake: "Renaming a field", why: "Avro matches by name, so a rename is a delete plus an add. Readers on the old schema lose the value entirely.", instead: "Add an alias instead, which schema resolution understands." },
+    { mistake: "Changing a field's type to a union", why: "Promoting string to [null, string] is not compatible in either direction unless defaults line up exactly, because the encoding changes.", instead: "Add a new field and deprecate the old one." },
+  ],
+
+  "kafka-acl-generator": [
+    { mistake: "Granting on the topic and forgetting the group", why: "A consumer needs READ on the topic AND READ on its consumer group. With only the first it fails to join, and the error names the group.", instead: "Grant both. A producer with transactions also needs WRITE on the transactional id." },
+    { mistake: "Using LITERAL where PREFIXED was meant", why: "A literal ACL covers exactly one name. A service writing to a topic per tenant needs a prefixed pattern or an ACL per topic forever.", instead: "Use PREFIXED for anything with a naming convention." },
+    { mistake: "Leaving host as *", why: "The default permits the principal from anywhere on the network. It is the cheapest tightening available and is almost never applied.", instead: "Restrict host where the client network is known." },
+  ],
+
+  "kafka-batching-calculator": [
+    { mistake: "Believing linger.ms=0 disables batching", why: "It does not. The producer still batches whatever has accumulated while the previous request was in flight, so throughput under load is far better than the setting suggests.", instead: "Raise linger.ms only if latency budget allows. At high throughput it changes little." },
+    { mistake: "Raising batch.size without raising buffer.memory", why: "batch.size is per partition. With many partitions the producer blocks on buffer.memory long before batches fill.", instead: "Size buffer.memory against batch.size times the partitions one producer writes to." },
+    { mistake: "Assuming a larger batch always compresses better", why: "It usually does, but the batch is capped by max.request.size and by the broker's max.message.bytes, and exceeding either fails the send.", instead: "Check all three limits together." },
+  ],
+
+  "kafka-broker-config-generator": [
+    { mistake: "Running one broker with default internal topic settings", why: "__consumer_offsets and the transaction log default to a replication factor of three. On a single broker they cannot be created and consumers fail with a confusing error.", instead: "Set offsets.topic.replication.factor and transaction.state.log.replication.factor to 1 for a single-broker setup." },
+    { mistake: "Setting min.insync.replicas equal to the replication factor", why: "One broker restarting then stops all acks=all writes. There is no headroom for routine maintenance.", instead: "min.isr = RF - 1." },
+    { mistake: "Leaving auto.create.topics.enable on", why: "A typo in a topic name silently creates a topic with default partitions and replication, which then looks like data loss.", instead: "Turn it off outside development." },
+  ],
+
+  "kafka-client-properties-generator": [
+    { mistake: "Putting the password directly in the properties file", why: "It lands in the file, in process listings, in container inspection and in any log that records configuration.", instead: "Use a config provider, or a JAAS file with restricted permissions." },
+    { mistake: "Using SASL_PLAINTEXT with the PLAIN mechanism", why: "SASL/PLAIN sends the password essentially in the clear. Without TLS it is readable on the wire.", instead: "SASL_SSL, or SCRAM which never transmits the password itself." },
+    { mistake: "Reusing a broker properties file for a client", why: "Broker and client settings look similar and are different files with different keys. A client reading a broker config silently ignores most of it.", instead: "Generate the client file separately." },
+  ],
+
+  "kafka-cluster-sizing-calculator": [
+    { mistake: "Sizing from producer throughput alone", why: "Replication multiplies write traffic by the replication factor, and every consumer group multiplies read traffic. A cluster carrying 100 MB/s of produce can be moving a gigabyte.", instead: "Include replication and consumer fan-out in the network budget." },
+    { mistake: "Ignoring the page cache", why: "Kafka reads from the page cache when consumers are caught up and from disk when they are not. A cluster sized on disk throughput alone looks fine until one consumer falls behind.", instead: "Leave most of the machine's memory to the OS, and size disk for the lagging case." },
+    { mistake: "Planning storage without the replication factor", why: "Retention is per partition and per replica. A topic with 1 TB of retention and RF 3 occupies 3 TB across the cluster.", instead: "Multiply by RF, then add headroom for a broker being down." },
+  ],
+
+  "kafka-config-diff": [
+    { mistake: "Diffing a config file against a running broker", why: "Command line overrides and dynamic config beat the file, so a file diff can show a difference that does not exist and miss one that does.", instead: "Compare against kafka-configs --describe output for the truth." },
+    { mistake: "Treating an added default as a change", why: "A key absent from one side is not necessarily different: it may be at the same value by default. A textual diff cannot tell.", instead: "Compare resolved values, which is what this page does." },
+    { mistake: "Applying a diff without checking which settings need a restart", why: "Some settings are dynamic and some are not. Applying them all with kafka-configs silently skips the static ones.", instead: "Split the change into dynamic and restart-required." },
+  ],
+
+  "kafka-config-explorer": [
+    { mistake: "Reading a default from the current documentation for an older cluster", why: "Defaults change between releases, sometimes significantly. message.format.version, the compression default and several timeouts have all moved.", instead: "Select the version you actually run. That is the whole point of the version selector." },
+    { mistake: "Assuming a setting exists in every version", why: "Settings are added and removed. Anything ZooKeeper-related is simply gone in 4.0, which is KRaft only.", instead: "Check the since and removed information rather than assuming." },
+    { mistake: "Confusing a broker setting with a topic override", why: "Many settings exist at both levels with different names, such as log.retention.ms and retention.ms. The topic value wins and the broker value looks ignored.", instead: "Check which level you are setting, and note that a topic override survives a broker change." },
+  ],
+
+  "kafka-config-upgrade-checker": [
+    { mistake: "Upgrading brokers and clients at the same time", why: "The documented order is brokers first, then inter.broker.protocol.version, then clients. Doing it together turns one rollback into two.", instead: "Follow the documented sequence and pause between steps." },
+    { mistake: "Leaving inter.broker.protocol.version pinned after the upgrade", why: "The cluster runs on the old protocol indefinitely and none of the new features work, which then looks like the upgrade failed.", instead: "Raise it as a separate deliberate step once every broker is on the new version." },
+    { mistake: "Assuming a removed setting fails loudly", why: "Some removed settings are ignored rather than rejected, so the broker starts and behaves differently from the config you wrote.", instead: "Check for removals against the target version before the upgrade." },
+  ],
+
+  "kafka-connect-sink-generator": [
+    { mistake: "Enabling a dead letter queue without the context headers", why: "errors.deadletterqueue.context.headers.enable defaults to false, so failed records arrive with no indication of what failed or why. The queue becomes a pile of records nobody can act on.", instead: "Turn the context headers on. They carry the topic, partition, offset and the exception." },
+    { mistake: "Setting errors.tolerance to all with no dead letter queue", why: "Bad records are dropped silently. This is data loss configured on purpose and usually by accident.", instead: "Pair tolerance with a dead letter queue, always." },
+    { mistake: "Setting tasks.max above the topic's partition count", why: "A sink cannot use more tasks than there are partitions, so the extra tasks idle and the number misleads whoever reads it.", instead: "Match tasks.max to partitions." },
+  ],
+
+  "kafka-connect-smt-builder": [
+    { mistake: "Assuming transforms apply in the order written in the file", why: "They apply in the order named in the transforms list. The property order in the file is irrelevant.", instead: "Read the list, not the file layout." },
+    { mistake: "Chaining a transform that changes the record shape", why: "A later transform sees the record as the earlier one left it, so a field reference valid at the start can be missing by the time it runs.", instead: "Test the whole chain against a real record rather than each transform alone." },
+    { mistake: "Using a predicate expecting it to filter", why: "A predicate decides whether the TRANSFORM applies. Records that do not match pass through unchanged rather than being dropped.", instead: "Use the Filter transform with a predicate to actually drop records." },
+  ],
+
+  "kafka-connect-source-generator": [
+    { mistake: "Reading tasks.max as the number of tasks", why: "It is a ceiling. A JDBC source with one table produces one task regardless, so the extra capacity is imaginary.", instead: "Match it to the real parallelism: tables, partitions or whatever the connector can split." },
+    { mistake: "Omitting a converter for the key", why: "Key and value converters are separate settings. Leaving the key at the worker default while setting the value produces records with a mismatched key format.", instead: "Set both explicitly on the connector." },
+    { mistake: "Assuming a source connector resumes exactly where it stopped", why: "Offsets are committed periodically, so a crash re-reads from the last commit. Sources are at-least-once unless the sink de-duplicates.", instead: "Make the downstream idempotent." },
+  ],
+
+  "kafka-connect-worker-generator": [
+    { mistake: "Configuring security once", why: "A worker needs it three times: for the worker's own client, with a producer. prefix for sink tasks, and with a consumer. prefix for source tasks. Missing any one leaves those tasks failing to connect.", instead: "Set all three prefixes." },
+    { mistake: "Running distributed mode with a unique group.id per worker", why: "Workers with different group ids form separate one-node clusters that silently do not share connectors.", instead: "The group.id must be identical across the workers in a cluster, and distinct from any consumer group." },
+    { mistake: "Using a replication factor of 1 for the internal topics", why: "config.storage, offset.storage and status.storage hold the cluster's entire state. Losing them loses every connector configuration.", instead: "Set them to at least 3 in production, and remember config.storage must have exactly one partition." },
+  ],
+
+  "kafka-consumer-config-generator": [
+    { mistake: "Leaving enable.auto.commit at its default", why: "It commits on a timer, so offsets advance for records still being processed. A crash then skips them silently.", instead: "Commit after processing, or accept at-most-once and write it down." },
+    { mistake: "Setting auto.offset.reset without deciding what it means", why: "It fires only when there is no committed offset, so it lands on a new group or after retention removed the position. latest skips a backlog; earliest reprocesses everything.", instead: "Choose deliberately and alert when it triggers, because something else has already gone wrong." },
+    { mistake: "Raising max.poll.records without max.poll.interval.ms", why: "More records per poll means longer between polls. Exceeding the interval makes the broker declare the consumer dead, mid-batch, repeatedly.", instead: "Size them together against worst-case per-record time." },
+  ],
+
+  "kafka-consumer-lag-calculator": [
+    { mistake: "Reading lag as a duration", why: "Lag is a count of records. Whether it is a second or an hour depends on the consume rate, which the number does not carry.", instead: "Divide by the consumption rate. That gives time to drain, which is the useful figure." },
+    { mistake: "Alerting on a lag threshold", why: "A constant lag of 10,000 on a fast topic is healthy. A lag of 100 that never clears is not. The absolute number says little.", instead: "Alert on the trend and on time-to-drain, not the raw count." },
+    { mistake: "Ignoring whether the lag ever clears", why: "Lag that grows during peak and drains overnight is capacity working as designed. Lag that never returns to zero means the consumer is permanently slower than the producer.", instead: "Check the shape over a full cycle before adding consumers." },
+  ],
+
+  "kafka-consumer-lag-troubleshooting": [
+    { mistake: "Adding consumers to a group already at the partition count", why: "A partition goes to exactly one consumer, so beyond that the extras idle and add rebalance cost without adding throughput.", instead: "Add partitions first, or make each consumer faster." },
+    { mistake: "Treating lag on one partition as a group problem", why: "Lag concentrated on a few partitions is a key-skew problem, not a capacity one. Scaling the group changes nothing.", instead: "Look at per-partition lag. Even lag means capacity, uneven means keys." },
+    { mistake: "Restarting the consumer to clear lag", why: "A restart triggers a rebalance, which stops consumption entirely for its duration and makes the lag worse.", instead: "Fix the cause. Restarting is the one action guaranteed to add lag." },
+  ],
+
+  "kafka-cost-estimator": [
+    { mistake: "Estimating from produce volume alone", why: "Replication multiplies stored bytes by the replication factor and consumer fan-out multiplies egress. Both dwarf the raw produce figure.", instead: "Include RF for storage and the consumer group count for network." },
+    { mistake: "Forgetting cross-AZ traffic", why: "On most clouds replication and consumption across availability zones is billed per gigabyte, and for a busy cluster it can exceed the instance cost.", instead: "Model it explicitly, and consider rack awareness with follower fetching." },
+    { mistake: "Using a bundled price table", why: "Rates differ by region, commitment and negotiated discount, and any table shipped in a tool is stale within months.", instead: "Enter your own rates. That is why this page asks for them." },
+  ],
+
+  "kafka-default-config-reference": [
+    { mistake: "Reading a default without checking the version", why: "Defaults move between releases, and a setting you never edited can change behaviour on upgrade. That is the most common source of surprise after an upgrade.", instead: "Select your version. The whole dataset is versioned for this reason." },
+    { mistake: "Assuming an unset config equals the documented default", why: "A broker command line argument or a dynamic config can override it while the file says nothing.", instead: "Check kafka-configs --describe for what is actually in effect." },
+    { mistake: "Copying a default into your config file to be explicit", why: "It pins the value across future upgrades, so an improved default never reaches you and the pin is invisible in review.", instead: "Leave defaults unset unless you are deliberately overriding them." },
+  ],
+
+  "kafka-delivery-semantics": [
+    { mistake: "Enabling idempotence and calling it exactly-once", why: "Idempotence deduplicates producer retries within a session. Exactly-once across a read-process-write cycle needs transactions AND a consumer with isolation.level=read_committed.", instead: "Configure both halves, or say at-least-once." },
+    { mistake: "Leaving isolation.level at read_uncommitted", why: "The consumer then reads aborted transactional records as though they were committed, which defeats the producer-side work entirely.", instead: "Set read_committed on every consumer of a transactional topic." },
+    { mistake: "Assuming exactly-once extends past Kafka", why: "The guarantee covers Kafka to Kafka. A sink writing to a database is at-least-once unless that write is idempotent too.", instead: "Make the external write idempotent, usually with a natural key." },
+  ],
+
+  "kafka-docker-compose-generator": [
+    { mistake: "Advertising a single listener", why: "A broker reachable from inside the compose network is not reachable from the host, because the advertised host differs. Clients connect, get the advertised address and fail on the second call.", instead: "Define two listeners with different advertised addresses, one internal and one for the host." },
+    { mistake: "Leaving internal topic replication at the default", why: "__consumer_offsets defaults to a replication factor of three and cannot be created on a one-broker cluster.", instead: "Set the offsets and transaction log replication factors to 1." },
+    { mistake: "Using the container name as the advertised host for external clients", why: "It resolves inside the compose network and nowhere else, so anything on the host fails with an unresolvable address.", instead: "Advertise localhost with the mapped port for the external listener." },
+  ],
+
+  "kafka-error-code-reference": [
+    { mistake: "Treating a retriable error as a fault", why: "NOT_LEADER_FOR_PARTITION, LEADER_NOT_AVAILABLE and REQUEST_TIMED_OUT are normal during a leader election. The client retries and succeeds.", instead: "Alert on the rate, not on occurrence. A steady trickle is Kafka working." },
+    { mistake: "Retrying a non-retriable error", why: "RECORD_TOO_LARGE and INVALID_CONFIG will never succeed on retry, and retrying hides the real fault behind a delay.", instead: "Check the retriable flag before building a retry path." },
+    { mistake: "Reading NOT_ENOUGH_REPLICAS as a producer problem", why: "It means the in-sync replica count is below min.insync.replicas. The producer is correct and the cluster is degraded.", instead: "Look at broker health, not the client." },
+  ],
+
+  "kafka-exactly-once-config-generator": [
+    { mistake: "Configuring only the producer half", why: "Transactions without read_committed consumers means aborted records are still read. Half of exactly-once is worse than none, because it costs the throughput and delivers nothing.", instead: "Configure both sides, or do not claim the guarantee." },
+    { mistake: "Sharing one transactional.id across instances", why: "It fences the previous holder, so two instances with the same id continuously fence each other and neither makes progress.", instead: "One stable transactional.id per instance, stable across restarts." },
+    { mistake: "Setting transaction.timeout.ms above the broker's maximum", why: "transaction.max.timeout.ms on the broker caps it, and a producer asking for more is rejected at initialisation.", instead: "Keep the producer value at or below the broker maximum." },
+  ],
+
+  "kafka-exception-reference": [
+    { mistake: "Matching on the exception name alone", why: "TimeoutException covers metadata fetch, buffer exhaustion and request timeout, which have different causes and different fixes.", instead: "Read the message and the context. The class name narrows it only a little." },
+    { mistake: "Treating CommitFailedException as a commit problem", why: "It usually means the consumer was removed from the group for exceeding max.poll.interval.ms, so the commit was rejected because the partitions were already reassigned.", instead: "Look at processing time per poll, not at the commit." },
+    { mistake: "Catching and retrying WakeupException", why: "It is thrown deliberately by wakeup() to interrupt a blocking poll, normally for shutdown. Retrying defeats the shutdown.", instead: "Treat it as a shutdown signal." },
+  ],
+
+  "kafka-jmx-metrics-reference": [
+    { mistake: "Collecting every mbean", why: "Kafka exposes thousands, including per-partition metrics that multiply with topic count. Scraping them all costs real broker CPU.", instead: "Whitelist the ones you alert on. The per-topic and per-partition families are the ones that explode." },
+    { mistake: "Alerting on UnderReplicatedPartitions alone", why: "It is the right metric and it is zero during a clean leader election too. UnderMinIsrPartitionCount is the one that means writes are failing.", instead: "Alert on both, with different urgency." },
+    { mistake: "Reading RequestHandlerAvgIdlePercent as a percentage", why: "It is a fraction between 0 and 1. Reading 0.3 as thirty percent idle is correct; reading it as thirty out of a hundred alert thresholds is not.", instead: "Alert below roughly 0.3, and know the units." },
+  ],
+
+  "kafka-mtls-config-generator": [
+    { mistake: "Assuming mTLS gives authorisation", why: "The certificate establishes an identity. What that identity may do is ACLs, evaluated separately, and by default an authenticated principal can do nothing.", instead: "Grant ACLs to the principal derived from the certificate." },
+    { mistake: "Ignoring ssl.principal.mapping.rules", why: "Without mapping, the principal is the entire distinguished name including OU and O, so an ACL written for CN=app does not match.", instead: "Set the mapping rules, and check the resulting principal in the broker log." },
+    { mistake: "Forgetting the certificates expire", why: "Client and broker certificates expire on a date nobody diaried, and the failure is a cluster-wide authentication outage.", instead: "Track expiry and automate renewal before it becomes an incident." },
+  ],
+
+  "kafka-partition-calculator": [
+    { mistake: "Choosing a partition count you can grow into later", why: "Partitions can be added and never removed, and adding them breaks per-key ordering for existing keys permanently.", instead: "Size for expected growth up front. Over-provisioning slightly is far cheaper than resharding." },
+    { mistake: "Adding partitions to fix consumer lag", why: "It only helps if the consumers are already at the partition count and the lag is even. If lag is concentrated on a few keys, more partitions changes nothing.", instead: "Check per-partition lag first." },
+    { mistake: "Ignoring the per-broker partition ceiling", why: "Each partition costs file handles, memory and controller work. Tens of thousands per broker degrades recovery time badly.", instead: "Keep the total in mind, not only the per-topic number." },
+  ],
+
+  "kafka-producer-config-generator": [
+    { mistake: "Putting the password in the generated file", why: "This generator deliberately has no password field, because a credential in a config file leaks into version control, process listings and logs.", instead: "Reference a config provider, or supply the credential at runtime." },
+    { mistake: "Using acks=1 for anything that matters", why: "The leader acknowledges before replicating, so a leader failure right after the ack loses the write with no error.", instead: "acks=all with min.insync.replicas=2 on RF 3." },
+    { mistake: "Setting retries high with in-flight requests unbounded", why: "A retried batch can land after a later one, silently reordering records within a partition.", instead: "Enable idempotence, which handles it, or set max.in.flight.requests.per.connection=1." },
+  ],
+
+  "kafka-quota-generator": [
+    { mistake: "Reading a byte-rate quota as a cluster limit", why: "Quotas are per broker. A producer_byte_rate of 10 MB/s across six brokers permits 60 MB/s from that client.", instead: "Divide the cluster budget by the broker count." },
+    { mistake: "Applying a quota to the wrong entity", why: "Quotas resolve by a precedence over user, client-id and the defaults, and the most specific match wins. A user-level quota is silently overridden by a more specific user plus client-id one.", instead: "Check which level you are setting and what else exists at a more specific level." },
+    { mistake: "Setting request_percentage without understanding the unit", why: "It is a percentage of one thread's time multiplied by the thread count, so the ceiling is well above 100.", instead: "Read it against the number of network and IO threads." },
+  ],
+
+  "kafka-reassignment-json-generator": [
+    { mistake: "Running a reassignment without a throttle", why: "Replication of the moving partitions saturates the network and starves normal traffic, which turns a maintenance task into an outage.", instead: "Set a throttle, and remove it afterwards. A forgotten throttle silently slows all replication." },
+    { mistake: "Reassigning too many partitions at once", why: "The plan runs them concurrently, so a large batch moves an enormous amount of data simultaneously.", instead: "Split into waves and verify between them." },
+    { mistake: "Forgetting to verify", why: "The command returns as soon as the plan is submitted, not when it completes. Assuming completion leaves partially moved partitions.", instead: "Run with --verify until it reports complete, then remove the throttle." },
+  ],
+
+  "kafka-rebalance-time-calculator": [
+    { mistake: "Restarting brokers faster than the cluster recovers", why: "Each restart leaves partitions under-replicated until the replica catches up. Restarting the next broker before then can drop below min.insync.replicas and stop writes.", instead: "Wait for UnderReplicatedPartitions to return to zero between brokers." },
+    { mistake: "Ignoring controlled shutdown", why: "Without it, leadership fails over reactively and clients see errors. With it, leadership moves before the broker stops.", instead: "Leave controlled.shutdown.enable on and allow time for it." },
+    { mistake: "Estimating from broker count alone", why: "The cost is dominated by the data each broker must re-replicate, which depends on partition count and retention, not on how many brokers there are.", instead: "Estimate from bytes to move and the replication throughput available." },
+  ],
+
+  "kafka-rebalance-troubleshooting": [
+    { mistake: "Reading heartbeats as progress", why: "The heartbeat thread is separate from processing, so a consumer stuck in a long poll keeps heartbeating while doing nothing. session.timeout.ms will not catch it.", instead: "max.poll.interval.ms is the one that detects a stuck consumer." },
+    { mistake: "Lowering session.timeout.ms to detect failures faster", why: "It makes the group more sensitive to a GC pause or a network blip, so rebalances become more frequent and each one stops consumption.", instead: "Leave it and fix the underlying pause." },
+    { mistake: "Using the eager protocol on a large group", why: "Every membership change stops every consumer. On a group of thirty, one restart pauses all of them.", instead: "Use cooperative-sticky, which only moves the partitions that must move." },
+  ],
+
+  "kafka-sasl-jaas-generator": [
+    { mistake: "Mixing the four syntaxes", why: "The same login module is written differently in a JAAS file, in sasl.jaas.config, in a Java system property and in Kubernetes. Copying between them without translating produces a parse error at best.", instead: "Generate for the target, and note that sasl.jaas.config must end with a semicolon inside its quoted value." },
+    { mistake: "Using PLAIN over a plaintext listener", why: "The password crosses the network essentially in the clear.", instead: "SASL_SSL, or SCRAM which never transmits the password." },
+    { mistake: "Putting the JAAS file path in a shared image", why: "Anyone with the image has the credential, and it survives every redeploy.", instead: "Mount it at runtime from a secret." },
+  ],
+
+  "kafka-segment-size-calculator": [
+    { mistake: "Expecting retention.ms to delete on time", why: "Retention applies to CLOSED segments. An open segment is never deleted, so data older than the retention stays until the segment rolls, which segment.bytes and segment.ms control.", instead: "Set segment.ms if timely deletion matters. retention.ms alone is a lower bound." },
+    { mistake: "Using very small segments to delete sooner", why: "Each segment costs file handles and index memory, and a topic with thousands of tiny segments slows broker startup and recovery noticeably.", instead: "Balance the two. Segments in the hundreds of megabytes are typical." },
+    { mistake: "Forgetting compacted topics keep the active segment forever", why: "Compaction never touches the active segment, so the latest value per key can sit uncompacted indefinitely on a low-traffic topic.", instead: "Set segment.ms on compacted topics too." },
+  ],
+
+  "kafka-storage-calculator": [
+    { mistake: "Reading retention.bytes as a topic limit", why: "It is per partition. A topic with 12 partitions and retention.bytes of 1 GB holds up to 12 GB per replica.", instead: "Multiply by partitions, then by the replication factor." },
+    { mistake: "Sizing disks to the retention figure", why: "Compaction, segment rolling and a broker being down all need headroom, and a full disk takes the broker offline hard.", instead: "Leave substantial free space. Kafka does not degrade gracefully on a full disk." },
+    { mistake: "Ignoring compression when estimating", why: "Retention limits apply to the stored, compressed bytes, so the number of records held depends on how well the data compresses.", instead: "Measure the ratio on real data rather than assuming." },
+  ],
+
+  "kafka-streams-config-generator": [
+    { mistake: "Treating application.id as a name", why: "It is the consumer group id, the internal topic prefix, the state directory name and the transactional id prefix. Changing it orphans every internal topic and rebuilds all state.", instead: "Choose it once and treat it as permanent." },
+    { mistake: "Running with the default state directory in a container", why: "It defaults to a temporary path, so every restart rebuilds state from the changelog, which on a large store is slow and hammers the cluster.", instead: "Mount a persistent volume and point state.dir at it." },
+    { mistake: "Setting num.standby.replicas to zero and expecting fast failover", why: "With no standby, a failed instance's state is rebuilt from the changelog before processing resumes.", instead: "Set at least one standby where recovery time matters." },
+  ],
+
+  "kafka-topic-config-generator": [
+    { mistake: "Setting replication factor without min.insync.replicas", why: "RF alone decides how many copies exist, not how many must acknowledge. With min.isr at 1 an acks=all write can be acknowledged by the leader alone.", instead: "min.insync.replicas is the setting that provides the durability." },
+    { mistake: "Setting min.insync.replicas equal to the replication factor", why: "One broker down then stops all writes to that topic.", instead: "min.isr = RF - 1." },
+    { mistake: "Choosing cleanup.policy=compact for an event stream", why: "Compaction keeps the latest value per key and discards the history, which for an event log is silent data loss.", instead: "compact for state, delete for events, and compact,delete only when you mean both." },
+  ],
+
+  "kafka-version-compatibility-matrix": [
+    { mistake: "Assuming any client works with any broker", why: "Kafka 4.0 removed support for clients older than 2.1 and is KRaft only. Both boundaries are hard and produce connection failures rather than degraded behaviour.", instead: "Check both boundaries before upgrading." },
+    { mistake: "Upgrading clients before brokers", why: "The documented order is brokers first. A newer client against an older broker can request a protocol version the broker does not have.", instead: "Brokers, then inter.broker.protocol.version, then clients." },
+    { mistake: "Forgetting that ZooKeeper is gone in 4.0", why: "There is no ZooKeeper mode to fall back to, so the migration to KRaft must happen before the upgrade rather than after.", instead: "Migrate to KRaft on 3.x first, then upgrade." },
+  ],
+
+  "kcat-command-builder": [
+    { mistake: "Expecting Java client property names to work", why: "kcat is built on librdkafka, which has its own names. max.poll.records and several others simply do not exist.", instead: "Use the librdkafka names. The overlap is partial and the differences are silent." },
+    { mistake: "Omitting -e when consuming a finite set", why: "Without it kcat waits for more messages forever, which in a script hangs the pipeline.", instead: "Add -e to exit at the end of the partition." },
+    { mistake: "Using -X for a property that needs a prefix", why: "Consumer and producer specific properties need the right prefix in some contexts, and a wrong one is accepted and ignored.", instead: "Check with -X list, which prints what librdkafka actually recognises." },
+  ],
+
+  "mirrormaker2-config-generator": [
+    { mistake: "Not expecting topics to be renamed", why: "The default replication policy prefixes every topic with the source cluster alias, so orders becomes primary.orders on the target. Consumers pointed at the old name find nothing.", instead: "Either expect the prefix or set a custom replication policy, knowing that an identity policy makes loops possible." },
+    { mistake: "Enabling bidirectional replication with the identity policy", why: "Without the prefix there is nothing to stop a record replicating back and forth indefinitely.", instead: "Keep the default policy for active-active, or implement loop prevention deliberately." },
+    { mistake: "Assuming offsets translate automatically", why: "Offset translation needs the checkpoint connector enabled and the consumer to use the translation, otherwise a failover starts from the wrong position.", instead: "Enable checkpoints and use RemoteClusterUtils, or accept reprocessing." },
+  ],
+
+  "schema-compatibility-checker": [
+    { mistake: "Checking compatibility in the wrong direction", why: "BACKWARD means a new schema can read old data, FORWARD means old readers can read new data. Which you need depends on whether producers or consumers upgrade first.", instead: "Decide the deployment order, then set the compatibility mode to match." },
+    { mistake: "Assuming the default mode is what you want", why: "Confluent Schema Registry defaults to BACKWARD, which permits deleting a field and blocks adding a required one. That is right for consumer-first upgrades and wrong for producer-first.", instead: "Set it explicitly per subject." },
+    { mistake: "Testing only the latest version", why: "BACKWARD checks against the immediately previous schema. BACKWARD_TRANSITIVE checks against all of them, and only the transitive mode protects a consumer reading old data.", instead: "Use the transitive mode where old data is still readable in the topic." },
+  ],
+
+  "schema-registry-config-generator": [
+    { mistake: "Setting compatibility globally and forgetting subject overrides", why: "A subject-level setting silently overrides the global one, so a change rejected in one subject and accepted in another looks inconsistent.", instead: "Check the subject level before debugging the global." },
+    { mistake: "Using the default subject naming strategy for multi-type topics", why: "TopicNameStrategy allows one schema per topic. A topic carrying several event types needs RecordNameStrategy or TopicRecordNameStrategy.", instead: "Choose the strategy up front. Changing it later strands the existing subjects." },
+    { mistake: "Leaving the registry unauthenticated", why: "It holds the schemas for every topic and, with write access, an attacker can register an incompatible schema and break every producer.", instead: "Secure it like any other production service." },
+  ],
+
+  "strimzi-resource-generator": [
+    { mistake: "Omitting the cluster label on a KafkaTopic or KafkaUser", why: "Without strimzi.io/cluster the operator does not associate the resource with a cluster and simply ignores it. Nothing happens and nothing is logged as an error.", instead: "Set the label on every KafkaTopic and KafkaUser." },
+    { mistake: "Setting broker config the operator manages", why: "Listeners, storage, rack and several others are owned by the operator. Values set in config are rejected or overwritten.", instead: "Use the CR's own sections for those." },
+    { mistake: "Editing topics with kafka-topics instead of the CR", why: "The topic operator reconciles from the KafkaTopic resource, so a manual change is reverted on the next reconcile.", instead: "Change the CR. It is the source of truth once the operator is running." },
+  ],
+
+  "argocd-application-generator": [
+    { mistake: "Expecting sync to prune removed resources", why: "Prune is off by default, so a resource deleted from Git stays in the cluster indefinitely and drifts silently.", instead: "Set syncPolicy.automated.prune: true once you trust the repository." },
+    { mistake: "Leaving selfHeal off and wondering why drift persists", why: "Without it, a manual kubectl edit stays applied and Argo reports OutOfSync forever without correcting it.", instead: "Enable selfHeal, and accept that manual edits will be reverted." },
+    { mistake: "Pointing targetRevision at HEAD", why: "Every commit to the branch deploys immediately, including ones that were not meant for this environment.", instead: "Pin a tag or a specific revision for production." },
+  ],
+
+  "cert-manager-certificate-generator": [
+    { mistake: "Using an Issuer where a ClusterIssuer was meant", why: "An Issuer is namespaced and only serves Certificates in its own namespace. A Certificate referencing one from another namespace stays pending with no obvious error.", instead: "ClusterIssuer for anything shared, and check the kind in issuerRef." },
+    { mistake: "Testing against the Let's Encrypt production endpoint", why: "The rate limit is fifty certificates per registered domain per week, and hitting it locks you out for a week with no appeal.", instead: "Use the staging endpoint until the flow works end to end." },
+    { mistake: "Forgetting the secret is created, not read", why: "spec.secretName names a secret cert-manager will CREATE. Pointing it at an existing secret gets it overwritten.", instead: "Use a fresh name, and let cert-manager own it." },
+  ],
+
+  "crashloopbackoff-guide": [
+    { mistake: "Treating CrashLoopBackOff as a cause", why: "It is a back-off timer stating that the container keeps exiting. It says nothing about why, and the exit code and previous logs do.", instead: "kubectl logs --previous, then the exit code. The status itself carries no diagnostic information." },
+    { mistake: "Reading only the current logs", why: "The current container has just started and has not failed yet. The useful output is from the instance that died.", instead: "Always use --previous for a crash looping pod." },
+    { mistake: "Increasing the restart budget to make it stop", why: "There is no such setting for a Deployment, and the back-off exists to stop a broken pod consuming the node. Making restarts faster makes the node worse.", instead: "Fix the exit. The back-off is a symptom of that, not a policy problem." },
+  ],
+
+  "flux-helmrelease-generator": [
+    { mistake: "Creating a HelmRelease with no HelmRepository", why: "The release references a source that must exist as its own resource. Without it the HelmRelease sits not-ready with a message about the chart source.", instead: "Create the HelmRepository or GitRepository first, in the namespace the release expects." },
+    { mistake: "Leaving the interval very short", why: "Every interval polls the source, and on a busy cluster with many releases that is real load and real rate-limit pressure on the upstream repository.", instead: "Minutes, not seconds, unless something genuinely needs it." },
+    { mistake: "Assuming a values change triggers a release", why: "Flux reconciles on the interval or on a source change. A ConfigMap referenced through valuesFrom changing does not necessarily trigger one immediately.", instead: "Annotate for reconciliation, or accept the interval." },
+  ],
+
+  "helm-chart-generator": [
+    { mistake: "Putting environment values in values.yaml", why: "That file is the chart's defaults and ships with it. Environment specifics belong in a separate file passed with -f.", instead: "Keep values.yaml generic and override per environment." },
+    { mistake: "Templating without quoting values", why: "A version like 1.10 renders as 1.1 and a string of digits becomes a number, which then fails validation in the manifest.", instead: "Use the quote function on anything that must stay a string." },
+    { mistake: "Forgetting the chart version is separate from appVersion", why: "Helm tracks changes by chart version. Bumping only appVersion means helm upgrade sees no change to the chart.", instead: "Bump version on every chart change." },
+  ],
+
+  "kubectl-cheat-sheet": [
+    { mistake: "Using kubectl edit on something a controller owns", why: "The change is reverted at the next reconcile, and in the meantime it diverges from Git without a record.", instead: "Change the source. Use edit only for genuinely cluster-local resources." },
+    { mistake: "Running delete without checking the context", why: "The current context applies to every command that does not override it, and there is no confirmation.", instead: "Show the context in your prompt, and set a default namespace per context." },
+    { mistake: "Assuming apply and create are interchangeable", why: "create fails if the object exists, and apply records the configuration for future three-way merges. Mixing them leaves objects without the annotation apply relies on.", instead: "Use apply consistently." },
+  ],
+
+  "kubernetes-api-version-reference": [
+    { mistake: "Assuming every removed API has a drop-in replacement", why: "PodSecurityPolicy was removed in 1.25 with no equivalent object. The replacement is Pod Security admission, which is configured entirely differently.", instead: "Check for a replacement rather than assuming a version bump is enough." },
+    { mistake: "Reading deprecated as safe", why: "Deprecated means it still works. Removed means the apply fails. The window between them is usually a few releases, not a few years.", instead: "Track the removal version, which is the date that matters." },
+    { mistake: "Checking only your own manifests", why: "Charts, operators and vendored YAML carry old apiVersions too, and they fail the same way.", instead: "Render everything that gets applied, then check." },
+  ],
+
+  "kubernetes-cluster-cost-estimator": [
+    { mistake: "Costing nodes and stopping there", why: "Load balancers, persistent volumes, snapshots, egress and the control plane are frequently a larger share than compute, and none appears on the node bill.", instead: "Include all of them. Egress in particular surprises people." },
+    { mistake: "Sizing from requests rather than usage", why: "Requests are what the scheduler reserves, and over-set requests mean paying for nodes that run nothing. Usage is what the workload needs.", instead: "Compare the two. The gap is the waste." },
+    { mistake: "Using a bundled price table", why: "Rates vary by region, commitment and discount and go stale quickly.", instead: "Enter your own rates, which is why this page asks for them." },
+  ],
+
+  "kubernetes-cronjob-generator": [
+    { mistake: "Leaving concurrencyPolicy at Allow", why: "Runs overlap when one takes longer than the interval, and they accumulate until the node runs out.", instead: "Forbid for anything not safe to run twice, Replace where the newest run supersedes." },
+    { mistake: "Not setting the history limits", why: "Completed Jobs and their pods accumulate indefinitely, which clutters the namespace and eventually pressures etcd.", instead: "Set successfulJobsHistoryLimit and failedJobsHistoryLimit deliberately." },
+    { mistake: "Assuming a missed schedule is caught up", why: "If the controller is down past startingDeadlineSeconds, the run is skipped entirely and only an event records it.", instead: "Set startingDeadlineSeconds knowingly, and alert on missed schedules." },
+  ],
+
+  "kubernetes-deployment-generator": [
+    { mistake: "Leaving the default rolling update strategy on a small deployment", why: "25% of 2 replicas rounds to 1, so half the capacity can be gone during a rollout.", instead: "Set maxUnavailable to 0 with maxSurge 1 where capacity matters." },
+    { mistake: "Omitting resource requests", why: "The pod becomes BestEffort, first to be evicted and last for CPU under contention.", instead: "Set requests at minimum. That alone moves it to Burstable." },
+    { mistake: "Setting replicas in the manifest while an HPA manages it", why: "They fight: the HPA scales up and the next apply scales back down.", instead: "Remove replicas from the manifest once an HPA owns it." },
+  ],
+
+  "kubernetes-exit-code-reference": [
+    { mistake: "Reading 137 as always OOMKilled", why: "137 is 128 plus 9, so SIGKILL. The OOM killer sends it, and so does a failed liveness probe and a termination that exceeded the grace period.", instead: "Check the pod's reason field and the node's events. The code alone does not distinguish them." },
+    { mistake: "Treating 143 as a failure", why: "143 is SIGTERM, which is a normal shutdown. Seeing it after a rollout means the container did what it was asked.", instead: "Only investigate it when nothing asked for a shutdown." },
+    { mistake: "Ignoring 126 and 127", why: "126 means the command was found and not executable, 127 means not found. Both are usually a bad entrypoint or a missing shell in a distroless image.", instead: "Check the image's actual contents, not the Dockerfile." },
+  ],
+
+  "kubernetes-hpa-generator": [
+    { mistake: "Not setting resource requests", why: "The HPA computes utilisation as a percentage of the request. With no request there is no denominator, so it reports unknown and never scales.", instead: "Set CPU and memory requests on every container the HPA targets." },
+    { mistake: "Expecting the HPA to scale on memory usefully", why: "Most applications do not release memory back, so memory utilisation ratchets up and never comes down, which scales up and never down.", instead: "Scale on CPU or a custom metric. Memory is rarely a good signal." },
+    { mistake: "Leaving the default stabilisation window", why: "Scale-down waits five minutes by default, which reads as the HPA being broken when traffic drops.", instead: "Tune behavior.scaleDown if faster is genuinely wanted, knowing it risks flapping." },
+  ],
+
+  "kubernetes-image-pull-secret-generator": [
+    { mistake: "Writing the Docker Hub registry URL by hand", why: "It must be https://index.docker.io/v1/ exactly. Anything else, including docker.io, produces a secret that authenticates nothing and the pull silently falls back to anonymous.", instead: "Use the exact URL. This is the single most common failure with pull secrets." },
+    { mistake: "Using an Opaque secret", why: "The type must be kubernetes.io/dockerconfigjson and the key must be .dockerconfigjson with the leading dot. An Opaque secret with the same content is ignored with no error.", instead: "Set both the type and the key exactly." },
+    { mistake: "Creating the secret in the wrong namespace", why: "Pull secrets are namespaced and not shared. A secret in default does nothing for a pod in production.", instead: "Create it in every namespace that pulls, or attach it to the service account." },
+  ],
+
+  "kubernetes-ingress-generator": [
+    { mistake: "Omitting pathType", why: "It is required since networking.k8s.io/v1. Prefix and Exact behave differently, and ImplementationSpecific hands the decision to the controller.", instead: "Set it explicitly. Prefix is usually what people mean." },
+    { mistake: "Referencing a TLS secret that does not exist yet", why: "The Ingress is accepted and serves the controller's default certificate, so the failure is a certificate warning rather than an error.", instead: "Create the secret first, or watch for the controller event." },
+    { mistake: "Assuming annotations are portable", why: "nginx, traefik and cloud controllers each have their own annotation namespaces, and one controller ignores another's entirely.", instead: "Match the annotations to the controller actually installed." },
+  ],
+
+  "kubernetes-manifest-diff": [
+    { mistake: "Diffing files rather than applied state", why: "A file diff misses defaulted fields, mutating admission changes and anything a controller added. The cluster's copy differs from what you wrote.", instead: "kubectl diff compares against the live object, which is the comparison that matters." },
+    { mistake: "Treating a field the server added as a change", why: "creationTimestamp, resourceVersion and status appear on the live object and never in your file.", instead: "Ignore the server-managed fields, which is what this page does." },
+    { mistake: "Assuming an empty diff means no effect", why: "Applying can still trigger a rollout if a template annotation changed, and can fail on an immutable field even when the diff looks small.", instead: "Check what is immutable before applying." },
+  ],
+
+  "kubernetes-max-pods-calculator": [
+    { mistake: "Using the 110 default as the real limit", why: "On EKS the ENI-based limit is usually far lower, and on other platforms the CNI decides. 110 is a kubelet default, not a capability.", instead: "Compute from the instance type and CNI, which is what this page does." },
+    { mistake: "Forgetting the daemonsets", why: "Every node runs the CNI, kube-proxy, logging and monitoring pods, and they come off the same budget.", instead: "Subtract them before dividing by pods per workload." },
+    { mistake: "Sizing subnets after choosing the node type", why: "On a CNI that gives every pod a VPC address, the subnet is the real ceiling and it cannot be resized.", instead: "Plan the subnet and the pod density together." },
+  ],
+
+  "kubernetes-network-policy-generator": [
+    { mistake: "Applying a default deny with no DNS rule", why: "Egress to kube-dns is blocked, so every name resolution fails and the symptom looks like a network fault rather than a policy.", instead: "Always include the DNS egress rule. This generator puts it in for that reason." },
+    { mistake: "Expecting the policy to work on any CNI", why: "The API server accepts NetworkPolicy objects whether or not the CNI implements them. On one that does not, they are stored and ignored.", instead: "Confirm the CNI enforces them before relying on any of it." },
+    { mistake: "Adding an allow policy to carve an exception out of a deny", why: "Policies are additive with no precedence and no deny rule. Traffic is allowed if any policy allows it.", instead: "Narrow the deny instead, or select a different set of pods." },
+  ],
+
+  "kubernetes-node-capacity-calculator": [
+    { mistake: "Planning against capacity rather than allocatable", why: "The kubelet reserves memory and CPU for the system and for itself, plus an eviction threshold. Allocatable is meaningfully smaller and is what the scheduler uses.", instead: "Plan against allocatable." },
+    { mistake: "Forgetting the eviction threshold", why: "The node begins evicting before memory is exhausted, so usable memory is lower again than allocatable suggests.", instead: "Leave headroom above the threshold." },
+    { mistake: "Assuming reservations scale with instance size", why: "They are configured, not derived, and a large node with default reservations wastes proportionally less but still wastes.", instead: "Check the actual kube-reserved and system-reserved values on your nodes." },
+  ],
+
+  "kubernetes-patch-tester": [
+    { mistake: "Using a strategic merge patch on a custom resource", why: "Strategic merge relies on Go struct tags that only exist for built-in types. On a CRD it silently falls back to a JSON merge patch, which replaces lists instead of merging them.", instead: "Use a JSON patch on custom resources, where the semantics are explicit." },
+    { mistake: "Expecting a merge patch to add to a list", why: "A JSON merge patch REPLACES an array wholesale. Patching one container in a list of three deletes the other two.", instead: "Use a strategic merge patch with the right merge key, or a JSON patch with an index." },
+    { mistake: "Setting a field to null to leave it alone", why: "In a merge patch, null means delete the key.", instead: "Omit the field to leave it unchanged." },
+  ],
+
+  "kubernetes-pdb-generator": [
+    { mistake: "Setting minAvailable equal to the replica count", why: "No pod can ever be evicted, so a node drain hangs indefinitely and the cluster cannot be upgraded.", instead: "Leave at least one pod of headroom, or use maxUnavailable: 1." },
+    { mistake: "Creating a PDB for a single-replica deployment", why: "minAvailable: 1 on one replica blocks every voluntary eviction permanently.", instead: "Scale to two, or accept the disruption and skip the PDB." },
+    { mistake: "Expecting a PDB to prevent all disruption", why: "It only covers voluntary evictions. A node failure, an OOM kill or a delete ignores it entirely.", instead: "It is a drain guard, not an availability guarantee." },
+  ],
+
+  "kubernetes-pod-status-reference": [
+    { mistake: "Reading the STATUS column as a phase", why: "Only Pending, Running, Succeeded, Failed and Unknown are real phases. CrashLoopBackOff, ErrImagePull and Terminating are reasons and states kubectl composes for display.", instead: "Use kubectl get pod -o jsonpath for status.phase when you need the actual phase." },
+    { mistake: "Reading Running as healthy", why: "Running means the container started. A pod failing its readiness probe is Running and serving nothing.", instead: "Check the Ready column, which is the one that decides traffic." },
+    { mistake: "Treating Terminating as stuck", why: "A pod stays Terminating for its grace period, and longer if a finalizer has not completed. That is usually correct behaviour rather than a hang.", instead: "Check for finalizers before force deleting, which can orphan resources." },
+  ],
+
+  "kubernetes-probe-generator": [
+    { mistake: "Using a liveness probe with a short initial delay", why: "The container is killed before it finishes starting, which produces a restart loop that looks like a crash.", instead: "Use a startup probe for slow starters, and let liveness begin after it passes." },
+    { mistake: "Pointing liveness at a dependency", why: "A liveness probe that checks the database restarts the application when the database is slow, which adds load and helps nothing.", instead: "Liveness checks whether THIS process is wedged. Dependencies belong in readiness." },
+    { mistake: "Setting the same endpoint for readiness and liveness", why: "They answer different questions, and a shared endpoint means a temporary dependency failure kills the container instead of removing it from the load balancer.", instead: "Separate them." },
+  ],
+
+  "kubernetes-pvc-generator": [
+    { mistake: "Requesting ReadWriteMany on block storage", why: "EBS, GCE PD and Azure Disk are ReadWriteOnce. The claim stays Pending with an event most people do not look at.", instead: "Check what the storage class supports. ReadWriteMany needs a file protocol such as EFS or NFS." },
+    { mistake: "Assuming a PVC can be shrunk", why: "Expansion is supported where the storage class allows it. Shrinking is not supported at all.", instead: "Size with room, or migrate to a new claim." },
+    { mistake: "Leaving the default reclaim policy on production data", why: "Many dynamic provisioners default to Delete, so removing the PVC destroys the volume and its data.", instead: "Set Retain for anything that matters." },
+  ],
+
+  "kubernetes-rbac-generator": [
+    { mistake: "Using a ClusterRoleBinding where a RoleBinding was meant", why: "A ClusterRoleBinding grants the role in every namespace. The difference is one word and the blast radius is the whole cluster.", instead: "RoleBinding for namespace scope." },
+    { mistake: "Granting list on secrets", why: "get on a named secret is narrow. list returns the contents of every secret in the response, which is a very different grant.", instead: "Avoid list on secrets. Use get with resourceNames." },
+    { mistake: "Including a wildcard verb", why: "It covers delete, deletecollection, escalate, bind and impersonate. Impersonate in particular is privilege escalation.", instead: "List the verbs you need." },
+  ],
+
+  "kubernetes-resource-quota-generator": [
+    { mistake: "Adding a quota with no LimitRange", why: "Once a quota on requests or limits exists, every pod in the namespace MUST specify them. Existing deployments without them stop scheduling immediately.", instead: "Add a LimitRange with defaults at the same time. This is the change that breaks deploys." },
+    { mistake: "Setting a quota on pods without one on resources", why: "Pod count says nothing about consumption, so one namespace can still exhaust the cluster with a handful of huge pods.", instead: "Quota the resources, not the object count." },
+    { mistake: "Forgetting the quota counts terminating pods", why: "Pods still terminating hold their quota, so a rollout can fail on quota that appears to have room.", instead: "Leave headroom for the rollout's surge." },
+  ],
+
+  "kubernetes-security-context-generator": [
+    { mistake: "Setting runAsNonRoot at the pod level and a root user at the container level", why: "The container-level securityContext wins for fields both define, so the container setting silently overrides the pod's intent.", instead: "Know which fields exist at each level and that the container level takes precedence." },
+    { mistake: "Setting runAsNonRoot without runAsUser", why: "The kubelet then refuses to start any image whose USER is numeric-unknown, because it cannot verify the id is non-zero.", instead: "Set runAsUser explicitly alongside it." },
+    { mistake: "Dropping all capabilities on a container that binds a low port", why: "Binding below 1024 needs NET_BIND_SERVICE, and dropping ALL removes it.", instead: "Drop ALL then add back only what is needed, or bind a high port and map it in the Service." },
+  ],
+
+  "kubernetes-service-generator": [
+    { mistake: "Confusing port and targetPort", why: "port is what clients connect to on the Service, targetPort is the container's port. Swapping them gives a Service that accepts connections and forwards nowhere.", instead: "targetPort must match containerPort, or a named port." },
+    { mistake: "Using a hostPort or NodePort where a Service was enough", why: "hostPort binds the node's port and limits the pod to one replica per node. NodePort exposes it on every node.", instead: "ClusterIP for internal traffic, and an Ingress or LoadBalancer for external." },
+    { mistake: "Setting clusterIP: None without meaning to", why: "That makes it headless: DNS returns pod addresses and there is no load balancing or virtual IP.", instead: "Leave clusterIP unset unless you specifically want per-pod DNS." },
+  ],
+
+  "kubernetes-statefulset-generator": [
+    { mistake: "Expecting volumeClaimTemplates to be cleaned up", why: "PVCs created by a StatefulSet survive scaling down and deleting the StatefulSet itself. They persist deliberately, and they keep costing.", instead: "Delete them explicitly when you mean to, and know the retention policy fields in newer versions." },
+    { mistake: "Omitting the headless Service", why: "serviceName must name a headless Service, and without it the stable per-pod DNS names do not exist.", instead: "Create the headless Service first and reference it." },
+    { mistake: "Assuming ordered startup means ordered readiness downstream", why: "Pods start in order and each waits for the previous to be Ready, which makes rollouts slow and a stuck pod block everything behind it.", instead: "Use Parallel pod management where ordering is not actually required." },
+  ],
+
+  "kubernetes-tls-certificate-decoder": [
+    { mistake: "Checking the expiry and not the chain", why: "A certificate valid on its own still fails if an intermediate is missing from the bundle, and browsers differ on whether they fetch it.", instead: "Serve the full chain, leaf first, without the root." },
+    { mistake: "Reading the Common Name for the hostname", why: "CN has been ignored by browsers for years. The Subject Alternative Name is what is matched.", instead: "Check the SAN list. A certificate with only a CN fails everywhere modern." },
+    { mistake: "Assuming the whole chain expires together", why: "The leaf, the intermediates and the root have separate dates, and an intermediate expiring breaks everything under it.", instead: "Track all of them, not just the leaf." },
+  ],
+
+  "kubernetes-well-known-labels": [
+    { mistake: "Inventing labels that duplicate a well-known one", why: "Tools read app.kubernetes.io/name and kubernetes.io/arch. A custom equivalent is invisible to every dashboard and selector that expects the standard.", instead: "Use the well-known label where one exists." },
+    { mistake: "Using a well-known label for something else", why: "app.kubernetes.io/component has a defined meaning, and repurposing it produces confusing output in anything that reads it.", instead: "Add your own prefixed label instead." },
+    { mistake: "Putting a well-known label in a Deployment selector", why: "Selectors are immutable, so a label whose meaning may evolve is a poor choice to freeze.", instead: "Select on a stable internal label and use the well-known ones for description." },
+  ],
+
+  "kubernetes-yaml-generator": [
+    { mistake: "Generating a manifest and applying it unchanged", why: "A generator produces a starting point. Resource requests, probes and security context all depend on the workload and no generator can know them.", instead: "Treat the output as a draft, and fill in the parts specific to your application." },
+    { mistake: "Omitting the namespace", why: "The manifest applies to whichever namespace is current, which is how something lands in the wrong one.", instead: "Set metadata.namespace, or always apply with -n." },
+    { mistake: "Keeping the generated latest tag", why: "The image is not pinned, so a rollout can pull something different and a rollback cannot reproduce the old one.", instead: "Pin a tag, and a digest where the registry allows it." },
+  ],
+
+  "uuid-generator": [
+    { mistake: "Using v4 as a database primary key", why: "It is fully random, so inserts land anywhere in the index and fragment it badly. On a large table this is a measurable write penalty.", instead: "Use v7, which is time-ordered and indexes like a sequential key while staying unique." },
+    { mistake: "Treating a UUID as unguessable", why: "v4 is random and effectively unguessable. v1 and v7 encode a timestamp, and v1 historically encoded a MAC address.", instead: "Use v4 for anything that must not be predictable." },
+    { mistake: "Storing a UUID as a 36-character string", why: "That is more than double the 16 bytes it needs, in every row and every index.", instead: "Store as binary or the database's native uuid type." },
+  ],
+
+  "kubernetes-pod-service-cidr-calculator": [
+    { mistake: "Sizing the pod CIDR for today's node count", why: "Both CIDRs are fixed at cluster creation on most platforms and cannot be changed without rebuilding. A pod CIDR sized for fifty nodes stops the fifty-first joining.", instead: "Size generously. Private address space costs nothing and the limit is permanent." },
+    { mistake: "Overlapping the pod or service CIDR with the VPC", why: "Routing becomes ambiguous, and peering or a VPN to anything using the same range fails in ways that are hard to diagnose from inside the cluster.", instead: "Keep both ranges outside every network the cluster will ever reach." },
+    { mistake: "Forgetting the node CIDR mask sets pods per node", why: "A /24 per node gives 254 pods, and a /26 gives 62. That mask, not the kubelet's maxPods, is often the real ceiling.", instead: "Compute nodes times pods-per-node against the pod CIDR before choosing the mask." },
+  ],
+
+  "kubernetes-go-template-tester": [
+    { mistake: "Assuming Helm template functions are Go template built-ins", why: "Helm adds roughly sixty Sprig functions plus its own. A template using them works in Helm and fails in kubectl -o go-template, which has only the built-ins.", instead: "Know which engine will run it. This page covers the Sprig subset Helm ships." },
+    { mistake: "Using a dot inside a range without rebinding", why: "Inside range, the dot is the current element, so .Values is no longer reachable.", instead: "Capture it first with $ or assign a variable before the range." },
+    { mistake: "Forgetting whitespace control", why: "A template that renders correct values can still produce invalid YAML through stray blank lines and indentation.", instead: "Use the dash forms, {{- and -}}, and check the rendered output rather than the template." },
+  ],
+
+  "kafka-compression-comparison": [
+    { mistake: "Choosing a codec from a general benchmark", why: "Compression ratio depends almost entirely on the data. A benchmark on text says nothing about your Avro or your JSON.", instead: "Measure on your own records, which is what this page does." },
+    { mistake: "Compressing at the producer and again at the broker", why: "If the topic's compression.type differs from the producer's, the broker decompresses and recompresses every batch, which costs broker CPU for no benefit.", instead: "Set the topic to producer so the batch is stored as sent." },
+    { mistake: "Measuring a single record", why: "Kafka compresses a batch, and a codec that looks poor on one 200-byte record performs completely differently across a full batch.", instead: "Measure a realistic batch. This tool builds one for that reason." },
+  ],
+
+  "ksqldb-query-builder": [
+    { mistake: "Creating a STREAM over a topic that should be a TABLE", why: "A stream is an append-only log of events and a table is the latest value per key. Choosing wrongly gives either duplicate rows or lost history, and the fix is a rewrite.", instead: "Events are a stream. State keyed by an identifier is a table." },
+    { mistake: "Joining a stream to a stream with no window", why: "A stream-stream join requires a WITHIN clause, because without one the join has unbounded state.", instead: "Specify the window, and size it against the real skew between the two streams." },
+    { mistake: "Expecting a persistent query to survive a schema change", why: "A CREATE ... AS SELECT query is bound to the schema at creation. An incompatible change to the source breaks it, and it must be dropped and recreated.", instead: "Plan schema evolution around the queries, and use compatible changes where possible." },
+  ],
+
+  // --- redis capacity calculators -----------------------------------------
+
+  "redis-memory-calculator": [
+    { mistake: "Sizing from the data alone", why: "Key names, the dict entry, the robj and allocator rounding are frequently more than the values, and none of it appears in a back-of-envelope calculation.", instead: "Include the per-key overhead. For small values it dominates." },
+    { mistake: "Treating the estimate as a measurement", why: "Fragmentation, copy-on-write during a save and client buffers all sit outside this model.", instead: "Load a sample and read used_memory. MEMORY USAGE on a real key is the ground truth." },
+    { mistake: "Ignoring the version", why: "7.0 replaced ziplist with listpack and 7.2 added listpack for sets. The same data occupies different amounts on different versions.", instead: "Set the version. It changes the encoding and therefore the answer." },
+  ],
+
+  "redis-key-memory-calculator": [
+    { mistake: "Storing many small values as separate keys", why: "Each pays the full per-key cost. A hundred keys of 8 bytes costs far more than one hash with a hundred fields.", instead: "Group related values into a hash, which pays the per-key overhead once." },
+    { mistake: "Using long descriptive key prefixes", why: "The name is stored in full per key, forever. A 60 byte prefix across ten million keys is 600 MB of prefix.", instead: "Shorten the prefix. The saving is exact and permanent." },
+    { mistake: "Forgetting the dictionary itself", why: "The main hash table sizes to a power of two, so it is between one and two pointers per key on top of the entry.", instead: "Budget for it. It is invisible in any calculation based on key and value size alone." },
+  ],
+
+  "redis-encoding-threshold-calculator": [
+    { mistake: "Raising the threshold without understanding the trade", why: "A listpack is a flat array, so lookups within it are linear. Raising the limit to 5000 saves memory and makes every field access scan.", instead: "Raise it modestly, and only where the collection is read whole rather than by field." },
+    { mistake: "Assuming the threshold applies to the value only", why: "Both hash-max-listpack-entries and hash-max-listpack-value apply. One long field name or value converts the whole key.", instead: "Check both. A single outlier converts the key permanently." },
+    { mistake: "Expecting the encoding to convert back", why: "Redis never converts a collection back to the compact encoding, even after elements are removed.", instead: "The conversion is one way. Only recreating the key restores it." },
+  ],
+
+  "redis-bitmap-memory-calculator": [
+    { mistake: "Using a bitmap for sparse ids", why: "The allocation is decided by the highest id, so one user with id 50 million costs 6 MB on its own.", instead: "Use a set below roughly 1 in 64 density, or remap ids to a dense range." },
+    { mistake: "Assuming SETBIT is cheap on a new key", why: "It allocates the whole string up to that offset in one go, which on a large offset is a noticeable pause on the main thread.", instead: "Pre-size deliberately, or avoid very large offsets." },
+    { mistake: "Forgetting BITCOUNT is O(N)", why: "It scans the whole string. On a 100 MB bitmap that blocks the server for the duration.", instead: "Use the range form, or keep a counter alongside." },
+  ],
+
+  "redis-hyperloglog-calculator": [
+    { mistake: "Reporting a PFCOUNT as exact", why: "It is an estimate with a 0.81% standard error. At ten million that is roughly plus or minus eighty thousand.", instead: "Never use it for billing, reconciliation or anything audited." },
+    { mistake: "Using it below a few thousand distinct values", why: "A set is exact and costs about the same at that scale.", instead: "Switch to a set. The saving only appears at large cardinalities." },
+    { mistake: "Forgetting PFMERGE is the real feature", why: "Daily HyperLogLogs merge into weekly and monthly with no extra loss, which storing the members cannot do cheaply.", instead: "Store one per period and merge on read." },
+  ],
+
+  "redis-cluster-sizing-calculator": [
+    { mistake: "Setting maxmemory to the machine's memory", why: "Replication buffers, client output buffers and the copy-on-write during a BGSAVE all sit outside it. The process is then OOM killed during a save.", instead: "60 to 70% of the machine is the usual starting point." },
+    { mistake: "Running a cluster with fewer than three primaries", why: "Failover needs a majority of primaries to agree a node is down, which is impossible below three.", instead: "Three primaries minimum, even when one would hold the data." },
+    { mistake: "Assuming an even slot split means even load", why: "Slots are the unit of assignment, not of work. A hash tag concentrating a large tenant puts all of it on one node.", instead: "Check per-node memory, not slot counts." },
+  ],
+
+  "redis-persistence-size-calculator": [
+    { mistake: "Sizing the machine for the dataset only", why: "BGSAVE and AOF rewrite fork. Copy-on-write means the extra memory needed is proportional to what is WRITTEN during the save, and on a busy instance approaches a full second copy.", instead: "Size for the fork. This is the most common cause of a Redis instance being OOM killed." },
+    { mistake: "Provisioning disk for the dataset size", why: "A rewrite needs the old and the new AOF at the same time, plus the RDB.", instead: "Provision for the peak. A full disk during a rewrite stops writes with MISCONF." },
+    { mistake: "Leaving stop-writes-on-bgsave-error off", why: "Its default of yes makes a failed save loud. Turning it off means a full disk produces no symptom until you need the snapshot.", instead: "Leave it on, and alert on rdb_last_bgsave_status." },
+  ],
+
+  "redis-replication-bandwidth-calculator": [
+    { mistake: "Leaving repl-backlog-size at the default", why: "1 MB covers well under a second on a busy instance, so any brief disconnection forces a full resync of the whole dataset.", instead: "Size it for the longest expected disconnection, including a replica restart." },
+    { mistake: "Forgetting each replica multiplies outbound traffic", why: "Every replica receives the full write stream. Three replicas is three times the outbound bandwidth, and across zones it is billed.", instead: "Include the replica count in the network budget." },
+    { mistake: "Restarting replicas together", why: "Simultaneous full resyncs saturate the primary's network and disk at once.", instead: "Stagger them, and watch for the resync completing before starting the next." },
+  ],
+
+  "redis-connection-pool-calculator": [
+    { mistake: "Raising the pool size to increase throughput", why: "Redis executes on one thread, so all connections share one executor. Adding connections adds contention and buffers, not capacity.", instead: "Pipeline instead. That genuinely raises throughput." },
+    { mistake: "Ignoring the memory each connection costs", why: "Every connection carries input and output buffers, roughly 20 KB idle and far more under load.", instead: "Include it. Ten thousand connections is hundreds of megabytes before any data." },
+    { mistake: "Forgetting a deploy can double the count", why: "During a rolling deploy both old and new instances hold pools, briefly doubling connections.", instead: "Leave headroom below maxclients for the overlap." },
+  ],
+
+  "redis-pipeline-calculator": [
+    { mistake: "Treating a pipeline as a transaction", why: "Commands from other clients interleave freely between pipelined commands. Only MULTI/EXEC or a script is atomic.", instead: "Use MULTI or Lua where atomicity is required." },
+    { mistake: "Batching without bound", why: "The client holds every reply and the server buffers the output. A very large batch can trip client-output-buffer-limit and have the connection closed.", instead: "A few hundred to a few thousand captures almost all the benefit." },
+    { mistake: "Pipelining over a unix socket and expecting a large gain", why: "The saving is round trips, and a local socket round trip is already tiny.", instead: "Measure first. The benefit scales with network latency." },
+  ],
+
+  "redis-cache-hit-rate-calculator": [
+    { mistake: "Sizing the backend for the steady-state hit rate", why: "A restart, a flush or a mass eviction sends everything to the backend at once. The backend must survive a cold cache.", instead: "Size for the cold case, or add a stampede guard so only one request per key repopulates." },
+    { mistake: "Setting the same TTL on a batch of keys", why: "They expire together and produce a synchronised miss spike.", instead: "Jitter the TTLs by a random fraction." },
+    { mistake: "Reporting the average latency", why: "Hits and misses are orders of magnitude apart, so the average describes almost no real request.", instead: "Report percentiles. The p99 is roughly the backend latency once misses exceed 1%." },
+  ],
+
+  "redis-eviction-simulator": [
+    { mistake: "Leaving the default on a cache", why: "noeviction refuses writes at the limit. For a cache that is an outage, and it arrives by omission rather than by decision.", instead: "allkeys-lru or allkeys-lfu for a cache." },
+    { mistake: "Choosing volatile- without TTLs on the keys", why: "Only keys with a TTL are eligible. With none, nothing can be evicted and writes fail exactly as with noeviction.", instead: "Confirm keys actually get a TTL, or use the allkeys- variant." },
+    { mistake: "Expecting LRU to be exact", why: "Redis samples maxmemory-samples keys and evicts the best of the sample, not the true least-recently-used key.", instead: "Raise the sample size for accuracy, at a CPU cost. LFU is usually better where a small set is hot." },
+  ],
+
+  "redis-cost-estimator": [
+    { mistake: "Costing instances and stopping there", why: "Cross-zone replication, consumer egress, backups and snapshots are all billed separately and frequently exceed compute.", instead: "Include every line. Egress in particular surprises people." },
+    { mistake: "Provisioning memory as though all of it is usable", why: "Only 60 to 70% is available for data once buffers and fork headroom are accounted for.", instead: "Cost the usable capacity, not the provisioned figure." },
+    { mistake: "Committing to reserved capacity before rightsizing", why: "A commitment on capacity you did not need locks the waste in for a year.", instead: "Rightsize first, then commit to what remains." },
+  ],
 };

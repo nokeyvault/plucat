@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-connection-pool-calculator">
+  <span slot="intro">
+    Give the instance count and pool size. The result shows the share of maxclients used, the buffer memory it costs, and what a single connection can actually sustain.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`app-instances: 40\npool-size: 20\nmaxclients: 10000\ncommand-latency-ms: 0.2`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeConnectionPool } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Connection Pool Calculator",
+      exportName: "redis-connection-pool-calculator",
+      analyze: (input) => analyzeConnectionPool(input),
+    });
+  }
+</script>

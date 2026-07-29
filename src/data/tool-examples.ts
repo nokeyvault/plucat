@@ -969,4 +969,71 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     { label: "Hashing a password", shows: "Why a general-purpose hash is the wrong tool for a password, whatever the algorithm", input: "password123", expectFinding: "HASH_NOT_FOR_PASSWORDS" },
     { label: "MD5 and SHA-1", shows: "Both still computed, both broken for anything an attacker can influence", input: "hello world", expectFinding: "HASH_MD5_BROKEN" },
   ],
+
+  // --- redis capacity calculators -----------------------------------------
+
+  "redis-memory-calculator": [
+    { label: "A hash under the threshold", shows: "Twenty fields per key, which stays in the compact encoding", input: "type: hash\nkeys: 1000000\nfields: 20\nfield-bytes: 12\nvalue-bytes: 32" },
+    { label: "Past the threshold", shows: "The same keys with 200 fields, which switches to a hashtable", input: "type: hash\nkeys: 1000000\nfields: 200\nfield-bytes: 12\nvalue-bytes: 32", expectFinding: "REDIS-CAP-ENCODING" },
+  ],
+
+  "redis-key-memory-calculator": [
+    { label: "Small values", shows: "An 8 byte value under a 30 byte key, where overhead is most of the cost", input: "keys: 1000000\nkey-bytes: 30\nvalue-bytes: 8", expectFinding: "REDIS-CAP-SMALLVALUE" },
+    { label: "Larger values", shows: "A 1 KB value, where the data dominates and overhead is noise", input: "keys: 1000000\nkey-bytes: 30\nvalue-bytes: 1024" },
+  ],
+
+  "redis-encoding-threshold-calculator": [
+    { label: "At the default threshold", shows: "A hash near 128 fields, showing the cost either side of the cliff", input: "type: hash\nkeys: 1000000\nelements: 100\nvalue-bytes: 32", expectFinding: "REDIS-CAP-CLIFF" },
+    { label: "Already past it", shows: "A collection that is already using the pointer-based encoding", input: "type: hash\nkeys: 1000000\nelements: 500\nvalue-bytes: 32", expectFinding: "REDIS-CAP-OVER" },
+  ],
+
+  "redis-bitmap-memory-calculator": [
+    { label: "A sparse bitmap", shows: "Five thousand bits set across a million offsets, where a set is far smaller", input: "highest-bit: 1000000\nset-bits: 5000", expectFinding: "REDIS-BITMAP-SPARSE" },
+    { label: "Daily active users", shows: "One bitmap per day for a month, at a realistic density", input: "highest-bit: 1000000\nset-bits: 400000\nkeys: 30", expectFinding: "REDIS-BITMAP-DENSE" },
+  ],
+
+  "redis-hyperloglog-calculator": [
+    { label: "Ten million uniques", shows: "Where the saving against a set is enormous", input: "cardinality: 10000000", expectFinding: "REDIS-HLL-FIXED" },
+    { label: "A small cardinality", shows: "Where a set is exact and barely larger, so the approximation buys nothing", input: "cardinality: 500", expectFinding: "REDIS-HLL-APPROX" },
+  ],
+
+  "redis-cluster-sizing-calculator": [
+    { label: "A large dataset", shows: "400 GB across 64 GB nodes with one replica each", input: "dataset: 400gb\nnode-memory: 64gb\nreplicas: 1", expectFinding: "REDIS-CLUSTER-HEADROOM" },
+    { label: "No replicas", shows: "The same cluster with no failover, which is a cluster that cannot survive a node loss", input: "dataset: 400gb\nnode-memory: 64gb\nreplicas: 0", expectFinding: "REDIS-CLUSTER-NOREPLICA" },
+  ],
+
+  "redis-persistence-size-calculator": [
+    { label: "A write-heavy instance", shows: "Where the AOF grows quickly and rewrites are frequent", input: "dataset: 20gb\nwrites-per-second: 20000\nbytes-per-write: 200", expectFinding: "REDIS-PERSIST-FORK" },
+    { label: "A read-heavy instance", shows: "The same dataset with light writes, where the AOF barely grows", input: "dataset: 20gb\nwrites-per-second: 200\nbytes-per-write: 150", expectFinding: "REDIS-PERSIST-PEAK" },
+  ],
+
+  "redis-replication-bandwidth-calculator": [
+    { label: "A backlog that is too small", shows: "High write rate against the 1 MB default, which covers under a second", input: "writes-per-second: 50000\nbytes-per-write: 200\nrepl-backlog-size: 1mb\ndataset: 30gb", expectFinding: "REDIS-REPL-BACKLOG" },
+    { label: "A sized backlog", shows: "The same write rate with a backlog covering several minutes", input: "writes-per-second: 50000\nbytes-per-write: 200\nrepl-backlog-size: 3gb\ndataset: 30gb", expectFinding: "REDIS-REPL-FULLSYNC" },
+  ],
+
+  "redis-connection-pool-calculator": [
+    { label: "An oversized pool", shows: "Enough connections to approach maxclients, which refuses new ones at the limit", input: "app-instances: 500\npool-size: 20\nmaxclients: 10000", expectFinding: "REDIS-POOL-MAXCLIENTS" },
+    { label: "A reasonable pool", shows: "Fewer connections, with the throughput a single one sustains", input: "app-instances: 20\npool-size: 10\nmaxclients: 10000", expectFinding: "REDIS-POOL-SINGLETHREAD" },
+  ],
+
+  "redis-pipeline-calculator": [
+    { label: "A hundred thousand commands", shows: "Over a typical network round trip, where pipelining is transformative", input: "commands: 100000\nrtt-ms: 0.5\npipeline-depth: 200", expectFinding: "REDIS-PIPE-RTT" },
+    { label: "Too large a batch", shows: "A batch big enough to risk the client output buffer limit", input: "commands: 1000000\nrtt-ms: 0.5\npipeline-depth: 50000", expectFinding: "REDIS-PIPE-MEMORY" },
+  ],
+
+  "redis-cache-hit-rate-calculator": [
+    { label: "A high hit rate", shows: "Where the backend sees very little, and a small drop changes that sharply", input: "requests-per-second: 50000\nhit-rate: 99\nbackend-latency-ms: 40", expectFinding: "REDIS-CACHE-NONLINEAR" },
+    { label: "A degraded cache", shows: "The same traffic at 80%, which is four times the backend load of 95%", input: "requests-per-second: 50000\nhit-rate: 80\nbackend-latency-ms: 40", expectFinding: "REDIS-CACHE-STAMPEDE" },
+  ],
+
+  "redis-eviction-simulator": [
+    { label: "The default policy", shows: "noeviction, which refuses writes at the limit while reads keep working", input: "maxmemory: 4gb\ndataset: 3gb", expectFinding: "REDIS-EVICT-NOEVICTION" },
+    { label: "volatile with no TTLs", shows: "A policy that cannot evict anything, so it behaves exactly like noeviction", input: "maxmemory: 4gb\ndataset: 3gb\nmaxmemory-policy: volatile-lru\nkeys-with-ttl-percent: 0", expectFinding: "REDIS-EVICT-VOLATILE" },
+  ],
+
+  "redis-cost-estimator": [
+    { label: "A six node cluster", shows: "With realistic egress, which is often a large share of the bill", input: "nodes: 6\nnode-hourly: 0.25\negress-gib-month: 2000\negress-per-gib: 0.09", expectFinding: "REDIS-COST-EGRESS" },
+    { label: "Compute only", shows: "The same cluster with no cross-zone traffic, for comparison", input: "nodes: 6\nnode-hourly: 0.25\negress-gib-month: 0", expectFinding: "REDIS-COST-RATES" },
+  ],
 };

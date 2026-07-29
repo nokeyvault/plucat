@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-eviction-simulator">
+  <span slot="intro">
+    Give maxmemory, the dataset size and the policy. The result says what happens at the limit and whether the policy can actually do anything.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`maxmemory: 8gb\ndataset: 6gb\nmaxmemory-policy: allkeys-lru\nkeys-with-ttl-percent: 100`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeEviction } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Eviction Policy Simulator",
+      exportName: "redis-eviction-simulator",
+      analyze: (input) => analyzeEviction(input),
+    });
+  }
+</script>

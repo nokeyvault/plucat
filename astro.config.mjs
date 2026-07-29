@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 // Public site URL. Override per deploy with the SITE env var so canonicals and
 // the sitemap are right on a preview or staging host.
-const site = process.env.SITE || "https://plucat.com";
+const site = process.env.SITE || "https://cloudopstoolkit.com";
 
 export default defineConfig({
   site,

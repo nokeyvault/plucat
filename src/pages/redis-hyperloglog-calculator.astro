@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-hyperloglog-calculator">
+  <span slot="intro">
+    See what a HyperLogLog costs against an exact set at your cardinality, and what the approximation actually means in absolute terms.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`cardinality: 10000000\nkeys: 30`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeHyperloglog } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "HyperLogLog Calculator",
+      exportName: "redis-hyperloglog-calculator",
+      analyze: (input) => analyzeHyperloglog(input),
+    });
+  }
+</script>

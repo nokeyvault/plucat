@@ -341,6 +341,66 @@ report(
   ),
 );
 
+// --- metadata that decides whether anybody clicks ---------------------------
+//
+// An audit found 189 of 203 descriptions over the length Google renders and 63
+// titles missing the keyword that qualifies them. Both were authored that way
+// over months, one tool at a time, with nothing to notice.
+//
+// So both are checked here. The description ceiling is a HARD failure because
+// there is no case where 400 characters is right: everything past roughly 160
+// is written for nobody. The title keyword is a hard failure for the platform
+// categories, where the qualifier is already in the slug and dropping it from
+// the title gives it away for free.
+//
+// See SEO-STANDARDS.md for the wording rules these enforce.
+const metaSource = readFileSync(p("src/data/tools.ts"), "utf8");
+const PLATFORM = {
+  kafka: "kafka", kubernetes: "kubernetes", redis: "redis",
+  docker: "docker", terraform: "terraform", aws: "aws",
+};
+
+const longDescriptions = [];
+const unqualifiedTitles = [];
+for (const m of metaSource.matchAll(
+  /slug:\s*"([a-z0-9-]+)",\s*\n\s*name:\s*"([^"]+)",[\s\S]*?description:\s*\n?\s*"([\s\S]*?)",\s*\n\s*icon:[\s\S]*?status:\s*"(live|soon)"[\s\S]*?category:\s*"([a-z]+)"/g,
+)) {
+  const [, slug, name, description, status, category] = m;
+  if (status !== "live") continue;
+  if (description.length > 160) longDescriptions.push(`${slug} (${description.length})`);
+  const kw = PLATFORM[category];
+  if (kw !== undefined && !name.toLowerCase().includes(kw)) {
+    unqualifiedTitles.push(`${slug}: "${name}"`);
+  }
+}
+
+// A RATCHET, not a hard failure. 81 descriptions are still over the limit and
+// failing on all of them every run would train everyone to ignore this file,
+// which is exactly what the example-coverage check was careful not to do.
+//
+// Lower DESCRIPTION_BUDGET as the backfill proceeds. It must never go up: a new
+// tool written to the standard cannot raise it, and a rewritten batch lowers it.
+// When it reaches 0, delete the budget and make this a plain report() call.
+const DESCRIPTION_BUDGET = 81;
+
+if (longDescriptions.length > DESCRIPTION_BUDGET) {
+  report(
+    `descriptions over 160 characters: ${longDescriptions.length}, above the budget of ${DESCRIPTION_BUDGET}`,
+    longDescriptions.slice(0, 5),
+  );
+} else {
+  console.log(
+    `ok  descriptions over 160 characters: ${longDescriptions.length} of ${DESCRIPTION_BUDGET} budgeted` +
+      (longDescriptions.length < DESCRIPTION_BUDGET
+        ? `  <- lower DESCRIPTION_BUDGET to ${longDescriptions.length}`
+        : ""),
+  );
+}
+
+// Titles are a hard failure. There are three left, the rule is unambiguous, and
+// the keyword is already sitting in the slug.
+report("titles missing the platform keyword their slug already carries", unqualifiedTitles);
+
 // --- worked examples and common mistakes ------------------------------------
 //
 // The CONTENT of an example is checked by __check-examples.ts, which runs each

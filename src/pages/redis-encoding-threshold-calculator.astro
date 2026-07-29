@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-encoding-threshold-calculator">
+  <span slot="intro">
+    See where the encoding flips and what it costs. This is the page that explains why a dataset grew sharply with no code change.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`type: hash\nkeys: 1000000\nelements: 100\nvalue-bytes: 32\nfield-bytes: 12\nhash-max-listpack-entries: 128`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeEncodingThreshold } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Encoding Threshold Calculator",
+      exportName: "redis-encoding-threshold-calculator",
+      analyze: (input) => analyzeEncodingThreshold(input),
+    });
+  }
+</script>

@@ -84,25 +84,30 @@ ErrorDocument 404 /404.html
 
 # --- canonical host and HTTPS ------------------------------------------------
 #
-# DELIBERATELY COMMENTED OUT until the domain is live. Two reasons, both worth
-# knowing before uncommenting:
+# ENABLED. Both rules must stay together and must agree with SITE_URL in
+# src/consts.ts, which is https://cloudopstoolkit.com with no www. A redirect
+# that disagrees with the canonical tag sends search engines round a loop.
 #
-#   1. Enabling an HTTPS redirect before a certificate exists makes the site
-#      unreachable rather than insecure.
-#   2. The www versus non-www choice has to match SITE_URL in src/consts.ts,
-#      which is currently https://plucat.com with no www. A redirect that
-#      disagrees with the canonical tag sends search engines in a loop.
+# ORDER MATTERS and each RewriteCond binds only to the RewriteRule immediately
+# after it. A rule left without its condition redirects EVERY request, which is
+# what happened when these were uncommented by a careless search and replace:
+# the escaped dot in the old hostname did not match a literal substitution, so
+# one condition stayed commented while its rule went live.
 #
-# Uncomment both blocks together once plucat.com resolves and has a certificate,
-# and check that SITE_URL still agrees with them.
+# Turn HTTPS on only once a certificate exists. An HTTPS redirect without one
+# makes the site unreachable rather than insecure.
 #
-# <IfModule mod_rewrite.c>
-#   RewriteEngine On
-#   RewriteCond %{HTTPS} !=on
-#   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-#   RewriteCond %{HTTP_HOST} ^www\.plucat\.com$ [NC]
-#   RewriteRule ^ https://plucat.com%{REQUEST_URI} [L,R=301]
-# </IfModule>
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # http to https, preserving the host so this works on any hostname.
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # www to the apex, which is what SITE_URL and every canonical tag declare.
+  RewriteCond %{HTTP_HOST} ^www\.cloudopstoolkit\.com$ [NC]
+  RewriteRule ^ https://cloudopstoolkit.com%{REQUEST_URI} [L,R=301]
+</IfModule>
 
 # --- directory listings ------------------------------------------------------
 #

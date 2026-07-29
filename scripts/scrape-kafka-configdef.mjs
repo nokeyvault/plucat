@@ -44,7 +44,7 @@ const KINDS = {
 };
 
 const OFFLINE = process.argv.includes("--offline");
-const CACHE = join(tmpdir(), "plucat-kafka-configdef-cache");
+const CACHE = join(tmpdir(), "cloudopstoolkit-kafka-configdef-cache");
 const OUT_DIR = new URL("../src/data/", import.meta.url);
 
 const docSlug = (version) => version.replace(".", "");

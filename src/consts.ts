@@ -3,8 +3,8 @@
 // Everything user-facing reads from SITE_NAME rather than hardcoding the brand,
 // so a rename stays one line plus the logo mark.
 
-export const SITE_NAME = "Plucat";
-export const SITE_URL = "https://plucat.com";
+export const SITE_NAME = "CloudOps Toolkit";
+export const SITE_URL = "https://cloudopstoolkit.com";
 export const SITE_TAGLINE = "Free browser tools for cloud config";
 export const SITE_DESCRIPTION =
   "Validate, format and generate the config files cloud work runs on: Kubernetes YAML, Kafka and Avro, Terraform, IAM and S3 policies, ARNs, CIDR blocks and cron. Everything runs in your browser. Nothing you paste is uploaded.";
@@ -59,7 +59,7 @@ export const SUPPORT_URL = "https://buy.stripe.com/REPLACE_WITH_PAYMENT_LINK";
  * server. A third-party form service would mean a script from another origin on
  * every page carrying it. A mailto costs nothing and keeps both promises.
  */
-export const CONTACT_EMAIL = "hello@plucat.com";
+export const CONTACT_EMAIL = "hello@cloudopstoolkit.com";
 
 export const NAV_LINKS = [
   { label: "Tools", href: "/" },

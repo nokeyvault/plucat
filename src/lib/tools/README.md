@@ -112,7 +112,7 @@ grep -rlE "localStorage|sessionStorage|indexedDB|document\.cookie" dist/_astro/*
 # 1b. any network API at all. Today this is empty. If it is ever not, every hit
 # must be a tool that took the third-party exception above and documented it,
 # and none of them may target our own origin: a relative URL, a leading slash,
-# or plucat.com in a fetch is the failure this check exists to catch.
+# or cloudopstoolkit.com in a fetch is the failure this check exists to catch.
 grep -rlE "fetch\(|XMLHttpRequest|sendBeacon|new WebSocket|EventSource" dist/_astro/*.js
 grep -rhoE "fetch\(\s*[\"'\`][^\"'\`]*" dist/_astro/*.js   # inspect every target by hand
 
@@ -273,6 +273,8 @@ license comment in the CSS. Do not "fix" them.
 | `redis-info.ts` | INFO, SLOWLOG and the derived numbers INFO does not print: hit ratio, memory against maxmemory, and whether the fragmentation ratio is below 1, which means swapping. The SLOWLOG parser reads by value type rather than indentation, because redis-cli nests the command array and puts two markers on one physical line |
 | `redis-cluster.ts` | CLUSTER NODES parsing and slot coverage. `myself` is a flag rather than a role, and bracketed slots are migrating rather than owned, so counting them as coverage would hide a stuck resharding behind a healthy result |
 | `redis-ops-analyze.ts` | The seam between those four and the workbench for the second batch of ten Redis pages |
+| `redis-memory.ts` | The Redis memory model: jemalloc size classes, sds headers, and which encoding a collection lands in for a given version and set of thresholds. Every output is a RANGE, because the exact figure depends on allocator behaviour and on data no estimate can see |
+| `redis-capacity.ts` | The thirteen capacity calculators, all reading through that model. Uniform `key: value` input, and every one carries the caveat that the answer is an estimate and MEMORY USAGE on a real key is the ground truth |
 | `tool-examples.ts` | Loads a worked example into the tool above it. Reads the sample out of the rendered `<pre>` rather than a data attribute, so the text on screen is the single source of truth and the page still teaches with JavaScript off |
 
 `data/tools.ts` is the registry. It feeds the hub page, the nav dropdown, the
@@ -1101,6 +1103,7 @@ What exists today, and none of these are scratch:
 | `__check-redis.ts` | That the hash slot is exactly Redis's, that RESP rejects what a real client rejects, that glob matching is `stringmatchlen` rather than shell glob, and that `k` and `kb` differ. 214 assertions, 33 of 34 mutations caught |
 | `__check-redis-ops.ts` | ACL rule ordering, config quoting and accumulation, slot coverage arithmetic to the single slot, and that migrating slots are not counted as owned. 170 assertions |
 | `__check-examples.ts` | That every worked example still demonstrates what its label claims: each `expectFinding` is run through the real analyzer and must fire. Also that no example is orphaned by a rename, and that at least one per tool shows a problem |
+| `__check-redis-capacity.ts` | That jemalloc rounding is applied and never loses bytes, that the encoding cliff is found at the right element count, that units are binary where Redis says binary, and that no calculator renders NaN or Infinity. 100 assertions, 23 of 23 mutations caught |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

@@ -49,6 +49,12 @@ import { analyzeK8sTiming } from "./k8s-timing";
 import { testLabelSelector, testTaintTolerations } from "./k8s-scheduling";
 import { analyzeJsonPath } from "./jsonpath";
 import { analyzeHash } from "./hash";
+import {
+  analyzeMemory, analyzeKeyMemory, analyzeEncodingThreshold, analyzeBitmap,
+  analyzeHyperloglog, analyzeClusterSizing, analyzePersistenceSize,
+  analyzeReplicationBandwidth, analyzeConnectionPool, analyzePipeline,
+  analyzeCacheHitRate, analyzeEviction, analyzeCost,
+} from "./redis-capacity";
 import { analyzeProtobufAvro, analyzeProtobufJson } from "./protobuf-analyze";
 import { analyzeAvroBinary, analyzeAvroJson } from "./avro-analyze";
 import { analyzeYamlDocument, convertYamlJson } from "./yaml-tools";
@@ -232,6 +238,19 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "protobuf-to-avro-schema": (i) => analyzeProtobufAvro({ schema: i, messageName: "" }),
   "protobuf-to-json-converter": (i) => analyzeProtobufJson({ document: i, schema: "syntax = \"proto3\";\nmessage User {\n  int32 id = 1;\n  string email_address = 2;\n}", messageName: "User" }),
   "hash-generator": analyzeHash,
+  "redis-memory-calculator": analyzeMemory,
+  "redis-key-memory-calculator": analyzeKeyMemory,
+  "redis-encoding-threshold-calculator": analyzeEncodingThreshold,
+  "redis-bitmap-memory-calculator": analyzeBitmap,
+  "redis-hyperloglog-calculator": analyzeHyperloglog,
+  "redis-cluster-sizing-calculator": analyzeClusterSizing,
+  "redis-persistence-size-calculator": analyzePersistenceSize,
+  "redis-replication-bandwidth-calculator": analyzeReplicationBandwidth,
+  "redis-connection-pool-calculator": analyzeConnectionPool,
+  "redis-pipeline-calculator": analyzePipeline,
+  "redis-cache-hit-rate-calculator": analyzeCacheHitRate,
+  "redis-eviction-simulator": analyzeEviction,
+  "redis-cost-estimator": analyzeCost,
 };
 
 const slugs = Object.keys(TOOL_EXAMPLES);

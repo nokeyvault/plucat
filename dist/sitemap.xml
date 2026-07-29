@@ -1,1002 +1,1067 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://plucat.com/</loc>
+    <loc>https://cloudopstoolkit.com/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://plucat.com/blog/</loc>
+    <loc>https://cloudopstoolkit.com/blog/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://plucat.com/about/</loc>
+    <loc>https://cloudopstoolkit.com/about/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/kubernetes/</loc>
+    <loc>https://cloudopstoolkit.com/category/kubernetes/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/kafka/</loc>
+    <loc>https://cloudopstoolkit.com/category/kafka/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/terraform/</loc>
+    <loc>https://cloudopstoolkit.com/category/terraform/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/docker/</loc>
+    <loc>https://cloudopstoolkit.com/category/docker/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/redis/</loc>
+    <loc>https://cloudopstoolkit.com/category/redis/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/web/</loc>
+    <loc>https://cloudopstoolkit.com/category/web/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/aws/</loc>
+    <loc>https://cloudopstoolkit.com/category/aws/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/data/</loc>
+    <loc>https://cloudopstoolkit.com/category/data/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/encoding/</loc>
+    <loc>https://cloudopstoolkit.com/category/encoding/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/cryptography/</loc>
+    <loc>https://cloudopstoolkit.com/category/cryptography/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/secrets/</loc>
+    <loc>https://cloudopstoolkit.com/category/secrets/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/general/</loc>
+    <loc>https://cloudopstoolkit.com/category/general/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/category/cloud/</loc>
+    <loc>https://cloudopstoolkit.com/category/cloud/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://plucat.com/terraform-scanner/</loc>
+    <loc>https://cloudopstoolkit.com/terraform-scanner/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-yaml-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-yaml-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-yaml-validator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-yaml-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/iam-policy-analyzer/</loc>
+    <loc>https://cloudopstoolkit.com/iam-policy-analyzer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-rollout-timing/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-rollout-timing/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-service-checker/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-service-checker/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-network-policy-viewer/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-network-policy-viewer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-manifest-diff/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-manifest-diff/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-resource-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-resource-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-rbac-viewer/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-rbac-viewer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-deployment-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-deployment-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-service-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-service-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-statefulset-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-statefulset-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-pod-status-reference/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-pod-status-reference/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-qos-class-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-qos-class-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-node-capacity-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-node-capacity-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-max-pods-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-max-pods-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-label-selector-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-label-selector-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-taint-toleration-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-taint-toleration-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-name-validator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-name-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-label-validator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-label-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/container-image-reference-parser/</loc>
+    <loc>https://cloudopstoolkit.com/container-image-reference-parser/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/crashloopbackoff-guide/</loc>
+    <loc>https://cloudopstoolkit.com/crashloopbackoff-guide/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-exit-code-reference/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-exit-code-reference/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-tls-certificate-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-tls-certificate-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-service-account-token-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-service-account-token-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-image-pull-secret-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-image-pull-secret-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/cert-manager-certificate-generator/</loc>
+    <loc>https://cloudopstoolkit.com/cert-manager-certificate-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/flux-helmrelease-generator/</loc>
+    <loc>https://cloudopstoolkit.com/flux-helmrelease-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/helm-chart-generator/</loc>
+    <loc>https://cloudopstoolkit.com/helm-chart-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/argocd-application-generator/</loc>
+    <loc>https://cloudopstoolkit.com/argocd-application-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-ingress-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-ingress-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-hpa-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-hpa-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-security-context-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-security-context-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-probe-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-probe-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-pvc-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-pvc-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-resource-quota-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-resource-quota-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-cronjob-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-cronjob-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-network-policy-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-network-policy-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-rbac-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-rbac-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-pdb-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-pdb-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-api-deprecation-checker/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-api-deprecation-checker/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubeconfig-viewer/</loc>
+    <loc>https://cloudopstoolkit.com/kubeconfig-viewer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-quantity-parser/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-quantity-parser/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-yaml-splitter/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-yaml-splitter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/env-to-configmap/</loc>
+    <loc>https://cloudopstoolkit.com/env-to-configmap/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-secret-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-secret-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/cidr-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/cidr-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/cron-expression-parser/</loc>
+    <loc>https://cloudopstoolkit.com/cron-expression-parser/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/vpc-subnet-planner/</loc>
+    <loc>https://cloudopstoolkit.com/vpc-subnet-planner/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/cron-expression-generator/</loc>
+    <loc>https://cloudopstoolkit.com/cron-expression-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/json-validator/</loc>
+    <loc>https://cloudopstoolkit.com/json-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/yaml-validator/</loc>
+    <loc>https://cloudopstoolkit.com/yaml-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/yaml-json-converter/</loc>
+    <loc>https://cloudopstoolkit.com/yaml-json-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/base64-encode-decode/</loc>
+    <loc>https://cloudopstoolkit.com/base64-encode-decode/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/unix-timestamp-converter/</loc>
+    <loc>https://cloudopstoolkit.com/unix-timestamp-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/dockerfile-linter/</loc>
+    <loc>https://cloudopstoolkit.com/dockerfile-linter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/docker-run-to-kubernetes/</loc>
+    <loc>https://cloudopstoolkit.com/docker-run-to-kubernetes/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/csp-evaluator/</loc>
+    <loc>https://cloudopstoolkit.com/csp-evaluator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/jwt-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/jwt-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/hash-generator/</loc>
+    <loc>https://cloudopstoolkit.com/hash-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/which-cryptography-algorithm/</loc>
+    <loc>https://cloudopstoolkit.com/which-cryptography-algorithm/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/uuid-generator/</loc>
+    <loc>https://cloudopstoolkit.com/uuid-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/iam-policy-evaluator/</loc>
+    <loc>https://cloudopstoolkit.com/iam-policy-evaluator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/s3-bucket-policy-analyzer/</loc>
+    <loc>https://cloudopstoolkit.com/s3-bucket-policy-analyzer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/s3-bucket-policy-generator/</loc>
+    <loc>https://cloudopstoolkit.com/s3-bucket-policy-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/aws-arn-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/aws-arn-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/docker-compose-to-kubernetes/</loc>
+    <loc>https://cloudopstoolkit.com/docker-compose-to-kubernetes/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/ingress-to-gateway-api/</loc>
+    <loc>https://cloudopstoolkit.com/ingress-to-gateway-api/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-manifest-visualizer/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-manifest-visualizer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-patch-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-patch-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubectl-jsonpath-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kubectl-jsonpath-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/confluent-wire-format-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/confluent-wire-format-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-partitioner-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-partitioner-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-topic-name-validator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-topic-name-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-replication-safety-checker/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-replication-safety-checker/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-producer-config-linter/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-producer-config-linter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-message-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-message-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-connect-source-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-connect-source-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-connect-sink-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-connect-sink-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-connect-smt-builder/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-connect-smt-builder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/mirrormaker2-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/mirrormaker2-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-reassignment-json-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-reassignment-json-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/strimzi-resource-generator/</loc>
+    <loc>https://cloudopstoolkit.com/strimzi-resource-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-mtls-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-mtls-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/schema-registry-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/schema-registry-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-exactly-once-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-exactly-once-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-broker-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-broker-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-quota-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-quota-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-streams-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-streams-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-connect-worker-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-connect-worker-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-unit-converter/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-unit-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-timestamp-converter/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-timestamp-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-properties-to-yaml/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-properties-to-yaml/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-streams-topic-predictor/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-streams-topic-predictor/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-acl-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-acl-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-topic-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-topic-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-client-properties-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-client-properties-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-producer-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-producer-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-consumer-config-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-consumer-config-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-storage-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-storage-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-partition-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-partition-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-cluster-sizing-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-cluster-sizing-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-consumer-lag-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-consumer-lag-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-batching-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-batching-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-segment-size-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-segment-size-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-rebalance-time-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-rebalance-time-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-cost-estimator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-cost-estimator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-config-explorer/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-config-explorer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-default-config-reference/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-default-config-reference/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-oauth-token-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-oauth-token-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-record-header-viewer/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-record-header-viewer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-topic-regex-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-topic-regex-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-acl-viewer/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-acl-viewer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-error-code-reference/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-error-code-reference/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-exception-reference/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-exception-reference/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-version-compatibility-matrix/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-version-compatibility-matrix/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-connect-config-validator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-connect-config-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-group-id-validator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-group-id-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-partition-assignment-visualizer/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-partition-assignment-visualizer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-consumer-assignment-visualizer/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-consumer-assignment-visualizer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/zookeeper-to-kraft-converter/</loc>
+    <loc>https://cloudopstoolkit.com/zookeeper-to-kraft-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-config-to-strimzi/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-config-to-strimzi/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-docker-compose-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-docker-compose-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-jaas-config-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-jaas-config-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-crc32c-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-crc32c-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-config-upgrade-checker/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-config-upgrade-checker/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-config-diff/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-config-diff/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-consumer-config-linter/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-consumer-config-linter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/avro-schema-validator/</loc>
+    <loc>https://cloudopstoolkit.com/avro-schema-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/schema-compatibility-checker/</loc>
+    <loc>https://cloudopstoolkit.com/schema-compatibility-checker/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/avro-schema-diff/</loc>
+    <loc>https://cloudopstoolkit.com/avro-schema-diff/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-node-affinity-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-node-affinity-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/helm-values-diff/</loc>
+    <loc>https://cloudopstoolkit.com/helm-values-diff/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-well-known-labels/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-well-known-labels/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-api-version-reference/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-api-version-reference/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-pod-service-cidr-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-pod-service-cidr-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-secret-encoder/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-secret-encoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-schema-validator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-schema-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-go-template-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-go-template-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubernetes-cluster-cost-estimator/</loc>
+    <loc>https://cloudopstoolkit.com/kubernetes-cluster-cost-estimator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kubectl-cheat-sheet/</loc>
+    <loc>https://cloudopstoolkit.com/kubectl-cheat-sheet/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kustomize-build/</loc>
+    <loc>https://cloudopstoolkit.com/kustomize-build/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/helm-chart-validator/</loc>
+    <loc>https://cloudopstoolkit.com/helm-chart-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-compression-comparison/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-compression-comparison/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-rebalance-troubleshooting/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-rebalance-troubleshooting/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-consumer-lag-troubleshooting/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-consumer-lag-troubleshooting/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-jmx-metrics-reference/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-jmx-metrics-reference/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-delivery-semantics/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-delivery-semantics/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/ksqldb-query-builder/</loc>
+    <loc>https://cloudopstoolkit.com/ksqldb-query-builder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-smt-predicate-tester/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-smt-predicate-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-streams-topology-viewer/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-streams-topology-viewer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-connect-pipeline-visualizer/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-connect-pipeline-visualizer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/protobuf-binary-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/protobuf-binary-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/protobuf-to-json-converter/</loc>
+    <loc>https://cloudopstoolkit.com/protobuf-to-json-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/protobuf-to-avro-schema/</loc>
+    <loc>https://cloudopstoolkit.com/protobuf-to-avro-schema/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/avro-binary-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/avro-binary-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/avro-to-json-converter/</loc>
+    <loc>https://cloudopstoolkit.com/avro-to-json-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/avro-schema-to-sample-data/</loc>
+    <loc>https://cloudopstoolkit.com/avro-schema-to-sample-data/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/json-to-avro-schema/</loc>
+    <loc>https://cloudopstoolkit.com/json-to-avro-schema/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/json-schema-to-avro/</loc>
+    <loc>https://cloudopstoolkit.com/json-schema-to-avro/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kafka-sasl-jaas-generator/</loc>
+    <loc>https://cloudopstoolkit.com/kafka-sasl-jaas-generator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/kcat-command-builder/</loc>
+    <loc>https://cloudopstoolkit.com/kcat-command-builder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-hash-slot-calculator/</loc>
+    <loc>https://cloudopstoolkit.com/redis-hash-slot-calculator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-hash-tag-tester/</loc>
+    <loc>https://cloudopstoolkit.com/redis-hash-tag-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/resp-protocol-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/resp-protocol-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/resp3-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/resp3-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-command-to-resp/</loc>
+    <loc>https://cloudopstoolkit.com/redis-command-to-resp/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-glob-pattern-tester/</loc>
+    <loc>https://cloudopstoolkit.com/redis-glob-pattern-tester/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-url-parser/</loc>
+    <loc>https://cloudopstoolkit.com/redis-url-parser/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-memory-unit-converter/</loc>
+    <loc>https://cloudopstoolkit.com/redis-memory-unit-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-ttl-converter/</loc>
+    <loc>https://cloudopstoolkit.com/redis-ttl-converter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-stream-id-parser/</loc>
+    <loc>https://cloudopstoolkit.com/redis-stream-id-parser/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-conf-validator/</loc>
+    <loc>https://cloudopstoolkit.com/redis-conf-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-config-linter/</loc>
+    <loc>https://cloudopstoolkit.com/redis-config-linter/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-conf-to-config-set/</loc>
+    <loc>https://cloudopstoolkit.com/redis-conf-to-config-set/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-acl-decoder/</loc>
+    <loc>https://cloudopstoolkit.com/redis-acl-decoder/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-acl-validator/</loc>
+    <loc>https://cloudopstoolkit.com/redis-acl-validator/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-info-analyzer/</loc>
+    <loc>https://cloudopstoolkit.com/redis-info-analyzer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-slowlog-analyzer/</loc>
+    <loc>https://cloudopstoolkit.com/redis-slowlog-analyzer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-cluster-nodes-parser/</loc>
+    <loc>https://cloudopstoolkit.com/redis-cluster-nodes-parser/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-cluster-slot-visualizer/</loc>
+    <loc>https://cloudopstoolkit.com/redis-cluster-slot-visualizer/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/redis-keyspace-notification-flags/</loc>
+    <loc>https://cloudopstoolkit.com/redis-keyspace-notification-flags/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://plucat.com/blog/cron-day-of-month-and-day-of-week/</loc>
+    <loc>https://cloudopstoolkit.com/redis-memory-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-key-memory-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-encoding-threshold-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-bitmap-memory-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-hyperloglog-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-cluster-sizing-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-persistence-size-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-replication-bandwidth-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-connection-pool-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-pipeline-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-cache-hit-rate-calculator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-eviction-simulator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/redis-cost-estimator/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://cloudopstoolkit.com/blog/cron-day-of-month-and-day-of-week/</loc>
     <lastmod>2026-07-27</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

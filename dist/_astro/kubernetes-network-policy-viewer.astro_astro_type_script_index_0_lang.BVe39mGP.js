@@ -1,1 +1,0 @@
-import{m as r}from"./workbench.Dbp4hTkt.js";import{a as t}from"./netpol.Cfljvc20.js";import"./findings.CSKbcC-9.js";import"./consts.CZCFHQ_g.js";import"./diagram.CgGmbGCr.js";import"./js-yaml.B7BmobBU.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Kubernetes Network Policy Viewer",analyze:t,exportName:"networkpolicy-report"});

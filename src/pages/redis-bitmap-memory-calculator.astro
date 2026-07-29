@@ -1,0 +1,36 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+---
+
+<Tool slug="redis-bitmap-memory-calculator">
+  <span slot="intro">
+    Give the highest bit offset you will set and see what it costs. Redis strings are not sparse, so the highest offset decides the allocation whatever the density.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Parameters, one per line"
+      placeholder={`highest-bit: 1000000\nset-bits: 5000\nkeys: 30`}
+      accept=".txt,.conf,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeBitmap } from "../lib/tools/redis-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Bitmap Memory Calculator",
+      exportName: "redis-bitmap-memory-calculator",
+      analyze: (input) => analyzeBitmap(input),
+    });
+  }
+</script>
