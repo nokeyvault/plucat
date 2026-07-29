@@ -49,19 +49,19 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 ## What is here
 
-One hundred and nine tools, at the root of the site rather than under a `/tools/`
-prefix, because on a tools site the tools *are* the site. The build emits 126
-HTML pages: 129 tool pages, the hub, about, the blog index, one post, 12
-category pages, and a 404 that is deliberately not in the sitemap.
+One hundred and sixty-three tools, at the root of the site rather than under a
+`/tools/` prefix, because on a tools site the tools *are* the site. The build
+emits 180 HTML pages: 163 tool pages, the hub, about, the blog index, one post,
+12 category pages, and a 404 that is deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 111
-entries, 129 `live` and 2 `soon`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 165
+entries, 163 `live` and 2 `soon`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
 |---|---|
 | Kubernetes (48) | YAML generator, YAML validator, Rollout timing, Service checker, Network policy viewer, Manifest diff, Resource calculator, RBAC viewer, Deployment generator, Service generator, StatefulSet generator, Pod status, QoS calculator, Node capacity, Max pods, Selector tester, Taint tester, Name validator, Label validator, CrashLoopBackOff, Exit codes, TLS decoder, SA token decoder, imagePullSecret, cert-manager generator, Flux generator, Helm scaffold, Argo CD generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deprecation checker, Kubeconfig viewer, Quantity parser, YAML splitter, .env converter, Secret decoder, Ingress to Gateway API, Manifest visualizer, Patch tester, JSONPath tester |
-| Kafka (37) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Config diff, Consumer config linter, Config upgrade checker, CRC32C calculator, JAAS config decoder, Disk and retention, Partition count, Cluster sizing, Consumer lag, Producer config generator, Consumer config generator, Topic config generator, client.properties generator, ACL generator, Broker and KRaft generator, Quota generator, Streams config generator, Connect worker generator, Unit converter, Timestamp converter, .properties to YAML, Streams topic predictor, Message decoder, Connect source generator, Connect sink generator, SMT builder, MirrorMaker 2, Reassignment generator, Strimzi resources, mTLS generator, Schema Registry, Exactly-once generator |
+| Kafka (67) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Message decoder, Connect source generator, Connect sink generator, SMT builder, MirrorMaker 2, Reassignment generator, Strimzi resources, mTLS generator, Schema Registry, Exactly-once generator, Broker config generator, Quota generator, Streams config generator, Connect worker generator, Unit converter, Timestamp converter, .properties to YAML, Streams topic predictor, ACL generator, Topic config generator, client.properties generator, Producer config generator, Consumer config generator, Disk and retention, Partition count, Cluster sizing, Consumer lag, Batching, Segments, Rebalance time, Cost, Config explorer, Defaults, OAuth token, Record headers, Topic regex, ACL matrix, Error codes, Exceptions, Version compatibility, Connect validator, Group id, Partition layout, Group assignment, ZK to KRaft, To Strimzi, Docker Compose, JAAS config decoder, CRC32C calculator, Config upgrade checker, Config diff, Consumer config linter, Avro validator, Schema compatibility, Schema diff, Avro decoder, Avro JSON, Sample data, Infer a schema, JSON Schema to Avro, JAAS generator, CLI builder |
 | Terraform (1) | Terraform validator |
 | Docker (4) | Image parser, Dockerfile linter, docker run converter, Compose converter |
 | Web security (1) | CSP evaluator |

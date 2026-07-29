@@ -1,0 +1,84 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Go's truthiness is not JavaScript's, and that decides what renders",
+  "intro": "Go's template package treats an empty map, an empty slice and an empty string as false. A chart guarding `{{ if .Values.resources }}` relies on that, and an engine using JavaScript truthiness renders a block that should have been skipped.",
+  "sections": [
+    {
+      "heading": "indent and nindent differ by one newline, and it is always the bug",
+      "body": "nindent prepends a newline before indenting; indent does not. Almost every chart that renders but produces invalid YAML has one where the other belongs, and the symptom is a block at the wrong indentation rather than an error. This page parses its own output and tells you when the result is not valid YAML, which is the check that catches it."
+    },
+    {
+      "heading": "What is deliberately not implemented",
+      "body": "`lookup` queries a live cluster and cannot work here at all: Helm itself returns an empty map for it during `helm template`, so a chart depending on it renders differently under template and install. `tpl` evaluates a string as a template recursively. `.Files` reads the chart's other files. Anything random or clock-based is excluded because its output would differ from the real render every time. Each is reported by name when it appears."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "The rest of the chart. A `_helpers.tpl` can be pasted in below the template that uses it and its defines will resolve, because definitions are registered in a first pass. Anything else it imports is invisible. Check the result against `helm template` before it matters."
+    }
+  ]
+};
+---
+
+<Tool slug="kubernetes-go-template-tester">
+  <span slot="intro">
+    Render a Helm template against values, in your browser. This is a <strong>subset</strong> of Go templates plus about forty Sprig functions, and anything it does not implement is named at the line it appeared rather than silently dropped.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">values.yaml</span>
+          <textarea data-values rows="8" spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={"replicaCount: 3\ndebug: true\nlabels:\n  team: platform\nconfig:\n  timeout: 30s\n  retries: 3"}></textarea>
+        </label>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600"><code>.Release</code>, <code>.Chart</code> and <code>.Capabilities</code> are filled with placeholder values, since this page has one template rather than a chart.</p>
+      </div>
+    </div>
+
+
+    <ToolWorkbench
+      label="Template"
+      placeholder={"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}-config\n  labels:\n    {{- range $k, $v := .Values.labels }}\n    {{ $k }}: {{ $v | quote }}\n    {{- end }}\ndata:\n  replicas: {{ .Values.replicaCount | default 1 | quote }}\n  {{- if .Values.debug }}\n  debug: \"true\"\n  {{- end }}\n  config.yaml: |\n    {{- toYaml .Values.config | nindent 4 }}"}
+      accept=".tpl,.yaml,.yml,.txt,text/plain"
+      runLabel="Render"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeGoTemplate } from "../lib/tools/k8s-overlay";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const values = document.querySelector<HTMLTextAreaElement>("[data-values]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Go Template Tester",
+      exportName: "go-template",
+      analyze: (input) => analyzeGoTemplate({ template: input, values: values?.value ?? "" }),
+    });
+
+    for (const selector of ["[data-values]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

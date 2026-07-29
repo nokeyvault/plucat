@@ -35,6 +35,11 @@ import { analyzeServiceWiring } from "./k8s-service";
 import { analyzeIamPolicy } from "./iam";
 import { analyzeS3Policy } from "./s3-policy";
 import { evaluate } from "./iam-evaluate";
+import {
+  analyzeProtobufAvro,
+  analyzeProtobufBinary,
+  analyzeProtobufJson,
+} from "./protobuf-analyze";
 import type { AnalysisResult } from "./findings";
 
 let pass = 0;
@@ -368,6 +373,62 @@ check(
   "iam-evaluate  an unreadable statement does not read as an empty policy",
   !evalNull.errors.some((e) => /has no Statement array/i.test(e)),
   "the policy was reported as having no statements at all",
+);
+
+// --- the protobuf analyzers ---------------------------------------------------
+//
+// Contract 1 only, because these take a .proto and a byte string rather than a
+// YAML document, so there is no null-list-entry case to drift on. The reason
+// they are here at all is that the pure modules under them have their own
+// hostile-input coverage while the three analyzers the PAGES actually call had
+// none, and a throw from one of these is what makes the site show "something
+// went wrong" instead of a verdict.
+
+const HOSTILE_PROTO = [
+  "",
+  "   ",
+  "message",
+  "syntax = \"proto3\";",
+  "syntax = \"proto3\"; message M {",
+  "syntax = \"proto3\"; message M { }",
+  "syntax = \"proto3\"; message M { string a = 19000; }",
+  "syntax = \"proto3\"; message M { Nope n = 1; }",
+  "syntax = \"proto3\"; enum E { A = 1; }",
+  "\u0000",
+  "}}}}",
+];
+
+const HOSTILE_PAYLOAD = ["", "  ", "zzzz", "08", "ff ff ff", "AAAAACo=", "0a ff ff ff 7f"];
+const HOSTILE_DOC = ["", "{", "null", "[]", "{\"a\":1}", "not json at all"];
+
+for (const schema of HOSTILE_PROTO) {
+  for (const payload of HOSTILE_PAYLOAD) {
+    returnsVerdict(`protobuf-binary  ${JSON.stringify(schema.slice(0, 24))} / ${JSON.stringify(payload)}`, () =>
+      analyzeProtobufBinary({ schema, payload, messageName: "", stripWireHeader: "auto" }),
+    );
+  }
+  for (const document of HOSTILE_DOC) {
+    returnsVerdict(`protobuf-json  ${JSON.stringify(schema.slice(0, 24))} / ${JSON.stringify(document)}`, () =>
+      analyzeProtobufJson({ schema, document, messageName: "" }),
+    );
+  }
+  returnsVerdict(`protobuf-avro  ${JSON.stringify(schema.slice(0, 24))}`, () =>
+    analyzeProtobufAvro({ schema, messageName: "" }),
+  );
+}
+
+// A message name that does not exist must not throw either: the picker can hold
+// a stale value after the schema is edited, which is a real sequence on a page.
+returnsVerdict("protobuf-binary  a message name that is not in the file", () =>
+  analyzeProtobufBinary({
+    schema: 'syntax = "proto3"; message M { string a = 1; }',
+    payload: "0a 01 78",
+    messageName: "NotThere",
+    stripWireHeader: "auto",
+  }),
+);
+returnsVerdict("protobuf-avro  a message name that is not in the file", () =>
+  analyzeProtobufAvro({ schema: 'syntax = "proto3"; message M { string a = 1; }', messageName: "NotThere" }),
 );
 
 // --- result ------------------------------------------------------------------

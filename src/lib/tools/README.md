@@ -235,6 +235,29 @@ license comment in the CSS. Do not "fix" them.
 | `flux-helmrelease.ts` | Flux HelmRelease generator. Emits two objects, because a HelmRelease without a source does nothing |
 | `helm-chart.ts` | Helm chart scaffold generator. A chart is a directory, so it emits one document with a header per file |
 | `cert-manager.ts` | cert-manager Certificate generator. Fifteen lines, and none of the ways it fails are visible in them |
+| `avro-schema.ts` | The Avro schema model: parsing with a path to every fault, name and namespace resolution, default validation, the parsing canonical form and the CRC-64-AVRO fingerprint, plus the lint rules for what Avro accepts and still breaks. Hand-written rather than `avsc`, for the reasons in the file header |
+| `avro-binary.ts` | The Avro binary encoding and the Avro JSON encoding, both directions. Built around the fact that Avro binary carries no type information, so the wrong schema decodes rather than failing and the leftover byte count is the only signal there is |
+| `avro-compat.ts` | Avro's reader and writer resolution, Confluent's compatibility levels over it, and the structural diff. Two jobs in one module because both are "these two schemas, compared", and the tools that use them cross-link |
+| `avro-analyze.ts` | The workbench half of the Avro tools: the schema validator, the compatibility checker, the diff, the binary decoder and the JSON converter. Same split as `kafka-crc.ts` and `kafka-crc-analyze.ts` |
+| `avro-generate.ts` | The three Avro tools that produce rather than judge: a schema inferred from samples, a schema converted from JSON Schema, and sample data from a schema. Every guess is reported with its path, because JSON carries none of what a schema needs |
+| `kafka-cli-build.ts` | One command builder for kcat, `kafka-topics.sh`, `kafka-consumer-groups.sh` and `kafka-configs.sh`. The point of it is that kcat is a librdkafka client, so there is no `sasl.jaas.config` and no truststore, and half a working `client.properties` transfers while half is silently ignored |
+| `protobuf-wire.ts` | The protobuf wire format. Built around the fact that protobuf is *partially* self-describing: the tag carries a field number and a wire type, so a payload decodes with no schema, while wire type 2 is shared by string, bytes, embedded message and packed repeated, so every reading is returned rather than one being guessed |
+| `protobuf-schema.ts` | The `.proto` model: tokenizer, parser, protoc's `LookupSymbol` name resolution, and the rules protoc refuses to compile. Hand-written rather than `protobufjs`, for the reasons in the file header, and its accept-or-reject decisions are checked against the real compiler in the harness |
+| `protobuf-json.ts` | The canonical proto3 JSON mapping and the schema-guided wire decode under it. This is the module that decided `protobufjs` was not worth installing: it has no canonical mapping at all, and the mapping is the whole product |
+| `protobuf-to-avro.ts` | `.proto` to an Avro schema, and an honest account of what does not survive: `uint64` has no Avro type, Avro enums have no numbers so a sparse enum renumbers, and proto3 has no presence to map onto a nullable union. Checks its own output with `parseAvroSchema` |
+| `protobuf-analyze.ts` | The workbench half of the protobuf tools: the binary decoder, the JSON converter and the Avro converter. Same split as `avro-analyze.ts` over `avro-schema.ts` |
+| `diagram-graph.ts` | The layered left-to-right graph layout, in house rather than `elkjs`. Sugiyama's method properly: break cycles, assign layers by longest path, insert virtual nodes on long edges, reduce crossings by median sweeps. Deterministic throughout, which is what lets the harness pin orderings |
+| `kafka-streams-topology.ts` | The `Topology#describe()` format, parsed and drawn. Built around the fact that the sub-topology count is the number of round trips through the broker, and the description states it only as a heading |
+| `kafka-connect-pipeline.ts` | A connector config as the pipeline it actually is. A source runs transforms before the converter and a sink runs them after, so an SMT chain does not transplant between the two, and the chain order is the `transforms` list rather than the order of the blocks in the file |
+| `kafka-visualize.ts` | The workbench half of the two graph tools. Same split as `avro-analyze.ts` over `avro-schema.ts` |
+| `ksqldb-query.ts` | The ksqlDB statement builder. A builder rather than a linter because nearly every ksqlDB mistake is a rule with no SQL equivalent, so producing a statement that already obeys them beats checking one that does not |
+| `kafka-smt-predicate.ts` | Connect SMT predicates evaluated against a described record. Exists because `negate` inverts the gate rather than the predicate, which reads backwards in English, and because `TopicNameMatches` is a Java full match |
+| `go-template.ts` | Go `text/template` plus about forty Sprig functions, for Helm templates. A SUBSET, and anything unimplemented is named at the line it appeared rather than dropped, because an engine that silently skips a construct produces output that looks complete and is wrong |
+| `kustomize.ts` | `kustomize build` for the overlay features feasible without a filesystem. Transformer ordering is the point: patches, then names, then labels, then images. Anything needing a path or a network is named and skipped |
+| `helm-validate.ts` | A chart's Chart.yaml, values and values.schema.json checked against each other. Deliberately does not render templates, and says so in a finding |
+| `k8s-overlay.ts` | The workbench half of the four overlay and templating tools. Same split as `avro-analyze.ts` over `avro-schema.ts` |
+| `k8s-cluster.ts` | Five small Kubernetes tools sharing a file the way `kafka-convert.ts` does: node affinity, cluster CIDR planning, cost at the visitor's own rates, Secret encoding and the apiVersion checker |
+| `kafka-compression.ts` | Codec ratios measured on the visitor's own bytes, because ratio depends almost entirely on the data. Measures a batch rather than a record, since that is what Kafka compresses. Reports zstd as unmeasurable rather than estimating it |
 
 `data/tools.ts` is the registry. It feeds the hub page, the nav dropdown, the
 sitemap and the related-tools strip, so **adding a tool is one registry entry
@@ -913,6 +936,57 @@ Two judgement calls encoded there:
   the setting exists in rather than a per-version series, because Kafka rewords
   them constantly and storing every revision multiplied the file by four.
 
+- **Avro is hand-written, and `avsc` was not installed.** It was approved on
+  2026-07-27 and spiked on 2026-07-28: it does run in a browser, at 50 kB
+  gzipped once `buffer` and `util` are shimmed, against under 1 kB for a typical
+  chunk here. Weight alone would have been arguable. Two things settled it.
+
+  **The most valuable tool in the group needed hand-written rules anyway.**
+  `avsc` does not implement Confluent's reader and writer resolution, default
+  handling or union widening at all, so the compatibility checker had to be
+  written from the specification whatever else was imported, and it needs a
+  schema model to work over. Importing one as well would have meant two models
+  of the same thing.
+
+  **A validator's product is its error message.** `avsc` throws
+  `Error: invalid type: ...`; `avro-schema.ts` says which path in the document,
+  what the specification requires there, and what was found instead. That is the
+  same reasoning that produced `json-lint.ts` instead of `JSON.parse`.
+
+  The cost is about 1,600 lines across three modules, all of it specification
+  work that is vector-testable, and the eight Avro pages ship a chunk each
+  rather than 50 kB each. The protobuf group is still open and `protobufjs` is
+  still approved: nothing here decides that one, because protobuf's wire format
+  and its `.proto` grammar are a much larger job than Avro's.
+- **Avro's compatibility check compares short names, and that is reproduced
+  rather than corrected.** `SchemaCompatibility` in Avro Java compares
+  `getName()`, which has no namespace, and then the reader's aliases. So moving
+  a record from `com.acme.v1` to `com.acme.v2` passes the registry while
+  breaking every generated class, every fingerprint and every consumer that
+  pins a fullname. A tool that disagreed with the thing it predicts would be
+  worse than one that reports the surprise, so the verdict follows Avro and the
+  namespace move is a finding beside it.
+- **A cycle guard keyed on the path is not a cycle guard.** Both the resolution
+  walk and the schema diff keyed their visited set on `path` plus the two types,
+  and a recursive schema produces a fresh path at every level, so the guard
+  never fired and the walk ran until the stack gave out. It was the first thing
+  the harness found. The compatibility one is stack-scoped, added on the way in
+  and removed on the way out, because that is what makes "assume this pair
+  resolves while proving it" correct rather than merely terminating, and it is
+  what lets a union branch trial share the same set.
+- **A generated sample being the same twice is not determinism.** Mutation
+  testing changed how the seed was built, and the assertion that two calls agree
+  passed exactly as before. One golden record now pins the actual values.
+  Brittle on purpose: the page claims the output moves only when the schema
+  does, and an assertion that cannot fail is worse than none.
+- **A mask that is never reached is not defensive, it is a missing check.**
+  `varLong` masked its zig-zag result into 64 bits, and mutation testing removed
+  the mask with no effect: for any negative value `(v << 1) ^ -1` is already
+  positive, so the mask was dead for every value in range. What it was covering
+  for was a value *outside* the range, and masking one of those is not a correct
+  answer either. `encodeInto` now refuses a long outside the signed 64-bit
+  range, which is what the mask was pretending to do.
+
 ## Testing
 
 There is no test runner in this package. The way these were verified, and the
@@ -992,6 +1066,19 @@ What exists today, and none of these are scratch:
 | `__check-kafka-assign.ts` | Kafka's three assignors written out by hand from the algorithms, range's remainder going to the first members, and a leadership skew reported while replicas are perfectly even |
 | `__check-kafka-migrate.ts` | That the ZooKeeper authorizer is swapped and a custom one is not, that nothing without a KRaft equivalent is dropped silently, and that the Compose listeners do not share a port |
 | `__check-reference.ts` | The six reference datasets, structurally: no duplicate code within a page, no empty group, every entry with a meaning long enough to be an explanation, and the house prose rules. Deliberately checks no facts, which is stated as an assertion so it is read rather than assumed |
+| `__check-avro-schema.ts` | Name resolution against the specification's own rules, the union default belonging to the first branch, the canonical form written out by hand from the six transformations, and CRC-64-AVRO against the specification's EMPTY constant plus a bit-at-a-time oracle. States that no published fingerprint vector was available, so the limit is read rather than assumed |
+| `__check-avro-binary.ts` | The specification's zig-zag table and its worked example (`{"a": 27, "b": "foo"}` to `36 06 66 6f 6f`), little-endian floats, 64-bit longs decoded exactly and refused past the range, and the wrong-schema signals: leftover bytes, an impossible union index, a length past the buffer |
+| `__check-avro-compat.ts` | That BACKWARD makes the new schema the reader, that promotion widens in one direction only, that an enum default has to be in the reader's own schema, and that a chain of individually safe versions can still fail transitively. Cross-checks the diff's stated impact against the resolution rules, so a drift in either shows up here |
+| `__check-avro-tools.ts` | The verdict layer: that leftover bytes are the headline rather than a footnote, that every generated schema parses, that optionality needs two samples, that an illegal field name is critical, and one golden sample record so determinism is pinned to a value rather than to self-consistency |
+| `__check-kafka-cli-build.ts` | The CLI builder and the JAAS generator together, because both turn on the same invariant: that no credential reaches the output. Also that no kcat command ever carries a Java property name, and that a reset always carries `--dry-run` or `--execute` |
+| `__check-protobuf-wire.ts` | The encoding documentation's four worked examples, the varint ladder at every base-128 boundary, the ten-byte sign extension that catches every hand-written decoder, and that a length-delimited field returns EVERY reading rather than one |
+| `__check-protobuf-schema.ts` | **A differential against the real protobuf compiler.** Every accept-or-reject row came from running that source through `buf` 1.72.0. It found seven real bugs that 110 passing hand-written assertions had not, and the one deliberate divergence is asserted as such |
+| `__check-protobuf-json.ts` | **An end-to-end differential against the conformance-compliant implementation.** 28 golden vectors: the same bytes in, the same canonical JSON out as `@bufbuild/protobuf`. Pins the six rules that would have been written wrong from memory, FieldMask camel-casing among them |
+| `__check-protobuf-to-avro.ts` | That every schema the converter produces parses with this site's own Avro parser, which is what caught a union nested inside a union. Plus the enum ordinal problem and the two types with no Avro equivalent |
+| `__check-diagram-graph.ts` | A layout has no external oracle, so this asserts the invariants instead: every forward edge advances a layer, layering is longest-path not shortest, cycles terminate and are marked, crossing reduction genuinely reduces crossings against declaration order, and the whole thing is deterministic |
+| `__check-kafka-visualize.ts` | The `Topology#describe()` format exactly as Java prints it, the sub-topology count that is the repartition count, and that a Connect source and sink draw their stages in mirrored order |
+| `__check-ksqldb-smt.ts` | That `TopicNameMatches` is a FULL match so `orders` does not match `orders-eu`, that `negate` inverts the gate, that a tombstone is a null value and an empty value is not, and that every generated ksqlDB statement passes the tool's own check |
+| `__check-kafka-compression.ts` | Everything around the codecs rather than the codecs themselves: that a batch is built before measuring, the ratio arithmetic at both boundaries, and that zstd is reported as unmeasurable rather than estimated |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

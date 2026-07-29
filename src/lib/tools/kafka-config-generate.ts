@@ -44,6 +44,7 @@ import { readBool, readNumber, readText } from "./spec-form";
 import { analyzeKafkaProducerConfig } from "./kafka-producer-lint";
 import { analyzeKafkaConsumerConfig } from "./kafka-consumer-lint";
 import { analyzeKafkaReplication } from "./kafka-replication";
+import { analyzeKafkaJaas } from "./kafka-jaas";
 
 // --- emitting .properties -------------------------------------------------
 
@@ -2138,4 +2139,424 @@ export function checkTopicOutput(spec: TopicSpec): SelfCheck {
     ...topicSettings(spec).map(([k, v]) => `${k}=${v}`),
   ].join("\n");
   return summarise(analyzeKafkaReplication(asProperties));
+}
+
+// --- SASL/SCRAM JAAS ---------------------------------------------------------
+//
+// The tenth generator, and the only one that is about the JAAS line itself.
+//
+// The client.properties generator above emits a whole file with a JAAS line
+// inside it. This one exists because the same login module has to be written in
+// **four different syntaxes** depending on where it goes, and three of them are
+// not a Kafka property at all:
+//
+//   1. `sasl.jaas.config=...;` in a client properties file. One line, semicolon
+//      mandatory, values double-quoted.
+//   2. A JAAS file passed as `-Djava.security.auth.login.config=`, which uses a
+//      named stanza with braces. This is the pre-0.10.2 form and it is still the
+//      only way to configure a broker's own login contexts.
+//   3. `KafkaServer { ... };` inside that file for a broker, plus `Client { }`
+//      for its ZooKeeper connection on anything before 4.0.
+//   4. A Kubernetes secret holding the value a config provider reads, which is
+//      where most of these end up.
+//
+// Getting the syntax right is most of the job, and the failure is always the
+// same: the client starts, authentication fails, and the message names the
+// credential rather than the file that could not be parsed.
+//
+// No password field here either, for the reason at the top of this module.
+
+export type JaasTarget = "client-properties" | "jaas-file" | "broker-jaas" | "kubernetes";
+
+export interface JaasSpec {
+  mechanism: SaslMechanism;
+  target: JaasTarget;
+  /** A username is not a credential, so it is printed. The password never is. */
+  username: string;
+  secretPath: string;
+  /** Kerberos only. */
+  principal: string;
+  keytabPath: string;
+  serviceName: string;
+  /** SCRAM iteration count, for the creation command. */
+  iterations: number;
+  /** Emit the commands that create the credential on the cluster. */
+  includeCommands: boolean;
+}
+
+export const JAAS_SECTIONS: SpecSection[] = [
+  {
+    legend: "Login module",
+    hint: "There is no password field. The output references a mounted secret through Kafka's FileConfigProvider, and the commands that create the credential are in the notes.",
+    fields: [
+      {
+        name: "jaasMechanism",
+        label: "SASL mechanism",
+        type: "select",
+        value: "SCRAM-SHA-512",
+        options: ["SCRAM-SHA-512", "SCRAM-SHA-256", "PLAIN", "OAUTHBEARER", "GSSAPI"],
+        hint: "SCRAM stores a salted verifier on the broker and never sends the password. PLAIN sends it on every connection, which is why it is only safe under TLS.",
+      },
+      {
+        name: "jaasTarget",
+        label: "Where this is going",
+        type: "select",
+        value: "client-properties",
+        options: [
+          { value: "client-properties", label: "A client properties file (sasl.jaas.config)" },
+          { value: "jaas-file", label: "A JAAS file (-Djava.security.auth.login.config)" },
+          { value: "broker-jaas", label: "A broker JAAS file (KafkaServer stanza)" },
+          { value: "kubernetes", label: "A Kubernetes secret and mount" },
+        ],
+        hint: "The same login module, four syntaxes. Only the first is a Kafka property; the rest are JVM configuration, parsed by something else with different rules.",
+      },
+      {
+        name: "jaasUsername",
+        label: "Username",
+        type: "text",
+        value: "orders-app",
+        hint: "Printed, because a username is not a credential. It is also the principal ACLs are written against, as User:orders-app.",
+      },
+      {
+        name: "jaasSecretPath",
+        label: "Mounted secret the password is read from",
+        type: "text",
+        value: "/mnt/secrets/kafka.properties",
+        wide: true,
+        hint: "A path, never a value. FileConfigProvider reads the key out of this file when the client starts.",
+      },
+      {
+        name: "jaasIterations",
+        label: "SCRAM iterations",
+        type: "number",
+        value: 8192,
+        min: 4096,
+        step: 1024,
+        hint: "The broker's minimum is 4096. Iterations cost the broker time on every authentication, not the client.",
+      },
+      { name: "jaasCommands", label: "Include the commands that create the credential", type: "checkbox", checked: true },
+    ],
+  },
+  {
+    legend: "Kerberos",
+    hint: "GSSAPI only. Kerberos authenticates from a keytab rather than a password, so there is no secret reference at all.",
+    fields: [
+      { name: "jaasPrincipal", label: "Principal", type: "text", value: "orders-app@EXAMPLE.COM", wide: true },
+      { name: "jaasKeytab", label: "Keytab path", type: "text", value: "/etc/security/keytabs/app.keytab", wide: true },
+      {
+        name: "jaasServiceName",
+        label: "Broker service name",
+        type: "text",
+        value: "kafka",
+        hint: "Must match the primary of the broker's own principal, and is conventionally kafka.",
+      },
+    ],
+  },
+];
+
+export const readJaasSpec = (data: FormData): JaasSpec => ({
+  mechanism: readText(data, "jaasMechanism", "SCRAM-SHA-512") as SaslMechanism,
+  target: readText(data, "jaasTarget", "client-properties") as JaasTarget,
+  username: readText(data, "jaasUsername", "orders-app"),
+  secretPath: readText(data, "jaasSecretPath", "/mnt/secrets/kafka.properties"),
+  principal: readText(data, "jaasPrincipal", "orders-app@EXAMPLE.COM"),
+  keytabPath: readText(data, "jaasKeytab", "/etc/security/keytabs/app.keytab"),
+  serviceName: readText(data, "jaasServiceName", "kafka"),
+  iterations: readNumber(data, "jaasIterations", 8192),
+  includeCommands: readBool(data, "jaasCommands"),
+});
+
+/**
+ * The options for one login module, as name and value pairs.
+ *
+ * Kept as a list rather than a formatted string because the same options are
+ * emitted three different ways below, and formatting them once per target is
+ * exactly how four syntaxes drift apart.
+ */
+export function jaasOptions(spec: JaasSpec): Array<[string, string]> {
+  if (spec.mechanism === "GSSAPI") {
+    return [
+      ["useKeyTab", "true"],
+      ["storeKey", "true"],
+      ["keyTab", sanitiseValue(spec.keytabPath)],
+      ["principal", sanitiseValue(spec.principal)],
+    ];
+  }
+  if (spec.mechanism === "OAUTHBEARER") return [];
+  return [
+    ["username", sanitiseValue(spec.username)],
+    ["password", "${file:" + sanitiseValue(spec.secretPath) + ":password}"],
+  ];
+}
+
+/** The one-line form, which is what `sasl.jaas.config` takes. */
+export function jaasInline(spec: JaasSpec): string {
+  const options = jaasOptions(spec)
+    .map(([key, value]) => `${key}="${value}"`)
+    .join(" ");
+  // The trailing semicolon is mandatory and is the single most common thing
+  // missing from a hand-written line. Without it the JAAS parser reports a
+  // syntax error about the file and the client does not start.
+  return `${LOGIN_MODULE[spec.mechanism]} required${options === "" ? "" : ` ${options}`};`;
+}
+
+const SCRAM_MECHANISMS = new Set(["SCRAM-SHA-256", "SCRAM-SHA-512"]);
+
+export function generateJaasConfig(spec: JaasSpec): string {
+  const options = jaasOptions(spec);
+  const module = LOGIN_MODULE[spec.mechanism];
+  const iterations = Math.max(4096, Math.floor(spec.iterations) || 8192);
+  const secretFile = spec.secretPath.split("/").pop() || "kafka.properties";
+  const secretDir = spec.secretPath.split("/").slice(0, -1).join("/") || "/mnt/secrets";
+  const out: string[] = [];
+
+  if (spec.target === "client-properties") {
+    const lines: Line[] = [];
+    lines.push({ comment: "Client properties. Pass with --command-config, --consumer.config" });
+    lines.push({ comment: "or --producer.config, depending on which tool reads it." });
+    lines.push({ blank: true });
+    put(lines, "security.protocol", "SASL_SSL");
+    put(lines, "sasl.mechanism", spec.mechanism);
+    if (spec.mechanism === "GSSAPI") put(lines, "sasl.kerberos.service.name", spec.serviceName);
+    lines.push({ key: "sasl.jaas.config", value: jaasInline(spec) });
+    if (spec.mechanism === "OAUTHBEARER") {
+      lines.push({ blank: true });
+      put(lines, "sasl.oauthbearer.token.endpoint.url", "${file:" + spec.secretPath + ":tokenEndpoint}");
+      put(
+        lines,
+        "sasl.login.callback.handler.class",
+        "org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginCallbackHandler",
+      );
+    }
+    if (spec.mechanism !== "GSSAPI") {
+      lines.push({ blank: true });
+      lines.push({ comment: "Without these two the ${file:...} reference is not resolved, and" });
+      lines.push({ comment: "no error is raised: the literal string becomes the password." });
+      put(lines, "config.providers", "file");
+      put(lines, "config.providers.file.class", "org.apache.kafka.common.config.provider.FileConfigProvider");
+    }
+    out.push(renderProperties(lines));
+  } else if (spec.target === "jaas-file") {
+    out.push("# kafka_client_jaas.conf");
+    out.push("# Passed to the JVM rather than to Kafka:");
+    out.push("#   -Djava.security.auth.login.config=/etc/kafka/kafka_client_jaas.conf");
+    out.push("#");
+    out.push("# A JAAS file is read by the JVM, so config providers do not apply and the");
+    out.push("# password is a literal here. The properties form is the better answer");
+    out.push("# wherever the client supports it, which is everything since 0.10.2.");
+    out.push("");
+    out.push("KafkaClient {");
+    out.push(`  ${module} required`);
+    for (const [key, value] of options) {
+      out.push(`    ${key}="${key === "password" ? "REPLACE_AT_DEPLOY" : value}"`);
+    }
+    // The semicolon closes the module entry and the brace closes the stanza.
+    // Both are mandatory, and losing either gives the same unhelpful error.
+    out.push("  ;");
+    out.push("};");
+  } else if (spec.target === "broker-jaas") {
+    out.push("# kafka_server_jaas.conf, on every broker");
+    out.push("#   -Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf");
+    out.push("");
+    out.push("KafkaServer {");
+    out.push(`  ${module} required`);
+    if (spec.mechanism === "GSSAPI") {
+      out.push('    useKeyTab="true"');
+      out.push('    storeKey="true"');
+      out.push(`    keyTab="${sanitiseValue(spec.keytabPath)}"`);
+      out.push('    principal="kafka/broker-1.example.com@EXAMPLE.COM"');
+    } else {
+      out.push('    username="admin"');
+      out.push('    password="REPLACE_AT_DEPLOY"');
+      if (spec.mechanism === "PLAIN") {
+        out.push("");
+        out.push("    # PLAIN keeps the whole user list inline on the broker, which is the");
+        out.push("    # reason SCRAM exists: none of these can change without a restart.");
+        out.push('    user_admin="REPLACE_AT_DEPLOY"');
+        out.push(`    user_${sanitiseValue(spec.username)}="REPLACE_AT_DEPLOY"`);
+      }
+    }
+    out.push("  ;");
+    out.push("};");
+    out.push("");
+    out.push("# 3.9 and earlier only. ZooKeeper is gone in 4.0 and so is this stanza.");
+    out.push("Client {");
+    out.push("  org.apache.zookeeper.server.auth.DigestLoginModule required");
+    out.push('    username="kafka"');
+    out.push('    password="REPLACE_AT_DEPLOY"');
+    out.push("  ;");
+    out.push("};");
+  } else {
+    out.push("# The secret a config provider reads. The key name has to match the one");
+    out.push("# in the ${file:...} reference exactly, or the reference resolves to");
+    out.push("# nothing and the literal string is used as the password.");
+    out.push("apiVersion: v1");
+    out.push("kind: Secret");
+    out.push("metadata:");
+    out.push("  name: kafka-credentials");
+    out.push("type: Opaque");
+    out.push("stringData:");
+    out.push(`  ${secretFile}: |`);
+    out.push(`    username=${sanitiseValue(spec.username)}`);
+    out.push("    password=REPLACE_AT_DEPLOY");
+    out.push("---");
+    out.push("apiVersion: v1");
+    out.push("kind: Pod");
+    out.push("metadata:");
+    out.push("  name: orders-app");
+    out.push("spec:");
+    out.push("  containers:");
+    out.push("    - name: app");
+    out.push("      image: your-app:1.0.0");
+    out.push("      volumeMounts:");
+    out.push("        - name: kafka-credentials");
+    out.push(`          mountPath: ${secretDir}`);
+    out.push("          readOnly: true");
+    out.push("  volumes:");
+    out.push("    - name: kafka-credentials");
+    out.push("      secret:");
+    out.push("        secretName: kafka-credentials");
+    out.push("        defaultMode: 256");
+  }
+
+  if (spec.includeCommands && spec.target !== "kubernetes") {
+    out.push("");
+    out.push(`# ${"-".repeat(66)}`);
+    if (SCRAM_MECHANISMS.has(spec.mechanism)) {
+      out.push("# The credential has to exist on the cluster first. A SCRAM credential is");
+      out.push("# stored by the broker and is not a user in any other sense.");
+      out.push("#");
+      out.push("#   kafka-configs.sh --bootstrap-server broker-1:9093 --alter \\");
+      out.push(`#     --add-config '${spec.mechanism}=[iterations=${iterations},password=<password>]' \\`);
+      out.push(`#     --entity-type users --entity-name ${sanitiseValue(spec.username)}`);
+      out.push("#");
+      out.push("# Read it back. The password is not returned, only that it exists:");
+      out.push("#   kafka-configs.sh --bootstrap-server broker-1:9093 --describe \\");
+      out.push(`#     --entity-type users --entity-name ${sanitiseValue(spec.username)}`);
+    } else if (spec.mechanism === "GSSAPI") {
+      out.push("# Kerberos authenticates from a keytab, so there is nothing to create on");
+      out.push("# the cluster. The keytab comes from the KDC:");
+      out.push("#");
+      out.push(`#   ktutil addent -password -p ${sanitiseValue(spec.principal)} -k 1 -e aes256-cts`);
+      out.push(`#   ktutil wkt ${sanitiseValue(spec.keytabPath)}`);
+      out.push(`#   chmod 0400 ${sanitiseValue(spec.keytabPath)}`);
+    } else if (spec.mechanism === "PLAIN") {
+      out.push("# PLAIN has no cluster-side credential store: the broker reads its user");
+      out.push("# list out of its own JAAS file, so adding a user needs a rolling restart.");
+      out.push("# That is the reason to prefer SCRAM for anything long lived.");
+    } else {
+      out.push("# OAUTHBEARER has no Kafka-side credential. The token comes from your");
+      out.push("# identity provider, and the broker validates it with a JWKS endpoint.");
+    }
+    if (spec.mechanism !== "GSSAPI") {
+      out.push("#");
+      out.push("# The secret this config reads from:");
+      out.push(
+        `#   printf 'username=%s\\npassword=%s\\n' '${sanitiseValue(spec.username)}' "$KAFKA_PASSWORD" > ${sanitiseValue(spec.secretPath)}`,
+      );
+      out.push(`#   chmod 0400 ${sanitiseValue(spec.secretPath)}`);
+    }
+  }
+
+  return out.join("\n");
+}
+
+export function jaasNotes(spec: JaasSpec): string[] {
+  const notes: string[] = [];
+
+  notes.push(
+    "The semicolon that closes the login module entry is mandatory, and leaving it out is the most common mistake in a hand-written JAAS line. The error is a JAAS parser complaint about the file rather than anything naming Kafka or the credential, which sends people to look at the password first.",
+  );
+
+  if (spec.target === "client-properties") {
+    notes.push(
+      "sasl.jaas.config is one line and one line only. A newline inside it splits the property, so the rest of the module is read as a key of its own and silently ignored, leaving a login module with no options at all.",
+    );
+    notes.push(
+      "config.providers and config.providers.file.class are both emitted and both required. Without them the ${file:...} reference is not resolved and no error is raised: the literal string becomes the password, so authentication fails with bad credentials against a config that reads correctly.",
+    );
+  }
+
+  if (spec.target === "jaas-file" || spec.target === "broker-jaas") {
+    notes.push(
+      "A JAAS file is read by the JVM, not by Kafka, so config providers do not apply and the password is a literal in the file. Prefer sasl.jaas.config with a provider reference wherever the client supports it. The file form is still the only way to configure a broker's own login contexts.",
+    );
+    notes.push(
+      "The context name is not free text. A client reads KafkaClient, a broker reads KafkaServer, and a broker's ZooKeeper connection reads Client. A stanza under the wrong name parses successfully and is never used, which looks exactly like a credential that does not work.",
+    );
+  }
+
+  if (spec.target === "broker-jaas") {
+    notes.push(
+      "The Client stanza applies to 3.9 and earlier only. ZooKeeper is removed in 4.0, so a 4.0 broker has no ZooKeeper connection to authenticate and the stanza is dead weight.",
+    );
+  }
+
+  if (spec.target === "kubernetes") {
+    notes.push(
+      "defaultMode is 256, which is 0400 in octal. Kubernetes takes it as a decimal number in YAML, so writing 0400 gives mode 620 and a secret readable by the group. It is the one field in this manifest that fails quietly in the permissive direction.",
+    );
+  }
+
+  if (spec.mechanism === "PLAIN") {
+    notes.push(
+      "PLAIN sends the password itself on every connection, so it only means anything under TLS: security.protocol has to be SASL_SSL rather than SASL_PLAINTEXT. On the broker side PLAIN also carries its whole user list inline in the JAAS file, so adding or rotating a user needs a rolling restart. SCRAM stores credentials in the cluster and takes effect immediately.",
+    );
+  }
+
+  if (SCRAM_MECHANISMS.has(spec.mechanism)) {
+    notes.push(
+      `The SCRAM credential is created with kafka-configs.sh and lives in the cluster rather than in a file. Iterations are a cost the broker pays on every authentication, not the client, and the broker's minimum is 4096. This config asks for ${Math.max(4096, Math.floor(spec.iterations) || 8192)}.`,
+    );
+    notes.push(
+      "A SCRAM credential created while the mechanism is absent from the broker's sasl.enabled.mechanisms is stored and unusable. When authentication fails and the credential clearly exists, check the broker config before the credential.",
+    );
+  }
+
+  if (spec.mechanism === "GSSAPI") {
+    notes.push(
+      "sasl.kerberos.service.name has to match the primary of the broker's own principal, so a broker running as kafka/host@REALM needs kafka here. A mismatch fails at the ticket request, with an error naming the service principal rather than this setting.",
+    );
+  }
+
+  if (spec.mechanism === "OAUTHBEARER") {
+    notes.push(
+      "OAUTHBEARER takes no options on the login module itself: the token endpoint, client id and client secret are separate Kafka properties. The callback handler class has to be set, or the client uses the unsecured token implementation, which is for testing and is accepted without complaint.",
+    );
+  }
+
+  notes.push(
+    `ACLs are written against the authenticated principal, which for SASL is User:${sanitiseValue(spec.username) || "the username"} and for mTLS is the certificate's whole distinguished name. Changing mechanism later does not change the principal, and changing from SASL to mTLS does, so the ACLs have to change with it.`,
+  );
+
+  return notes;
+}
+
+/**
+ * The JAAS generator checks itself through `kafka-jaas.ts`, the decoder already
+ * on this site.
+ *
+ * The properties rendering is what gets checked, whichever target the form is
+ * showing, because it is the one target that produces a document the analyzer
+ * reads and because the login module and its options are identical across all
+ * four. Checking whatever the form happens to be showing would mean the self
+ * check quietly stopped running the moment somebody picked the Kubernetes
+ * target, which is precisely when it is worth having.
+ *
+ * **It has to be the whole document, not a three-line reconstruction of it.**
+ * The first version assembled `security.protocol`, `sasl.mechanism` and the
+ * JAAS line by hand and left out `config.providers`, so the analyzer correctly
+ * reported a critical: a `${file:...}` reference with no provider configured
+ * resolves to the literal string. The generated output has always emitted those
+ * two lines. The self check was testing a document this generator never
+ * produces, and it took the generator's own validation strip going red to
+ * notice.
+ */
+export function checkJaasOutput(spec: JaasSpec): SelfCheck {
+  const asProperties = generateJaasConfig({
+    ...spec,
+    target: "client-properties",
+    includeCommands: false,
+  });
+  return summarise(analyzeKafkaJaas(asProperties));
 }

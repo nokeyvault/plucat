@@ -1,0 +1,100 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Kubernetes schedules on requests, so unrequested capacity is unusable",
+  "intro": "The gap between what a cluster costs and what its pods request is not headroom. Nothing can be scheduled onto it, because the scheduler places pods by request rather than by usage.",
+  "sections": [
+    {
+      "heading": "Right-size requests before shrinking the cluster",
+      "body": "Low utilisation against requests usually means the requests are wrong rather than that the cluster is too big, and shrinking first turns a cost problem into an availability one. Under-requesting is the other failure and is worse: it causes CPU throttling and OOM kills rather than a larger bill. Measure actual usage first."
+    },
+    {
+      "heading": "Whichever of CPU and memory binds first is the one to size against",
+      "body": "A cluster is full when either dimension is exhausted, and the other one is then wasted whatever it costs. This page reports which binds, because optimising the other one changes nothing."
+    },
+    {
+      "heading": "Why no price table is bundled",
+      "body": "A list price is wrong for your commitments, your region and your discounts, and a bundled copy is stale the week it ships. This is the same decision the Kafka cost estimator on this site took. Egress in particular is worth entering carefully: cross-zone traffic is the usual hidden cost, and topology-aware routing keeps it in-zone for one annotation."
+    }
+  ]
+};
+---
+
+<Tool slug="kubernetes-cluster-cost-estimator">
+  <span slot="intro">
+    What a cluster costs a month, <strong>at rates you supply</strong>. No price table is bundled on purpose: a price list in a static site is stale the week it ships, and a wrong number that looks authoritative is worse than no number.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+          <label class="flex flex-col gap-1.5"><span class="text-xs font-semibold text-ink-700">Control plane, hourly</span><input type="number" step="0.001" data-cp value="0.10" class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" /></label>
+          <label class="flex flex-col gap-1.5"><span class="text-xs font-semibold text-ink-700">Requested vCPU</span><input type="number" data-cpu value="20" class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" /></label>
+          <label class="flex flex-col gap-1.5"><span class="text-xs font-semibold text-ink-700">Requested memory GiB</span><input type="number" data-mem value="96" class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" /></label>
+          <label class="flex flex-col gap-1.5"><span class="text-xs font-semibold text-ink-700">Storage GiB</span><input type="number" data-storage value="2000" class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" /></label>
+          <label class="flex flex-col gap-1.5"><span class="text-xs font-semibold text-ink-700">Storage per GiB, monthly</span><input type="number" step="0.001" data-storagerate value="0.10" class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" /></label>
+          <label class="flex flex-col gap-1.5"><span class="text-xs font-semibold text-ink-700">Egress GiB, monthly</span><input type="number" data-egress value="500" class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" /></label>
+          <label class="flex flex-col gap-1.5"><span class="text-xs font-semibold text-ink-700">Egress per GiB</span><input type="number" step="0.001" data-egressrate value="0.09" class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" /></label>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">Take these from your own bill rather than from a list price, which a committed-use or reserved discount makes meaningless.</p>
+      </div>
+    </div>
+
+
+    <ToolWorkbench
+      label="Node groups: name, count, vCPU, memory GiB, hourly rate"
+      placeholder={"general, 6, 4, 16, 0.192\nmemory, 2, 8, 64, 0.504\nspot, 4, 4, 16, 0.058"}
+      accept=".csv,.txt,text/plain"
+      runLabel="Estimate"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { estimateClusterCost } from "../lib/tools/k8s-cluster";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const num = (selector: string, fallback: number) => {
+    const value = Number(document.querySelector<HTMLInputElement>(selector)?.value ?? fallback);
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Cluster Cost Estimator",
+      exportName: "cluster-cost",
+      analyze: (input) =>
+        estimateClusterCost({
+          nodes: input,
+          controlPlaneHourly: num("[data-cp]", 0.1),
+          requestedCpu: num("[data-cpu]", 0),
+          requestedMemoryGib: num("[data-mem]", 0),
+          storageGib: num("[data-storage]", 0),
+          storageMonthlyPerGib: num("[data-storagerate]", 0.1),
+          egressGibPerMonth: num("[data-egress]", 0),
+          egressPerGib: num("[data-egressrate]", 0.09),
+        }),
+    });
+
+    for (const selector of ["[data-cp]", "[data-cpu]", "[data-mem]", "[data-storage]", "[data-storagerate]", "[data-egress]", "[data-egressrate]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

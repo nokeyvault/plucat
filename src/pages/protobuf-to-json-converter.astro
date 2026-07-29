@@ -1,0 +1,144 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The canonical JSON mapping is not the JSON you would have written",
+  intro:
+    "Protobuf specifies exactly one JSON form, and a Java service using JsonFormat, a Confluent JSON converter and a Go service all emit that one. Hand-written documents rarely match it, and the mismatches are quiet.",
+  sections: [
+    {
+      heading: "Sixty-four-bit integers are quoted strings",
+      body: "int64, uint64, sint64, fixed64 and sfixed64 all serialise as JSON strings. Thirty-two-bit types stay numbers. The reason is that a JSON number is an IEEE 754 double, which holds integers exactly only to 2^53, and a protobuf int64 runs to 9223372036854775807. A consumer that expects a number gets a string; a producer that writes a number loses precision above 9007199254740991 without any error at all. This page names every field where that applies.",
+    },
+    {
+      heading: "Field names are lowerCamelCase, by a rule with a twist in it",
+      body: "protoc derives a JSON name for every field by removing underscores and capitalising what follows, so field_with_underscores becomes fieldWithUnderscores. The twist is that it does not lowercase the first letter, so a field named FooBar stays FooBar rather than becoming fooBar. A parser accepts the original proto name as well, which is why a document written with proto names appears to work and then does not round-trip.",
+    },
+    {
+      heading: "Default values are absent, and that is not the same as null",
+      body: "A singular proto3 scalar holding its default is not written at all: a false bool, a zero int, an empty string are all simply missing from the document. There is no null and no key. Anything that has to tell unset from zero, a patch, a nullable column, a partial update, cannot, unless the field is declared optional. A field that is optional, or a oneof member, or a message, does have presence and does appear even at its default.",
+    },
+    {
+      heading: "The well-known types have their own forms",
+      body: "Timestamp is an RFC 3339 string with zero, three, six or nine fractional digits and never any other number. Duration is a string of seconds ending in s, with the same fractional rule. The wrapper types collapse to their bare value and still appear when holding zero, because having presence is their whole purpose. FieldMask is the surprise: it is a single comma-joined string and its paths are camel-cased too, so a path written c_d comes out as cD.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Anything in another file. This page reads one .proto, so a type behind an import has to be pasted in alongside. It also cannot check a custom option: (google.api.http) and the like are extensions defined in files it cannot read, so their presence is reported as unverified rather than judged either way. Enum values are checked against the enum in this file, and proto3 enums are open, so an unrecognised number is preserved rather than rejected.",
+    },
+  ],
+};
+---
+
+<Tool slug="protobuf-to-json-converter">
+  <span slot="intro">
+    Check a JSON document against a <code>.proto</code> and get the canonical
+    proto3 form back. The differences that bite are named individually: a 64-bit
+    integer written as a number, a field written with its proto name, a value an
+    unsigned field cannot hold.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">Schema</span>
+          <textarea
+            data-schema
+            rows="8"
+            spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={`syntax = "proto3";\npackage acme.orders;\nmessage Order {\n  int64 id = 1;\n  string customer_name = 2;\n  optional string coupon = 3;\n}`}
+          ></textarea>
+        </label>
+        <div class="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="message" class="text-sm font-semibold text-ink-900">
+              Message
+            </label>
+            <select
+              id="message"
+              data-message
+              class="w-72 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="">First in the file</option>
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          A type behind an <code>import</code> has to be pasted in alongside:
+          this page reads one file. The <code>google.protobuf.*</code> well-known
+          types are built in and still need their <code>import</code> line, the
+          way <code>protoc</code> requires.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="JSON document"
+      placeholder={'{\n  "id": 9007199254740993,\n  "customer_name": "Ada"\n}'}
+      accept=".json,.txt,text/plain,application/json"
+      runLabel="Check"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeProtobufJson, messageOptions } from "../lib/tools/protobuf-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const schema = document.querySelector<HTMLTextAreaElement>("[data-schema]");
+  const message = document.querySelector<HTMLSelectElement>("[data-message]");
+
+  const refreshMessages = () => {
+    if (!message) return;
+    const names = messageOptions(schema?.value ?? "");
+    const chosen = message.value;
+    message.replaceChildren();
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = "First in the file";
+    message.append(first);
+    for (const name of names) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      message.append(option);
+    }
+    if (names.includes(chosen)) message.value = chosen;
+  };
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Protobuf JSON Converter",
+      exportName: "protobuf-json",
+      analyze: (input) =>
+        analyzeProtobufJson({
+          document: input,
+          schema: schema?.value ?? "",
+          messageName: message?.value ?? "",
+        }),
+    });
+
+    schema?.addEventListener("change", refreshMessages);
+
+    for (const control of [schema, message]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

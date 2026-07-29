@@ -126,16 +126,36 @@ report("source files a grep sweep cannot read", unreadable);
 // Words as well as digits, because the docs use both, and mixing them is exactly
 // how one copy gets updated and the other does not.
 
-const kafkaPages = readdirSync(p("src/pages")).filter((f) =>
-  /^(kafka-|zookeeper-|mirrormaker|strimzi|schema-registry|confluent)/.test(f),
-).length;
+// Kafka pages, counted from the registry rather than from a filename prefix.
+//
+// The prefix list was `kafka-|zookeeper-|mirrormaker|strimzi|schema-registry|confluent`
+// and it silently stopped being right the moment a Kafka tool arrived with a
+// name that did not start with one of those: the Avro and Schema Registry batch
+// added ten pages, nine of which the prefix missed, so this check would have
+// reported KAFKA.md as stale while KAFKA.md was correct. Deriving it from the
+// category cannot drift, and it is the same definition the roadmap script uses:
+// a page file plus a live registry entry.
+const kafkaSlugs = [
+  ...registry.matchAll(/slug:\s*"([a-z0-9-]+)"[\s\S]*?status:\s*"(live|soon)"[\s\S]*?category:\s*"([a-z]+)"/g),
+]
+  .filter((m) => m[3] === "kafka" && m[2] === "live")
+  .map((m) => m[1]);
+const kafkaPages = kafkaSlugs.filter((slug) => pages.includes(slug)).length;
 
 const NUMBER_WORDS = {
   24: "twenty-four", 25: "twenty-five", 26: "twenty-six", 27: "twenty-seven",
   28: "twenty-eight", 29: "twenty-nine", 30: "thirty", 31: "thirty-one",
   32: "thirty-two", 33: "thirty-three", 34: "thirty-four", 35: "thirty-five",
   36: "thirty-six", 37: "thirty-seven", 38: "thirty-eight", 39: "thirty-nine",
-  40: "forty",
+  40: "forty", 41: "forty-one", 42: "forty-two", 43: "forty-three",
+  44: "forty-four", 45: "forty-five", 46: "forty-six", 47: "forty-seven",
+  48: "forty-eight", 49: "forty-nine", 50: "fifty", 51: "fifty-one",
+  52: "fifty-two", 53: "fifty-three", 54: "fifty-four", 55: "fifty-five",
+  56: "fifty-six", 57: "fifty-seven", 58: "fifty-eight", 59: "fifty-nine",
+  60: "sixty", 61: "sixty-one", 62: "sixty-two", 63: "sixty-three",
+  64: "sixty-four", 65: "sixty-five", 66: "sixty-six", 67: "sixty-seven",
+  68: "sixty-eight", 69: "sixty-nine", 70: "seventy", 71: "seventy-one",
+  72: "seventy-two", 73: "seventy-three", 74: "seventy-four", 75: "seventy-five",
 };
 const word = (n) => NUMBER_WORDS[n] ?? String(n);
 

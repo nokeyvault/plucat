@@ -1,0 +1,61 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Transformers run in kustomize's order, not the file's",
+  "intro": "Patches first, then name prefixes and suffixes, then labels and annotations, then images and replicas. A namePrefix therefore lands on a name a patch may already have changed, which is the commonest surprise in a layered overlay.",
+  "sections": [
+    {
+      "heading": "commonLabels reaches the selector, and a selector is immutable",
+      "body": "kustomize adds commonLabels to spec.selector.matchLabels as well as to the metadata. On a Deployment that already exists, changing a commonLabel therefore changes an immutable field and the apply is rejected: the object has to be deleted and recreated. The newer `labels:` list with includeSelectors set to false exists for exactly this, and is what to use for anything that might change."
+    },
+    {
+      "heading": "What is skipped, and why it is skipped loudly",
+      "body": "Remote and path bases, components, and generators reading files all need a filesystem or a network, and this page has neither. Each is reported by name with the reason. The generator `literals:` form IS built, because it needs nothing else. The name suffix hash is marked rather than computed, because kustomize derives it with a FNV-1a variant over a canonical encoding and a different hash here would give a name that looks right and does not match."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "Anything on disk, which is most of a real overlay. Treat this as a way to understand what a kustomization does to resources you can see, not as a replacement for `kustomize build`. The output is re-serialised from the parsed tree, so comments and key order are not preserved."
+    }
+  ]
+};
+---
+
+<Tool slug="kustomize-build">
+  <span slot="intro">
+    Build a kustomization against resources you paste alongside it. This page has no filesystem, so a <code>resources:</code> entry naming a path is <strong>named and skipped</strong> rather than treated as empty, which would produce a plausible and completely wrong result.
+  </span>
+
+  <div slot="tool">
+
+    <ToolWorkbench
+      label="kustomization.yaml, then the resources it lists"
+      placeholder={"apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: prod\nnamePrefix: prod-\ncommonLabels:\n  app.kubernetes.io/instance: prod\nimages:\n  - name: myapp\n    newTag: \"1.4.0\"\nreplicas:\n  - name: api\n    count: 5\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 1\n  selector:\n    matchLabels: { app: api }\n  template:\n    metadata:\n      labels: { app: api }\n    spec:\n      containers:\n        - name: api\n          image: myapp:1.0.0"}
+      accept=".yaml,.yml,text/yaml,text/plain"
+      runLabel="Build"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKustomizeBuild } from "../lib/tools/k8s-overlay";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kustomize Build",
+      exportName: "kustomize-build",
+      analyze: (input) => analyzeKustomizeBuild(input),
+    });
+  }
+</script>

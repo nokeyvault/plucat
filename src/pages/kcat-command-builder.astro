@@ -1,0 +1,133 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CLI_SECTIONS } from "../lib/tools/kafka-cli-build";
+
+const explainer = {
+  title: "kcat is a librdkafka client, and that is most of what goes wrong",
+  intro:
+    "The flags are the easy half. The half that costs an afternoon is that kcat does not read Kafka's configuration language, and half of a working client.properties transfers into it while the other half is silently ignored.",
+  sections: [
+    {
+      heading: "There is no sasl.jaas.config in librdkafka",
+      body: "The credential is two separate properties, sasl.username and sasl.password, passed with -X. There is no truststore either: librdkafka uses OpenSSL, so it is ssl.ca.location pointing at a PEM file, and a .jks there fails with an error about the file format. What makes this genuinely confusing is that security.protocol and sasl.mechanism do have the same names, so a config that half works looks like a credential problem rather than an ignored setting.",
+      example: `kcat -C -b broker:9093 -t orders \\
+  -X security.protocol=SASL_SSL \\
+  -X sasl.mechanism=SCRAM-SHA-512 \\
+  -X sasl.username=app \\
+  -X sasl.password="$KAFKA_PASSWORD"`,
+    },
+    {
+      heading: "kcat's default partitioner is not Java's",
+      body: "librdkafka uses consistent-random CRC32 by default and the Java client uses murmur2, so the same key lands on a different partition depending on which produced it. Producing test data with kcat into a topic whose ordering matters will interleave it with the real records in a way that looks like a broker fault. Set -X partitioner=murmur2_random to match Java. The partitioner calculator on this site shows what each one gives for a key.",
+    },
+    {
+      heading: "The config flag is different on every Java tool",
+      body: "kafka-topics.sh, kafka-configs.sh, kafka-acls.sh and kafka-consumer-groups.sh take --command-config. kafka-console-consumer.sh takes --consumer.config and kafka-console-producer.sh takes --producer.config. Passing the wrong one is accepted and ignored by some versions, and the tool then connects with no security at all and times out against a listener that will not talk to it. The error says nothing about the flag.",
+    },
+    {
+      heading: "A reset does nothing without --execute, and that is the good news",
+      body: "kafka-consumer-groups.sh --reset-offsets requires either --dry-run or --execute, and with neither it prints its usage and exits, which reads as a broken command rather than as a safeguard. It also only works when the group has no active members: with a consumer still running it fails, and the message is about the group being active. --to-datetime takes an ISO-8601 string with no zone and reads it in the JVM's local time zone, which is the quietest way to land somewhere unintended.",
+    },
+    {
+      heading: "Increasing partitions is not reversible and moves your keys",
+      body: "kafka-topics.sh --alter --partitions can only increase the count, and increasing it changes which partition a key hashes to. Every key produced after the change lands somewhere new, so per-key ordering is broken across the boundary and a compacted topic ends up with two live versions of the same key on different partitions. There is no way to reduce the count afterwards.",
+    },
+    {
+      heading: "The password is never on the command line here",
+      body: "kcat commands read it from an environment variable, because a command line ends up in your shell history and in ps output for every process on the host. The Java tools read it from a properties file instead, and the client.properties generator on this site emits that file without a password in it either. Nothing on this page is sent anywhere: the command is built in your browser.",
+    },
+  ],
+};
+---
+
+<Tool slug="kcat-command-builder">
+  <span slot="intro">
+    The exact command for <code class="font-mono">kcat</code>,
+    <code class="font-mono">kafka-topics.sh</code>,
+    <code class="font-mono">kafka-consumer-groups.sh</code> and
+    <code class="font-mono">kafka-configs.sh</code>, including the librdkafka
+    property names that are not Kafka's.
+  </span>
+
+  <SpecForm slot="tool" sections={CLI_SECTIONS} filename="command.sh" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readCliSpec,
+    generateCliCommand,
+    cliNotes,
+    checkCliCommand,
+  } from "../lib/tools/kafka-cli-build";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readCliSpec(data),
+      generate: generateCliCommand,
+      notes: cliNotes,
+      // The topic name goes through our own topic name validator, so a name the
+      // broker will refuse is reported here rather than by the broker.
+      validate: (output, spec) => {
+        const check = checkCliCommand(spec, output);
+        return { ok: check.ok, findings: check.findings };
+      },
+      checkedBy: "Checked for a name the broker will refuse and an argument that is missing",
+      filename: () => "command.sh",
+      syncVisibility: (spec, show) => {
+        const kcat = spec.tool === "kcat";
+        const topics = spec.tool === "kafka-topics";
+        const groups = spec.tool === "kafka-consumer-groups";
+        const configs = spec.tool === "kafka-configs";
+
+        show("kcatMode", kcat);
+        show("partition", kcat && spec.kcatMode !== "list");
+        show("offset", kcat && spec.kcatMode === "consume");
+        show("count", kcat && spec.kcatMode === "consume");
+        show("kcatFormat", kcat && spec.kcatMode === "consume" && !spec.kcatJson);
+        show("kcatJson", kcat && spec.kcatMode === "consume");
+        show("kcatExit", kcat && spec.kcatMode === "consume");
+
+        show("topicsAction", topics);
+        show("partitions", topics && (spec.topicsAction === "create" || spec.topicsAction === "alter"));
+        show("replicationFactor", topics && spec.topicsAction === "create");
+        show("topicConfigs", topics && spec.topicsAction === "create");
+
+        show("groupsAction", groups);
+        show("group", groups && spec.groupsAction !== "list");
+        show("resetTo", groups && spec.groupsAction === "reset-offsets");
+        show("resetValue", groups && spec.groupsAction === "reset-offsets" && (spec.resetTo === "shift-by" || spec.resetTo === "to-datetime"));
+        show("execute", groups && spec.groupsAction === "reset-offsets");
+
+        show("configsAction", configs);
+        show("entityType", configs);
+        show("entityName", configs);
+        show("entityConfigs", configs && spec.configsAction !== "describe");
+
+        // The topic field is shared, so it hides for the actions that have no
+        // topic rather than sitting there being ignored.
+        const needsTopic =
+          (kcat && spec.kcatMode !== "list") ||
+          (topics && spec.topicsAction !== "list") ||
+          (groups && spec.groupsAction === "reset-offsets");
+        show("topic", needsTopic);
+
+        const secured = spec.security !== "none";
+        show("mechanism", spec.security === "sasl_ssl" || spec.security === "sasl_plaintext");
+        show("username", spec.security === "sasl_ssl" || spec.security === "sasl_plaintext");
+        show("configFile", secured && !kcat);
+        show("caPath", kcat && (spec.security === "sasl_ssl" || spec.security === "ssl"));
+      },
+    });
+  }
+</script>

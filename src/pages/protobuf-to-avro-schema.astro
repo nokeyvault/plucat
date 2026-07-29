@@ -1,0 +1,134 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The easy eighty per cent maps straight across, and the rest is why this page exists",
+  intro:
+    "Both formats describe records of typed fields, so most of a schema converts without a decision to make. A converter is worth a page for the parts that do not, because a schema the registry accepts and the data does not fit is worse than a failed conversion.",
+  sections: [
+    {
+      heading: "Two protobuf types have no Avro equivalent at all",
+      body: "Avro's long is signed 64-bit, so uint64 and fixed64 cannot be represented: every value above 9223372036854775807 has nowhere to go. Avro has no unsigned types and nothing wider, so there is no lossless choice to offer. uint32 and fixed32 have a milder version of the same problem, since Avro's int is signed 32-bit, and they widen to long, which is lossless but changes the generated Java accessor from int to long.",
+    },
+    {
+      heading: "Avro enums have no numbers, so a sparse protobuf enum renumbers",
+      body: "A protobuf enum is a name-to-number mapping and the number is what goes on the wire. An Avro enum is an ordered list of symbols and the ordinal is what goes on the wire. The two agree only when the protobuf numbers happen to be 0, 1, 2 in declaration order. An enum numbered 0, 5, 9 becomes 0, 1, 2 in Avro, so every symbol after the first gap silently changes value. This is reported with the actual numbers rather than as a general warning.",
+    },
+    {
+      heading: "Presence decides whether a field is nullable, and proto3 mostly has none",
+      body: "A singular proto3 scalar cannot tell unset from zero, so there is nothing to map a nullable union onto: it becomes a plain Avro field with the type's default, which is the closest true statement. A field declared optional does have presence and becomes [\"null\", T] with a default of null. So does a message field, and so does a wrapper type, which is the one well-known type that maps onto Avro exactly. Adding optional in the .proto and converting again is the way to get a nullable Avro field.",
+    },
+    {
+      heading: "Timestamps lose three digits and durations have no counterpart",
+      body: "google.protobuf.Timestamp carries seconds plus nanoseconds. Avro's finest timestamp logical type is microseconds, so the last three digits are dropped. google.protobuf.Duration is worse: Avro's duration is a twelve-byte fixed of months, days and milliseconds, which cannot express a signed span of seconds and nanos at all, so it is converted to a record of seconds and nanos instead, which is lossless but is not Avro's own type.",
+    },
+    {
+      heading: "The output is checked with this site's own Avro parser",
+      body: "Every schema this produces is parsed back before it is shown, using the same parser the Avro validator and compatibility checker on this site read through. That is a rule every generator here follows, and it is not decoration: it caught a union nested inside another union in this converter, which Avro forbids and which the wrapper types produce if the nullable wrapping does not flatten.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Anything behind an import, since it reads one file. Whether the registry will accept the result under your compatibility setting, which depends on the version already registered rather than on the schema alone: the compatibility checker on this site answers that once you have both. It also does not convert data, only the schema.",
+    },
+  ],
+};
+---
+
+<Tool slug="protobuf-to-avro-schema">
+  <span slot="intro">
+    Convert a <code>.proto</code> to an Avro schema, and get told what did not
+    survive. Unsigned 64-bit types have no Avro equivalent, enums renumber when
+    they are sparse, and a singular proto3 scalar has no presence to map onto a
+    nullable union.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="message" class="text-sm font-semibold text-ink-900">
+              Root message
+            </label>
+            <select
+              id="message"
+              data-message
+              class="w-72 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="">First in the file</option>
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          The root message becomes the top-level Avro record. Everything it
+          reaches is emitted inline at its first use, and a second reference
+          becomes a name, which is what makes a recursive message representable.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Schema"
+      placeholder={'syntax = "proto3";\npackage acme.orders;\n\nenum Status {\n  STATUS_UNSPECIFIED = 0;\n  PLACED = 1;\n}\n\nmessage Order {\n  int64 id = 1;\n  optional string coupon = 2;\n  repeated string tags = 3;\n  Status status = 4;\n}'}
+      accept=".proto,.txt,text/plain"
+      runLabel="Convert"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeProtobufAvro, messageOptions } from "../lib/tools/protobuf-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const message = document.querySelector<HTMLSelectElement>("[data-message]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Protobuf to Avro Schema",
+      exportName: "protobuf-to-avro",
+      analyze: (input) =>
+        analyzeProtobufAvro({
+          schema: input,
+          messageName: message?.value ?? "",
+        }),
+    });
+
+    // The schema IS the workbench input here, so the message picker refills
+    // from the input box rather than from a separate textarea.
+    const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+    const refreshMessages = () => {
+      if (!message) return;
+      const names = messageOptions(box?.value ?? "");
+      const chosen = message.value;
+      message.replaceChildren();
+      const first = document.createElement("option");
+      first.value = "";
+      first.textContent = "First in the file";
+      message.append(first);
+      for (const name of names) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        message.append(option);
+      }
+      if (names.includes(chosen)) message.value = chosen;
+    };
+
+    box?.addEventListener("change", refreshMessages);
+    message?.addEventListener("change", () => {
+      if (box && box.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

@@ -1,0 +1,128 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Avro binary carries no type information at all",
+  intro:
+    "A record is its fields back to back, with no names, no lengths and no tags. That is what makes it small, and it is why decoding with the wrong schema does not fail: it returns plausible garbage.",
+  sections: [
+    {
+      heading: "Bytes left over is the strongest signal there is",
+      body: "A correct schema consumes the buffer exactly. Anything remaining means the writer had fields this schema does not, or that more than one record was pasted. Since the values themselves will look entirely reasonable either way, the leftover count is the verdict on this page rather than a note underneath one. It is evidence and not proof in the other direction too: two schemas of the same shape decode the same bytes into different field names, and nothing in the encoding distinguishes them.",
+    },
+    {
+      heading: "The five bytes in front, from the Confluent serializer",
+      body: "A value produced by the Confluent Avro serializer starts with a zero magic byte and a four-byte big-endian schema id, and the Avro datum begins at byte 5. Decoding from byte 0 reads the magic byte as the first field and everything after it is misaligned. This page detects the header and removes it, and reports the id so you can fetch the exact schema it was written with.",
+      example: `curl -s http://registry:8081\\
+  /schemas/ids/42 | jq -r .schema`,
+    },
+    {
+      heading: "The refusals, which exist so the tab keeps responding",
+      body: "A random byte read as an array count becomes a request for billions of items, and an array of nulls costs nothing per item, so a naive decoder loops rather than failing. A block count past a hundred thousand is refused here instead of attempted. Same for a variable-length integer past ten bytes, which cannot encode a 64-bit value and is always a misaligned read rather than a large number.",
+    },
+    {
+      heading: "Longs are decoded exactly, past where a double stops being able to",
+      body: "Avro's long is 64 bits and a JavaScript number holds integers exactly only to 2^53. A timestamp in microseconds is already past 2^50. Anything larger is decoded as an arbitrary-precision integer rather than rounded, because the point at which a decoder starts quietly lying is not a good thing to find out from a reconciliation report.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Which schema the payload was written with. If it came from the Confluent serializer the id is in the header and the registry has the answer; otherwise there is nothing in the bytes to go on. It also does not verify a checksum, because an Avro datum has none: the CRC lives on the record batch, one level up, and the CRC tool on this site reads that.",
+    },
+  ],
+};
+---
+
+<Tool slug="avro-binary-decoder">
+  <span slot="intro">
+    Decode an Avro payload against its schema, byte by byte with an offset per
+    field. The wrong schema does not fail, so the signals that do exist are the
+    verdict: bytes left over, a union index that cannot exist, a length that runs
+    past the end.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">Writer's schema</span>
+          <textarea
+            data-schema
+            rows="8"
+            spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={`{"type": "record", "name": "Order", "fields": [\n  {"name": "id", "type": "string"},\n  {"name": "qty", "type": "int"}\n]}`}
+          ></textarea>
+        </label>
+        <div class="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="wire" class="text-sm font-semibold text-ink-900">
+              Confluent wire format header
+            </label>
+            <select
+              id="wire"
+              data-wire
+              class="w-72 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="auto">Detect and remove it</option>
+              <option value="always">Always remove five bytes</option>
+              <option value="never">The payload is a bare datum</option>
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          The payload accepts base64, hex or a decimal byte array. A short
+          all-hex string is genuinely valid as both hex and base64, and the two
+          give different bytes, so the reading that produces a plausible first
+          byte is taken and the other one is reported.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Payload"
+      placeholder={"AAAAACoGYWJjBA=="}
+      accept=".txt,.b64,.hex,text/plain"
+      runLabel="Decode"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeAvroBinary } from "../lib/tools/avro-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const schema = document.querySelector<HTMLTextAreaElement>("[data-schema]");
+  const wire = document.querySelector<HTMLSelectElement>("[data-wire]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Avro Binary Decoder",
+      exportName: "avro-decode",
+      analyze: (input) =>
+        analyzeAvroBinary({
+          schema: schema?.value ?? "",
+          payload: input,
+          stripWireHeader: (wire?.value ?? "auto") as "auto" | "always" | "never",
+        }),
+    });
+
+    for (const control of [schema, wire]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

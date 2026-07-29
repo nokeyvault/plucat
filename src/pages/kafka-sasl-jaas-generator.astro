@@ -1,0 +1,103 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { JAAS_SECTIONS } from "../lib/tools/kafka-config-generate";
+
+const explainer = {
+  title: "One login module, four syntaxes, one unhelpful error",
+  intro:
+    "The same SASL credential has to be written four different ways depending on where it goes, and only one of them is a Kafka property. When it is wrong the client starts, authentication fails, and the message names the credential rather than the file that could not be parsed.",
+  sections: [
+    {
+      heading: "The semicolon is mandatory and is the usual mistake",
+      body: "A JAAS login module entry ends with a semicolon, and leaving it out is the most common fault in a hand-written line. The error is a JAAS parser complaint about the configuration rather than anything mentioning Kafka or the credential, so it sends people to check the password first. In a properties file the whole entry also has to be on one line: a newline inside sasl.jaas.config splits the property, and the rest of the module becomes a key of its own and is silently ignored.",
+      example: `sasl.jaas.config=org.apache.kafka.common.\\
+  security.scram.ScramLoginModule required \\
+  username="app" password="\${file:...}";`,
+    },
+    {
+      heading: "The context name is not free text",
+      body: "In a JAAS file each stanza has a name and the name decides who reads it. A client reads KafkaClient, a broker reads KafkaServer, and a broker's ZooKeeper connection reads Client. A stanza under the wrong name parses successfully and is never used, which looks exactly like a credential that does not work. The Client stanza applies to 3.9 and earlier only: ZooKeeper is removed in 4.0, so a 4.0 broker has nothing to authenticate to.",
+    },
+    {
+      heading: "There is no password field here, on purpose",
+      body: "A properties file holding a password is as sensitive as the password, and it ends up in an image layer, a ConfigMap, a Helm values file and a git history. The properties output references a mounted secret through Kafka's own FileConfigProvider instead, and config.providers plus config.providers.file.class are always emitted with it: without those two the reference is not resolved and no error is raised, so the literal string becomes the password and authentication fails against a config that reads correctly.",
+    },
+    {
+      heading: "A JAAS file cannot use a config provider at all",
+      body: "It is read by the JVM rather than by Kafka, so provider references mean nothing in it and the password is a literal in the file. That is why the properties form is the better answer wherever the client supports it, which is everything since 0.10.2, and why the file form is still the only way to configure a broker's own login contexts.",
+    },
+    {
+      heading: "SCRAM and PLAIN differ in where the credential lives",
+      body: "A SCRAM credential is created with kafka-configs.sh and stored by the cluster, so adding or rotating a user takes effect immediately. PLAIN keeps its whole user list inline in the broker's JAAS file, so every change needs a rolling restart. PLAIN also sends the password itself on each connection, which means SASL_SSL and never SASL_PLAINTEXT. For anything long lived, SCRAM.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether the credential exists, whether the mechanism is in the broker's sasl.enabled.mechanisms, and whether the ACLs name the right principal. A SCRAM credential created while its mechanism is disabled is stored and unusable, and the failure looks identical to a wrong password. The JAAS decoder on this site reads a config back and never prints the password.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-sasl-jaas-generator">
+  <span slot="intro">
+    The SASL login module written for a client properties file, a JAAS file, a
+    broker's <code class="font-mono">KafkaServer</code> stanza or a Kubernetes
+    secret. No password field: the output references a mounted secret and the
+    commands that create the credential come with it.
+  </span>
+
+  <SpecForm slot="tool" sections={JAAS_SECTIONS} filename="sasl-jaas" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    readJaasSpec,
+    generateJaasConfig,
+    jaasNotes,
+    checkJaasOutput,
+  } from "../lib/tools/kafka-config-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readJaasSpec(data),
+      generate: generateJaasConfig,
+      notes: jaasNotes,
+      // Through our own JAAS decoder, so a module and mechanism that do not go
+      // together are reported on this page rather than at startup.
+      validate: (_output, spec) => {
+        const check = checkJaasOutput(spec);
+        return { ok: check.ok, findings: check.serious };
+      },
+      checkedBy: "Checked by our JAAS config decoder",
+      filename: (spec) =>
+        spec.target === "kubernetes"
+          ? "kafka-credentials.yaml"
+          : spec.target === "client-properties"
+            ? "client.properties"
+            : "kafka_jaas.conf",
+      syncVisibility: (spec, show) => {
+        const kerberos = spec.mechanism === "GSSAPI";
+        const scram = spec.mechanism === "SCRAM-SHA-256" || spec.mechanism === "SCRAM-SHA-512";
+        show("jaasPrincipal", kerberos);
+        show("jaasKeytab", kerberos);
+        show("jaasServiceName", kerberos);
+        show("jaasIterations", scram);
+        // Kerberos reads a keytab rather than a password, so there is no secret
+        // to reference and no file to create.
+        show("jaasSecretPath", !kerberos);
+        show("jaasCommands", spec.target !== "kubernetes");
+      },
+    });
+  }
+</script>

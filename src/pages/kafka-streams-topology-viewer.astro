@@ -1,0 +1,94 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The sub-topology count is the most expensive number in your application",
+  intro:
+    "Everything else in a topology description is detail. The number of sub-topologies is how many times each record is written back to Kafka and read again, and it is stated only as a heading number nobody reads as a cost.",
+  sections: [
+    {
+      heading: "Every sub-topology boundary is a full round trip through the broker",
+      body: "Streams splits a topology wherever the key changes, because the data has to be redistributed before the next stage can group or join on it. That split is a repartition: the record is serialised, produced to an internal topic, replicated, fetched back and deserialised. Two sub-topologies means one round trip per record; four means three. It is almost always the largest cost in a Streams application and it is invisible in the description unless you already know to count the headings.",
+    },
+    {
+      heading: "The usual cause is map where mapValues would do",
+      body: "selectKey, map, groupBy and a join on a different key all tell Streams the key may have changed, and Streams believes them. mapValues and flatMapValues promise the key is untouched, so no repartition is inserted. Swapping one for the other is often a one-line change that removes an entire round trip, and it is the first thing to look for when this page shows more sub-topologies than you expected.",
+      example: `// forces a repartition
+stream.map((k, v) -> KeyValue.pair(k, f(v)))
+
+// does not
+stream.mapValues(v -> f(v))`,
+    },
+    {
+      heading: "Task count is the ceiling on useful parallelism",
+      body: "Streams creates one task per sub-topology per input partition, and a task is the unit of assignment. Multiply the sub-topology count by the partition count and that is the maximum number of threads that can ever do work. Instances beyond it hold no tasks and sit idle, which looks like a scaling problem and is a partitioning one.",
+    },
+    {
+      heading: "A state store is a changelog topic, disk, and restore time",
+      body: "Every store is backed by a compacted changelog unless it was explicitly built with logging disabled. That is broker disk proportional to the state, and it is what has to be replayed to rebuild the store when a task moves to another instance. Long stalls after a rebalance are usually restore, and standby replicas trade memory for cutting that time rather than cutting the disk.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Partition counts, so it can state the task-count formula and not the number. Throughput, so it can say a boundary is expensive and not how expensive. Whether a store has logging disabled, because the description does not record it. It also cannot see what your processors do: a custom Processor that writes to an external system is a black box here and shows as a node with no successors.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-streams-topology-viewer">
+  <span slot="intro">
+    Paste the output of <code>topology.describe()</code> and see the shape of it.
+    The number that matters is the sub-topology count: each boundary is a full
+    round trip through the broker, and the description states it only as a
+    heading.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Topology description"
+      placeholder={`Topologies:
+   Sub-topology: 0
+    Source: KSTREAM-SOURCE-0000000000 (topics: [orders])
+      --> KSTREAM-KEY-SELECT-0000000001
+    Processor: KSTREAM-KEY-SELECT-0000000001 (stores: [])
+      --> counts-repartition-sink
+      <-- KSTREAM-SOURCE-0000000000
+    Sink: counts-repartition-sink (topic: counts-repartition)
+      <-- KSTREAM-KEY-SELECT-0000000001
+
+  Sub-topology: 1
+    Source: counts-repartition-source (topics: [counts-repartition])
+      --> KSTREAM-AGGREGATE-0000000005
+    Processor: KSTREAM-AGGREGATE-0000000005 (stores: [counts-store])
+      --> KSTREAM-SINK-0000000007
+      <-- counts-repartition-source
+    Sink: KSTREAM-SINK-0000000007 (topic: order-counts)
+      <-- KSTREAM-AGGREGATE-0000000005`}
+      accept=".txt,.log,text/plain"
+      runLabel="Draw it"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeStreamsTopology } from "../lib/tools/kafka-visualize";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Streams Topology Viewer",
+      exportName: "streams-topology",
+      analyze: (input) => analyzeStreamsTopology(input),
+    });
+  }
+</script>

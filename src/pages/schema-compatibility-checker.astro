@@ -1,0 +1,139 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ManifestDiff from "../components/ManifestDiff.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Reader, writer, and which one your new schema is",
+  intro:
+    "The compatibility levels are named for what a consumer can do, not for what a producer did. Reading them the other way inverts every answer, and the two directions are symmetrical enough that a wrong reading looks right about half the time.",
+  sections: [
+    {
+      heading: "BACKWARD makes the new schema the reader",
+      body: "It asks whether a consumer that has been upgraded can still read what is already in the topic. So the new schema is the reader and the registered one is the writer, and the reader's defaults are what fill the fields the old data never had. This is the registry's default when nothing is set on the subject, and it is the right default when consumers are upgraded before producers.",
+    },
+    {
+      heading: "FORWARD is the other way round",
+      body: "A consumer still on the registered schema has to be able to read data written with the new one. The old schema is the reader, so its defaults do the work and the new schema's defaults are irrelevant. This is what you want when producers move first, and it is why adding a field with no default passes FORWARD while failing BACKWARD: the old consumer simply ignores a field it does not know about.",
+    },
+    {
+      heading: "A field with no default is the whole of backward compatibility",
+      body: "A reader substitutes a field's default for data written before the field existed. Without one there is nothing to substitute, so none of the existing data can be read. Nothing else about the change matters, and adding the default is the entire fix. For an optional field the shape is [\"null\", T] with a default of null, and null has to be the first branch or the default itself is invalid.",
+      example: `{"name": "note",
+ "type": ["null", "string"],
+ "default": null}
+// safe to add. Without the default,
+// nothing already in the topic reads`,
+    },
+    {
+      heading: "Transitive exists because a chain of safe steps is not safe",
+      body: "A non-transitive level checks the latest registered version only, which is the registry's behaviour rather than a shortcut here. So version 1 can hold a field as an int, version 2 can drop it, and version 3 can bring it back as a string with a default. Each step is backward compatible with the one before it, and version 3 cannot read version 1's data at all. Paste every registered version, oldest first, separated by a line of three dashes, and pick a transitive level to check them all.",
+    },
+    {
+      heading: "The namespace move that passes and still breaks everything",
+      body: "Avro's own compatibility check compares the short name of a type and then the reader's aliases, not the fullname. Moving a record from com.acme.v1 to com.acme.v2 is therefore compatible as far as the registry is concerned. Generated classes move package, the canonical form and the fingerprint both change, and any consumer resolving by fullname stops matching. That is reported here beside a passing verdict rather than folded into either answer.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Your registry, your subject, and which level is actually set on it. It also does not know your subject naming strategy, so it cannot tell you whether these two schemas are even under the same subject. Check the level with a GET on /config/<subject>, which falls back to the global one when nothing is set. Everything here runs in your browser and no schema is sent anywhere.",
+    },
+  ],
+};
+
+const MODE_OPTIONS = [
+  ["BACKWARD", "BACKWARD, the registry's default"],
+  ["BACKWARD_TRANSITIVE", "BACKWARD_TRANSITIVE, against every version"],
+  ["FORWARD", "FORWARD"],
+  ["FORWARD_TRANSITIVE", "FORWARD_TRANSITIVE"],
+  ["FULL", "FULL, both directions"],
+  ["FULL_TRANSITIVE", "FULL_TRANSITIVE"],
+  ["NONE", "NONE, nothing is checked"],
+];
+---
+
+<Tool slug="schema-compatibility-checker">
+  <span slot="intro">
+    Will the Schema Registry accept this version? Avro's reader and writer
+    resolution, written out from the specification, with the exact path into the
+    schema that the registry's own error message leaves out.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-7xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="mode" class="text-sm font-semibold text-ink-900">
+              Compatibility level on the subject
+            </label>
+            <select
+              id="mode"
+              data-mode
+              class="w-80 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              {MODE_OPTIONS.map(([value, label]) => <option value={value}>{label}</option>)}
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          BACKWARD asks whether a consumer on the new schema can read what is
+          already in the topic, so the new schema is the reader. FORWARD asks the
+          opposite. A transitive level checks every registered version rather than
+          only the latest, which is the difference between a safe chain and a safe
+          pair.
+        </p>
+      </div>
+    </div>
+
+    <ManifestDiff
+      beforeLabel="Registered schema"
+      afterLabel="Proposed schema"
+      beforePlaceholder={`{\n  "type": "record",\n  "name": "Order",\n  "namespace": "com.example.orders",\n  "fields": [\n    {"name": "id", "type": "string"}\n  ]\n}`}
+      afterPlaceholder={`{\n  "type": "record",\n  "name": "Order",\n  "namespace": "com.example.orders",\n  "fields": [\n    {"name": "id", "type": "string"},\n    {"name": "note", "type": ["null", "string"], "default": null}\n  ]\n}`}
+      runLabel="Check compatibility"
+      outputLabel="The checks that were run"
+      rows={20}
+    >
+      <span slot="before-hint">
+        The latest version, or every version oldest first separated by a line of
+        <code class="font-mono">---</code> for a transitive check.
+      </span>
+      <span slot="after-hint">The version you want to register.</span>
+    </ManifestDiff>
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountManifestDiff } from "../lib/tools/manifest-diff";
+  import { analyzeCompatibility } from "../lib/tools/avro-analyze";
+  import type { CompatMode } from "../lib/tools/avro-compat";
+
+  const root = document.querySelector<HTMLElement>("[data-diff]");
+  const mode = document.querySelector<HTMLSelectElement>("[data-mode]");
+
+  if (root) {
+    mountManifestDiff(root, (registered, proposed) =>
+      analyzeCompatibility({
+        registered,
+        proposed,
+        mode: (mode?.value ?? "BACKWARD") as CompatMode,
+      }),
+    );
+
+    // Changing the level re-runs, because the whole point of the selector is to
+    // compare what each one says about the same pair of schemas.
+    mode?.addEventListener("change", () => {
+      const before = root.querySelector<HTMLTextAreaElement>("[data-diff-before]");
+      const after = root.querySelector<HTMLTextAreaElement>("[data-diff-after]");
+      if ((before?.value.trim() ?? "") !== "" && (after?.value.trim() ?? "") !== "") {
+        root.querySelector<HTMLButtonElement>("[data-diff-run]")?.click();
+      }
+    });
+  }
+</script>

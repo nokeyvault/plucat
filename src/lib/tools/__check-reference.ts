@@ -40,6 +40,10 @@ import { KAFKA_ERROR_GROUPS } from "../../data/kafka-errors";
 import { KAFKA_EXCEPTION_GROUPS } from "../../data/kafka-exceptions";
 import { KAFKA_VERSION_GROUPS } from "../../data/kafka-versions";
 import { POD_STATUS_GROUPS } from "../../data/pod-status";
+import { KAFKA_REBALANCE_GROUPS } from "../../data/kafka-rebalance";
+import { KAFKA_LAG_GROUPS } from "../../data/kafka-lag";
+import { KAFKA_JMX_GROUPS } from "../../data/kafka-jmx";
+import { KAFKA_DELIVERY_GROUPS } from "../../data/kafka-delivery";
 
 let pass = 0;
 const failures: string[] = [];
@@ -83,6 +87,10 @@ const DATASETS: Array<[string, Group[], number]> = [
   ["container exit codes", EXIT_CODE_GROUPS as Group[], 8],
   ["pod status", POD_STATUS_GROUPS as Group[], 8],
   ["crashloop", CRASHLOOP_GROUPS as Group[], 5],
+  ["kafka rebalance", KAFKA_REBALANCE_GROUPS as Group[], 12],
+  ["kafka consumer lag", KAFKA_LAG_GROUPS as Group[], 12],
+  ["kafka jmx metrics", KAFKA_JMX_GROUPS as Group[], 15],
+  ["kafka delivery semantics", KAFKA_DELIVERY_GROUPS as Group[], 14],
 ];
 
 for (const [name, groups, minimumEntries] of DATASETS) {

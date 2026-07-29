@@ -1,0 +1,133 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A validation language converted into a wire format",
+  intro:
+    "JSON Schema says what a document is allowed to be. Avro says what the bytes are. Most of the difference is things that stop being enforced, and every one of them is listed here rather than dropped quietly.",
+  sections: [
+    {
+      heading: "Every constraint keyword disappears",
+      body: "minimum, maximum, pattern, minLength, maxItems, uniqueItems and the rest have no Avro equivalent, because Avro describes an encoding and not a set of rules. After this conversion nothing in the schema or the serializer enforces any of them. That is not a shortcoming of the converter, it is what the two formats are, and the honest thing is to say which ones you just stopped enforcing.",
+    },
+    {
+      heading: "Optional means something different in each",
+      body: "In JSON Schema a property is optional by being absent from required, and the key can simply not be there. Avro has no absent: every field is written. So an optional property becomes [\"null\", T] with a default of null, and null has to be the first branch because a union default belongs to the first branch. That shape is the only one that makes an Avro field genuinely optional.",
+      example: `// JSON Schema
+"properties": {"note": {"type": "string"}},
+"required": []
+
+// Avro
+{"name": "note",
+ "type": ["null", "string"],
+ "default": null}`,
+    },
+    {
+      heading: "integer becomes long unless the schema says it fits",
+      body: "JSON Schema's integer has no width. Avro's int is 32 bits and its long is 64, and choosing int for an unbounded integer produces a schema that fails to serialize the first large value. So long is the default here, and a maximum at or below 2147483647 gets you an int.",
+    },
+    {
+      heading: "An enum only converts when its values are legal names",
+      body: "Avro enum symbols follow the name rule: letters, digits and underscores, not starting with a digit. So [\"NEW\", \"DONE\"] becomes an enum and [\"in-progress\", \"done\"] cannot, and the field is a plain string with the permitted set no longer expressed anywhere. Renaming the values is the fix if the set is closed and worth enforcing.",
+    },
+    {
+      heading: "allOf, tuples and patternProperties have no equivalent at all",
+      body: "allOf is intersection and Avro has nothing that intersects two shapes. A tuple-typed array gives each position its own schema and an Avro array has one item type for every element, so it has to become a record with one field per position. patternProperties cannot be expressed: a map takes every string key or a record names them all, and there is nothing in between. Each of these is reported rather than approximated.",
+    },
+    {
+      heading: "What this handles and what it does not",
+      body: "Draft-07 keywords, and $ref only within the pasted document: a reference to another file or a URL is not followed, because this page never fetches anything. A $ref cycle is cut and reported, since a recursive Avro type has to be written by hand. The generated schema is run back through our own Avro validator on every change, so anything unregistrable is reported here rather than by the registry.",
+    },
+  ],
+};
+---
+
+<Tool slug="json-schema-to-avro">
+  <span slot="intro">
+    Convert a JSON Schema to an Avro schema, with every keyword that has no Avro
+    equivalent listed rather than dropped quietly. Most of them are the
+    validation you are about to stop enforcing.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="recordName" class="text-sm font-semibold text-ink-900">Record name</label>
+            <input
+              id="recordName"
+              data-record-name
+              type="text"
+              value="Order"
+              class="w-48 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="namespace" class="text-sm font-semibold text-ink-900">Namespace</label>
+            <input
+              id="namespace"
+              data-namespace
+              type="text"
+              value="com.example.orders"
+              class="w-64 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          A JSON Schema has no namespace and Avro needs one for anything that
+          will outlive the current version, so it is asked for here rather than
+          left out. The title keyword is not used as the record name, because a
+          title is prose and an Avro name is not.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="JSON Schema"
+      placeholder={`{\n  "$schema": "http://json-schema.org/draft-07/schema#",\n  "type": "object",\n  "required": ["id", "qty"],\n  "properties": {\n    "id": {"type": "string"},\n    "qty": {"type": "integer", "minimum": 1},\n    "placedAt": {"type": "string", "format": "date-time"},\n    "note": {"type": "string"}\n  }\n}`}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Convert"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeJsonSchemaToAvro } from "../lib/tools/avro-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const recordName = document.querySelector<HTMLInputElement>("[data-record-name]");
+  const namespace = document.querySelector<HTMLInputElement>("[data-namespace]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "JSON Schema to Avro",
+      exportName: "avro-schema",
+      analyze: (input) =>
+        analyzeJsonSchemaToAvro({
+          document: input,
+          recordName: recordName?.value ?? "Record",
+          namespace: namespace?.value ?? "",
+        }),
+    });
+
+    for (const control of [recordName, namespace]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

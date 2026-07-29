@@ -1,0 +1,94 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "A missing key is not the same as an equal key",
+  "intro": "When a path is absent from one side, that side takes the chart's own default. That default is a third value neither file mentions, and it is where an override silently stops applying.",
+  "sections": [
+    {
+      "heading": "Lists replace, they never merge",
+      "body": "Helm merges values by key, and a list is a value. An override that supplies a two-item list where the base had five does not append or patch: it replaces, and the other three are gone. There is no way to append to a list through values, which is why charts that need it take a map keyed by name instead."
+    },
+    {
+      "heading": "A type change is the one to look at first",
+      "body": "A path that is a string in one file and a list in the other, or a map in one and a scalar in the other, nearly always means one of the two was written against a different chart version. This page reports those separately from ordinary value changes for that reason."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "The chart's own values.yaml, which supplies every default and is the third input to any real comparison. Whether a value is used at all, since only the templates know. Run `helm template` with each file to see what actually differs in the output, which is the question underneath this one."
+    }
+  ]
+};
+---
+
+<Tool slug="helm-values-diff">
+  <span slot="intro">
+    Compare two <code>values.yaml</code> files by leaf path rather than line by line, so a key moved in the file is not reported as a change. A key present in only one side falls back to the chart's own default there, which is a third value neither file states.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">First values.yaml</span>
+          <textarea
+            data-left
+            rows="10"
+            spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={"replicaCount: 2\nimage:\n  tag: \"1.3.0\"\nresources:\n  requests:\n    cpu: 250m"}
+          ></textarea>
+        </label>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">The one you are comparing against, usually the base or the production values.</p>
+      </div>
+    </div>
+
+
+    <ToolWorkbench
+      label="Second values.yaml"
+      placeholder={"replicaCount: 3\nimage:\n  tag: \"1.4.0\"\nresources:\n  requests:\n    cpu: 500m"}
+      accept=".yaml,.yml,text/yaml,text/plain"
+      runLabel="Compare"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeValuesDiff } from "../lib/tools/k8s-overlay";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const left = document.querySelector<HTMLTextAreaElement>("[data-left]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Helm Values Diff",
+      exportName: "values-diff",
+      analyze: (input) =>
+        analyzeValuesDiff({
+          left: left?.value ?? "",
+          right: input,
+          leftLabel: "the first",
+          rightLabel: "the second",
+        }),
+    });
+
+    for (const selector of ["[data-left]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

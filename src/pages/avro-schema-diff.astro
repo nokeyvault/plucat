@@ -1,0 +1,70 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ManifestDiff from "../components/ManifestDiff.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Every change, and the direction it breaks",
+  intro:
+    "A text diff of two schemas tells you which lines moved. This one pairs fields by name and states, from Avro's resolution rules, which direction each change stops working in.",
+  sections: [
+    {
+      heading: "Field order is free and looks dangerous",
+      body: "Avro writes a record's fields in schema order and resolves them by name, so a reader with a different order still finds each value. The encoded bytes change completely and the meaning does not. This is the one structural change that looks alarming in a diff and costs nothing, which is why it is called out rather than left in a list of changes that mostly do matter.",
+    },
+    {
+      heading: "A union branch added breaks forward, and removed breaks backward",
+      body: "Adding a branch is safe for a consumer on the new schema and fatal for one still on the old, because that consumer has no branch for the value it just received. Removing one is the mirror image: data already written can carry the removed branch and a new reader has nowhere to put it. The field still exists and still has a plausible type in both cases, which is what makes this easy to miss in review.",
+    },
+    {
+      heading: "A namespace move breaks nothing the registry checks",
+      body: "Avro compares the short name of a type, then the reader's aliases. So moving a record between namespaces resolves, the registry accepts it, and this page reports no incompatibility either, because that would be disagreeing with the thing it predicts. It is still a breaking change everywhere else: generated classes move package, the fingerprint changes, and any consumer pinning the fullname stops matching. That is why it appears as a change with its own severity.",
+    },
+    {
+      heading: "Documentation and logical types are outside the fingerprint",
+      body: "The parsing canonical form keeps type, name, fields, symbols, items, values and size, and strips everything else. So a change to a doc string, an alias, a default or a logical type leaves the fingerprint identical while changing what generated code does. When the panel reports the same fingerprint on both sides and a list of changes above it, that is the reason.",
+    },
+    {
+      heading: "This says what changed, not whether it is allowed",
+      body: "Whether a breaking change matters depends on the compatibility level set on the subject, and on which of your consumers have actually been redeployed. The compatibility checker on this site gives the registry's own verdict for a chosen level, including the transitive ones. Use this page to review a change and that one to predict the registry.",
+    },
+  ],
+};
+---
+
+<Tool slug="avro-schema-diff">
+  <span slot="intro">
+    Two Avro schemas compared as schemas rather than as text, with the direction
+    each change breaks worked out from Avro's resolution rules.
+  </span>
+
+  <ManifestDiff
+    slot="tool"
+    beforeLabel="Before"
+    afterLabel="After"
+    beforePlaceholder={`{\n  "type": "record",\n  "name": "Order",\n  "namespace": "com.example.orders",\n  "fields": [\n    {"name": "id", "type": "string"},\n    {"name": "qty", "type": "int"}\n  ]\n}`}
+    afterPlaceholder={`{\n  "type": "record",\n  "name": "Order",\n  "namespace": "com.example.orders",\n  "fields": [\n    {"name": "id", "type": "string"},\n    {"name": "qty", "type": "long"},\n    {"name": "note", "type": ["null", "string"], "default": null}\n  ]\n}`}
+    runLabel="Compare"
+    outputLabel="Changes"
+    rows={20}
+  >
+    <span slot="before-hint">The version that is registered now.</span>
+    <span slot="after-hint">The version you are proposing.</span>
+  </ManifestDiff>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountManifestDiff } from "../lib/tools/manifest-diff";
+  import { analyzeSchemaDiff } from "../lib/tools/avro-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-diff]");
+  if (root) {
+    mountManifestDiff(root, (before, after) => analyzeSchemaDiff({ before, after }));
+  }
+</script>

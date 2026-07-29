@@ -1,0 +1,52 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { KAFKA_REBALANCE_GROUPS } from "../data/kafka-rebalance";
+
+const explainer = {
+  "title": "Two timeouts, two threads, and only one of them means what people think",
+  "intro": "Since 0.10.1 the heartbeat runs on a background thread and the processing runs on yours. A consumer can therefore be perfectly alive, heartbeating happily, and still be thrown out of the group for not calling poll() often enough. Nearly every confusing rebalance is this.",
+  "sections": [
+    {
+      "heading": "session.timeout.ms is liveness, max.poll.interval.ms is progress",
+      "body": "The first is how long the coordinator waits without a heartbeat before declaring the member dead, and a long GC pause or a network partition trips it. The second is how long the consumer may go between poll() calls before removing itself, and slow processing trips it. They fail for different reasons, they produce different log lines, and changing the wrong one is why so many rebalance fixes do not work."
+    },
+    {
+      "heading": "max.poll.records is the only setting that bounds the interval",
+      "body": "Raising max.poll.interval.ms to cover slow processing is a guess unless the batch size is bounded, because the time a batch takes is the record count times the per-record cost. Halving max.poll.records halves the worst case directly, and it also halves how much work is repeated when a rebalance does happen. It is nearly always the better lever.",
+      "example": "max.poll.records * worst_case_ms_per_record\n  <  max.poll.interval.ms"
+    },
+    {
+      "heading": "Eager rebalancing stops the whole group, cooperative does not",
+      "body": "The default assignors revoke every partition from every member and reassign from scratch, so one consumer that keeps timing out stops the other nine repeatedly. CooperativeStickyAssignor revokes only what is actually moving. The upgrade needs two rolling restarts and cannot be done in one: first deploy with both assignors listed, then with only the cooperative one, because the group has to agree on a protocol both versions understand."
+    },
+    {
+      "heading": "Static membership makes a rolling deploy a non-event",
+      "body": "group.instance.id gives a consumer a stable identity, so a restart within session.timeout.ms causes no rebalance at all. A StatefulSet ordinal or a pod name is a natural source. The trade is deliberate and worth stating: a static member that dies for real is not noticed until the session timeout expires, so detection is slower in exchange for deploys being free."
+    },
+    {
+      "heading": "What this page cannot tell you",
+      "body": "Which of your consumers is the slow one, because that is in your coordinator's log and in your own timing. What your processing actually costs per record, which is the number every recommendation here depends on. These are the causes and the relationships between the settings; the measurement has to come from your cluster."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-rebalance-troubleshooting">
+  <span slot="intro">
+    Consumer rebalances, grouped by the symptom you arrive with. Most rebalance pain is a poll-loop problem rather than a Kafka problem: heartbeats prove the consumer is alive and only <code>poll()</code> proves it is making progress, and those have been two different threads since 0.10.1.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={KAFKA_REBALANCE_GROUPS}
+    searchPlaceholder="Filter by symptom or setting: poll timeout, session, static, cooperative"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

@@ -1,0 +1,131 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Two JSON encodings, and the one difference between them",
+  intro:
+    "Avro defines its own JSON encoding, and it is not the JSON you would write by hand. The whole difference is union wrapping, and it is the reason kafka-avro-console-producer rejects a line that looks perfectly correct.",
+  sections: [
+    {
+      heading: "A union value is wrapped in its type name",
+      body: "In the Avro JSON encoding every non-null union branch is a one-key object named for the branch's type: {\"string\": \"abc\"}. Only the null branch is written bare, as null. That is what makes a union unambiguous in JSON, since a plain value cannot say which branch was meant when two branches share a JSON shape.",
+      example: `// Avro JSON
+{"note": {"string": "hi"}}
+
+// plain JSON
+{"note": "hi"}`,
+    },
+    {
+      heading: "A record, enum or fixed branch uses its fullname",
+      body: "This is where a hand-written line usually goes wrong. The key is com.example.orders.Money, not Money, and the parser's error is about an unknown union branch rather than about the name being short. Anything without a namespace uses the bare name, which is why it works in a tutorial and stops working the moment a namespace is added.",
+    },
+    {
+      heading: "Bytes and fixed are strings of code points",
+      body: "Both are written as a JSON string whose code points are the byte values, so a byte of 0xFF is the character U+00FF. That is the specification, and it means a payload of arbitrary bytes round-trips through JSON while looking like nonsense. Both forms on this page do the same thing here, so the plain form and the Avro form differ in union wrapping and in nothing else.",
+    },
+    {
+      heading: "Some unions have no plain form at all",
+      body: "A union of int and long, or of two records, has branches that share a JSON shape, so converting from plain JSON means guessing which was meant. This page picks the first branch that fits and says so rather than doing it quietly. If a document like that is going anywhere near a producer, it has to be in the Avro form.",
+    },
+    {
+      heading: "A field with a default may be omitted from JSON, and never from binary",
+      body: "Reading JSON, a missing field with a default is filled in. In the binary encoding there is nothing to omit: every field is written in order with no names and no lengths, so a value has to exist for each one whether or not the schema has a default. That asymmetry catches people moving between the two.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether the schema is the right one. Both forms are checked against the schema you paste and nothing else, so a document that converts cleanly is well-formed for that schema and says nothing about whether that is the schema on the topic. Everything runs in your browser.",
+    },
+  ],
+};
+---
+
+<Tool slug="avro-to-json-converter">
+  <span slot="intro">
+    Convert between the Avro JSON encoding and plain JSON, in either direction,
+    against a schema. The difference is union wrapping, which is what the console
+    producer and the REST proxy insist on and what a hand-written line gets wrong.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">Schema</span>
+          <textarea
+            data-schema
+            rows="8"
+            spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={`{"type": "record", "name": "Order", "namespace": "com.example.orders", "fields": [\n  {"name": "id", "type": "string"},\n  {"name": "note", "type": ["null", "string"], "default": null}\n]}`}
+          ></textarea>
+        </label>
+        <div class="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="direction" class="text-sm font-semibold text-ink-900">Direction</label>
+            <select
+              id="direction"
+              data-direction
+              class="w-80 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="auto">Detect which form this is</option>
+              <option value="to-avro">Plain JSON to the Avro JSON encoding</option>
+              <option value="to-plain">Avro JSON encoding to plain JSON</option>
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Detection tries the Avro form first, because that is the form the
+          wrapping exists to disambiguate. A document that is valid as both is
+          reported rather than resolved.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Record"
+      placeholder={`{"id": "A-1001", "note": "gift wrap"}`}
+      accept=".json,.jsonl,.txt,application/json,text/plain"
+      runLabel="Convert"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeAvroJson } from "../lib/tools/avro-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const schema = document.querySelector<HTMLTextAreaElement>("[data-schema]");
+  const direction = document.querySelector<HTMLSelectElement>("[data-direction]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Avro JSON Converter",
+      exportName: "avro-json",
+      analyze: (input) =>
+        analyzeAvroJson({
+          schema: schema?.value ?? "",
+          document: input,
+          direction: (direction?.value ?? "auto") as "auto" | "to-avro" | "to-plain",
+        }),
+    });
+
+    for (const control of [schema, direction]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

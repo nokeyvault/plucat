@@ -1,0 +1,58 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { KAFKA_DELIVERY_GROUPS } from "../data/kafka-delivery";
+
+const explainer = {
+  "title": "Exactly-once has a consumer half, and it is off by default",
+  "intro": "isolation.level defaults to read_uncommitted, which means a consumer reads records from transactions that were later aborted. A producer running transactions while its consumer uses the default gets none of the guarantee, and the pipeline appears to work.",
+  "sections": [
+    {
+      "heading": "Three different things share the name",
+      "body": "The idempotent producer deduplicates retries within one session, per partition, and does not survive a restart. Transactions make writes across partitions atomic and tie the offset commit into the same transaction, which is what makes consume-transform-produce exactly-once and does survive a restart. Read-committed consumption is what makes either of them visible to the next stage. All three are needed and only the first is on by default."
+    },
+    {
+      "heading": "transactional.id must be stable across restarts",
+      "body": "It is the identity that lets a new instance fence the old one, so generating a fresh one at startup gives none of the guarantee and leaks a producer id per restart into the transaction state topic. A StatefulSet ordinal is the usual source. This is the commonest way an exactly-once pipeline is wired up wrong while appearing to run correctly.",
+      "example": "transactional.id=payments-processor-${POD_ORDINAL}"
+    },
+    {
+      "heading": "The 3.0 defaults moved, and setting acks=1 now costs you idempotence",
+      "body": "enable.idempotence became true and acks became all. A client library upgrade therefore changes your guarantee with no config change, which is a strict improvement. The trap is that setting acks=1 explicitly, which was harmless before, now contradicts the idempotence default: you get a producer that is neither what you configured nor what you had.",
+      "example": "# these two are the same statement on 3.0+\nacks=1\nenable.idempotence=false"
+    },
+    {
+      "heading": "min.insync.replicas is a topic setting, and acks=all is not enough without it",
+      "body": "acks=all waits for the in-sync replicas to acknowledge, and with the default min.insync.replicas of 1 that is the leader alone. A leader failure then loses data that was acknowledged. On a replication factor of 3, setting it to 2 is what makes acks=all mean what people assume it means, and it lives on the topic rather than on the producer.",
+      "example": "kafka-configs.sh --bootstrap-server broker:9092 \\\n  --alter --entity-type topics --entity-name orders \\\n  --add-config min.insync.replicas=2"
+    },
+    {
+      "heading": "The guarantee stops where Kafka stops",
+      "body": "Exactly-once covers the Kafka-to-Kafka path. An email, an HTTP call or a write to a database outside the transaction is beyond it, and Kafka cannot roll back an email. For anything leaving Kafka, make the effect idempotent with a de-duplication key derived from the record. That is more robust than a distributed transaction and works with systems that support none."
+    },
+    {
+      "heading": "What this page cannot tell you",
+      "body": "Whether your downstream is idempotent, which is the question at-least-once actually turns on. Whether the latency cost of transactions is acceptable for your path. These are the mechanisms and the settings that produce each guarantee; which one you need is a design decision about what a duplicate or a loss would cost you."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-delivery-semantics">
+  <span slot="intro">
+    At-most-once, at-least-once and exactly-once, with the settings that actually produce each. Exactly-once is a property of a pipeline rather than of a producer, and the consumer setting that completes it is the one most often missed.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={KAFKA_DELIVERY_GROUPS}
+    searchPlaceholder="Filter by guarantee or setting: idempotence, acks, transactional, isolation, commit"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

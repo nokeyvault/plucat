@@ -62,8 +62,12 @@ const MARK = {
 // only one that still needs an owner decision.
 const KAFKA = [
   ["Converters", [
-    ["Avro to JSON converter", "avro-to-json-converter", { dep: "avsc" }],
-    ["Avro schema to sample JSON data", "avro-schema-to-sample-data", { dep: "avsc" }],
+    ["Avro to JSON converter", "avro-to-json-converter", {
+      note: "shipped 2026-07-29 as the Avro JSON converter, both directions. The Avro JSON encoding differs from plain JSON in exactly one thing, union wrapping, and that is what the console producer rejects a hand-written line for. Binary decoding is the separate row below",
+    }],
+    ["Avro schema to sample JSON data", "avro-schema-to-sample-data", {
+      note: "built 2026-07-29 without avsc. The schema model, the binary codec and Confluent's resolution rules are hand-written in `avro-schema.ts`, `avro-binary.ts` and `avro-compat.ts`, because the compatibility checker needed them written by hand whatever else was imported. See the Avro entry under the judgement calls in the engine README",
+    }],
     ["JSON to Avro schema inferrer", "json-to-avro-schema", {}],
     ["JSON Schema to Avro converter", "json-schema-to-avro", {}],
     ["Protobuf to JSON converter", "protobuf-to-json-converter", { dep: "protobufjs" }],
@@ -80,7 +84,9 @@ const KAFKA = [
   ["Encoders and decoders", [
     ["Message payload decoder (base64/hex)", "kafka-message-decoder", {}],
     ["Confluent wire format decoder", "confluent-wire-format-decoder", {}],
-    ["Avro binary decoder", "avro-binary-decoder", { dep: "avsc" }],
+    ["Avro binary decoder", "avro-binary-decoder", {
+      note: "hand-written codec. Avro binary carries no type information, so the wrong schema decodes rather than failing: the leftover byte count is the verdict",
+    }],
     ["Protobuf binary decoder", "protobuf-binary-decoder", { dep: "protobufjs" }],
     ["Record header viewer", "kafka-record-header-viewer", {}],
     ["JAAS config decoder and formatter", "kafka-jaas-config-decoder", {}],
@@ -119,9 +125,11 @@ const KAFKA = [
     ["Consumer group id validator", "kafka-group-id-validator", {
       note: "may fold into the topic name validator rather than being a thin second page",
     }],
-    ["Avro schema validator", "avro-schema-validator", { dep: "avsc" }],
+    ["Avro schema validator", "avro-schema-validator", {
+      note: "built 2026-07-29 without avsc. The schema model, the binary codec and Confluent's resolution rules are hand-written in `avro-schema.ts`, `avro-binary.ts` and `avro-compat.ts`, because the compatibility checker needed them written by hand whatever else was imported. See the Avro entry under the judgement calls in the engine README",
+    }],
     ["Schema compatibility checker", "schema-compatibility-checker", {
-      note: "the hardest and most valuable item on the list. avsc does NOT implement Confluent compatibility rules, so reader/writer resolution, defaults and union widening must be written by hand",
+      note: "shipped 2026-07-29, and it was the reason the whole Avro group is hand-written: avsc does not implement Confluent's resolution rules at all, so they were written from the specification. All seven levels including the transitive ones, with the path into the schema the registry leaves out",
     }],
     ["Producer config linter", "kafka-producer-config-linter", {}],
     ["Consumer config linter", "kafka-consumer-config-linter", {}],
@@ -161,7 +169,9 @@ const KAFKA = [
     ["Connect pipeline visualizer", "kafka-connect-pipeline-visualizer", {
       blockedOn: "the in-house DiagramGraph primitive, decided instead of elkjs. Serves this plus the Kubernetes topology visualizer",
     }],
-    ["Avro schema diff", "avro-schema-diff", { dep: "avsc" }],
+    ["Avro schema diff", "avro-schema-diff", {
+      note: "shipped 2026-07-29. Pairs fields by name and states the direction each change breaks, which is a different traversal from the compatibility check and a different question",
+    }],
     ["Kafka config diff", "kafka-config-diff", {}],
     ["Broker config explorer by version", "kafka-config-explorer", {
       note: "wants the versioned ConfigDef dataset",

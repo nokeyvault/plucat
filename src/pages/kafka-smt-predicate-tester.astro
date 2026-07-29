@@ -1,0 +1,120 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A predicate gates a transform, it does not filter records",
+  intro:
+    "This is the sentence the whole page turns on. When a predicate does not match, the one transform it is attached to is skipped and the record carries on through the rest of the chain unchanged. Nothing is dropped unless the transform you gated was Filter.",
+  sections: [
+    {
+      heading: "negate inverts the gate, which reads backwards in English",
+      body: "transforms.drop.predicate=isTombstone with negate=true on a Filter transform drops everything that is NOT a tombstone. Read the two settings together and it sounds like it drops tombstones, which is the opposite. The rule is: negate=true means run this transform unless the predicate matches. This page states the outcome for the record you describe rather than leaving you to reason it out.",
+      example: `transforms=drop
+transforms.drop.type=org.apache.kafka.connect.transforms.Filter
+transforms.drop.predicate=isTombstone
+transforms.drop.negate=true`,
+    },
+    {
+      heading: "TopicNameMatches is a full match, not a search",
+      body: "The pattern is a Java regex and Java anchors the whole string, so orders does not match the topic orders-eu. Almost every other tool in this space does a substring search, which is why a pattern that works everywhere else silently matches nothing here. Write orders.* if a prefix is what you meant.",
+    },
+    {
+      heading: "A tombstone is a null value, and only that",
+      body: "RecordIsTombstone tests whether the record's value is null. An empty value is not a tombstone: it is a zero-length value and the predicate returns false. A null key has nothing to do with it at all. Compaction removes a key when it sees a null value, so getting this wrong means either keeping records you meant to delete or deleting ones you meant to keep.",
+    },
+    {
+      heading: "HasHeaderKey looks at presence, not value",
+      body: "It is true when a header with that name exists, whatever it contains, including nothing. There is no way to test a header's value with the predicates Kafka ships: that needs a custom predicate or a transform that can inspect it. Header names are case-sensitive, which catches people who assume HTTP conventions.",
+    },
+    {
+      heading: "A predicate attached to nothing does nothing",
+      body: "Defining one in predicates and never naming it from a transforms.<alias>.predicate is silently inert. Connect raises no error and logs no warning, so a chain that looks conditional runs unconditionally on every record. This page reports it, because it is invisible everywhere else.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Custom or third-party predicate classes, because it implements the three Apache Kafka ships and cannot evaluate one it does not have. What the gated transform actually does to the record, which is the transform's business. And whether your record description matches real traffic, since it is a description rather than a sample off the topic.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-smt-predicate-tester">
+  <span slot="intro">
+    Describe a record, paste your predicate and transform config, and get told
+    which transforms actually run. <code>negate</code> inverts the gate rather
+    than the predicate, and the two settings read backwards together, which is
+    what this exists to settle.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">The record</span>
+          <textarea
+            data-record
+            rows="6"
+            spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={`topic: orders-eu\nkey: customer-42\nvalue: null\nheader.trace-id: abc123`}
+          >topic: orders-eu
+key: customer-42
+value: null
+header.trace-id: abc123</textarea>
+        </label>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          One <code>name: value</code> per line. Write <code>value: null</code>
+          literally to describe a tombstone, which is the one thing a JSON
+          description could not express unambiguously. Headers are
+          <code>header.&lt;name&gt;:</code>.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Predicate and transform config"
+      placeholder={`transforms=drop
+transforms.drop.type=org.apache.kafka.connect.transforms.Filter
+transforms.drop.predicate=isTombstone
+transforms.drop.negate=true
+
+predicates=isTombstone
+predicates.isTombstone.type=org.apache.kafka.connect.transforms.predicates.RecordIsTombstone`}
+      accept=".properties,.txt,text/plain"
+      runLabel="Evaluate"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeSmtPredicates } from "../lib/tools/kafka-smt-predicate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const record = document.querySelector<HTMLTextAreaElement>("[data-record]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Connect SMT Predicate Tester",
+      exportName: "smt-predicate",
+      analyze: (input) =>
+        analyzeSmtPredicates({ config: input, record: record?.value ?? "" }),
+    });
+
+    record?.addEventListener("change", () => {
+      const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (box && box.value.trim() !== "") {
+        root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+      }
+    });
+  }
+</script>

@@ -1,0 +1,175 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Every published comparison is measured on somebody else's data",
+  intro:
+    "Compression ratio depends almost entirely on the bytes. JSON with repeated keys compresses five or six times; an already-compressed image gets slightly larger. A table of typical numbers is therefore the one thing that cannot answer which codec you should use, which is why this page compresses what you paste.",
+  sections: [
+    {
+      heading: "Kafka compresses a batch, not a record",
+      body: "The producer's batch.size and linger.ms decide how much data the codec sees at once, and a codec given one 200-byte record has almost nothing to work with. This is why measuring a single record understates every codec badly, and why this page repeats your sample to Kafka's default 16 kB batch before measuring. If your producer sends with linger.ms=0, the real ratios are worse than these and the fix is batching rather than a different codec: setting linger.ms to 20 usually beats any codec choice.",
+      example: `batch.size=16384
+linger.ms=20`,
+    },
+    {
+      heading: "compression.type=producer on the topic is what avoids recompression",
+      body: "The topic-level default is producer, which means the broker stores the batch exactly as it arrived. Setting any codec name there instead makes the broker decompress and recompress every batch it receives, on the request-handling path, for every partition. It is the commonest accidental cause of broker CPU saturation and it is completely invisible unless you know to look. Choose the codec on the producer and leave the topic alone.",
+    },
+    {
+      heading: "The saving is paid three times over",
+      body: "A compressed batch is smaller on the network to the broker, smaller on disk on every replica, and smaller again on the network to every consumer group. With a replication factor of 3 and two consumer groups, a 60% saving applies to four network transfers and three disk copies. That multiplier is why compression usually pays even when the ratio on its own looks unexciting, and it is what the projection below computes.",
+    },
+    {
+      heading: "zstd is usually the right answer and is not measured here",
+      body: "Every browser zstd compressor is a WebAssembly build of the reference library, the smallest around 900 kB, and loading one needs a network fetch from a shipped chunk, which this site does not do. Guessing a number would be worse than omitting one, because it would look like a measurement. The command below gets the real figure on the same bytes in about a second. Since 2.1, zstd at its default level typically compresses better than gzip for less CPU, which is why it is the usual recommendation.",
+      example: `zstd -3 -c sample.json | wc -c
+gzip -6 -c sample.json | wc -c`,
+    },
+    {
+      heading: "What this cannot see",
+      body: "Your producer's real CPU cost. The timings here come from JavaScript implementations in your browser and are indicative of the ordering only: the relative cost of the codecs is roughly right and the absolute numbers have nothing to do with a JVM producer. It also cannot see your batch composition, since a real batch holds different records and this one holds copies of yours, which makes every codec look slightly better than production.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-compression-comparison">
+  <span slot="intro">
+    Paste one representative record and get the real ratio for gzip, snappy and
+    lz4 on your own bytes. Measured on a full batch rather than a single record,
+    because that is what Kafka actually compresses, and a single record
+    understates every codec.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <p class="text-sm font-semibold text-ink-900">Project the saving</p>
+        <div class="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Records per second</span>
+            <input
+              type="number"
+              data-rate
+              value="1000"
+              min="0"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Replication factor</span>
+            <input
+              type="number"
+              data-rf
+              value="3"
+              min="1"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Consumer groups</span>
+            <input
+              type="number"
+              data-groups
+              value="2"
+              min="0"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Retention, days</span>
+            <input
+              type="number"
+              data-retention
+              value="7"
+              min="1"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </label>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Set records per second to zero to skip the projection. The saving
+          applies to the produce, to
+          <span class="font-mono">replication factor - 1</span> replication
+          transfers, and to every consumer group, which is why it is worth more
+          than the ratio alone suggests.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="One representative record"
+      placeholder={`{"orderId":"a3f9","customerId":"c-1182","status":"PLACED","items":[{"sku":"SKU-0001","qty":2,"price":1299},{"sku":"SKU-0002","qty":1,"price":499}],"placedAt":"2026-07-29T10:15:00Z"}`}
+      accept=".json,.txt,.avro,text/plain,application/json"
+      runLabel="Measure"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeCompression } from "../lib/tools/kafka-compression";
+  import { compress as snappyCompress } from "snappyjs";
+  import { compress as lz4Compress } from "lz4js";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  const numberFrom = (selector: string, fallback: number): number => {
+    const el = document.querySelector<HTMLInputElement>(selector);
+    const value = Number(el?.value ?? fallback);
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
+
+  /**
+   * gzip through the platform. `CompressionStream` has been in every current
+   * browser since 2023 and needs no dependency, which is why `fflate` was
+   * dropped from the plan for this page.
+   */
+  const gzip = async (input: Uint8Array): Promise<Uint8Array> => {
+    const stream = new Blob([input as BlobPart])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  };
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Compression Comparison",
+      exportName: "kafka-compression",
+      analyze: (input) =>
+        analyzeCompression(
+          {
+            sample: input,
+            recordsPerSecond: numberFrom("[data-rate]", 1000),
+            replicationFactor: numberFrom("[data-rf]", 3),
+            consumerGroups: numberFrom("[data-groups]", 2),
+            retentionDays: numberFrom("[data-retention]", 7),
+          },
+          {
+            gzip,
+            snappy: (b) => new Uint8Array(snappyCompress(b)),
+            lz4: (b) => new Uint8Array(lz4Compress(b)),
+          },
+        ),
+    });
+
+    for (const selector of ["[data-rate]", "[data-rf]", "[data-groups]", "[data-retention]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

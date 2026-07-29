@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { KUBECTL_GROUPS } from "../data/kubectl-cheatsheet";
+
+const explainer = {
+  "title": "Four flags separate a fast diagnosis from a slow one",
+  "intro": "Each of these turns a common investigation from minutes into one command, and each is easy to work for years without meeting.",
+  "sections": [
+    {
+      "heading": "logs --previous is the one that matters in a crash loop",
+      "body": "Without it you get the logs of the container running now, which in a crash loop is the one that has not failed yet. The output you want belongs to the instance that already died, and only --previous reaches it. This single flag is the difference between diagnosing a CrashLoopBackOff in thirty seconds and staring at an empty log.",
+      "example": "kubectl logs my-pod --previous\nkubectl logs my-pod -c sidecar --previous"
+    },
+    {
+      "heading": "--dry-run=server is validation, --dry-run=client is barely anything",
+      "body": "The client form checks that the YAML parses and that the fields look plausible to your local kubectl. The server form sends the object to the real API server, which runs admission webhooks, CRD schemas and defaulting, and tells you what would actually happen. People run the client form by accident because it used to be the only one, and it catches almost nothing."
+    },
+    {
+      "heading": "auth can-i --as answers the RBAC question directly",
+      "body": "Reading role bindings to work out whether a ServiceAccount can do something is slow and error-prone, because the answer depends on every binding in the namespace plus every cluster-wide one. Impersonating the subject and asking is one command. --list gives everything it can do, which is the fastest RBAC audit available.",
+      "example": "kubectl auth can-i --list \\\\\n  --as=system:serviceaccount:prod:api -n prod"
+    },
+    {
+      "heading": "debug attaches a shell to a container that has none",
+      "body": "A distroless image has no shell, so kubectl exec fails with `exec: bash: not found` and no amount of retrying helps. An ephemeral container attaches to the running pod with an image of your choosing, and --target shares the process namespace with the container you care about, so its filesystem and processes are visible.",
+      "example": "kubectl debug -it my-pod --image=busybox --target=app"
+    },
+    {
+      "heading": "Why this is not a complete flag reference",
+      "body": "kubectl <verb> --help is authoritative, always current for the version installed, and already on the machine. A copied flag list on a website is stale the moment kubectl releases. What a page like this can add is ordering by the question rather than by the command, and naming the flags whose absence causes a wrong answer rather than an error."
+    }
+  ]
+};
+---
+
+<Tool slug="kubectl-cheat-sheet">
+  <span slot="intro">
+    kubectl grouped by the question you arrived with rather than by the verb. The official sheet is organised by command and is excellent at that; this one answers the question of why a pod will not start, and what an apply would change.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={KUBECTL_GROUPS}
+    searchPlaceholder="Filter by task or command: crashloop, logs previous, dry-run, can-i, rollout, port-forward"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

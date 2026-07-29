@@ -1,0 +1,139 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Records that serialize, which is the only claim worth making",
+  intro:
+    "Sample data is easy to generate and easy to generate wrongly. Every record here is serialized against the schema it came from before it is shown, so anything the schema cannot represent is reported instead of printed.",
+  sections: [
+    {
+      heading: "The Avro JSON encoding is what a producer takes",
+      body: "kafka-avro-console-producer, the REST proxy and every Avro JSON parser expect the wrapped form, where each non-null union value is a one-key object named for the branch's type and a record, enum or fixed branch uses its fullname. The plain form is easier to read and will be rejected. Both are available here and the plain one carries a warning, because that mismatch is the usual reason a first attempt fails.",
+      example: `kafka-avro-console-producer \\
+  --bootstrap-server broker:9093 \\
+  --topic orders \\
+  --property value.schema="$(cat schema.avsc)" \\
+  < samples.jsonl`,
+    },
+    {
+      heading: "It is deterministic on purpose",
+      body: "Values come from the schema and from a hash of each field's path, never from a random source. The same schema always produces the same records, so a change in the output means a change in the schema and nothing else. That makes it usable in a fixture, and it means two people looking at this page see the same thing.",
+    },
+    {
+      heading: "Recursion terminates by taking the null branch",
+      body: "A recursive schema has no natural end, so a generator that follows one produces an infinite record. Nested records stop at a fixed depth and a nullable union takes null once it gets deep enough, which is why a linked-list schema gives a short chain rather than hanging. It is also why filling optional fields does not fill every one of them.",
+    },
+    {
+      heading: "Logical types get plausible values",
+      body: "A timestamp-millis is a real epoch millisecond, a date is a day count, and a uuid is a well-formed v4-shaped string. They are not realistic data and they are the right type, which is what a serializer, a sink connector or a schema migration needs from them.",
+    },
+    {
+      heading: "What this is not for",
+      body: "Anything that depends on the shape of real data. Sizes, cardinalities, distributions and compression ratios from these records mean nothing. Use it to exercise a consumer, a topic, a converter configuration or a Connect pipeline, and take the numbers from production.",
+    },
+  ],
+};
+---
+
+<Tool slug="avro-schema-to-sample-data">
+  <span slot="intro">
+    Generate sample records from an Avro schema, one JSON document per line, in
+    the form a producer actually takes. Every record is serialized against the
+    schema before it is shown.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="format" class="text-sm font-semibold text-ink-900">Output form</label>
+            <select
+              id="format"
+              data-format
+              class="w-72 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="avro">Avro JSON encoding, for a producer</option>
+              <option value="plain">Plain JSON, for reading</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="count" class="text-sm font-semibold text-ink-900">Records</label>
+            <input
+              id="count"
+              data-count
+              type="number"
+              value="5"
+              min="1"
+              max="50"
+              step="1"
+              class="w-32 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <label class="flex items-center gap-3 pb-1.5">
+            <input
+              data-fill
+              type="checkbox"
+              class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40"
+            />
+            <span class="text-sm font-medium text-ink-900">Fill optional fields</span>
+          </label>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Optional fields are null by default, which is what most records look
+          like. Filling them exercises the union branches instead, which is what
+          you want when testing a consumer.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Avro schema"
+      placeholder={`{\n  "type": "record",\n  "name": "Order",\n  "namespace": "com.example.orders",\n  "fields": [\n    {"name": "id", "type": "string"},\n    {"name": "qty", "type": "int"},\n    {"name": "placedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},\n    {"name": "note", "type": ["null", "string"], "default": null}\n  ]\n}`}
+      accept=".avsc,.json,.txt,application/json,text/plain"
+      runLabel="Generate"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeSampleData } from "../lib/tools/avro-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const format = document.querySelector<HTMLSelectElement>("[data-format]");
+  const count = document.querySelector<HTMLInputElement>("[data-count]");
+  const fill = document.querySelector<HTMLInputElement>("[data-fill]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Avro Sample Data Generator",
+      exportName: "avro-samples",
+      analyze: (input) =>
+        analyzeSampleData({
+          schema: input,
+          count: Number(count?.value ?? 5) || 5,
+          format: (format?.value ?? "avro") as "plain" | "avro",
+          fillOptional: fill?.checked ?? false,
+        }),
+    });
+
+    for (const control of [format, count, fill]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

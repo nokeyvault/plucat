@@ -1,0 +1,53 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { K8S_API_VERSION_GROUPS } from "../data/k8s-api-versions";
+
+const explainer = {
+  "title": "Most removals are a move, and one is a deletion",
+  "intro": "Every entry here except PodSecurityPolicy has somewhere to go. PSP was deleted in 1.25 with no successor object at all, and the thing that replaced it is configured on the Namespace rather than as an object you apply.",
+  "sections": [
+    {
+      "heading": "PodSecurityPolicy did not move, it went away",
+      "body": "There is no policy/v1 PodSecurityPolicy and there never will be. Clusters upgrading past 1.25 with PSPs in place lose the enforcement silently, because the objects stop being served and nothing takes over. Pod Security Admission is the replacement, it is built into the API server, and it is configured with three labels on the Namespace. It has a warn mode, which is how to find out what would break before enforcing anything.",
+      "example": "kubectl label namespace prod \\\\\n  pod-security.kubernetes.io/warn=restricted \\\\\n  pod-security.kubernetes.io/audit=restricted"
+    },
+    {
+      "heading": "PodDisruptionBudget inverted its meaning at the same release",
+      "body": "policy/v1beta1 was removed in 1.25 alongside PSP, and the move to policy/v1 changed what an empty selector means: it matched no pods and now matches every pod in the namespace. A PDB that was protecting nothing starts blocking every eviction, which stops node drains and therefore stops upgrades. Nothing warns about it, because the object is valid in both versions."
+    },
+    {
+      "heading": "apps/v1 made the selector required and immutable",
+      "body": "The 1.16 removal of extensions/v1beta1 and apps/v1beta1 is old, and it still catches vendored charts. The beta versions defaulted spec.selector from the pod template labels; apps/v1 requires it and forbids changing it. A Deployment being migrated therefore needs an explicit selector added, and if the value would differ from what was defaulted, the object has to be deleted rather than applied over."
+    },
+    {
+      "heading": "This is not a field-level schema check",
+      "body": "It covers apiVersion and kind, which is the part that changes between releases and breaks applies, and it fits in a small table. A field-level check would mean shipping megabytes of OpenAPI and being wrong whenever your cluster differs from the copy bundled here, which is why this repository has declined that twice. `kubectl apply --dry-run=server` asks your actual cluster and is the only thing that can answer it correctly.",
+      "example": "kubectl apply --dry-run=server -f manifest.yaml"
+    },
+    {
+      "heading": "What this page cannot tell you",
+      "body": "Anything about custom resources, whose versions are decided by whoever wrote the CRD. What your specific cluster serves, which `kubectl api-resources` answers authoritatively. And it covers built-in kinds through 1.33: a newer removal will not be here until somebody adds it."
+    }
+  ]
+};
+---
+
+<Tool slug="kubernetes-api-version-reference">
+  <span slot="intro">
+    Which <code>apiVersion</code> a kind takes, and what was removed when. From the upstream deprecated API migration guide. The one with no replacement at all is PodSecurityPolicy, removed in 1.25.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={K8S_API_VERSION_GROUPS}
+    searchPlaceholder="Filter by apiVersion, kind or release: 1.22, Ingress, PodSecurityPolicy, batch/v1beta1"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

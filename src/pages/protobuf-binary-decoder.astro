@@ -1,0 +1,165 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Protobuf bytes are partially self-describing, which is why this works with no schema",
+  intro:
+    "Every field is prefixed with a tag holding its field number and one of five wire types, so a payload can be walked with no .proto at all. What the tag does not say is the declared type, and that is where the honesty has to come in.",
+  sections: [
+    {
+      heading: "One wire type, four possible readings, and the bytes do not choose",
+      body: "Wire type 2 is shared by string, bytes, every embedded message and every packed repeated field. The three bytes 08 96 01 are both the message {1: 150} and a perfectly ordinary byte string, and nothing in the encoding distinguishes them. This page lists every reading a field admits instead of picking one, because picking one is what produces the confident nonsense that other decoders are known for. Wire type 0 has the same problem more mildly: int32, int64, uint32, uint64, sint32, sint64, bool and every enum share it, so the value is shown read every way at once.",
+    },
+    {
+      heading: "The five bytes in front, and the array after them",
+      body: "A value from Confluent's serialiser starts with a zero magic byte and a four-byte big-endian schema id. For protobuf, and only for protobuf, a message-index array follows that, so the payload begins at byte 5 plus the array rather than at byte 5. Reading from byte 5 leaves the array in front of the payload, which is exactly the decode that comes out garbage by a few bytes. This page detects both and reports the id so the registry can be asked for the schema.",
+      example: `curl -s http://registry:8081\\
+  /schemas/ids/42 | jq -r .schema`,
+    },
+    {
+      heading: "Sign extension is where hand-decoding goes wrong",
+      body: "An int32 holding -1 is widened to 64 bits before encoding, so it occupies ten bytes rather than the five somebody counting bits expects. A buffer truncated inside one of those runs is the usual cause of a last field that reads as nonsense. Values are decoded as arbitrary-precision integers rather than as JavaScript numbers, because a uint64 runs to 18446744073709551615 and a double stops being exact at 2^53.",
+    },
+    {
+      heading: "Stopping early is the diagnosis, not a crash",
+      body: "When the walk cannot read a byte it reports what it read, where it stopped and how much was left, because that is usually the answer: a length that runs past the end of the buffer means either the payload is truncated or the offset it was read from is wrong. Fields decoded before the fault are kept rather than discarded.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Which message these bytes are. Protobuf payloads are not self-describing at the message level, so with several messages in a .proto nothing in the buffer says which one applies. It also cannot tell an absent field from one set to its default: proto3 does not write defaults, so they are the same bytes. There is no checksum here either, because a protobuf message has none.",
+    },
+  ],
+};
+---
+
+<Tool slug="protobuf-binary-decoder">
+  <span slot="intro">
+    Decode a protobuf payload, with a <code>.proto</code> or without one. The
+    wire format carries field numbers and wire types, so the structure is always
+    readable. Where a field could be a string, bytes, an embedded message or a
+    packed array, every reading is listed rather than one being guessed.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">
+            Schema, optional
+          </span>
+          <textarea
+            data-schema
+            rows="7"
+            spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={`syntax = "proto3";\nmessage Order {\n  int64 id = 1;\n  string customer = 2;\n}`}
+          ></textarea>
+        </label>
+        <div class="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="message" class="text-sm font-semibold text-ink-900">
+              Message
+            </label>
+            <select
+              id="message"
+              data-message
+              class="w-64 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="">First in the file</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="wire" class="text-sm font-semibold text-ink-900">
+              Confluent wire format header
+            </label>
+            <select
+              id="wire"
+              data-wire
+              class="w-80 rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            >
+              <option value="auto">Detect it, and the message-index array</option>
+              <option value="always">Always remove it</option>
+              <option value="never">The payload is bare protobuf</option>
+            </select>
+          </div>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Leave the schema empty for a structural decode, which is the useful
+          case when you have bytes off a topic and cannot find the
+          <code>.proto</code>. The payload accepts base64, hex or a decimal byte
+          array.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Payload"
+      placeholder={"CJYBEgdteS1uYW1l"}
+      accept=".txt,.b64,.hex,.bin,text/plain"
+      runLabel="Decode"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeProtobufBinary, messageOptions } from "../lib/tools/protobuf-analyze";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const schema = document.querySelector<HTMLTextAreaElement>("[data-schema]");
+  const message = document.querySelector<HTMLSelectElement>("[data-message]");
+  const wire = document.querySelector<HTMLSelectElement>("[data-wire]");
+
+  /** Refill the message picker whenever the schema changes and still parses. */
+  const refreshMessages = () => {
+    if (!message) return;
+    const names = messageOptions(schema?.value ?? "");
+    const chosen = message.value;
+    message.replaceChildren();
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = names.length === 0 ? "First in the file" : "First in the file";
+    message.append(first);
+    for (const name of names) {
+      const option = document.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      message.append(option);
+    }
+    if (names.includes(chosen)) message.value = chosen;
+  };
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Protobuf Binary Decoder",
+      exportName: "protobuf-decode",
+      analyze: (input) =>
+        analyzeProtobufBinary({
+          payload: input,
+          schema: schema?.value ?? "",
+          messageName: message?.value ?? "",
+          stripWireHeader: (wire?.value ?? "auto") as "auto" | "always" | "never",
+        }),
+    });
+
+    schema?.addEventListener("change", refreshMessages);
+
+    for (const control of [schema, message, wire]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

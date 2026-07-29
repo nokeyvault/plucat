@@ -1,0 +1,53 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ReferenceTable from "../components/ReferenceTable.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { KAFKA_LAG_GROUPS } from "../data/kafka-lag";
+
+const explainer = {
+  "title": "The shape is the diagnosis, the number rarely is",
+  "intro": "Lag is the difference between two moving numbers, so what it is doing over time says far more than what it is. Four shapes cover almost every case, and three of the four are not the consumer's fault.",
+  "sections": [
+    {
+      "heading": "Rising steadily means a rate difference, and either side can have moved",
+      "body": "A consumer running at 90% of the incoming rate accumulates lag forever and never recovers on its own. But so does a consumer that did not change at all while the producer sped up. Compare the two rates before touching a consumer setting, because half the time the consumer was never the problem and the answer is capacity rather than tuning."
+    },
+    {
+      "heading": "A vertical jump is not a backlog",
+      "body": "A slow consumer cannot make lag go from zero to enormous in one step. Something else happened: the group stopped, the offsets were reset, or the topic was recreated. A group with no members reports every uncommitted record as lag, which looks identical to a catastrophic backlog and is actually nothing running at all. The CONSUMER-ID column is the only thing that distinguishes them.",
+      "example": "kafka-consumer-groups.sh --bootstrap-server broker:9092 \\\n  --describe --group my-group"
+    },
+    {
+      "heading": "Total lag hides skew, which is the case adding consumers cannot fix",
+      "body": "When one key carries most of the traffic, one partition is saturated and the rest are idle. The total looks like a throughput problem and it is a partitioning problem: a partition is consumed by exactly one member, so it cannot be split and more consumers change nothing. Always look per partition before scaling."
+    },
+    {
+      "heading": "Zero lag is not evidence of correctness",
+      "body": "With enable.auto.commit the consumer commits on a timer, so offsets can be committed before the records are processed. Lag reads zero while records are quietly lost on every restart. That is at-most-once delivery, and it is the default. If the processing matters, commit manually after the work.",
+      "example": "enable.auto.commit=false\n# then, after the work actually succeeded:\nconsumer.commitSync();"
+    },
+    {
+      "heading": "What this page cannot tell you",
+      "body": "Your producer's rate, which is half of every rising-lag diagnosis. What your consumer spends its time doing, which is almost always a downstream call and is invisible in Kafka's metrics. Whether your lag threshold is right, since that depends on a service-level objective this page has never seen."
+    }
+  ]
+};
+---
+
+<Tool slug="kafka-consumer-lag-troubleshooting">
+  <span slot="intro">
+    Consumer lag, grouped by what the shape of the graph tells you. Lag is a count of records and not a duration, so the same number means thirty hours on one topic and ten seconds on another, which is why lag alerts are mostly noise.
+  </span>
+
+  <ReferenceTable
+    slot="tool"
+    groups={KAFKA_LAG_GROUPS}
+    searchPlaceholder="Filter by shape or cause: rising, sawtooth, skew, tombstone, read_committed"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>

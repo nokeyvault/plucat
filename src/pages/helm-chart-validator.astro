@@ -1,0 +1,97 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "version must be SemVer 2 and appVersion need not be",
+  "intro": "They are different fields with different rules. Helm refuses a chart whose `version` is not SemVer 2 exactly, and accepts almost anything in `appVersion`, which is why the two look interchangeable and are not.",
+  "sections": [
+    {
+      "heading": "appVersion needs quoting or YAML changes it",
+      "body": "`appVersion: 1.10` parses as a number, so it becomes 1.1, and `1.0` becomes 1. The value that reaches your templates is not the one written in the file, and nothing warns. `helm create` quotes it by default for exactly this reason."
+    },
+    {
+      "heading": "kubeVersion is a constraint, not a version",
+      "body": "A bare `kubeVersion: 1.29` means exactly 1.29 and nothing else, so the chart refuses to install on 1.29.4. Write a range. The `-0` in `>=1.29.0-0` matters too: SemVer sorts a pre-release below its release, so without it the constraint rejects pre-release and some managed-distribution builds."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "The templates. Whether the chart produces valid Kubernetes objects is a different question and only `helm template` answers it, because rendering needs the whole chart directory. The Go template tester on this site renders a single template against values, which covers the common case of one file being wrong."
+    }
+  ]
+};
+---
+
+<Tool slug="helm-chart-validator">
+  <span slot="intro">
+    Check a chart's metadata, its values and its <code>values.schema.json</code> against each other. It <strong>does not render templates</strong>, which is what <code>helm template</code> is for and what no linter can do.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">values.yaml</span>
+          <textarea data-values rows="7" spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={"replicaCount: 1\nimage:\n  repository: nginx\n  tag: \"1.25\""}></textarea>
+        </label>
+
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">values.schema.json</span>
+          <textarea data-schema rows="7" spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={"{\n  \"$schema\": \"https://json-schema.org/draft-07/schema#\",\n  \"type\": \"object\",\n  \"required\": [\"replicaCount\"],\n  \"properties\": {\n    \"replicaCount\": { \"type\": \"integer\", \"minimum\": 1 }\n  }\n}"}></textarea>
+        </label>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">Optional, and the most useful thing a chart can add: a schema is enforced on every install, so it catches a bad override before anything renders.</p>
+      </div>
+    </div>
+
+
+    <ToolWorkbench
+      label="Chart.yaml"
+      placeholder={"apiVersion: v2\nname: my-app\nversion: 0.1.0\nappVersion: \"1.10\"\ntype: application\nkubeVersion: \">=1.29.0-0\"\ndependencies:\n  - name: postgresql\n    version: \"~13.2.0\"\n    repository: https://charts.bitnami.com/bitnami"}
+      accept=".yaml,.yml,text/yaml,text/plain"
+      runLabel="Check"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeHelmChart } from "../lib/tools/k8s-overlay";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const values = document.querySelector<HTMLTextAreaElement>("[data-values]");
+  const schema = document.querySelector<HTMLTextAreaElement>("[data-schema]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Helm Chart Validator",
+      exportName: "helm-chart",
+      analyze: (input) =>
+        analyzeHelmChart({
+          chart: input,
+          values: values?.value ?? "",
+          schema: schema?.value ?? "",
+        }),
+    });
+
+    for (const selector of ["[data-values]", "[data-schema]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

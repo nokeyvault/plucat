@@ -1,0 +1,97 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A source and a sink run their stages in opposite orders",
+  intro:
+    "This is the fact the picture exists for. A source runs its transforms and then the converter; a sink runs the converter and then its transforms. An SMT chain does not transplant between the two unchanged, and nothing in the config says so.",
+  sections: [
+    {
+      heading: "Which side of serialisation a transform sees",
+      body: "On a source connector the transform runs on the connector's own record, before the converter turns it into bytes, so it sees the connector's schema and types. On a sink connector the converter runs first, so the transform sees a record that has already been deserialised from the wire. A transform that reaches into a field by name works in both cases; one that depends on the type of that field often does not, because the converter is where the type is decided.",
+    },
+    {
+      heading: "The chain runs in the order of the transforms list",
+      body: "transforms is a comma-separated list of aliases, and that list is the execution order. The transforms.<alias>.* blocks below it can appear in any order at all, and frequently do, because people group them by what they configure rather than by when they run. A chain that reads correctly top to bottom can run in a completely different order, and the only place the real order appears is that one line.",
+      example: `transforms=unwrap,mask,route
+transforms.mask.type=...MaskField$Value
+transforms.route.type=...RegexRouter
+transforms.unwrap.type=...ExtractField$Value`,
+    },
+    {
+      heading: "A predicate gates a transform, it does not filter records",
+      body: "predicates defines them and transforms.<alias>.predicate attaches one to a single transform. When it does not match, that transform is skipped and the record carries on through the rest of the chain untouched. With negate=true the gate is inverted. A predicate defined and never attached does nothing whatsoever and raises no error, which is why this page reports one.",
+    },
+    {
+      heading: "The dead letter queue needs three things at once",
+      body: "It only exists for sink connectors. It only receives anything when errors.tolerance is all. And it only catches converter and transform failures, never a failure inside the connector itself. Setting the topic and leaving the tolerance at its default none is the commonest way to end up with an empty DLQ and a stopped task, because the first bad record fails the task instead of being routed.",
+      example: `errors.tolerance=all
+errors.deadletterqueue.topic.name=dlq
+errors.deadletterqueue.context.headers.enable=true`,
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether the connector class exists or what its own settings mean, because those are the connector's business and there are hundreds of them. Whether a transform's configuration is valid for its type, for the same reason. The worker's converter defaults, so a config that sets no converter is drawn as inheriting one. It reads the direction from the class name, which is a convention rather than a rule, and says so when the name does not follow it.",
+    },
+  ],
+};
+---
+
+<Tool slug="kafka-connect-pipeline-visualizer">
+  <span slot="intro">
+    Paste a connector configuration, as <code>.properties</code> or as the JSON
+    body you would POST, and see the pipeline in the order it actually runs.
+    Transforms execute in the order of the <code>transforms</code> list, not the
+    order of the blocks in the file.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Connector configuration"
+      placeholder={`name=s3-sink
+connector.class=io.confluent.connect.s3.S3SinkConnector
+topics=orders
+tasks.max=3
+value.converter=io.confluent.connect.avro.AvroConverter
+
+transforms=unwrap,mask
+transforms.unwrap.type=org.apache.kafka.connect.transforms.ExtractField$Value
+transforms.unwrap.field=after
+transforms.mask.type=org.apache.kafka.connect.transforms.MaskField$Value
+transforms.mask.fields=card_number
+transforms.mask.predicate=notTombstone
+
+predicates=notTombstone
+predicates.notTombstone.type=org.apache.kafka.connect.transforms.predicates.RecordIsTombstone
+transforms.mask.negate=true
+
+errors.tolerance=all
+errors.deadletterqueue.topic.name=s3-sink-dlq`}
+      accept=".properties,.json,.txt,text/plain,application/json"
+      runLabel="Draw it"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeConnectPipeline } from "../lib/tools/kafka-visualize";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Connect Pipeline Visualizer",
+      exportName: "connect-pipeline",
+      analyze: (input) => analyzeConnectPipeline(input),
+    });
+  }
+</script>

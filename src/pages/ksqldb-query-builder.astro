@@ -1,0 +1,262 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import type { SpecSection } from "../lib/tools/spec-form";
+
+const SECTIONS: SpecSection[] = [
+  {
+    legend: "What to build",
+    fields: [
+      {
+        name: "shape",
+        label: "Statement",
+        type: "select",
+        options: [
+          { value: "create", label: "CREATE ... AS SELECT (persistent query)" },
+          { value: "select", label: "SELECT (ad hoc query)" },
+        ],
+        value: "create",
+        hint: "A CREATE runs on the server until you TERMINATE it. Closing the CLI does not stop it.",
+      },
+      {
+        name: "targetKind",
+        label: "Create a",
+        type: "select",
+        options: ["TABLE", "STREAM"],
+        value: "TABLE",
+        hint: "An aggregation produces a TABLE. ksqlDB refuses CREATE STREAM with a GROUP BY.",
+      },
+      { name: "targetName", label: "Name", value: "orders_per_customer", hint: "Also the output topic name." },
+    ],
+  },
+  {
+    legend: "Input",
+    fields: [
+      { name: "sourceKind", label: "Source is a", type: "select", options: ["STREAM", "TABLE"], value: "STREAM" },
+      { name: "sourceName", label: "Source name", value: "orders" },
+      { name: "sourceAlias", label: "Alias", value: "o", hint: "Needed once a join is involved." },
+      {
+        name: "columns",
+        label: "SELECT columns",
+        value: "customer_id, COUNT(*) AS order_count",
+        wide: true,
+      },
+      { name: "where", label: "WHERE", value: "", wide: true, placeholder: "amount > 100" },
+    ],
+  },
+  {
+    legend: "Join",
+    hint: "Both sides must be co-partitioned: same key AND same partition count. ksqlDB does not check the partition count and produces missing rows rather than an error.",
+    fields: [
+      {
+        name: "joinKind",
+        label: "Join",
+        type: "select",
+        options: [
+          { value: "none", label: "No join" },
+          { value: "INNER", label: "INNER JOIN" },
+          { value: "LEFT", label: "LEFT JOIN" },
+          { value: "FULL", label: "FULL OUTER JOIN" },
+        ],
+        value: "none",
+      },
+      { name: "joinKind2", label: "Right side is a", type: "select", options: ["TABLE", "STREAM"], value: "TABLE" },
+      { name: "joinName", label: "Right side name", value: "customers" },
+      { name: "joinAlias", label: "Right side alias", value: "c" },
+      { name: "joinOn", label: "ON", value: "o.customer_id = c.id", wide: true },
+      {
+        name: "withinBefore",
+        label: "WITHIN, before",
+        value: "1 HOURS",
+        hint: "Stream-stream only, and mandatory there: an unbounded one would need unbounded state.",
+      },
+      { name: "withinAfter", label: "WITHIN, after", value: "1 HOURS" },
+    ],
+  },
+  {
+    legend: "Aggregation",
+    fields: [
+      { name: "groupBy", label: "GROUP BY", value: "customer_id", wide: true },
+      { name: "havingClause", label: "HAVING", value: "", wide: true, placeholder: "COUNT(*) > 5" },
+      {
+        name: "windowKind",
+        label: "Window",
+        type: "select",
+        options: [
+          { value: "none", label: "No window" },
+          { value: "TUMBLING", label: "TUMBLING" },
+          { value: "HOPPING", label: "HOPPING" },
+          { value: "SESSION", label: "SESSION" },
+        ],
+        value: "none",
+      },
+      { name: "windowSize", label: "Size, or session GAP", value: "1 HOURS" },
+      { name: "windowAdvance", label: "ADVANCE BY", value: "10 MINUTES", hint: "Hopping windows only." },
+      {
+        name: "windowGrace",
+        label: "GRACE PERIOD",
+        value: "10 MINUTES",
+        hint: "How long a closed window still accepts late records. Leave empty to take the default, which is rarely what you want.",
+      },
+      {
+        name: "emitFinal",
+        label: "EMIT FINAL rather than EMIT CHANGES",
+        type: "checkbox",
+        checked: false,
+        hint: "One row per window when it closes. Windowed aggregations only, and it delays every result by the grace period.",
+      },
+    ],
+  },
+  {
+    legend: "Output",
+    fields: [
+      {
+        name: "partitionBy",
+        label: "PARTITION BY",
+        value: "",
+        wide: true,
+        hint: "Changes the key, which forces a repartition: a whole extra topic and a round trip through the broker per record.",
+      },
+      {
+        name: "emitChanges",
+        label: "EMIT CHANGES (push query)",
+        type: "checkbox",
+        checked: true,
+        hint: "Ad hoc queries only. Without it the query is a pull query, which can only read a materialised TABLE by key.",
+      },
+      {
+        name: "valueFormat",
+        label: "VALUE_FORMAT",
+        type: "select",
+        options: ["AVRO", "JSON", "JSON_SR", "PROTOBUF", "DELIMITED", "KAFKA"],
+        value: "AVRO",
+      },
+      {
+        name: "keyFormat",
+        label: "KEY_FORMAT",
+        type: "select",
+        options: ["KAFKA", "AVRO", "JSON", "JSON_SR", "PROTOBUF"],
+        value: "KAFKA",
+        hint: "Separate from the value format and defaults to KAFKA, which means a raw key with no schema.",
+      },
+      { name: "partitions", label: "PARTITIONS", type: "number", value: 6, min: 1 },
+      { name: "replicas", label: "REPLICAS", type: "number", value: 3, min: 1 },
+      {
+        name: "timestampColumn",
+        label: "TIMESTAMP column",
+        value: "",
+        placeholder: "event_time",
+        hint: "Use a column as event time instead of the record's own timestamp.",
+      },
+    ],
+  },
+];
+
+const explainer = {
+  title: "It looks like SQL, and the rules that matter have no SQL equivalent",
+  intro:
+    "Nearly every ksqlDB mistake is a rule a database does not have. Six of them decide whether a statement runs at all, and none of them is visible in the syntax.",
+  sections: [
+    {
+      heading: "Push and pull are the same keyword away from each other",
+      body: "EMIT CHANGES makes a query a push query: it never completes, it streams results for as long as the client is connected. Without it the query is a pull query, which returns rows and finishes. A pull query can only read a materialised TABLE, and only by key: a stream has no state to read, so there is no way to make one answer a pull query. A CREATE ... AS SELECT is always a push query, which is why the statement below always carries EMIT CHANGES.",
+    },
+    {
+      heading: "A join needs the same key and the same partition count",
+      body: "Co-partitioning is two conditions and ksqlDB only checks one of them. The keys have to match, which it verifies. The partition counts have to match too, which it does not: a join between a six-partition stream and a twelve-partition table produces missing rows and no error at all. That is the hardest ksqlDB bug to find, because the query runs and the output looks plausible.",
+    },
+    {
+      heading: "A stream-stream join must be windowed",
+      body: "There is no unbounded stream-stream join, because holding every record from both sides forever is not a thing a system can do. WITHIN is mandatory and it also decides how much state each instance keeps, so a wide window is a memory and disk cost paid continuously rather than a setting.",
+    },
+    {
+      heading: "PARTITION BY is a repartition, which is the most expensive thing here",
+      body: "Changing the key means the data has to be redistributed, so ksqlDB writes it to a new topic and reads it back. That is a full round trip through the broker per record: serialise, produce, replicate, fetch, deserialise. It is often necessary and it is never cheap, and it is worth knowing you asked for it.",
+    },
+    {
+      heading: "KEY_FORMAT is not VALUE_FORMAT",
+      body: "They are separate settings and the key defaults to KAFKA, which means a raw serialised primitive with no schema at all. Somebody who set VALUE_FORMAT='AVRO' and expects the key to be Avro too gets a key that a schema-aware deserialiser cannot read. The statement below always writes KEY_FORMAT explicitly, so the choice is visible rather than inherited.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Your schemas, so it cannot tell you a column does not exist. Your partition counts, so it can state the co-partitioning rule and not whether you satisfy it. Whether the output topic already exists, which matters because PARTITIONS and REPLICAS are ignored silently when it does. It checks the statement's structure, which is what can be checked without a server.",
+    },
+  ],
+};
+---
+
+<Tool slug="ksqldb-query-builder">
+  <span slot="intro">
+    Build a ksqlDB statement with the rules attached. Push against pull,
+    co-partitioning, the mandatory <code>WITHIN</code> on a stream-stream join,
+    and the <code>KEY_FORMAT</code> default that catches everybody, each stated
+    next to the choice that triggers it.
+  </span>
+
+  <SpecForm slot="tool" sections={SECTIONS} filename="query.sql" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    analyzeKsql,
+    generateKsql,
+    ksqlNotes,
+    readKsqlSpec,
+  } from "../lib/tools/ksqldb-query";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator({
+      root,
+      readSpec: (data) => readKsqlSpec(data),
+      generate: generateKsql,
+      notes: ksqlNotes,
+      // Checked against the structural rules that make a statement invalid
+      // whatever the data looks like, which is what can honestly be checked
+      // without a ksqlDB server to ask.
+      validate: (output, spec) => {
+        const findings = analyzeKsql(output, spec);
+        const blocking = findings.filter((f) => f.severity === "critical").length;
+        return { ok: blocking === 0, findings: blocking };
+      },
+      checkedBy: "Checked against ksqlDB's structural rules",
+      filename: (spec) => `${spec.targetName || "query"}.sql`,
+      syncVisibility: (spec, show) => {
+        const joining = spec.joinKind !== "none";
+        const streamStream = joining && spec.sourceKind === "STREAM" && spec.joinKind2 === "STREAM";
+        show("joinKind2", joining);
+        show("joinName", joining);
+        show("joinAlias", joining);
+        show("joinOn", joining);
+        show("withinBefore", streamStream);
+        show("withinAfter", streamStream);
+
+        const windowed = spec.windowKind !== "none";
+        show("windowSize", windowed);
+        show("windowAdvance", spec.windowKind === "HOPPING");
+        show("windowGrace", windowed);
+        show("emitFinal", windowed);
+
+        const creating = spec.shape === "create";
+        show("targetKind", creating);
+        show("targetName", creating);
+        show("partitions", creating);
+        show("replicas", creating);
+        show("timestampColumn", creating);
+        show("valueFormat", creating);
+        show("keyFormat", creating);
+        // EMIT CHANGES is forced for a persistent query, so the control only
+        // means anything on an ad hoc one.
+        show("emitChanges", !creating);
+      },
+    });
+  }
+</script>

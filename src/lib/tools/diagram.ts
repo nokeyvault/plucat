@@ -11,6 +11,12 @@
 // is a reason to reconsider the diagram.
 //
 // Everything is built with createElement, same as the rest of the renderers.
+//
+// The one thing here that is not a bar is `Diagram.graph`, a layered node and
+// edge picture. Its layout engine is a genuinely separate piece of work and
+// lives in `diagram-graph.ts`.
+
+import { renderGraph } from "./diagram-graph";
 
 export type DiagramTone = "brand" | "sky" | "violet" | "emerald" | "free";
 
@@ -54,6 +60,15 @@ export interface Diagram {
   end: string;
   /** A single proportional bar. Omit when using tracks instead. */
   segments: DiagramSegment[];
+  /**
+   * A layered node-and-edge picture, drawn instead of the bar.
+   *
+   * Carried here rather than as a second hook on `AnalysisResult` so a page
+   * still has exactly one place a picture can come from. The layout engine lives
+   * in `diagram-graph.ts` and is imported lazily below, so a page drawing bars
+   * does not ship it.
+   */
+  graph?: import("./diagram-graph").DiagramGraph;
   /** Rows on a shared axis. Drawn below the bar when both are present. */
   tracks?: DiagramTracks;
   /** Key for the colours. Defaults to the bar's own segments. */
@@ -218,6 +233,13 @@ export const renderDiagram = (host: HTMLElement, diagram: Diagram | null): void 
 
   const wrap = document.createElement("div");
   wrap.className = "flex flex-col gap-2.5";
+
+  // A graph replaces the bar entirely: the two answer different questions and
+  // stacking them would read as one picture in two halves.
+  if (diagram.graph) {
+    renderGraph(host, diagram.graph);
+    return;
+  }
 
   wrap.append(buildEnds(diagram.start, diagram.end));
 

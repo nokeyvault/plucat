@@ -1,0 +1,88 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Required excludes, preferred only scores",
+  "intro": "A required rule that matches nothing leaves the pod Pending forever with no error at apply time. A preferred rule that matches nothing changes nothing at all and the pod schedules anywhere. Both look almost identical in YAML.",
+  "sections": [
+    {
+      "heading": "Terms are ORed, expressions inside a term are ANDed",
+      "body": "nodeSelectorTerms is a list and a node qualifies if it satisfies ANY term. Inside one term, every matchExpression must hold. This reads backwards from most selector syntax, where a list of conditions is usually ANDed, and it is why splitting two conditions into two terms quietly widens a rule instead of narrowing it."
+    },
+    {
+      "heading": "nodeSelector is equality only, and it is ANDed with affinity",
+      "body": "A nodeSelector cannot express In, NotIn or Exists: it is a flat map compared for equality. When both a nodeSelector and node affinity are present, a node has to satisfy both. Gt and Lt exist in node affinity and nowhere else, and they compare integers, so a label whose value is not an integer never matches them."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "Taints, which are a separate mechanism and exclude pods that these rules would allow: the taint and toleration tester on this site covers those. Resource requests, so a node that qualifies here may still have no room. And pod affinity, which depends on what is already running rather than on labels."
+    }
+  ]
+};
+---
+
+<Tool slug="kubernetes-node-affinity-tester">
+  <span slot="intro">
+    Describe your nodes and paste a pod, and see which nodes it can land on and why the rest cannot. Required rules exclude and preferred rules only score, which is the distinction that leaves a pod Pending or in the wrong zone.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <label class="block">
+          <span class="text-sm font-semibold text-ink-900">Your nodes</span>
+          <textarea
+            data-nodes
+            rows="6"
+            spellcheck="false"
+            class="mt-2 block w-full resize-y rounded-lg border-0 bg-ink-50 p-3 font-mono text-[12.5px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            placeholder={"node-1: kubernetes.io/os=linux,topology.kubernetes.io/zone=eu-west-1a,node.kubernetes.io/instance-type=m6i.xlarge\nnode-2: kubernetes.io/os=linux,topology.kubernetes.io/zone=eu-west-1b\nnode-3: kubernetes.io/os=linux,topology.kubernetes.io/zone=eu-west-1c"}
+          ></textarea>
+        </label>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">One node per line: <code>name: key=value,key=value</code>. <code>kubectl get nodes --show-labels</code> gives you these.</p>
+      </div>
+    </div>
+
+
+    <ToolWorkbench
+      label="Pod, Deployment or bare pod spec"
+      placeholder={"apiVersion: v1\nkind: Pod\nmetadata:\n  name: api\nspec:\n  nodeSelector:\n    kubernetes.io/os: linux\n  affinity:\n    nodeAffinity:\n      requiredDuringSchedulingIgnoredDuringExecution:\n        nodeSelectorTerms:\n          - matchExpressions:\n              - key: topology.kubernetes.io/zone\n                operator: In\n                values: [eu-west-1a, eu-west-1b]\n      preferredDuringSchedulingIgnoredDuringExecution:\n        - weight: 50\n          preference:\n            matchExpressions:\n              - key: node.kubernetes.io/instance-type\n                operator: In\n                values: [m6i.xlarge]"}
+      accept=".yaml,.yml,text/yaml,text/plain"
+      runLabel="Test"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testNodeAffinity } from "../lib/tools/k8s-cluster";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const nodes = document.querySelector<HTMLTextAreaElement>("[data-nodes]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes Node Affinity Tester",
+      exportName: "node-affinity",
+      analyze: (input) => testNodeAffinity({ nodes: nodes?.value ?? "", pod: input }),
+    });
+
+    for (const selector of ["[data-nodes]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

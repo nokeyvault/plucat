@@ -1,0 +1,146 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What JSON cannot tell you, and what this does about it",
+  intro:
+    "Inferring a schema from data is guessing, and the guesses are the interesting part. Every one of them is listed here with its path, and the ones that cannot be guessed are marked rather than filled in.",
+  sections: [
+    {
+      heading: "One sample cannot show which fields are optional",
+      body: "A field is optional when it is absent from some records and present in others. From a single sample every field looks present and required, which produces a schema that cannot be evolved and rejects half the topic. Paste several records, one JSON document per line: a dump of a few hundred is better than a hand-written example, because it contains the cases nobody thought of.",
+      example: `kcat -C -t orders -e -c 500 \\
+  -f '%s\\n' > samples.jsonl`,
+    },
+    {
+      heading: "JSON has one number type and Avro has four",
+      body: "A value of 3 could be an int, a long, a float or a fixed-point amount, and nothing in the document says which. This picks the narrowest type that holds every sample and tells you it did. Widening turns every integer into a long instead, which is worth doing for anything that will grow: an int that overflows fails at serialization rather than truncating, and widening a field from int to long later is a backward compatible change while the reverse is not. For money, neither is right: use bytes with a decimal logical type and a fixed scale.",
+    },
+    {
+      heading: "An empty array carries no element type",
+      body: "This is the one thing here that more data of the same kind cannot fix. An array that is empty in every sample says nothing about what goes in it, so a placeholder is emitted and the finding is loud. Nothing else in this tool invents a type it has no evidence for.",
+    },
+    {
+      heading: "Avro cannot carry a key like user-id at all",
+      body: "Names are letters, digits and underscores, and must not start with a digit. There is no escaping and no alias that helps, because an alias has to be a legal name too. So a JSON key with a hyphen, a dot or a space is renamed here and reported as critical: the schema you get does not describe the JSON you pasted, and the key has to change in whatever produces the records. A Connect ReplaceField transformation does it in a pipeline.",
+    },
+    {
+      heading: "Nothing inferred has a default, and that matters at version two",
+      body: "There is nothing in the data to infer a default from, so every field comes out without one. That is fine for a first version and it means none of these fields can be added to a schema that is already registered. Adding defaults before you register is a minute's work and saves the argument later. The schema validator on this site says the same thing about any schema you paste.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Semantics. It cannot tell a timestamp from a number, a currency amount from a float, or an id from any other string, so no logical type is ever guessed. Everything runs in your browser, which matters more than usual here: sample records are real records.",
+    },
+  ],
+};
+---
+
+<Tool slug="json-to-avro-schema">
+  <span slot="intro">
+    Infer an Avro schema from sample records. Every guess is listed with its
+    path, because JSON cannot tell an int from a long, an absent key from a null
+    one, or an empty array's element type from nothing at all.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="recordName" class="text-sm font-semibold text-ink-900">Record name</label>
+            <input
+              id="recordName"
+              data-record-name
+              type="text"
+              value="Order"
+              class="w-48 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label for="namespace" class="text-sm font-semibold text-ink-900">Namespace</label>
+            <input
+              id="namespace"
+              data-namespace
+              type="text"
+              value="com.example.orders"
+              class="w-64 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <label class="flex items-center gap-3 pb-1.5">
+            <input
+              data-widen
+              type="checkbox"
+              class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40"
+            />
+            <span class="text-sm font-medium text-ink-900">Widen numbers to long and double</span>
+          </label>
+          <label class="flex items-center gap-3 pb-1.5">
+            <input
+              data-all-optional
+              type="checkbox"
+              class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/40"
+            />
+            <span class="text-sm font-medium text-ink-900">Make every field optional</span>
+          </label>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">
+          Paste one record, a JSON array of them, or one JSON document per line.
+          More samples give a better schema, because an optional field is only
+          visible when it is missing from one of them.
+        </p>
+      </div>
+    </div>
+
+    <ToolWorkbench
+      label="Sample records"
+      placeholder={`{"id": "A-1001", "qty": 2, "note": "gift wrap"}\n{"id": "A-1002", "qty": 1}\n{"id": "A-1003", "qty": 5, "note": null}`}
+      accept=".json,.jsonl,.ndjson,.txt,application/json,text/plain"
+      runLabel="Infer schema"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeJsonToAvro } from "../lib/tools/avro-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const recordName = document.querySelector<HTMLInputElement>("[data-record-name]");
+  const namespace = document.querySelector<HTMLInputElement>("[data-namespace]");
+  const widen = document.querySelector<HTMLInputElement>("[data-widen]");
+  const allOptional = document.querySelector<HTMLInputElement>("[data-all-optional]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "JSON to Avro Schema",
+      exportName: "inferred-schema",
+      analyze: (input) =>
+        analyzeJsonToAvro({
+          samples: input,
+          recordName: recordName?.value ?? "Record",
+          namespace: namespace?.value ?? "",
+          widen: widen?.checked ?? false,
+          allOptional: allOptional?.checked ?? false,
+        }),
+    });
+
+    for (const control of [recordName, namespace, widen, allOptional]) {
+      control?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

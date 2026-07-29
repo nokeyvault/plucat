@@ -1,0 +1,115 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "The per-node mask decides the node ceiling, and it is set once",
+  "intro": "Each node is carved a fixed slice of the pod CIDR. A /16 pod CIDR with a /24 per node allows 256 nodes and no more, and that arithmetic is fixed at cluster creation on every managed distribution.",
+  "sections": [
+    {
+      "heading": "A /24 per node gives 254 addresses and kubelet wants 110",
+      "body": "kubelet defaults to 110 pods per node. When the per-node CIDR holds fewer addresses than that, the node runs out of pod IPs before it runs out of its pod limit, and new pods fail with a CNI allocation error rather than with anything naming the CIDR. A /25 per node gives 126 addresses, which is above 110 and doubles the node ceiling: that trade is usually the right one."
+    },
+    {
+      "heading": "Overlapping ranges produce the strangest symptoms available",
+      "body": "When the pod and service CIDRs overlap, an address can be a pod IP and a ClusterIP at once, and which one wins depends on the order rules were programmed into the dataplane. The result is intermittent connection failures to one service, which is close to undiagnosable from inside the cluster. The conventional pairing keeps them far apart for exactly this reason."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "Your CNI, which may not use the node-CIDR model at all: AWS VPC CNI assigns real VPC addresses and is bounded by the subnet and the instance type instead. Whether the ranges collide with something in your VPC or on-premises network, which is a routing question outside the cluster."
+    }
+  ]
+};
+---
+
+<Tool slug="kubernetes-pod-service-cidr-calculator">
+  <span slot="intro">
+    Pod and service CIDR sizing, the per-node mask, and the node ceiling that falls out of them. Both ranges are fixed at cluster creation on every managed distribution, so this is the one sizing decision that cannot be revisited.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Pod CIDR</span>
+            <input type="text" data-podcidr value="10.244.0.0/16"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Service CIDR</span>
+            <input type="text" data-servicecidr value="10.96.0.0/12"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Per-node mask</span>
+            <input type="number" data-nodemask value="24" min="0"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+            <span class="text-[11px] text-ink-600">nodeCidrMaskSize</span>
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Nodes you expect</span>
+            <input type="number" data-nodecount value="100" min="0"
+              class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+
+          </label>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">The kubeadm defaults are 10.244.0.0/16 for pods and 10.96.0.0/12 for services, with a /24 per node. Neither can be changed after the cluster exists.</p>
+      </div>
+    </div>
+
+
+    <ToolWorkbench
+      label="Not used: set the values above"
+      placeholder={"Press Calculate. The inputs are the fields above."}
+      accept="text/plain"
+      runLabel="Calculate"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { planClusterCidrs } from "../lib/tools/k8s-cluster";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const text = (selector: string, fallback: string) =>
+    document.querySelector<HTMLInputElement>(selector)?.value ?? fallback;
+  const num = (selector: string, fallback: number) => {
+    const value = Number(document.querySelector<HTMLInputElement>(selector)?.value ?? fallback);
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  };
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Pod and Service CIDR Calculator",
+      exportName: "cidr-plan",
+      allowEmpty: true,
+      analyze: () =>
+        planClusterCidrs({
+          podCidr: text("[data-podcidr]", "10.244.0.0/16"),
+          serviceCidr: text("[data-servicecidr]", "10.96.0.0/12"),
+          nodeCidrMaskSize: num("[data-nodemask]", 24),
+          nodes: num("[data-nodecount]", 100),
+        }),
+    });
+
+    for (const selector of ["[data-podcidr]", "[data-servicecidr]", "[data-nodemask]", "[data-nodecount]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+    root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+  }
+</script>
