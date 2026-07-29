@@ -19,29 +19,33 @@ page and it records the traps already hit. This section is only the status.
 
 ### Coverage
 
-**40 of 183 tools (22%)** have examples and mistakes: the 20 Redis tools plus
-20 highest-intent pages across Kafka, Kubernetes, Docker, AWS and web. 85
-examples, every expectFinding taken from a probe run against the real analyzer
-rather than guessed. Everything else is pending. Coverage is reported rather than failed on purpose: failing it would
-break the build for ~160 tools and train everybody to ignore it.
+**Examples: 100 of the 108 tools that can take them (93%).** 205 examples, every
+`expectFinding` probed against the real analyzer rather than guessed.
+**Mistakes: 100 of 183 live tools (55%).**
+
+`npm run check` prints both numbers and NAMES the eight tools still without
+examples. The reason for each is in TOOL-PAGE-PATTERN.md; none is an oversight.
 
 ### The next batch of this work
 
-1. Pick a set by search intent, not by category size. The reference and
-   troubleshooting pages earn examples first; niche converters last.
-2. For each tool: 2-3 examples, at least one with `expectFinding`, and 3-5
-   mistakes in the what / why / instead shape.
-3. Add the slug to `ANALYZERS` in `__check-examples.ts` or the harness will
-   report it as unmapped rather than skipping it silently.
-4. **Probe for the real finding ids first.** Write a throwaway script that runs
-   candidate inputs through the analyzer and prints `f.id`, then write the data
-   from that output. Guessing ids wastes a full harness cycle, and three tools
-   in batch two produced no findings at all until the input SHAPE was corrected
-   (the QoS page wants a whole Deployment, the partitioner wants a
-   `partitions: N` header line).
-5. Tools not built on ToolWorkbench cannot take the example loader. The three
-   Kafka sizing calculators are the known cases.
-4. Run `npm run check` and the examples harness. Both must be green.
+**The examples work is essentially done.** What remains is the mistakes
+backfill for the 83 generator, reference and guide pages, which need no
+workbench and no loader: add an entry to `src/data/tool-mistakes.ts` keyed by
+slug and Tool.astro renders it.
+
+1. Work in batches by category, three to five mistakes each, in the
+   what / why / instead shape.
+2. Source them from the ToolExplainer prose those pages already carry. This is
+   mostly promotion, not new writing.
+3. Run `npm run check`. The coverage line moves and the slug guard catches a
+   rename.
+
+If you add examples to any of the eight open tools, add the slug to
+`ANALYZERS` in `__check-examples.ts` too, and probe for the real finding ids
+FIRST. Guessing wastes a full cycle, and a wrong INPUT SHAPE is worse than a
+wrong id: it produces findings that look right and are not. tsc caught exactly
+that once, where a topics array should have been a Map and the example was
+demonstrating a finding that only appeared because the shape was wrong.
 
 ### Still open from earlier work
 

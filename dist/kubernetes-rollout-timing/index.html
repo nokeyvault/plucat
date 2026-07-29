@@ -80,7 +80,49 @@ No formatting problems, and nothing the rules object to. Worth
         account or cluster it will be applied to.
 </p> </div> <p data-tool-none hidden class="mt-8 rounded-lg border border-ink-200 bg-ink-50 p-6 text-sm text-ink-700">
 No finding matches that filter.
-</p> <ul data-tool-list class="mt-8 grid gap-4"></ul> </section> </div> </div> </div> </section>      <section class="mx-auto max-w-5xl px-6 py-16"> <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2> <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+</p> <ul data-tool-list class="mt-8 grid gap-4"></ul> </section> </div> </div> </div> </section> <section data-tool-examples class="border-t border-ink-200 bg-ink-50"><div class="mx-auto max-w-5xl px-6 py-14"><h2 class="text-2xl font-semibold tracking-tight text-ink-900">Examples</h2><p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+Real input you can load into the tool above. Each one shows a different
+          thing going wrong, because that is what the tool is for.
+</p><div class="mt-7 grid gap-4 lg:grid-cols-2"><article data-example class="flex flex-col rounded-2xl border border-ink-200 bg-white p-5 shadow-sm"><h3 class="text-sm font-semibold text-ink-900">A slow rollout</h3><p class="mt-1.5 text-sm leading-relaxed text-ink-600">maxUnavailable zero with a long readiness delay, which makes twenty replicas take a while</p><pre data-example-input class="mt-4 max-h-44 flex-1 overflow-auto rounded-xl bg-ink-900 px-4 py-3 font-mono text-xs leading-relaxed text-ink-100">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 20
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    spec:
+      containers:
+        - name: app
+          readinessProbe:
+            initialDelaySeconds: 30
+            periodSeconds: 10</pre><button type="button" data-example-load class="mt-4 inline-flex items-center justify-center gap-1.5 self-start rounded-xl border border-ink-300 bg-white px-4 py-2 text-sm font-semibold text-ink-800 transition hover:border-brand-400 hover:text-brand-700">
+Load this
+<span aria-hidden="true">↑</span></button></article><article data-example class="flex flex-col rounded-2xl border border-ink-200 bg-white p-5 shadow-sm"><h3 class="text-sm font-semibold text-ink-900">A faster strategy</h3><p class="mt-1.5 text-sm leading-relaxed text-ink-600">The same rollout with surge raised, and what it costs in peak capacity</p><pre data-example-input class="mt-4 max-h-44 flex-1 overflow-auto rounded-xl bg-ink-900 px-4 py-3 font-mono text-xs leading-relaxed text-ink-100">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 20
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  template:
+    spec:
+      containers:
+        - name: app</pre><button type="button" data-example-load class="mt-4 inline-flex items-center justify-center gap-1.5 self-start rounded-xl border border-ink-300 bg-white px-4 py-2 text-sm font-semibold text-ink-800 transition hover:border-brand-400 hover:text-brand-700">
+Load this
+<span aria-hidden="true">↑</span></button></article></div></div></section> <section class="border-t border-ink-200"><div class="mx-auto max-w-3xl px-6 py-14"><h2 class="text-2xl font-semibold tracking-tight text-ink-900">
+Common mistakes
+</h2><p class="mt-3 text-base leading-relaxed text-ink-600">
+These are the ones that fail silently. The config is accepted, nothing
+          raises an error, and the consequence arrives later.
+</p><ol class="mt-8 space-y-8"><li class="relative border-l-2 border-ink-200 pl-6"><span class="absolute -left-[13px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-white" aria-hidden="true">1</span><h3 class="text-base font-semibold leading-snug text-ink-900">Setting maxUnavailable to zero without surge</h3><p class="mt-2 text-sm leading-relaxed text-ink-600">With both at zero nothing can move and the rollout stalls. With surge one it proceeds one pod at a time.</p><p class="mt-2.5 text-sm leading-relaxed text-ink-800"><span class="font-semibold text-brand-700">Instead:</span>Allow either surge or unavailability, and expect the rollout to take replicas times readiness time.</p></li><li class="relative border-l-2 border-ink-200 pl-6"><span class="absolute -left-[13px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-white" aria-hidden="true">2</span><h3 class="text-base font-semibold leading-snug text-ink-900">Forgetting the preStop hook</h3><p class="mt-2 text-sm leading-relaxed text-ink-600">Without one, a pod stops accepting traffic and is killed before endpoints propagate, dropping in-flight requests.</p><p class="mt-2.5 text-sm leading-relaxed text-ink-800"><span class="font-semibold text-brand-700">Instead:</span>Add a preStop sleep of a few seconds.</p></li><li class="relative border-l-2 border-ink-200 pl-6"><span class="absolute -left-[13px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-white" aria-hidden="true">3</span><h3 class="text-base font-semibold leading-snug text-ink-900">Ignoring initialDelaySeconds in the estimate</h3><p class="mt-2 text-sm leading-relaxed text-ink-600">Every replica waits it out. Thirty seconds times twenty replicas at maxSurge one is ten minutes.</p><p class="mt-2.5 text-sm leading-relaxed text-ink-800"><span class="font-semibold text-brand-700">Instead:</span>Lower the delay and use a startup probe for slow-starting apps.</p></li></ol></div></section>    <section class="mx-auto max-w-5xl px-6 py-16"> <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2> <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
 None of these settings produce an error when they are wrong. They produce
       a restart loop, a capacity dip, or an upgrade that never finishes.
 </p> <div class="mt-10 grid gap-6 sm:grid-cols-2"> <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm"> <h3 class="text-base font-semibold tracking-tight text-ink-900">How long the container has to start</h3> <p class="mt-2 text-sm leading-relaxed text-ink-600">initialDelaySeconds plus failureThreshold times periodSeconds is the budget before the liveness probe kills it. An app needing 45 seconds under a probe that allows 20 restarts forever, and the logs show a clean startup every single time, which is what makes it so hard to diagnose.</p> </div><div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm"> <h3 class="text-base font-semibold tracking-tight text-ink-900">maxSurge rounds up, maxUnavailable rounds down</h3> <p class="mt-2 text-sm leading-relaxed text-ink-600">That asymmetry is Kubernetes&#39; own and it catches people. 25% of 3 replicas is 0.75, which becomes 1 extra pod of surge and 0 unavailable. So the setting you thought limited disruption often does nothing at all until the replica count grows.</p> </div><div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm"> <h3 class="text-base font-semibold tracking-tight text-ink-900">PodDisruptionBudgets that block a drain forever</h3> <p class="mt-2 text-sm leading-relaxed text-ink-600">minAvailable equal to the replica count means no pod may ever be evicted. kubectl drain does not fail, it retries indefinitely, so a cluster upgrade or an autoscaler scale-down hangs with nothing explaining why. The arithmetic is resolved against the actual replica count, including percentages.</p> </div><div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm"> <h3 class="text-base font-semibold tracking-tight text-ink-900">The requests dropped on every deploy</h3> <p class="mt-2 text-sm leading-relaxed text-ink-600">Endpoint removal and SIGTERM happen in parallel, not in order, so traffic keeps arriving at a pod that has already started shutting down until every kube-proxy notices. Without a preStop sleep those requests fail, on every rollout, and it looks like random flakiness.</p> </div> </div> </section> <section class="border-t border-ink-200 bg-ink-50"> <div class="mx-auto max-w-3xl px-6 py-16"> <h2 class="text-3xl font-semibold tracking-tight text-ink-900">The three clocks in a pod lifecycle</h2> <p class="mt-4 text-base leading-relaxed text-ink-600">Startup, rollout and shutdown each have their own timers, spread across fields that do not sit near each other in the manifest. None of them produce an error when set wrongly. They produce restart loops, capacity dips and dropped connections instead.</p> <div class="mt-10 flex flex-col gap-9"> <div id="startup-the-probe-that-should-be-doing-the-waiting" class="scroll-mt-24"> <h3 class="text-lg font-semibold tracking-tight text-ink-900"> Startup: the probe that should be doing the waiting </h3> <p class="mt-2.5 text-sm leading-relaxed text-ink-600">A liveness probe answers whether a running container is still healthy. It is not for waiting on a slow boot, but with no startupProbe present its clock starts when the container does, so it ends up doing that job badly. The startupProbe exists precisely to separate the two: give it a generous failureThreshold, and the liveness probe does not begin until startup has succeeded, so you can keep its threshold tight without punishing a slow start.</p> <pre class="mt-4 overflow-x-auto rounded-xl border border-ink-200 bg-white p-4 font-mono text-[12.5px] leading-relaxed text-ink-800"><code>startupProbe:

@@ -663,4 +663,310 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
       expectFinding: "DOCKER_ENV_SECRET",
     },
   ],
+
+  // --- batch three ----------------------------------------------------------
+
+  "kafka-unit-converter": [
+    { label: "A week of retention", shows: "The millisecond values Kafka config actually takes, read back as durations", input: "retention.ms=604800000\nsegment.bytes=1073741824", expectFinding: "KAFKA_UNIT_DURATION" },
+    { label: "A suspiciously small retention", shows: "100 ms of retention, which is a units mistake rather than a policy", input: "retention.ms=100\nmax.message.bytes=1000000000", expectFinding: "KAFKA_UNIT_SIZE" },
+  ],
+
+  "kafka-jaas-config-decoder": [
+    { label: "A password in the JAAS string", shows: "The credential that ends up in every config file and process listing", input: 'org.apache.kafka.common.security.plain.PlainLoginModule required username="admin" password="admin-secret";', expectFinding: "KAFKA_JAAS_LITERAL_SECRET" },
+    { label: "A module with no password", shows: "A JAAS line that will fail to authenticate, and why the error is unhelpful", input: 'org.apache.kafka.common.security.scram.ScramLoginModule required username="app";', expectFinding: "KAFKA_JAAS_NO_PASSWORD" },
+  ],
+
+  "kafka-consumer-config-linter": [
+    { label: "Auto-commit on", shows: "The default that acknowledges messages the application has not finished processing", input: "group.id=my-group\nenable.auto.commit=true\nmax.poll.interval.ms=300000\nauto.offset.reset=latest", expectFinding: "KAFKA_CONSUMER_AUTO_COMMIT_ENABLED" },
+    { label: "No group.id", shows: "A consumer with no group, which cannot commit offsets or participate in a rebalance", input: "enable.auto.commit=true\nmax.poll.records=5000\nsession.timeout.ms=45000", expectFinding: "KAFKA_CONSUMER_NO_GROUP_ID" },
+  ],
+
+  "kafka-streams-topology-viewer": [
+    { label: "A filter topology", shows: "Sub-topologies, sources and sinks read out of describe() output", input: "Topologies:\n   Sub-topology: 0\n    Source: KSTREAM-SOURCE-0000000000 (topics: [input])\n      --> KSTREAM-FILTER-0000000001\n    Processor: KSTREAM-FILTER-0000000001 (stores: [])\n      --> KSTREAM-SINK-0000000002\n      <-- KSTREAM-SOURCE-0000000000\n    Sink: KSTREAM-SINK-0000000002 (topic: output)\n      <-- KSTREAM-FILTER-0000000001", expectFinding: "KST002" },
+    { label: "A stateful topology", shows: "An aggregation, its state store, and the changelog topic it creates on the cluster", input: "Topologies:\n   Sub-topology: 0\n    Source: KSTREAM-SOURCE-0000000000 (topics: [orders])\n      --> KSTREAM-AGGREGATE-0000000001\n    Processor: KSTREAM-AGGREGATE-0000000001 (stores: [order-totals])\n      <-- KSTREAM-SOURCE-0000000000" },
+  ],
+
+  "kafka-connect-pipeline-visualizer": [
+    { label: "Debezium with an SMT", shows: "The connector, its transform chain and where records go", input: '{"name":"pg-source","config":{"connector.class":"io.debezium.connector.postgresql.PostgresConnector","tasks.max":"1","transforms":"unwrap","transforms.unwrap.type":"io.debezium.transforms.ExtractNewRecordState"}}', expectFinding: "KCP002" },
+    { label: "A sink with a dead letter queue", shows: "Where failed records go, and the settings that decide whether they are kept at all", input: '{"name":"s3-sink","config":{"connector.class":"io.confluent.connect.s3.S3SinkConnector","tasks.max":"4","topics":"orders","errors.tolerance":"all","errors.deadletterqueue.topic.name":"dlq"}}' },
+  ],
+
+  "confluent-wire-format-decoder": [
+    { label: "A valid wire-format record", shows: "The magic byte, the four-byte schema id, and where the Avro payload starts", input: "00000000010c48656c6c6f", expectFinding: "CW_SCHEMA_NOT_RESOLVED" },
+    { label: "A non-zero magic byte", shows: "The single most common cause of a deserializer failing on the first byte", input: "0100000001", expectFinding: "CW_MAGIC_BYTE_NOT_ZERO" },
+  ],
+
+  "kafka-crc32c-calculator": [
+    { label: "CRC32C against CRC32", shows: "Kafka uses CRC32C (Castagnoli) since 0.11, and the two differ for the same bytes", input: "hello world", expectFinding: "KAFKA_CRC_CRC32C" },
+    { label: "A longer payload", shows: "The same two checksums over a realistic record value", input: '{"orderId":1001,"status":"shipped","total":42.5}' },
+  ],
+
+  "kafka-message-decoder": [
+    { label: "A base64 JSON payload", shows: "What a consumer actually received, decoded through the encodings Kafka tooling prints", input: "eyJpZCI6MTIzfQ==", expectFinding: "KAFKA_PAYLOAD_JSON" },
+    { label: "A plain JSON value", shows: "A payload that is already readable, and what the tool says about its shape", input: '{"orderId":1001,"status":"shipped"}' },
+  ],
+
+  "kubernetes-api-deprecation-checker": [
+    { label: "extensions/v1beta1 Ingress", shows: "An API version removed in 1.22, and what it became", input: "apiVersion: extensions/v1beta1\nkind: Ingress\nmetadata:\n  name: web", expectFinding: "K8S_API_REMOVED" },
+    { label: "A current manifest", shows: "What a manifest already on supported API versions looks like", input: "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web" },
+  ],
+
+  "kubernetes-secret-decoder": [
+    { label: "An Opaque Secret", shows: "base64 is encoding, not encryption, and anyone with get on the namespace can read it", input: "apiVersion: v1\nkind: Secret\nmetadata:\n  name: db\ntype: Opaque\ndata:\n  password: aHVudGVyMg==", expectFinding: "SECRET_BASE64_IS_NOT_ENCRYPTION" },
+    { label: "A TLS Secret", shows: "The two keys a kubernetes.io/tls Secret must have, and what happens if either is missing", input: "apiVersion: v1\nkind: Secret\nmetadata:\n  name: web-tls\ntype: kubernetes.io/tls\ndata:\n  tls.crt: LS0tLS1CRUdJTg==\n  tls.key: LS0tLS1CRUdJTg==" },
+  ],
+
+  "kubernetes-service-account-token-decoder": [
+    { label: "A legacy token", shows: "A token with no expiry, which is a permanent credential in a Secret", input: "eyJhbGciOiJSUzI1NiIsImtpZCI6ImFiYyJ9.eyJpc3MiOiJrdWJlcm5ldGVzL3NlcnZpY2VhY2NvdW50Iiwia3ViZXJuZXRlcy5pby9zZXJ2aWNlYWNjb3VudC9uYW1lc3BhY2UiOiJkZWZhdWx0Iiwic3ViIjoic3lzdGVtOnNlcnZpY2VhY2NvdW50OmRlZmF1bHQ6ZGVmYXVsdCJ9.sig", expectFinding: "SA_LEGACY_TOKEN_NEVER_EXPIRES" },
+    { label: "A bound token", shows: "A projected token with an audience and an expiry, which is the modern default", input: "eyJhbGciOiJSUzI1NiIsImtpZCI6ImFiYyJ9.eyJhdWQiOlsiaHR0cHM6Ly9rdWJlcm5ldGVzLmRlZmF1bHQuc3ZjIl0sImV4cCI6MTc5OTk5OTk5OSwiaXNzIjoiaHR0cHM6Ly9rdWJlcm5ldGVzLmRlZmF1bHQuc3ZjIiwic3ViIjoic3lzdGVtOnNlcnZpY2VhY2NvdW50OmRlZmF1bHQ6YXBpIn0.sig" },
+  ],
+
+  "kubernetes-manifest-visualizer": [
+    { label: "A Service selecting nothing", shows: "A selector that matches no pod labels, which is a working Service with no endpoints", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    metadata:\n      labels:\n        app: api\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: nope", expectFinding: "TOPO_SERVICE_NO_PODS" },
+    { label: "A matching pair", shows: "The same two objects wired correctly, for comparison", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    metadata:\n      labels:\n        app: api\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api" },
+  ],
+
+  "kubernetes-service-checker": [
+    { label: "Selector does not match", shows: "The commonest reason a Service returns connection refused with nothing in the logs", input: "apiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80\n      targetPort: 8080\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    metadata:\n      labels:\n        app: web", expectFinding: "SVC_NO_ENDPOINTS" },
+    { label: "A working Service", shows: "Selector and pod labels agreeing, which is what the failing case should look like", input: "apiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80\n      targetPort: 8080\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    metadata:\n      labels:\n        app: api" },
+  ],
+
+  "kubernetes-network-policy-viewer": [
+    { label: "A default deny", shows: "An empty podSelector with Ingress in policyTypes, which denies all inbound traffic", input: "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: deny\nspec:\n  podSelector: {}\n  policyTypes:\n    - Ingress", expectFinding: "NETPOL_DENY_ALL" },
+    { label: "An allow rule", shows: "Traffic permitted from one set of pods, and why adding this cannot carve an exception out of a deny", input: "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: allow-api\nspec:\n  podSelector:\n    matchLabels:\n      app: db\n  ingress:\n    - from:\n        - podSelector:\n            matchLabels:\n              app: api" },
+  ],
+
+  "kubernetes-rbac-viewer": [
+    { label: "cluster-admin in all but name", shows: "Wildcards on groups, resources and verbs, which is every permission there is", input: 'apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: admin\nrules:\n  - apiGroups: ["*"]\n    resources: ["*"]\n    verbs: ["*"]', expectFinding: "RBAC_UNBOUND_ROLE" },
+    { label: "A scoped Role", shows: "Read-only access to one resource, which is what most application accounts need", input: 'apiVersion: rbac.authorization.k8s.io/v1\nkind: Role\nmetadata:\n  name: reader\n  namespace: app\nrules:\n  - apiGroups: [""]\n    resources: ["configmaps"]\n    verbs: ["get", "list"]' },
+  ],
+
+  "kubeconfig-viewer": [
+    { label: "TLS verification disabled",  shows: "insecure-skip-tls-verify, plus the reminder that a kubeconfig is a live credential", input: "apiVersion: v1\nkind: Config\nclusters:\n  - name: prod\n    cluster:\n      server: https://1.2.3.4\n      insecure-skip-tls-verify: true\ncontexts:\n  - name: prod\n    context:\n      cluster: prod\n      user: admin\ncurrent-context: prod\nusers:\n  - name: admin\n    user:\n      token: abc", expectFinding: "KUBECONFIG_INSECURE_TLS" },
+    { label: "A CA-verified cluster", shows: "The same file with certificate-authority-data set, which is the fix for a TLS error", input: "apiVersion: v1\nkind: Config\nclusters:\n  - name: prod\n    cluster:\n      server: https://api.example.com\n      certificate-authority-data: LS0tLS1CRUdJTg==\ncontexts:\n  - name: prod\n    context:\n      cluster: prod\n      user: dev\n      namespace: app\ncurrent-context: prod" },
+  ],
+
+  "json-validator": [
+    { label: "A duplicate key", shows: "Valid JSON that silently keeps only the last value, which no parser warns about", input: '{"a": 1, "a": 2}', expectFinding: "JSON_DUPLICATE_KEY" },
+    { label: "A trailing comma", shows: "The error located to a line and column rather than reported generally", input: '{"a": 1,}' },
+  ],
+
+  "env-to-configmap": [
+    { label: "A credential in .env", shows: "A value that must become a Secret rather than a ConfigMap, detected by name", input: "DB_PASSWORD=hunter2\nDEBUG=true\nAPI_URL=https://api.example.com", expectFinding: "ENV_CREDENTIAL_DETECTED" },
+    { label: "Values needing care", shows: "Quotes, spaces and a dollar sign, none of which Kubernetes interpolates", input: 'GREETING="hello world"\nPATH_PREFIX=/api/v1\nCOST=$100\nEMPTY=' },
+  ],
+
+  "container-image-reference-parser": [
+    { label: "Registry or Docker Hub user",  shows: "myregistry/app is a Hub namespace and myregistry.io/app is a registry, decided by the dot", input: "myregistry/app:1.0\nmyregistry.io/app:1.0\nnginx", expectFinding: "IMG_HUB_NAMESPACE_NOT_REGISTRY" },
+    { label: "An implicit :latest", shows: "A reference with no tag, which resolves to latest and is not reproducible", input: "nginx\npostgres", expectFinding: "IMG_IMPLICIT_LATEST" },
+  ],
+
+  "ingress-to-gateway-api": [
+    { label: "An nginx rewrite annotation", shows: "Which annotations have a Gateway API equivalent and which do not translate", input: "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\n  annotations:\n    nginx.ingress.kubernetes.io/rewrite-target: /\nspec:\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /api\n            pathType: Prefix\n            backend:\n              service:\n                name: api\n                port:\n                  number: 80", expectFinding: "GW_REWRITE_SEMANTICS" },
+    { label: "A plain Ingress", shows: "A host and path with no controller annotations, which translates cleanly", input: "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\nspec:\n  ingressClassName: nginx\n  rules:\n    - host: example.com\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend:\n              service:\n                name: web\n                port:\n                  number: 80" },
+  ],
+
+  // --- batch four -----------------------------------------------------------
+
+  "avro-binary-decoder": [
+    { label: "Ambiguous encoding", shows: "Bytes that could be raw Avro or Confluent wire format, and why the tool refuses to guess", input: "0c48656c6c6f", expectFinding: "AVRO_AMBIGUOUS_ENCODING" },
+    { label: "A record payload", shows: "An int and a string decoded against the schema, field by field", input: "9601 0a 68 65 6c 6c 6f" },
+  ],
+
+  "avro-to-json-converter": [
+    { label: "An unwrapped union", shows: "Plain JSON that the console producer rejects, because Avro JSON wraps union values in their type", input: "{\"id\":1,\"email\":\"a@b.com\"}", expectFinding: "AVRO_WRAPPED_OUTPUT" },
+    { label: "Already in Avro JSON", shows: "The same record with the union wrapped, which is what Avro tooling expects", input: "{\"id\":1,\"email\":{\"string\":\"a@b.com\"}}" },
+  ],
+
+  "yaml-validator": [
+    { label: "The Norway problem", shows: "Unquoted yes and NO become booleans, and a version number loses precision", input: "on: yes\nversion: 1.0\ncountry: NO", expectFinding: "YAML_IMPLICIT_BOOLEAN" },
+    { label: "Inconsistent indentation", shows: "A list indented two ways, which parses as something other than it looks like", input: "a: 1\nb:\n - x\n  - y", expectFinding: "YAML_INDENT_STEP" },
+  ],
+
+  "yaml-json-converter": [
+    { label: "A tab in the indentation", shows: "YAML forbids tabs for indentation, and the error is usually reported far from the tab", input: "name: api\nports:\n\t- 80", expectFinding: "YAML_TAB_INDENT" },
+    { label: "A clean document", shows: "Structure converted both ways, with types preserved", input: "name: api\nreplicas: 3\nports:\n  - 80" },
+  ],
+
+  "kubernetes-yaml-validator": [
+    { label: "A default-secure audit", shows: "A working Deployment and everything a hardened cluster will reject about it", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  template:\n    spec:\n      containers:\n        - name: app\n          image: api:latest", expectFinding: "K8S_ALLOW_PRIV_ESC" },
+    { label: "No namespace", shows: "A manifest that applies to whichever namespace happens to be current", input: "apiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80", expectFinding: "K8S_NO_NAMESPACE" },
+  ],
+
+  "s3-bucket-policy-analyzer": [
+    { label: "A public bucket", shows: "Principal * on GetObject, which is how an S3 bucket becomes readable by the internet", input: "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::b/*\"}]}", expectFinding: "S3_PUBLIC_READ" },
+    { label: "No TLS enforcement", shows: "A policy that permits plaintext requests, because nothing denies aws:SecureTransport false", input: "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::b/*\"}]}", expectFinding: "S3_NO_TLS_ENFORCEMENT" },
+  ],
+
+  "base64-encode-decode": [
+    { label: "URL-safe base64", shows: "The - and _ variant with no padding, which a standard decoder rejects", input: "aGVsbG8_d29ybGQ", expectFinding: "B64_URL_SAFE" },
+    { label: "Standard base64", shows: "Ordinary padded base64 decoded back to text", input: "aGVsbG8gd29ybGQ=" },
+  ],
+
+  "kustomize-build": [
+    { label: "A kustomization with no resources file", shows: "What kustomize build would do, and what it cannot resolve without the referenced files", input: "resources:\n  - deployment.yaml\nnamePrefix: prod-\ncommonLabels:\n  env: prod", expectFinding: "KZM001" },
+    { label: "Patches and generators", shows: "The order transformations apply in, which is fixed and not the order you write them", input: "resources:\n  - base\nimages:\n  - name: api\n    newTag: 1.2.3\nconfigMapGenerator:\n  - name: settings\n    literals:\n      - LOG_LEVEL=debug" },
+  ],
+
+  "protobuf-binary-decoder": [
+    { label: "Schemaless decode", shows: "Every reading the wire format admits for these bytes, because a field tag alone does not fix the type", input: "089601120548656c6c6f", expectFinding: "PX021" },
+    { label: "A nested message", shows: "A length-delimited field that could be a string, bytes or a sub-message", input: "0a0508961612 03616263" },
+  ],
+
+  "kafka-properties-to-yaml": [
+    { label: "A JAAS line", shows: "A value containing quotes and a semicolon, which YAML must quote to survive", input: "bootstrap.servers=broker:9092\nsecurity.protocol=SASL_SSL\nsasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username=\"a\" password=\"b\";", expectFinding: "KAFKA_YAML_QUOTED" },
+    { label: "Plain settings", shows: "Dotted keys kept flat, because Kafka reads them as literal strings rather than nested", input: "num.partitions=6\ndefault.replication.factor=3\nmin.insync.replicas=2" },
+  ],
+
+  "kafka-timestamp-converter": [
+    { label: "The -1 sentinel", shows: "Kafka's no-timestamp value, which is not a date and must not be converted as one", input: "1700000000000\n1700000000\n-1", expectFinding: "KAFKA_TS_SENTINEL" },
+    { label: "Four possible units", shows: "The same digits read as seconds, milliseconds, microseconds and nanoseconds", input: "1700000000000000" },
+  ],
+
+  "kafka-streams-topic-predictor": [
+    { label: "Internal topics", shows: "The changelog and repartition topics a Streams application creates on the cluster", input: "order-totals\nKSTREAM-AGGREGATE-STATE-STORE-0000000003", expectFinding: "KSTREAMS_TOPIC_COMPACT" },
+    { label: "A repartition", shows: "A key-changing operation before an aggregation, and the topic it forces", input: "KSTREAM-KEY-SELECT-0000000002-repartition" },
+  ],
+
+  "kafka-oauth-token-decoder": [
+    { label: "An expired token", shows: "The exp claim checked against now, plus the scopes Kafka will map to an ACL principal", input: "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzdmMtYXBpIiwic2NvcGUiOiJyZWFkIHdyaXRlIiwiZXhwIjoxNzAwMDAwMDAwfQ.sig", expectFinding: "KOAUTH_EXPIRED" },
+    { label: "Which claim is the principal", shows: "sasl.oauthbearer.sub.claim.name decides the principal, and it is not always sub", input: "eyJhbGciOiJSUzI1NiJ9.eyJjbGllbnRfaWQiOiJhcHAtMSIsInNjb3BlIjoicmVhZCIsImV4cCI6MTc5OTk5OTk5OX0.sig" },
+  ],
+
+  "kafka-record-header-viewer": [
+    { label: "Tracing headers", shows: "W3C traceparent and content-type recognised, with their byte cost against the message limit", input: "traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01\ncontent-type: application/json", expectFinding: "KHDR_RECOGNISED" },
+    { label: "Many small headers", shows: "Header overhead adds up, and it counts against max.message.bytes like any other bytes", input: "app: orders\nversion: 3\nregion: eu-west-1\nretry-count: 0\nsource: api" },
+  ],
+
+  "kafka-topic-regex-tester": [
+    { label: "A subscription pattern", shows: "Which topics a regex subscription matches, and when the consumer notices a new one", input: "orders.created\norders.shipped\norders-legacy\ninventory.updated", expectFinding: "KREGEX_METADATA_DELAY" },
+    { label: "An unescaped dot", shows: "A dot matches any character, so orders.created also matches ordersXcreated", input: "orders.created\nordersXcreated\norders-created" },
+  ],
+
+  "kafka-group-id-validator": [
+    { label: "An empty group id", shows: "A blank line, which is a real and distinct mistake rather than nothing", input: "my-consumer-group\nMy Group\n", expectFinding: "KGID_EMPTY" },
+    { label: "Which partition holds the offsets", shows: "The __consumer_offsets partition a group hashes to, which decides its coordinator", input: "orders-consumer\npayments-consumer\ninventory-consumer" },
+  ],
+
+  "kafka-connect-config-validator": [
+    { label: "More tasks than partitions", shows: "tasks.max above the topic's partition count, so the extra tasks do nothing", input: "{\"connector.class\":\"io.confluent.connect.jdbc.JdbcSinkConnector\",\"tasks.max\":\"12\",\"topics\":\"orders\"}", expectFinding: "KCONN_TASKS_OVER_PARTITIONS" },
+    { label: "A source connector", shows: "The settings a source needs, and the ones only a sink uses", input: "{\"name\":\"pg-source\",\"connector.class\":\"io.debezium.connector.postgresql.PostgresConnector\",\"tasks.max\":\"1\",\"database.hostname\":\"pg\"}" },
+  ],
+
+  "kafka-smt-predicate-tester": [
+    { label: "Dropping tombstones", shows: "A predicate wired to a transform, and what happens to records that do not match", input: "predicates=isTombstone\npredicates.isTombstone.type=org.apache.kafka.connect.transforms.predicates.RecordIsTombstone\ntransforms=drop\ntransforms.drop.predicate=isTombstone", expectFinding: "SMT001" },
+    { label: "A negated predicate", shows: "negate inverts the match, which is the usual source of an inverted transform chain", input: "predicates=isOrders\npredicates.isOrders.type=org.apache.kafka.connect.transforms.predicates.TopicNameMatches\npredicates.isOrders.pattern=orders.*\ntransforms=mask\ntransforms.mask.predicate=isOrders\ntransforms.mask.negate=true" },
+  ],
+
+  "kubernetes-yaml-splitter": [
+    { label: "Two objects with the same name", shows: "A duplicate that apply will silently resolve to whichever came last", input: "apiVersion: v1\nkind: Service\nmetadata:\n  name: api\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api", expectFinding: "K8S_SPLIT_DUPLICATE" },
+    { label: "A multi-document file", shows: "One file split into the files kubectl apply -f would treat separately", input: "apiVersion: v1\nkind: Service\nmetadata:\n  name: api\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api" },
+  ],
+
+  "kafka-acl-viewer": [
+    { label: "A consumer with no group ACL", shows: "READ on the topic but nothing on the group, so the consumer fails to join", input: "Current ACLs for resource `ResourcePattern(resourceType=TOPIC, name=orders, patternType=LITERAL)`:\n\t(principal=User:app, host=*, operation=READ, permissionType=ALLOW)", expectFinding: "KACL_CONSUMER_NO_GROUP" },
+    { label: "No host restriction", shows: "An ACL allowing any host, which is the default and rarely reconsidered", input: "Current ACLs for resource `ResourcePattern(resourceType=TOPIC, name=events, patternType=PREFIXED)`:\n\t(principal=User:svc, host=*, operation=WRITE, permissionType=ALLOW)" },
+  ],
+
+  // --- batch five -----------------------------------------------------------
+
+  "avro-schema-to-sample-data": [
+    { label: "Sample records", shows: "Data shaped by the schema, for a producer test that does not need real data", input: "{\"type\":\"record\",\"name\":\"User\",\"fields\":[{\"name\":\"id\",\"type\":\"int\"},{\"name\":\"email\",\"type\":[\"null\",\"string\"],\"default\":null}]}", expectFinding: "AVRO_SAMPLE_IS_SHAPE" },
+    { label: "A schema with a union", shows: "How an optional field appears in Avro JSON, wrapped in its type", input: "{\"type\":\"record\",\"name\":\"E\",\"fields\":[{\"name\":\"ts\",\"type\":\"long\"},{\"name\":\"tag\",\"type\":[\"null\",\"string\"],\"default\":null}]}" },
+  ],
+
+  "json-schema-to-avro": [
+    { label: "An integer that must be a long", shows: "JSON Schema integer has no width, so it maps to long rather than int", input: "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\"]}", expectFinding: "JS_INTEGER_LONG" },
+    { label: "Optional fields", shows: "A property not in required becomes a nullable union with a null default", input: "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"},\"note\":{\"type\":\"string\"}},\"required\":[\"id\"]}" },
+  ],
+
+  "json-to-avro-schema": [
+    { label: "Inferred from samples", shows: "A number with no decimal part is inferred as int, which overflows above two billion", input: "{\"id\":1,\"name\":\"a\"}\n{\"id\":2,\"name\":null}", expectFinding: "AVRO_INT_FROM_JSON" },
+    { label: "A field missing from one sample", shows: "Fields absent in any sample become nullable, because the inference cannot assume", input: "{\"id\":1,\"email\":\"a@b.com\"}\n{\"id\":2}" },
+  ],
+
+  "helm-chart-validator": [
+    { label: "A minimal Chart.yaml", shows: "The fields Helm requires, and the ones it silently accepts as missing", input: "apiVersion: v1\nname: web\nversion: 1.0.0", expectFinding: "HC030" },
+    { label: "An apiVersion v2 chart", shows: "Dependencies moved into Chart.yaml in v2, which changes what requirements.yaml means", input: "apiVersion: v2\nname: web\nversion: 1.0.0\ntype: application\ndependencies:\n  - name: redis\n    version: 17.x.x\n    repository: https://charts.bitnami.com/bitnami" },
+  ],
+
+  "helm-values-diff": [
+    { label: "What an upgrade changes", shows: "The values that differ between two files, including ones removed entirely", input: "replicas: 3\nimage:\n  tag: \"2.0\"", expectFinding: "HVD001" },
+    { label: "A nested override", shows: "A deep key changed, shown by path rather than as a line diff", input: "replicas: 1\nimage:\n  tag: \"1.0\"\nresources:\n  limits:\n    memory: 512Mi" },
+  ],
+
+  "kafka-config-to-strimzi": [
+    { label: "Broker config as a Kafka CR", shows: "server.properties translated into the Strimzi resource, with what Strimzi manages itself", input: "num.partitions=6\nmin.insync.replicas=2\nlog.retention.hours=168", expectFinding: "KSTRIMZI_CERTS" },
+    { label: "Settings Strimzi refuses", shows: "Listener and storage settings the operator owns, which cannot be set in config", input: "listeners=PLAINTEXT://:9092\nlog.dirs=/var/lib/kafka\nnum.partitions=12" },
+  ],
+
+  "zookeeper-to-kraft-converter": [
+    { label: "A ZooKeeper broker config", shows: "What converts, what has no KRaft equivalent, and why this is a migration not a conversion", input: "zookeeper.connect=zk:2181\nbroker.id=1\nlog.dirs=/var/lib/kafka", expectFinding: "KMIG_NO_EQUIVALENT" },
+    { label: "Controller quorum", shows: "The settings a KRaft cluster needs that a ZooKeeper one never had", input: "broker.id=1\nlog.dirs=/var/lib/kafka\nnum.partitions=6" },
+  ],
+
+  "kafka-consumer-assignment-visualizer": [
+    { label: "More consumers than partitions", shows: "Consumers that will sit idle, because a partition goes to exactly one member and the topic has six", input: "consumer-1\nconsumer-2\nconsumer-3\nconsumer-4\nconsumer-5\nconsumer-6\nconsumer-7\nconsumer-8", expectFinding: "KGASSIGN_IDLE" },
+    { label: "An even assignment", shows: "Three consumers over six partitions, which is what range and roundrobin agree on", input: "consumer-1\nconsumer-2\nconsumer-3" },
+  ],
+
+  "kafka-partition-assignment-visualizer": [
+    { label: "Leader skew and shrunk ISR", shows: "Every leader on one broker, plus a partition below its replication factor", input: "Topic: orders\tPartition: 0\tLeader: 1\tReplicas: 1,2,3\tIsr: 1,2\nTopic: orders\tPartition: 1\tLeader: 1\tReplicas: 1,2\tIsr: 1", expectFinding: "KASSIGN_LEADER_SKEW" },
+    { label: "A healthy topic", shows: "Leaders spread and every ISR full, for comparison", input: "Topic: orders\tPartition: 0\tLeader: 1\tReplicas: 1,2,3\tIsr: 1,2,3\nTopic: orders\tPartition: 1\tLeader: 2\tReplicas: 2,3,1\tIsr: 2,3,1\nTopic: orders\tPartition: 2\tLeader: 3\tReplicas: 3,1,2\tIsr: 3,1,2" },
+  ],
+
+  "kubernetes-node-affinity-tester": [
+    { label: "A pod that cannot schedule", shows: "Required affinity naming a zone no node has, which is Pending with no obvious cause", input: "affinity:\n  nodeAffinity:\n    requiredDuringSchedulingIgnoredDuringExecution:\n      nodeSelectorTerms:\n        - matchExpressions:\n            - key: zone\n              operator: In\n              values: [eu-west-1c]", expectFinding: "NA001" },
+    { label: "Preferred affinity", shows: "A preference that does not block scheduling, only influences it", input: "affinity:\n  nodeAffinity:\n    preferredDuringSchedulingIgnoredDuringExecution:\n      - weight: 100\n        preference:\n          matchExpressions:\n            - key: type\n              operator: In\n              values: [on-demand]" },
+  ],
+
+  "kubernetes-schema-validator": [
+    { label: "A removed API", shows: "PodSecurityPolicy, gone in 1.25, checked against the target version", input: "apiVersion: policy/v1beta1\nkind: PodSecurityPolicy\nmetadata:\n  name: restricted", expectFinding: "AV001" },
+    { label: "A current manifest", shows: "A manifest already on a supported version for the chosen target", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api" },
+  ],
+
+  "kubernetes-resource-calculator": [
+    { label: "Requests but no memory limit", shows: "A container that can grow until the node evicts something, including itself", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n        - name: app\n          resources:\n            requests:\n              cpu: 100m\n              memory: 128Mi", expectFinding: "K8S_RES_NO_MEM_LIMIT" },
+    { label: "Total across replicas", shows: "What the scheduler must find, which is requests times replicas", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 10\n  template:\n    spec:\n      containers:\n        - name: app\n          resources:\n            requests:\n              cpu: 500m\n              memory: 1Gi\n            limits:\n              cpu: 500m\n              memory: 1Gi" },
+  ],
+
+  "kubernetes-rollout-timing": [
+    { label: "A slow rollout", shows: "maxUnavailable zero with a long readiness delay, which makes twenty replicas take a while", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 20\n  strategy:\n    type: RollingUpdate\n    rollingUpdate:\n      maxSurge: 1\n      maxUnavailable: 0\n  template:\n    spec:\n      containers:\n        - name: app\n          readinessProbe:\n            initialDelaySeconds: 30\n            periodSeconds: 10", expectFinding: "K8STIME_NO_PRESTOP" },
+    { label: "A faster strategy", shows: "The same rollout with surge raised, and what it costs in peak capacity", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 20\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n  template:\n    spec:\n      containers:\n        - name: app" },
+  ],
+
+  "kubernetes-label-selector-tester": [
+    { label: "Selector against template labels", shows: "A selector that matches nothing, which is a Deployment that creates pods it does not own", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: web", expectFinding: "SEL_TEMPLATE_MISMATCH" },
+    { label: "matchExpressions", shows: "In, NotIn and Exists evaluated against real labels", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  selector:\n    matchLabels:\n      app: api\n    matchExpressions:\n      - key: tier\n        operator: In\n        values: [backend]\n  template:\n    metadata:\n      labels:\n        app: api\n        tier: backend" },
+  ],
+
+  "kubernetes-taint-toleration-tester": [
+    { label: "A pod with no toleration", shows: "A tainted node and a pod that cannot land on it, which presents as Pending", input: "apiVersion: v1\nkind: Node\nmetadata:\n  name: gpu-1\nspec:\n  taints:\n    - key: dedicated\n      value: gpu\n      effect: NoSchedule\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: app\nspec:\n  containers:\n    - name: app\n      image: app:1", expectFinding: "POD_UNSCHEDULABLE" },
+    { label: "A matching toleration", shows: "The same pair with a toleration that matches key, value and effect", input: "apiVersion: v1\nkind: Node\nmetadata:\n  name: gpu-1\nspec:\n  taints:\n    - key: dedicated\n      value: gpu\n      effect: NoSchedule\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: app\nspec:\n  tolerations:\n    - key: dedicated\n      operator: Equal\n      value: gpu\n      effect: NoSchedule" },
+  ],
+
+  "kubectl-jsonpath-tester": [
+    { label: "A range expression", shows: "kubectl's JSONPath dialect, which is not the same as the JSONPath everyone else uses", input: "{range .items[*]}{.metadata.name}{\"\\n\"}{end}\n{\"apiVersion\":\"v1\",\"kind\":\"List\",\"items\":[{\"metadata\":{\"name\":\"a\"}},{\"metadata\":{\"name\":\"b\"}}]}", expectFinding: "JSONPATH_SHELL_QUOTING" },
+    { label: "A filter", shows: "Selecting by a field value, and why the quoting differs between shells", input: "{.items[?(@.status.phase==\"Running\")].metadata.name}\n{\"items\":[{\"metadata\":{\"name\":\"a\"},\"status\":{\"phase\":\"Running\"}},{\"metadata\":{\"name\":\"b\"},\"status\":{\"phase\":\"Pending\"}}]}" },
+  ],
+
+  "kubernetes-secret-encoder": [
+    { label: "Encoding a credential", shows: "The manifest, plus the reminder that base64 protects nothing", input: "password: hunter2\napi-key: abc123", expectFinding: "SE900" },
+    { label: "A TLS pair", shows: "The two keys a kubernetes.io/tls Secret must carry", input: "tls.crt: PEM CONTENT HERE\ntls.key: PEM CONTENT HERE" },
+  ],
+
+  "protobuf-to-avro-schema": [
+    { label: "A proto3 message", shows: "The Avro record it becomes, and where the two type systems do not line up", input: "syntax = \"proto3\";\nmessage User {\n  int32 id = 1;\n  string email_address = 2;\n}", expectFinding: "PA012" },
+    { label: "An enum and a repeated field", shows: "How proto enums and repeated fields map, including the zero-value rule", input: "syntax = \"proto3\";\nenum Status {\n  UNKNOWN = 0;\n  ACTIVE = 1;\n}\nmessage Order {\n  Status status = 1;\n  repeated string tags = 2;\n}" },
+  ],
+
+  "protobuf-to-json-converter": [
+    { label: "Field name casing", shows: "Protobuf JSON uses lowerCamelCase by default, so email_address becomes emailAddress", input: "{\"id\":1,\"email_address\":\"a@b.com\"}", expectFinding: "PJ012" },
+    { label: "Default values omitted", shows: "Proto3 JSON leaves scalar defaults out entirely, which is not the same as null", input: "{\"id\":0,\"emailAddress\":\"\"}" },
+  ],
+
+  "hash-generator": [
+    { label: "Hashing a password", shows: "Why a general-purpose hash is the wrong tool for a password, whatever the algorithm", input: "password123", expectFinding: "HASH_NOT_FOR_PASSWORDS" },
+    { label: "MD5 and SHA-1", shows: "Both still computed, both broken for anything an attacker can influence", input: "hello world", expectFinding: "HASH_MD5_BROKEN" },
+  ],
 };

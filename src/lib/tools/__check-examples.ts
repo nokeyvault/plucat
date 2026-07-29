@@ -39,6 +39,48 @@ import {
   analyzeTtl,
   analyzeStreamId,
 } from "./redis-analyze";
+import { analyzeSampleData, analyzeJsonSchemaToAvro, analyzeJsonToAvro } from "./avro-generate";
+import { analyzeHelmChart, analyzeValuesDiff } from "./k8s-overlay";
+import { analyzeConfigToStrimzi, analyzeZkToKraft } from "./kafka-migrate";
+import { analyzeGroupAssignment, analyzePartitionAssignment } from "./kafka-assign";
+import { testNodeAffinity, checkApiVersions, encodeK8sSecret } from "./k8s-cluster";
+import { analyzeK8sResources } from "./k8s-resources";
+import { analyzeK8sTiming } from "./k8s-timing";
+import { testLabelSelector, testTaintTolerations } from "./k8s-scheduling";
+import { analyzeJsonPath } from "./jsonpath";
+import { analyzeHash } from "./hash";
+import { analyzeProtobufAvro, analyzeProtobufJson } from "./protobuf-analyze";
+import { analyzeAvroBinary, analyzeAvroJson } from "./avro-analyze";
+import { analyzeYamlDocument, convertYamlJson } from "./yaml-tools";
+import { analyzeKubernetes } from "./kubernetes";
+import { analyzeS3Policy } from "./s3-policy";
+import { analyzeBase64 } from "./base64";
+import { analyzeKustomizeBuild } from "./k8s-overlay";
+import { analyzeProtobufBinary } from "./protobuf-analyze";
+import { analyzeKafkaPropertiesToYaml, analyzeKafkaTimestamp, analyzeStreamsTopics } from "./kafka-convert";
+import { analyzeKafkaOauthToken, analyzeRecordHeaders, analyzeTopicRegex, analyzeKafkaAcls } from "./kafka-inspect";
+import { analyzeGroupIds, analyzeConnectorConfig } from "./kafka-validate";
+import { analyzeSmtPredicates } from "./kafka-smt-predicate";
+import { splitManifests } from "./k8s-split";
+import { analyzeKafkaPayload } from "./kafka-convert";
+import { analyzeKafkaUnits } from "./kafka-convert";
+import { analyzeKafkaJaas } from "./kafka-jaas";
+import { analyzeKafkaConsumerConfig } from "./kafka-consumer-lint";
+import { analyzeStreamsTopology, analyzeConnectPipeline } from "./kafka-visualize";
+import { analyzeConfluentWire } from "./confluent-wire";
+import { analyzeKafkaCrc } from "./kafka-crc-analyze";
+import { checkDeprecations } from "./k8s-deprecations";
+import { decodeK8sSecret } from "./k8s-secret";
+import { decodeServiceAccountToken } from "./sa-token";
+import { analyzeTopology } from "./k8s-topology";
+import { analyzeServiceWiring } from "./k8s-service";
+import { analyzeNetworkPolicies } from "./netpol";
+import { analyzeRbac } from "./rbac";
+import { analyzeKubeconfig } from "./kubeconfig";
+import { analyzeJson } from "./json-tools";
+import { convertEnvFile } from "./env-configmap";
+import { parseImageReferences } from "./image-ref";
+import { analyzeIngressToGateway } from "./gateway-api";
 import { analyzeDockerfile } from "./dockerfile";
 import { analyzeIamPolicy } from "./iam";
 import { analyzeJwt } from "./jwt";
@@ -87,7 +129,7 @@ function ok(label: string, condition: boolean): void {
  * with no entry here is reported rather than skipped, so the map cannot fall
  * behind silently.
  */
-const ANALYZERS: Record<string, (input: string) => AnalysisResult> = {
+const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<AnalysisResult>> = {
   "redis-hash-slot-calculator": (i) => analyzeHashSlot(i),
   "redis-hash-tag-tester": analyzeHashTag,
   "resp-protocol-decoder": analyzeResp,
@@ -130,6 +172,66 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult> = {
   "aws-arn-decoder": analyzeArns,
   "docker-compose-to-kubernetes": analyzeCompose,
   "docker-run-to-kubernetes": analyzeDockerRun,
+  "kafka-unit-converter": analyzeKafkaUnits,
+  "kafka-jaas-config-decoder": analyzeKafkaJaas,
+  "kafka-consumer-config-linter": (i) => analyzeKafkaConsumerConfig(i),
+  "kafka-streams-topology-viewer": analyzeStreamsTopology,
+  "kafka-connect-pipeline-visualizer": analyzeConnectPipeline,
+  "confluent-wire-format-decoder": analyzeConfluentWire,
+  "kafka-crc32c-calculator": (i) => analyzeKafkaCrc(i),
+  "kafka-message-decoder": (i) => analyzeKafkaPayload(i),
+  "kubernetes-api-deprecation-checker": (i) => checkDeprecations(i),
+  "kubernetes-secret-decoder": decodeK8sSecret,
+  "kubernetes-service-account-token-decoder": decodeServiceAccountToken,
+  "kubernetes-manifest-visualizer": analyzeTopology,
+  "kubernetes-service-checker": analyzeServiceWiring,
+  "kubernetes-network-policy-viewer": analyzeNetworkPolicies,
+  "kubernetes-rbac-viewer": analyzeRbac,
+  "kubeconfig-viewer": (i) => analyzeKubeconfig(i),
+  "json-validator": analyzeJson,
+  "env-to-configmap": convertEnvFile,
+  "container-image-reference-parser": parseImageReferences,
+  "ingress-to-gateway-api": analyzeIngressToGateway,
+  "avro-binary-decoder": (i) => analyzeAvroBinary({ schema: "{\"type\":\"record\",\"name\":\"U\",\"fields\":[{\"name\":\"id\",\"type\":\"int\"},{\"name\":\"email\",\"type\":[\"null\",\"string\"],\"default\":null}]}", payload: i, stripWireHeader: "auto" }),
+  "avro-to-json-converter": (i) => analyzeAvroJson({ schema: "{\"type\":\"record\",\"name\":\"U\",\"fields\":[{\"name\":\"id\",\"type\":\"int\"},{\"name\":\"email\",\"type\":[\"null\",\"string\"],\"default\":null}]}", document: i, direction: "auto" }),
+  "yaml-validator": analyzeYamlDocument,
+  "yaml-json-converter": convertYamlJson,
+  "kubernetes-yaml-validator": analyzeKubernetes,
+  "s3-bucket-policy-analyzer": analyzeS3Policy,
+  "base64-encode-decode": analyzeBase64,
+  "kustomize-build": analyzeKustomizeBuild,
+  "protobuf-binary-decoder": (i) => analyzeProtobufBinary({ schema: "", payload: i, messageName: "", stripWireHeader: "auto" }),
+  "kafka-properties-to-yaml": (i) => analyzeKafkaPropertiesToYaml(i, { shape: "plain", name: "kafka-config" }),
+  "kafka-timestamp-converter": (i) => analyzeKafkaTimestamp(i),
+  "kafka-streams-topic-predictor": (i) => analyzeStreamsTopics("orders-enrichment", i),
+  "kafka-oauth-token-decoder": (i) => analyzeKafkaOauthToken({ token: i, subClaim: "sub", scopeClaim: "scope", now: 1800000000 }),
+  "kafka-record-header-viewer": (i) => analyzeRecordHeaders({ src: i, maxMessageBytes: 1048576 }),
+  "kafka-topic-regex-tester": (i) => analyzeTopicRegex({ pattern: "orders\\..*", topics: i.split("\n").map((l) => l.trim()).filter((l) => l !== "") }),
+  "kafka-acl-viewer": (i) => analyzeKafkaAcls({ src: i, version: "4.1" }),
+  "kafka-group-id-validator": (i) => analyzeGroupIds({ ids: i.split("\n").map((l) => l.trim()).filter((l) => !l.startsWith("#")), offsetsPartitions: 50, brokers: 3 }),
+  "kafka-connect-config-validator": (i) => analyzeConnectorConfig({ src: i, partitions: 6, brokers: 3 }),
+  "kafka-smt-predicate-tester": (i) => analyzeSmtPredicates({ config: i, record: "" }),
+  "kubernetes-yaml-splitter": splitManifests,
+  "avro-schema-to-sample-data": (i) => analyzeSampleData({ schema: i, count: 5, format: "avro", fillOptional: false }),
+  "json-schema-to-avro": (i) => analyzeJsonSchemaToAvro({ document: i, recordName: "Record", namespace: "" }),
+  "json-to-avro-schema": (i) => analyzeJsonToAvro({ samples: i, recordName: "Record", namespace: "", widen: false, allOptional: false }),
+  "helm-chart-validator": (i) => analyzeHelmChart({ chart: i, values: "", schema: "" }),
+  "helm-values-diff": (i) => analyzeValuesDiff({ left: 'replicas: 1\nimage:\n  tag: "1.0"\nresources:\n  limits:\n    memory: 128Mi', right: i, leftLabel: "the first", rightLabel: "the second" }),
+  "kafka-config-to-strimzi": (i) => analyzeConfigToStrimzi({ src: i, clusterName: "my-cluster", namespace: "kafka", replicas: 3, storageGiB: 100 }),
+  "zookeeper-to-kraft-converter": (i) => analyzeZkToKraft({ src: i, controllers: 3, combined: false }),
+  "kafka-consumer-assignment-visualizer": (i) => analyzeGroupAssignment({ members: i.split("\n").map((l) => l.trim()).filter((l) => l !== "" && !l.startsWith("#")), topics: new Map([["orders", 6]]), assignor: "range" }),
+  "kafka-partition-assignment-visualizer": (i) => analyzePartitionAssignment({ src: i, racks: new Map([[1, "a"], [2, "a"], [3, "b"]]) }),
+  "kubernetes-node-affinity-tester": (i) => testNodeAffinity({ nodes: "node-a: {zone: eu-west-1a, type: spot}\nnode-b: {zone: eu-west-1b, type: on-demand}", pod: i }),
+  "kubernetes-schema-validator": (i) => checkApiVersions({ manifest: i, targetVersion: "1.29" }),
+  "kubernetes-resource-calculator": analyzeK8sResources,
+  "kubernetes-rollout-timing": analyzeK8sTiming,
+  "kubernetes-label-selector-tester": testLabelSelector,
+  "kubernetes-taint-toleration-tester": testTaintTolerations,
+  "kubectl-jsonpath-tester": analyzeJsonPath,
+  "kubernetes-secret-encoder": (i) => encodeK8sSecret({ name: "my-secret", namespace: "", type: "Opaque", data: i, stringData: false }),
+  "protobuf-to-avro-schema": (i) => analyzeProtobufAvro({ schema: i, messageName: "" }),
+  "protobuf-to-json-converter": (i) => analyzeProtobufJson({ document: i, schema: "syntax = \"proto3\";\nmessage User {\n  int32 id = 1;\n  string email_address = 2;\n}", messageName: "User" }),
+  "hash-generator": analyzeHash,
 };
 
 const slugs = Object.keys(TOOL_EXAMPLES);
@@ -161,7 +263,7 @@ for (const slug of slugs) {
 
     let result: AnalysisResult | null = null;
     try {
-      result = analyze(example.input);
+      result = await analyze(example.input);
     } catch (error) {
       failures.push(`${where} THREW\n       ${String(error)}`);
       continue;

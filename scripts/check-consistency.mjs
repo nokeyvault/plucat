@@ -373,10 +373,25 @@ report(
   mistakeSlugs.filter((s) => !live.includes(s)),
 );
 
-const pct = (n) => `${((n / live.length) * 100).toFixed(0)}%`;
+// Examples need a ToolWorkbench, because the loader is mounted from
+// mountWorkbench. A generator or a reference page cannot take one, so counting
+// them in the denominator makes the backfill look permanently unfinished and
+// hides the number that matters: how many of the tools that CAN have examples
+// actually do. Mistakes have no such constraint and are counted against every
+// live tool.
+const workbenchSlugs = live.filter((slug) => {
+  const file = p("src/pages", `${slug}.astro`);
+  return existsSync(file) && readFileSync(file, "utf8").includes("mountWorkbench");
+});
+
+const pct = (n, of) => (of === 0 ? "n/a" : `${((n / of) * 100).toFixed(0)}%`);
+const exampleGap = workbenchSlugs.filter((s) => !exampleSlugs.includes(s));
+
 console.log(
-  `\ntool page pattern: examples on ${exampleSlugs.length}/${live.length} (${pct(exampleSlugs.length)}), ` +
-    `mistakes on ${mistakeSlugs.length}/${live.length} (${pct(mistakeSlugs.length)})`,
+  `\ntool page pattern:` +
+    `\n  examples  ${exampleSlugs.length}/${workbenchSlugs.length} of the tools that can take them (${pct(exampleSlugs.length, workbenchSlugs.length)})` +
+    (exampleGap.length > 0 ? `\n            still open: ${exampleGap.join(", ")}` : "") +
+    `\n  mistakes  ${mistakeSlugs.length}/${live.length} of all live tools (${pct(mistakeSlugs.length, live.length)})`,
 );
 
 // --- the Docker / Terraform / Redis roadmaps are not stale -------------------

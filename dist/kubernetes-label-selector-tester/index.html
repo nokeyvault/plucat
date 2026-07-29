@@ -96,7 +96,46 @@ No formatting problems, and nothing the rules object to. Worth
         account or cluster it will be applied to.
 </p> </div> <p data-tool-none hidden class="mt-8 rounded-lg border border-ink-200 bg-ink-50 p-6 text-sm text-ink-700">
 No finding matches that filter.
-</p> <ul data-tool-list class="mt-8 grid gap-4"></ul> </section> </div> </div> </div> </section>      <section class="mx-auto max-w-5xl px-6 py-16"> <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2> <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+</p> <ul data-tool-list class="mt-8 grid gap-4"></ul> </section> </div> </div> </div> </section> <section data-tool-examples class="border-t border-ink-200 bg-ink-50"><div class="mx-auto max-w-5xl px-6 py-14"><h2 class="text-2xl font-semibold tracking-tight text-ink-900">Examples</h2><p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+Real input you can load into the tool above. Each one shows a different
+          thing going wrong, because that is what the tool is for.
+</p><div class="mt-7 grid gap-4 lg:grid-cols-2"><article data-example class="flex flex-col rounded-2xl border border-ink-200 bg-white p-5 shadow-sm"><h3 class="text-sm font-semibold text-ink-900">Selector against template labels</h3><p class="mt-1.5 text-sm leading-relaxed text-ink-600">A selector that matches nothing, which is a Deployment that creates pods it does not own</p><pre data-example-input class="mt-4 max-h-44 flex-1 overflow-auto rounded-xl bg-ink-900 px-4 py-3 font-mono text-xs leading-relaxed text-ink-100">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: web</pre><button type="button" data-example-load class="mt-4 inline-flex items-center justify-center gap-1.5 self-start rounded-xl border border-ink-300 bg-white px-4 py-2 text-sm font-semibold text-ink-800 transition hover:border-brand-400 hover:text-brand-700">
+Load this
+<span aria-hidden="true">↑</span></button></article><article data-example class="flex flex-col rounded-2xl border border-ink-200 bg-white p-5 shadow-sm"><h3 class="text-sm font-semibold text-ink-900">matchExpressions</h3><p class="mt-1.5 text-sm leading-relaxed text-ink-600">In, NotIn and Exists evaluated against real labels</p><pre data-example-input class="mt-4 max-h-44 flex-1 overflow-auto rounded-xl bg-ink-900 px-4 py-3 font-mono text-xs leading-relaxed text-ink-100">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  selector:
+    matchLabels:
+      app: api
+    matchExpressions:
+      - key: tier
+        operator: In
+        values: [backend]
+  template:
+    metadata:
+      labels:
+        app: api
+        tier: backend</pre><button type="button" data-example-load class="mt-4 inline-flex items-center justify-center gap-1.5 self-start rounded-xl border border-ink-300 bg-white px-4 py-2 text-sm font-semibold text-ink-800 transition hover:border-brand-400 hover:text-brand-700">
+Load this
+<span aria-hidden="true">↑</span></button></article></div></div></section> <section class="border-t border-ink-200"><div class="mx-auto max-w-3xl px-6 py-14"><h2 class="text-2xl font-semibold tracking-tight text-ink-900">
+Common mistakes
+</h2><p class="mt-3 text-base leading-relaxed text-ink-600">
+These are the ones that fail silently. The config is accepted, nothing
+          raises an error, and the consequence arrives later.
+</p><ol class="mt-8 space-y-8"><li class="relative border-l-2 border-ink-200 pl-6"><span class="absolute -left-[13px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-white" aria-hidden="true">1</span><h3 class="text-base font-semibold leading-snug text-ink-900">Changing a Deployment&#39;s selector</h3><p class="mt-2 text-sm leading-relaxed text-ink-600">spec.selector is immutable. Changing it requires deleting and recreating the Deployment, which is downtime.</p><p class="mt-2.5 text-sm leading-relaxed text-ink-800"><span class="font-semibold text-brand-700">Instead:</span>Choose it once. Put changeable metadata in non-selector labels.</p></li><li class="relative border-l-2 border-ink-200 pl-6"><span class="absolute -left-[13px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-white" aria-hidden="true">2</span><h3 class="text-base font-semibold leading-snug text-ink-900">Letting selector and template labels drift</h3><p class="mt-2 text-sm leading-relaxed text-ink-600">A selector matching nothing creates pods the Deployment does not own, so it creates more forever.</p><p class="mt-2.5 text-sm leading-relaxed text-ink-800"><span class="font-semibold text-brand-700">Instead:</span>They must agree. The selector must be a subset of the template labels.</p></li><li class="relative border-l-2 border-ink-200 pl-6"><span class="absolute -left-[13px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-ink-900 text-[11px] font-semibold text-white" aria-hidden="true">3</span><h3 class="text-base font-semibold leading-snug text-ink-900">Assuming a Service selector works like a Deployment&#39;s</h3><p class="mt-2 text-sm leading-relaxed text-ink-600">A Service selector is equality-only and has no matchExpressions.</p><p class="mt-2.5 text-sm leading-relaxed text-ink-800"><span class="font-semibold text-brand-700">Instead:</span>Keep Service selectors simple.</p></li></ol></div></section>    <section class="mx-auto max-w-5xl px-6 py-16"> <h2 class="text-3xl font-semibold tracking-tight text-ink-900">What it works out</h2> <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
 Selectors are read from a Deployment, StatefulSet, DaemonSet, ReplicaSet,
       Job, Service, PodDisruptionBudget or NetworkPolicy, from any pod spec's
       nodeSelector, or from a bare matchLabels and matchExpressions block pasted

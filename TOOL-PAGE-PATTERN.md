@@ -181,21 +181,42 @@ none today. If one appears, it needs its own `mountToolExamples` call.
 
 ## Rollout status
 
-Updated as the backfill proceeds. Regenerate the numbers with
-`npm run check`, which prints example coverage.
+Regenerate with `npm run check`, which prints both numbers and names what is
+still open.
 
-| Set | Tools | Examples | Mistakes |
-|---|---|---|---|
-| Redis | 20 | done | done |
-| Highest-intent across the rest | 20 | done | done |
-| Remaining Kafka | 75 | pending | pending |
-| Remaining Kubernetes | 56 | pending | pending |
-| Everything else | ~12 | pending | pending |
+**Examples: 100 of the 108 tools that can take them (93%).**
+**Mistakes: 100 of 183 live tools (55%).**
 
-**40 of 183 (22%).** The second batch took the highest-search-intent page from
-each of the other categories rather than finishing one category, which is the
-order the note below recommends.
+The two denominators differ and that is the point. The example loader is mounted
+from `mountWorkbench`, so a tool built on something else cannot have examples.
+Counting all 183 made the backfill look permanently unfinished and hid the
+number that matters.
 
-Backfill order should follow traffic, not category size. There is no analytics
-on this site by design, so use search intent as the proxy: the reference and
-troubleshooting pages first, the niche converters last.
+### The eight tools with no examples, and why
+
+| Tool | Why not |
+|---|---|
+| `kafka-config-explorer` | Loads a versioned ConfigDef dataset asynchronously through a page-local loader. The harness would have to replicate that loading to check an example, and a copy of it would drift |
+| `kafka-default-config-reference` | Same |
+| `kafka-config-upgrade-checker` | Same |
+| `kubernetes-pod-service-cidr-calculator` | `analyze` ignores the text box entirely and reads only the numeric controls, so a loaded example would do nothing visible |
+| `kubernetes-tls-certificate-decoder` | A realistic PEM is longer than the twenty line ceiling. Raising the ceiling for one tool is worse than the gap |
+| `kubernetes-go-template-tester` | Produces no findings on any input tried, so no example could carry an `expectFinding` and the rule requires one per tool |
+| `kubernetes-cluster-cost-estimator` | Same |
+| `kafka-compression-comparison` | Measures with injected codecs the harness does not have |
+
+These are recorded rather than quietly skipped. Anyone who solves one, most
+likely by extracting the dataset loaders behind a shared module, should add the
+tool and delete its row.
+
+### Mistakes backfill
+
+The remaining 83 tools are generators, reference pages and guides. They can all
+take a `ToolMistakes` block, since it is static markup with no loader and no
+workbench requirement. That is the next tranche of this work and it is writing
+rather than engineering: three to five entries each in the what / why / instead
+shape, sourced from the explainer prose those pages already carry.
+
+Do it in batches by category, not all at once, and keep the quality bar. A
+templated mistake is worse than no mistake, because it dilutes the one thing
+that makes these pages worth reading.
