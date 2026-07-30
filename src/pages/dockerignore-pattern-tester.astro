@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "This is Go's glob dialect, not your shell's",
+  intro: "Docker matches with Go's filepath.Match plus ** and !. Two of its rules differ from what the same string means in a shell or in .gitignore, and both differences make a pattern match less than expected.",
+  sections: [
+    { heading: "A single star never crosses a slash", body: "So *.log matches app.log and not logs/app.log. In .gitignore the same pattern matches at any depth, which is why a file copied across from one to the other stops working. **/*.log is the form that matches everywhere." },
+    { heading: "Braces are not expanded", body: "*.{log,tmp} is matched literally, so it excludes a file whose name genuinely contains braces, which is to say nothing at all. Your shell expands them and so do most JavaScript glob libraries, so the pattern looks correct everywhere except where it runs." },
+    { heading: "The last matching pattern decides", body: "Docker evaluates every pattern against every path rather than skipping the contents of an excluded directory, which is what .gitignore does. So secrets/ followed by !secrets/public.pem does re-include the file, and the same two lines reversed do not." },
+    { heading: "A pattern is anchored at the context root", body: "There is no leading-slash anchor because everything is already relative to the root, and a leading slash is stripped. A pattern with no slash in it matches only at the top level." },
+    { heading: "A directory pattern covers its contents", body: "node_modules excludes node_modules and everything under it, without needing a trailing slash or a star. The trailing slash is stripped and changes nothing." },
+    { heading: "Where this can be wrong", body: "It implements the same rules and is not the same code. Unusual character classes and escaping are where a difference would show. When an answer matters, build with --progress=plain and read what was actually transferred." },
+  ],
+};
+---
+
+<Tool slug="dockerignore-pattern-tester">
+  <span slot="intro" set:html={"Check which files a <code>.dockerignore</code> actually excludes. Put the patterns above a line of three dashes and the paths below it."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Patterns, --- , then one path per line"
+      placeholder={"node_modules\n*.log\n---\napp.js\napp.log\nlogs/app.log\nnode_modules/lodash/index.js"}
+      accept=".txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testDockerignorePattern } from "../lib/tools/docker-build";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker .dockerignore Pattern Tester",
+      exportName: "dockerignore-pattern-tester",
+      analyze: (input) => testDockerignorePattern(input),
+    });
+  }
+</script>

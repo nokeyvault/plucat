@@ -2375,6 +2375,188 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  // --- Docker build, registry and ops --------------------------------------
+
+  "buildkit-cache-mount-generator": [
+    {
+      mistake: "Adding an apt cache mount without removing docker-clean",
+      why: "The base image deletes the downloaded packages after every install, so the mount holds nothing and every build downloads the same .debs again. Nothing reports it.",
+      instead: "Remove /etc/apt/apt.conf.d/docker-clean and set Keep-Downloaded-Packages first.",
+    },
+    {
+      mistake: "Measuring the speed-up locally and expecting it in CI",
+      why: "The cache lives in the builder. An ephemeral runner has no builder from last time, so it starts cold on every job.",
+      instead: "Use a persistent builder, or export the cache with --cache-to and --cache-from.",
+    },
+    {
+      mistake: "Leaving --no-cache-dir on the install command",
+      why: "That flag exists to keep the cache out of the layer. With a mount it just prevents anything being cached at all.",
+      instead: "Remove it when you add the mount. The two are solving the same problem in opposite ways.",
+    },
+  ],
+
+  "buildkit-secret-mount-generator": [
+    {
+      mistake: "Passing a token as a build ARG",
+      why: "The value is recorded in the image metadata and docker history shows it to anybody who can pull the image. Removing the file it wrote changes nothing.",
+      instead: "Use RUN --mount=type=secret and pass it with --secret at build time.",
+    },
+    {
+      mistake: "Fixing the Dockerfile and not rotating the credential",
+      why: "Images already pushed still carry the value in their history. The fix protects future builds only.",
+      instead: "Rotate first, then rebuild. Treat anything already published as leaked.",
+    },
+    {
+      mistake: "Writing the mounted secret to a file so a later step can use it",
+      why: "That file is in the layer, which is exactly what the mount was avoiding.",
+      instead: "Do the work that needs the credential inside the same RUN.",
+    },
+  ],
+
+  "dockerignore-pattern-tester": [
+    {
+      mistake: "Copying a .gitignore across unchanged",
+      why: "A single star does not cross a slash in .dockerignore, so patterns that matched at any depth in git now match only at the top level, and files you expected to be excluded are uploaded.",
+      instead: "Prefix them with **/ where you meant any depth.",
+    },
+    {
+      mistake: "Using brace expansion",
+      why: "Docker matches the braces literally. The pattern excludes nothing and looks correct in every other context.",
+      instead: "Write one line per alternative.",
+    },
+    {
+      mistake: "Putting a negation above the exclusion it undoes",
+      why: "The last matching pattern wins, so a negation only does work when an exclusion above it matched the same path.",
+      instead: "Order it exclusion first, negation second.",
+    },
+  ],
+
+  "docker-manifest-viewer": [
+    {
+      mistake: "Treating unknown/unknown entries as corruption",
+      why: "They are BuildKit attestations. Time goes into investigating a registry problem that does not exist.",
+      instead: "Filter on the platform. Use --provenance=false if a downstream tool cannot skip them.",
+    },
+    {
+      mistake: "Pinning a deployment to a per-platform digest",
+      why: "It locks the deployment to one architecture, so the same manifest fails on a differently shaped node.",
+      instead: "Pin the index digest, which keeps the platform selection.",
+    },
+    {
+      mistake: "Comparing the manifest size to docker images",
+      why: "One is compressed and transferred, the other extracted and on disk. They are measuring different things.",
+      instead: "Use the manifest total for pull time and cost, and the extracted size for disk planning.",
+    },
+  ],
+
+  "docker-image-config-viewer": [
+    {
+      mistake: "Putting a credential in an ENV because the image is private",
+      why: "Private means fewer people can pull it, not none. Everybody who can pull can read the config, and the value is also in every container's environment.",
+      instead: "Pass it at run time, or use a build secret mount if it is only needed during the build.",
+    },
+    {
+      mistake: "Comparing diff_ids to the manifest's layer digests",
+      why: "One is uncompressed and the other compressed, so they never match. It looks exactly like a tampered image.",
+      instead: "Compare diff_ids with diff_ids and manifest digests with manifest digests.",
+    },
+    {
+      mistake: "Leaving User unset because the app does not need root",
+      why: "An unset User is root. The container runs as root whether or not the application wants to.",
+      instead: "Add a USER instruction after the steps that need write access to system paths.",
+    },
+  ],
+
+  "docker-registry-token-decoder": [
+    {
+      mistake: "Re-checking credentials after a failed pull",
+      why: "A 401 is authentication and a 403 is scope. If a token was issued at all, the credentials worked and the problem is what it grants.",
+      instead: "Decode it and compare the access claims against the repository you are pulling.",
+    },
+    {
+      mistake: "Pulling public images anonymously in CI",
+      why: "The anonymous rate limit is counted per source IP, so a shared runner pool exhausts it collectively and pulls start failing for everybody.",
+      instead: "Authenticate even for public images. The limit is then per account and much higher.",
+    },
+    {
+      mistake: "Pasting a token into an issue to ask for help",
+      why: "It is a working credential until it expires, and issue trackers keep history and send email.",
+      instead: "Paste the decoded claims instead. Nothing in them is secret.",
+    },
+  ],
+
+  "docker-healthcheck-generator": [
+    {
+      mistake: "Expecting an unhealthy container to be restarted",
+      why: "Plain Docker records the state and does nothing. A restart policy only reacts to the process exiting, and an unhealthy container has not exited.",
+      instead: "Use the state for visibility and for Compose's depends_on. Anything that acts on it has to be Swarm, an orchestrator or a watcher you run.",
+    },
+    {
+      mistake: "Leaving the start period at zero",
+      why: "Failures while the application is still booting count against the retries, so a slow starter is marked unhealthy before it has ever been ready.",
+      instead: "Set --start-period comfortably longer than the slowest cold start.",
+    },
+    {
+      mistake: "Using curl in a check on a distroless or Alpine base",
+      why: "The binary is not there. The check exits 127, which counts as a failure, so the container is permanently unhealthy.",
+      instead: "Use the language runtime already in the image, or copy in a small static health binary.",
+    },
+  ],
+
+  "docker-network-subnet-calculator": [
+    {
+      mistake: "Assuming the address pool is effectively unlimited",
+      why: "It is 31 networks, and compose projects consume them one each. The failure appears as an error that reads like a bug rather than a limit.",
+      instead: "Set default-address-pools with a larger base and a smaller size before you need it.",
+    },
+    {
+      mistake: "Editing default-address-pools and restarting, then finding nothing changed",
+      why: "The setting applies to networks created afterwards. Existing networks keep their subnets.",
+      instead: "Recreate the affected networks. For docker0 specifically, use bip instead.",
+    },
+    {
+      mistake: "Stopping containers instead of bringing the project down",
+      why: "The network stays allocated and keeps counting against the pool, invisibly.",
+      instead: "Use docker compose down, and docker network prune periodically.",
+    },
+  ],
+
+  "docker-history-analyzer": [
+    {
+      mistake: "Adding a cleanup RUN to shrink an image",
+      why: "The files are already in an earlier layer. The cleanup adds a layer recording deletions and changes the download size not at all.",
+      instead: "Do the install and the cleanup in one RUN joined with &&, or use a multi-stage build.",
+    },
+    {
+      mistake: "Reading <missing> as a problem",
+      why: "It is what every pulled image looks like below the top layer, because parent ids are not transferred by a pull.",
+      instead: "Ignore it. Build locally if you need the intermediate ids for something.",
+    },
+    {
+      mistake: "Comparing history sizes to the registry's numbers",
+      why: "History is extracted size and the registry reports compressed blobs. They measure different things.",
+      instead: "Use history for disk and the manifest for pull time.",
+    },
+  ],
+
+  "docker-run-to-compose": [
+    {
+      mistake: "Carrying -it and --rm into the compose file",
+      why: "They describe the invocation. --rm has no equivalent, and stdin_open with tty on an ordinary service is noise that occasionally changes behaviour.",
+      instead: "Drop them. Use docker compose up -d to detach.",
+    },
+    {
+      mistake: "Leaving the service with no restart policy",
+      why: "docker run defaults to no restart, so a compose service converted verbatim stays down after any exit or reboot.",
+      instead: "Add restart: unless-stopped unless it really is a one-off.",
+    },
+    {
+      mistake: "Pasting -e values straight into the file",
+      why: "A value that lived in shell history is now committed and shared with everyone who has the repository.",
+      instead: "Use environment: ['API_KEY=${API_KEY}'] with a gitignored .env, or env_file.",
+    },
+  ],
+
   // --- Docker runtime ------------------------------------------------------
 
   "docker-cmd-entrypoint-tester": [

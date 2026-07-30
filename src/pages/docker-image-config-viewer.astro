@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The image config is not private",
+  intro: "docker inspect shows it without starting a container, and a plain registry GET of the config blob shows it to anybody with pull access. There is no such thing as a secret in here.",
+  sections: [
+    { heading: "Env is readable by everyone who can pull", body: "Every variable and every value. There is no instruction that removes one, because the config records the final state rather than the sequence. A credential in an ENV is a published credential, and rebuilding does not un-publish an image already pushed." },
+    { heading: "diff_ids never match the manifest's layer digests", body: "A diff_id is the digest of the uncompressed layer tar; a manifest layer digest is the digest of the compressed blob. They describe the same layer through different bytes. Comparing them to verify an image always fails and always looks like tampering, which is a very convincing false alarm." },
+    { heading: "An empty User means root", body: "Not a default user, not nobody: root. Anything the process can reach on a mounted volume it reaches as root on the host's filesystem, and a container escape starts from a much better position." },
+    { heading: "history records every build step, including the arguments", body: "docker history reads exactly this array. A build argument's value is recorded here whether or not the file it wrote survived, which is why deleting the file in a later layer does not help." },
+    { heading: "empty_layer marks metadata-only steps", body: "ENV, LABEL, EXPOSE and similar change the config without producing a layer. They still appear in the history, so the number of history entries is not the number of layers." },
+    { heading: "What this cannot see", body: "The layer contents. It reads the config, in your browser, and prints environment NAMES only, never values." },
+  ],
+};
+---
+
+<Tool slug="docker-image-config-viewer">
+  <span slot="intro" set:html={"Read what is in an image without running it. Everything here is visible to anybody who can pull the image, which is the point of looking."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="An image config blob, or docker inspect output"
+      placeholder={"{\n  \"config\": {\n    \"User\": \"\",\n    \"Env\": [\"PATH=/usr/bin\", \"NPM_TOKEN=REPLACE_ME\"],\n    \"Entrypoint\": [\"/app/server\"]\n  },\n  \"rootfs\": { \"diff_ids\": [\"sha256:aaa\"] }\n}"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Read"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { viewImageConfig } from "../lib/tools/docker-registry";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Image Config Viewer",
+      exportName: "docker-image-config-viewer",
+      analyze: (input) => viewImageConfig(input),
+    });
+  }
+</script>

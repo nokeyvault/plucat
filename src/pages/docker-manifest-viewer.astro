@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "unknown/unknown entries are attestations, and they are supposed to be there",
+  intro: "BuildKit records provenance and SBOM attestations as extra manifest entries with the platform set to unknown. They look like corrupt platforms and are not.",
+  sections: [
+    { heading: "What breaks because of them", body: "Tooling that iterates an index without filtering on the platform tries to pull them as images and fails. The count of entries is also not the count of platforms, which throws off anything checking multi-arch coverage by length. Building with --provenance=false removes them where a downstream tool cannot cope." },
+    { heading: "An index and a manifest are different documents", body: "An index has a manifests array of per-platform entries; a manifest has a layers array. A tag points at whichever the push produced. Pinning by an index digest keeps multi-platform behaviour; pinning by a platform digest locks you to one architecture, which is occasionally what you want and usually an accident." },
+    { heading: "No arm64 entry means emulation or refusal", body: "On Apple Silicon or an arm64 instance, Docker either declines to pull or runs the amd64 image under emulation. Emulated workloads are several times slower and some crash outright, which reads as an application bug rather than an architecture mismatch." },
+    { heading: "The sizes are compressed", body: "Layer sizes in a manifest are the blobs as stored and transferred, which is what pull time and registry cost follow. On disk the image is larger because it is stored extracted, which is why docker images never agrees with the registry and neither number is wrong." },
+    { heading: "OCI media types are not universally accepted", body: "buildx emits them in some configurations and a few registries, including older ECR and some appliances, only take the Docker v2 types. The push fails with a manifest error that does not mention media types." },
+    { heading: "A digest is content, a tag is a pointer", body: "The digest is computed over the manifest bytes, so it cannot be moved. A tag can be repointed at any time by anybody who can push, which is the reason to pin by digest for anything that matters." },
+  ],
+};
+---
+
+<Tool slug="docker-manifest-viewer">
+  <span slot="intro" set:html={"Read an image index or manifest. Paste-only by necessity: registry manifest endpoints send no CORS headers, so a page cannot fetch one without a server in the middle holding your credentials."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="docker manifest inspect output"
+      placeholder={"{\n  \"mediaType\": \"application/vnd.oci.image.index.v1+json\",\n  \"manifests\": [\n    { \"digest\": \"sha256:aaa\", \"platform\": { \"os\": \"linux\", \"architecture\": \"amd64\" } },\n    { \"digest\": \"sha256:bbb\", \"platform\": { \"os\": \"unknown\", \"architecture\": \"unknown\" } }\n  ]\n}"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Read"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { viewImageManifest } from "../lib/tools/docker-registry";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Image Manifest Viewer",
+      exportName: "docker-manifest-viewer",
+      analyze: (input) => viewImageManifest(input),
+    });
+  }
+</script>

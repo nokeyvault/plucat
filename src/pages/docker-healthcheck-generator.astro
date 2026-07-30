@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A HEALTHCHECK records a state and takes no action",
+  intro: "A restart policy reacts to the process exiting, and an unhealthy container has not exited. So it sits there, marked unhealthy, still published and still receiving traffic, indefinitely.",
+  sections: [
+    { heading: "What acts on the state, and what does not", body: "Swarm replaces an unhealthy task and Kubernetes has a liveness probe. Plain Docker has neither. Compose can wait for it with depends_on and condition: service_healthy, which is a startup ordering feature rather than a recovery one. If something must restart on unhealthy, that something has to be you." },
+    { heading: "Time to unhealthy is start period plus retries times interval", body: "Not the interval alone. With a 30 second interval and three retries a failure takes ninety seconds to register, during which the container is reported healthy and anything routing on health keeps sending traffic." },
+    { heading: "Without a start period, boot failures count against the retries", body: "A container that takes forty seconds to open its port and has a thirty second interval is marked unhealthy before it has finished starting. Anything waiting on service_healthy then gives up, so a slow dependency fails a stack that would have worked. Failures during the start period do not count, and a success ends it early." },
+    { heading: "The check has to exist inside the image", body: "distroless and scratch have no shell, so both CMD-SHELL and curl are absent. Alpine has a shell and no curl. A missing command exits 127, which counts as a failure, so the container is permanently unhealthy for a reason that looks like the application." },
+    { heading: "Only 0 and 1 mean anything", body: "0 is healthy, 1 is unhealthy, 2 is reserved and anything else is treated as unhealthy. A check that pipes through something returning 2 on partial success reports unhealthy for a reason that is nowhere in the output. End it with an explicit exit." },
+    { heading: "Every check costs the container's own resources", body: "It starts a process in the container's cgroup, so it uses the container's CPU quota and memory limit. On a tight limit a heavy check competes with the application, and across hundreds of containers a one-second interval is a real fraction of the host." },
+  ],
+};
+---
+
+<Tool slug="docker-healthcheck-generator">
+  <span slot="intro" set:html={"Generate a <code>HEALTHCHECK</code> and see how long it takes to notice a problem. Read the first finding before relying on it, because Docker's response to an unhealthy container is nothing at all."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A Dockerfile, or port and path"
+      placeholder={"FROM node:20-alpine\nEXPOSE 3000\npath: /healthz\ninterval: 30s\nretries: 3"}
+      accept=".dockerfile,Dockerfile,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateHealthcheck } from "../lib/tools/docker-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker HEALTHCHECK Generator",
+      exportName: "docker-healthcheck-generator",
+      analyze: (input) => generateHealthcheck(input),
+    });
+  }
+</script>

@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A compose file describes a service, not an invocation",
+  intro: "--rm, -d and -it are all about the command you typed. None of them belongs in a file that describes what a service is, and one of them has no equivalent at all.",
+  sections: [
+    { heading: "What does not carry across", body: "--rm has no compose equivalent. -d is docker compose up -d, a property of how you start the stack. -it maps to stdin_open and tty, which are only meaningful for a service you deliberately attach to, and setting them on a normal service is noise." },
+    { heading: "A restart policy is worth adding", body: "docker run defaults to no restart, which is right for a one-off command and wrong for a service in a file somebody will bring up and walk away from. unless-stopped survives a reboot and respects a deliberate stop, which is what most people mean." },
+    { heading: "--link is deprecated and unnecessary", body: "Services on the same compose network resolve each other by service name through Docker's embedded DNS, which is what --link approximated. The links key exists in the compose spec and is deprecated there too." },
+    { heading: "network_mode is not a compose network", body: "It attaches to something that already exists and is incompatible with the networks key and with links. Compose creates a network per project and puts every service on it, which is why most compose files have no network configuration at all." },
+    { heading: "A credential on a command line becomes a credential in a file", body: "-e API_KEY=... was transient in shell history. In a compose file it is committed and shared. Reference it instead, with the value in a gitignored .env, or use env_file." },
+    { heading: "Relative paths change meaning", body: "docker run resolves a relative volume path against your current directory. Compose resolves it against the compose file's directory, so the same string can point somewhere else once converted." },
+  ],
+};
+---
+
+<Tool slug="docker-run-to-compose">
+  <span slot="intro" set:html={"Turn a long <code>docker run</code> into a service definition. Some of what you typed describes how you were running the command rather than what the service is, and that part does not carry across."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A docker run command"
+      placeholder={"docker run -d --name web -p 8080:80 -e NODE_ENV=production -v /srv/data:/data nginx:alpine"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertRunToCompose } from "../lib/tools/docker-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Run to Compose Converter",
+      exportName: "docker-run-to-compose",
+      analyze: (input) => convertRunToCompose(input),
+    });
+  }
+</script>

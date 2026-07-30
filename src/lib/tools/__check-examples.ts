@@ -86,6 +86,22 @@ import {
   viewPlanJson,
 } from "./terraform-json";
 import {
+  generateCacheMounts,
+  generateSecretMounts,
+  testDockerignorePattern,
+} from "./docker-build";
+import {
+  viewImageManifest,
+  viewImageConfig,
+  decodeRegistryToken,
+} from "./docker-registry";
+import {
+  generateHealthcheck,
+  calculateNetworkSubnets,
+  analyzeDockerHistory,
+  convertRunToCompose,
+} from "./docker-ops";
+import {
   testCmdEntrypoint,
   testPortMapping,
   convertVolumeMounts,
@@ -275,6 +291,16 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "terraform-deprecation-checker": checkTerraformDeprecations,
   "terraform-state-viewer": viewState,
   "terraform-plan-json-viewer": viewPlanJson,
+  "buildkit-cache-mount-generator": generateCacheMounts,
+  "buildkit-secret-mount-generator": generateSecretMounts,
+  "dockerignore-pattern-tester": testDockerignorePattern,
+  "docker-manifest-viewer": viewImageManifest,
+  "docker-image-config-viewer": viewImageConfig,
+  "docker-registry-token-decoder": decodeRegistryToken,
+  "docker-healthcheck-generator": generateHealthcheck,
+  "docker-network-subnet-calculator": calculateNetworkSubnets,
+  "docker-history-analyzer": analyzeDockerHistory,
+  "docker-run-to-compose": convertRunToCompose,
   "docker-cmd-entrypoint-tester": testCmdEntrypoint,
   "docker-port-mapping-tester": testPortMapping,
   "docker-volume-mount-converter": convertVolumeMounts,

@@ -2604,6 +2604,128 @@ export const TOOLS: Tool[] = [
     keyword: "redis cluster compatibility checker crossslot",
   },
 
+  // --- Docker build, registry and ops, released 2026-07-30 -----------------
+  {
+    slug: "buildkit-cache-mount-generator",
+    name: "Docker BuildKit Cache Mount Generator",
+    short: "Cache mounts",
+    tagline: "apt deletes the cache you just mounted",
+    description:
+      "Add BuildKit cache mounts to a Dockerfile's install steps, including the two lines Debian images need before an apt cache mount does anything.",
+    icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
+    status: "live",
+    category: "docker",
+    keyword: "buildkit cache mount generator",
+  },
+  {
+    slug: "buildkit-secret-mount-generator",
+    name: "Docker BuildKit Secret Mount Generator",
+    short: "Secret mounts",
+    tagline: "ARG is in docker history forever",
+    description:
+      "Replace build-time ARG and ENV credentials with BuildKit secret mounts, so the value never enters a layer or the image metadata.",
+    icon: "M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4 M12 15v2",
+    status: "live",
+    category: "docker",
+    keyword: "buildkit secret mount generator",
+  },
+  {
+    slug: "dockerignore-pattern-tester",
+    name: "Docker .dockerignore Pattern Tester",
+    short: "Pattern tester",
+    tagline: "*.log does not match logs/app.log",
+    description:
+      "Test .dockerignore patterns against real paths. Docker uses Go's glob dialect, where a single star never crosses a slash and braces are not expanded.",
+    icon: "M10 3H4v6 M14 21h6v-6 M21 3l-7 7 M3 21l7-7",
+    status: "live",
+    category: "docker",
+    keyword: "dockerignore pattern tester",
+  },
+  {
+    slug: "docker-manifest-viewer",
+    name: "Docker Image Manifest Viewer",
+    short: "Manifest viewer",
+    tagline: "unknown/unknown is not broken",
+    description:
+      "Read a Docker or OCI image manifest: which platforms it covers, and why the unknown/unknown entries are attestations rather than faults.",
+    icon: "M21 16V8l-9-5-9 5v8l9 5 9-5Z M3.3 7 12 12l8.7-5 M12 22V12",
+    status: "live",
+    category: "docker",
+    keyword: "docker manifest viewer",
+  },
+  {
+    slug: "docker-image-config-viewer",
+    name: "Docker Image Config Viewer",
+    short: "Image config",
+    tagline: "Anyone who can pull can read your Env",
+    description:
+      "Read an image config: the user it runs as, its environment, and why diff_ids never match the manifest's layer digests.",
+    icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z",
+    status: "live",
+    category: "docker",
+    keyword: "docker image config viewer",
+  },
+  {
+    slug: "docker-registry-token-decoder",
+    name: "Docker Registry Token Decoder",
+    short: "Registry token",
+    tagline: "Check the scope before the credentials",
+    description:
+      "Decode a Docker registry bearer token and see exactly which repositories and actions it grants, without sending it anywhere.",
+    icon: "M15 7a5 5 0 1 1-4.5 7H7v3H4v-3l3.5-3.5A5 5 0 0 1 15 7Z M16 10h.01",
+    status: "live",
+    category: "docker",
+    keyword: "docker registry token decoder",
+  },
+  {
+    slug: "docker-healthcheck-generator",
+    name: "Docker HEALTHCHECK Generator",
+    short: "HEALTHCHECK",
+    tagline: "Docker does nothing when it fails",
+    description:
+      "Generate a Docker HEALTHCHECK with the time-to-unhealthy worked out, and see why plain Docker never restarts an unhealthy container.",
+    icon: "M3 12h4l3 8 4-16 3 8h4",
+    status: "live",
+    category: "docker",
+    keyword: "docker healthcheck generator",
+  },
+  {
+    slug: "docker-network-subnet-calculator",
+    name: "Docker Network Subnet Calculator",
+    short: "Network subnets",
+    tagline: "31 networks, then it stops",
+    description:
+      "Work out how many Docker networks the default address pools allow, and whether they collide with a VPN or corporate range.",
+    icon: "M12 3v6 M12 15v6 M5 12h14 M8 6l4-3 4 3 M8 18l4 3 4-3",
+    status: "live",
+    category: "docker",
+    keyword: "docker network subnet calculator",
+  },
+  {
+    slug: "docker-history-analyzer",
+    name: "Docker History Analyzer",
+    short: "History analyzer",
+    tagline: "The rm did not save anything",
+    description:
+      "Read docker history output to find which layer added the size, and why deleting the files in a later layer made no difference.",
+    icon: "M3 12a9 9 0 1 0 9-9 M3 3v6h6 M12 7v5l3 3",
+    status: "live",
+    category: "docker",
+    keyword: "docker history analyzer",
+  },
+  {
+    slug: "docker-run-to-compose",
+    name: "Docker Run to Compose Converter",
+    short: "run to compose",
+    tagline: "Some flags have no equivalent",
+    description:
+      "Convert a docker run command into a Compose service, with the flags that describe the invocation rather than the service called out.",
+    icon: "M4 7h16 M4 12h16 M4 17h9 M17 15l3 2-3 2",
+    status: "live",
+    category: "docker",
+    keyword: "docker run to compose",
+  },
+
   // --- Docker runtime, released 2026-07-30 ---------------------------------
   // What a container DOES, as opposed to what its Dockerfile says. Every one
   // of these exists because a Docker default is reasonable and its consequence

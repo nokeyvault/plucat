@@ -1909,6 +1909,182 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  // --- Docker build, registry and ops --------------------------------------
+
+  "buildkit-cache-mount-generator": [
+    {
+      label: "An apt install",
+      shows: "The mount needs two extra lines first, or it catches nothing",
+      input: "RUN apt-get update && apt-get install -y build-essential",
+      expectFinding: "DOCKER_CACHE_APT_CLEAN",
+    },
+    {
+      label: "A pip install with --no-cache-dir",
+      shows: "The flag and the mount are opposites, and the flag wins",
+      input: "RUN pip install --no-cache-dir -r requirements.txt",
+      expectFinding: "DOCKER_CACHE_FLAG_CONFLICT",
+    },
+    {
+      label: "An npm install",
+      shows: "Straightforward, and the cache still lives in the builder rather than the image",
+      input: "RUN npm ci",
+      expectFinding: "DOCKER_CACHE_NOT_IN_IMAGE",
+    },
+  ],
+
+  "buildkit-secret-mount-generator": [
+    {
+      label: "A token as a build argument",
+      shows: "Recorded in the image history, where anybody who can pull can read it",
+      input: "ARG NPM_TOKEN\nRUN npm ci",
+      expectFinding: "DOCKER_SECRET_ARG_IN_HISTORY",
+    },
+    {
+      label: "A key in an ENV",
+      shows: "In the image config and in the environment of every container from it",
+      input: "ENV API_KEY=REPLACE_ME\nRUN ./setup.sh",
+      expectFinding: "DOCKER_SECRET_ENV_IN_IMAGE",
+    },
+  ],
+
+  "dockerignore-pattern-tester": [
+    {
+      label: "A star with no slash",
+      shows: "Matches at the top level only, which is the opposite of .gitignore",
+      input: "node_modules\n*.log\n---\napp.log\nlogs/app.log",
+      expectFinding: "DOCKERIGNORE_STAR_DOES_NOT_RECURSE",
+    },
+    {
+      label: "Brace expansion",
+      shows: "Matched literally, so the pattern excludes nothing at all",
+      input: "*.{log,tmp}\n---\napp.log\napp.tmp",
+      expectFinding: "DOCKERIGNORE_NO_BRACE_EXPANSION",
+    },
+    {
+      label: "A re-inclusion under an excluded directory",
+      shows: "Works here, unlike in .gitignore, because the last match wins",
+      input: "secrets/\n!secrets/public.pem\n---\nsecrets/private.key\nsecrets/public.pem",
+      expectFinding: "DOCKERIGNORE_LAST_MATCH_WINS",
+    },
+  ],
+
+  "docker-manifest-viewer": [
+    {
+      label: "An index with attestations",
+      shows: "Four entries, two platforms, and the other two are supposed to be there",
+      input: "{\n  \"mediaType\": \"application/vnd.oci.image.index.v1+json\",\n  \"manifests\": [\n    { \"digest\": \"sha256:aaa\", \"platform\": { \"os\": \"linux\", \"architecture\": \"amd64\" } },\n    { \"digest\": \"sha256:bbb\", \"platform\": { \"os\": \"linux\", \"architecture\": \"arm64\" } },\n    { \"digest\": \"sha256:ccc\", \"platform\": { \"os\": \"unknown\", \"architecture\": \"unknown\" } },\n    { \"digest\": \"sha256:ddd\", \"platform\": { \"os\": \"unknown\", \"architecture\": \"unknown\" } }\n  ]\n}",
+      expectFinding: "DOCKER_MANIFEST_ATTESTATIONS",
+    },
+    {
+      label: "An amd64-only image",
+      shows: "Emulated or refused on an arm64 machine, and the failure looks like the application",
+      input: "{\n  \"manifests\": [\n    { \"digest\": \"sha256:a\", \"platform\": { \"os\": \"linux\", \"architecture\": \"amd64\" } }\n  ]\n}",
+      expectFinding: "DOCKER_MANIFEST_NO_ARM64",
+    },
+  ],
+
+  "docker-image-config-viewer": [
+    {
+      label: "A token in the environment",
+      shows: "Reported by name only, and readable by anybody who can pull the image",
+      input: "{\n  \"config\": {\n    \"User\": \"app\",\n    \"Env\": [\"PATH=/usr/bin\", \"NPM_TOKEN=REPLACE_ME\"]\n  },\n  \"rootfs\": { \"diff_ids\": [\"sha256:aaa\"] }\n}",
+      expectFinding: "DOCKER_CONFIG_SECRET_IN_ENV",
+    },
+    {
+      label: "An empty User",
+      shows: "Which means root, not a default user",
+      input: "{\n  \"config\": { \"User\": \"\", \"Env\": [] },\n  \"rootfs\": { \"diff_ids\": [\"sha256:aaa\"] }\n}",
+      expectFinding: "DOCKER_CONFIG_RUNS_AS_ROOT",
+    },
+  ],
+
+  "docker-registry-token-decoder": [
+    {
+      label: "A push token",
+      shows: "Push means it can replace a tag, which is enough to change what gets deployed",
+      input: "{\"token\":\"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJjaS1ib3QiLCJhY2Nlc3MiOlt7InR5cGUiOiJyZXBvc2l0b3J5IiwibmFtZSI6ImFjbWUvYXBwIiwiYWN0aW9ucyI6WyJwdWxsIiwicHVzaCJdfV19.sig\"}",
+      expectFinding: "DOCKER_TOKEN_ALLOWS_PUSH",
+    },
+    {
+      label: "An anonymous token",
+      shows: "Rate limited per source IP, which a shared CI pool exhausts collectively",
+      input: "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIiLCJhY2Nlc3MiOlt7InR5cGUiOiJyZXBvc2l0b3J5IiwibmFtZSI6ImxpYnJhcnkvYWxwaW5lIiwiYWN0aW9ucyI6WyJwdWxsIl19XX0.sig",
+      expectFinding: "DOCKER_TOKEN_ANONYMOUS",
+    },
+  ],
+
+  "docker-healthcheck-generator": [
+    {
+      label: "A thirty second interval with three retries",
+      shows: "Ninety seconds before anything notices, and Docker does nothing when it does",
+      input: "port: 8080\npath: /healthz\ninterval: 30s\nretries: 3",
+      expectFinding: "DOCKER_HC_DOES_NOT_RESTART",
+    },
+    {
+      label: "A distroless base",
+      shows: "No shell and no curl, so a conventional check is permanently failing",
+      input: "FROM gcr.io/distroless/static:nonroot\nEXPOSE 8080",
+      expectFinding: "DOCKER_HC_NO_CURL_IN_IMAGE",
+    },
+    {
+      label: "No start period",
+      shows: "Boot failures count against the retries, so a slow starter never becomes healthy",
+      input: "port: 3000\ninterval: 10s\nretries: 3",
+      expectFinding: "DOCKER_HC_NO_START_PERIOD",
+    },
+  ],
+
+  "docker-network-subnet-calculator": [
+    {
+      label: "More networks than the defaults allow",
+      shows: "The error that follows reads like a bug rather than a capacity limit",
+      input: "40 networks",
+      expectFinding: "DOCKER_NET_POOL_EXHAUSTED",
+    },
+    {
+      label: "A range the host also routes",
+      shows: "One internal service becomes unreachable and nothing in the application changed",
+      input: "5 networks\n172.17.0.0/16",
+      expectFinding: "DOCKER_NET_OVERLAPS_ROUTED_RANGE",
+    },
+  ],
+
+  "docker-history-analyzer": [
+    {
+      label: "An install followed by a cleanup",
+      shows: "Two layers, both kept, and the second saved nothing at all",
+      input: "IMAGE      CREATED       CREATED BY                                    SIZE\nabc123     2 days ago    /bin/sh -c apt-get install -y build-essential  280MB\n<missing>  2 days ago    /bin/sh -c rm -rf /var/lib/apt/lists/*        0B\n<missing>  2 days ago    /bin/sh -c #(nop) COPY dir:abc in /app        12MB",
+      expectFinding: "DOCKER_HISTORY_DELETE_DOES_NOT_SHRINK",
+    },
+    {
+      label: "A build argument in the history",
+      shows: "Readable by anybody who can pull, and reported here by name only",
+      input: "<missing>  1 day ago   |1 NPM_TOKEN=REPLACE_ME /bin/sh -c npm ci   40MB",
+      expectFinding: "DOCKER_HISTORY_SECRET",
+    },
+  ],
+
+  "docker-run-to-compose": [
+    {
+      label: "A typical detached run",
+      shows: "The -d does not carry across, and a restart policy is added",
+      input: "docker run -d --name web -p 8080:80 -e NODE_ENV=production -v /srv/data:/data nginx:alpine",
+      expectFinding: "DOCKER_RUN2COMPOSE_INVOCATION_FLAGS",
+    },
+    {
+      label: "A credential on the command line",
+      shows: "Transient in shell history, permanent in a committed file",
+      input: "docker run -d --name api -e API_KEY=REPLACE_ME myapp:1",
+      expectFinding: "DOCKER_RUN2COMPOSE_SECRET_IN_FILE",
+    },
+    {
+      label: "A privileged container",
+      shows: "Carries across, and converting is a good moment to find out what it actually needed",
+      input: "docker run --privileged --name agent myagent:1",
+      expectFinding: "DOCKER_RUN2COMPOSE_PRIVILEGED",
+    },
+  ],
+
   // --- Docker runtime ------------------------------------------------------
 
   "docker-cmd-entrypoint-tester": [

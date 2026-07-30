@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The Debian images delete the apt cache after every install",
+  intro: "/etc/apt/apt.conf.d/docker-clean ships in the debian and ubuntu base images and removes the downloaded .deb files at the end of each apt-get run. A cache mount over /var/cache/apt catches nothing until that file is gone.",
+  sections: [
+    { heading: "Two lines make the apt cache real", body: "Remove docker-clean and set Binary::apt::APT::Keep-Downloaded-Packages to true. Without both, the mount is present, the build looks correct, and every build downloads everything again. This is the single most common reason a cache mount appears not to work." },
+    { heading: "The cache is in the builder, not in the image", body: "Which is the point: none of it becomes a layer. It also means the cache belongs to the machine that ran the build. A fresh CI runner starts cold every time, so the speed-up measured on a laptop is not the speed-up CI gets. For that you need a persistent builder, or --cache-to and --cache-from pointing at a registry." },
+    { heading: "sharing=locked is the safe default", body: "The default is shared, which lets parallel builds write the same directory at once. Most package managers are not safe under that and leave corrupt partial downloads that then persist. locked makes the second build wait; private gives each build its own copy at the cost of the sharing." },
+    { heading: "The no-cache flags are the opposite of a cache mount", body: "apk add --no-cache, pip install --no-cache-dir and their equivalents exist to keep the cache out of the layer. With a mount, the cache is already out of the layer, and the flag just stops anything being written. Remove it when you add the mount." },
+    { heading: "id= separates one project's cache from another's", body: "Without one the key is the target path, so every image built on that machine with a /root/.npm mount shares a directory. Usually harmless, occasionally not, when two projects need different registries." },
+    { heading: "It needs BuildKit, and fails loudly without it", body: "With DOCKER_BUILDKIT=0 the --mount flag is a syntax error rather than an ignored option, so the build stops. Adding # syntax=docker/dockerfile:1 at the top makes the requirement explicit." },
+  ],
+};
+---
+
+<Tool slug="buildkit-cache-mount-generator">
+  <span slot="intro" set:html={"Add <code>RUN --mount=type=cache</code> to the steps that download the same things every build. The commonest attempt at this has no effect at all, and the reason is not visible anywhere."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The RUN lines that install dependencies"
+      placeholder={"RUN apt-get update && apt-get install -y build-essential\nRUN npm ci"}
+      accept=".dockerfile,Dockerfile,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateCacheMounts } from "../lib/tools/docker-build";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker BuildKit Cache Mount Generator",
+      exportName: "buildkit-cache-mount-generator",
+      analyze: (input) => generateCacheMounts(input),
+    });
+  }
+</script>

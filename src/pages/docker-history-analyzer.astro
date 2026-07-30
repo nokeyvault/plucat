@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Every layer is kept, so a later delete saves nothing",
+  intro: "A file added in one layer and removed in a later one is still in the image and still downloaded on every pull. The removal only hides it from the filesystem view.",
+  sections: [
+    { heading: "Why the three-instruction pattern is expensive", body: "RUN install, RUN build, RUN clean-up produces three layers, and the cleanup layer records deletions without removing the bytes. The same commands joined with && in one RUN produce one layer that never contained the intermediate files. That difference is routinely hundreds of megabytes." },
+    { heading: "Multi-stage is the bigger win", body: "Build in one stage and COPY only the artefact into a clean final stage. Nothing from the build stage is in the final image at all, so there is nothing to clean up and no history to leak." },
+    { heading: "<missing> is normal", body: "Intermediate image ids are only kept for images built locally. For anything pulled from a registry the parent ids are not transferred, so every layer below the top shows <missing>. It does not mean anything is absent or corrupt." },
+    { heading: "These sizes are the extracted layers", body: "docker history reports what the layer occupies on disk. The manifest reports the compressed blob, which is what crosses the network. The two never agree and neither is wrong." },
+    { heading: "A build argument's value is recorded here", body: "docker history is exactly this data, so anybody who can pull the image can read it. The value is recorded whether or not the file it wrote survived, which is why a later cleanup does not help." },
+    { heading: "Use --no-trunc", body: "The default output shortens the command column to fit the terminal, which usually removes the part that explains the size, and hides anything further along the line." },
+  ],
+};
+---
+
+<Tool slug="docker-history-analyzer">
+  <span slot="intro" set:html={"Find where an image's size came from. Paste the output of <code>docker history</code>, ideally with <code>--no-trunc</code> so the commands are not cut off."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="docker history output"
+      placeholder={"IMAGE      CREATED       CREATED BY                                    SIZE\nabc123     2 days ago    /bin/sh -c apt-get install -y build-essential  280MB\n<missing>  2 days ago    /bin/sh -c rm -rf /var/lib/apt/lists/*        0B"}
+      accept=".txt,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeDockerHistory } from "../lib/tools/docker-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker History Analyzer",
+      exportName: "docker-history-analyzer",
+      analyze: (input) => analyzeDockerHistory(input),
+    });
+  }
+</script>

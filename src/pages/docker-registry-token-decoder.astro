@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A 401 is authentication and a 403 is scope",
+  intro: "The token you get back can be perfectly valid and grant nothing. Reading the access claims is faster than re-checking credentials that were never wrong.",
+  sections: [
+    { heading: "The access claims are the answer", body: "Each one is a type, a repository name and a list of actions. A pull needs pull on that exact repository name, spelled as the registry has it, including the library/ prefix on Docker Hub official images. An empty access array means the requested scope matched nothing the account may reach." },
+    { heading: "A token that can push can replace a tag", body: "Tags are mutable, so push access to a repository is enough to have a different image deployed the next time anything pulls, with nothing visible in any repository. Treat a token carrying push like a deploy key." },
+    { heading: "An anonymous token is rate limited per IP address", body: "With no subject the registry issued it without authentication. On Docker Hub that means the anonymous limit, counted per source address, so a NAT gateway or a CI runner pool shares one budget across everybody behind it. Authenticating even for public images moves you to a higher limit counted per account." },
+    { heading: "Not every registry issues a JWT", body: "The v2 spec does not require one. Several registries and proxies return an opaque string that means something only to the issuer, in which case the scope is whatever was requested rather than something the token states." },
+    { heading: "The signature is not checked here", body: "Verifying it needs the registry's public key, which means a network request this page deliberately does not make. So these are the claims the token makes, which is what you want when working out why a pull was refused, and not proof it is genuine." },
+    { heading: "This is a credential", body: "For as long as it is valid, anybody holding it can do whatever the scope allows with no further authentication. Decoding it here is safe because nothing leaves the tab. Pasting it into a ticket or a chat is not." },
+  ],
+};
+---
+
+<Tool slug="docker-registry-token-decoder">
+  <span slot="intro" set:html={"See what a registry token actually grants. A failed pull is far more often a scope problem than an authentication problem, and the scope is written inside the token."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The token, or the whole auth response"
+      placeholder={"{\"token\":\"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhbGljZSJ9.sig\"}"}
+      accept=".txt,text/plain"
+      runLabel="Decode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodeRegistryToken } from "../lib/tools/docker-registry";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Registry Token Decoder",
+      exportName: "docker-registry-token-decoder",
+      analyze: (input) => decodeRegistryToken(input),
+    });
+  }
+</script>

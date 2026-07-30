@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The defaults give exactly 31 networks",
+  intro: "172.17.0.0/16 through 172.31.0.0/16 is fifteen, and 192.168.0.0/16 carved into /20s is sixteen more. Past that, every network creation fails.",
+  sections: [
+    { heading: "The error does not sound like a capacity limit", body: "\"could not find an available, non-overlapping IPv4 address pool among the defaults to assign to the network\". It reads like a bug. Every compose project creates a network and only docker compose down removes it, so a build machine reaches the limit far sooner than the number of applications suggests." },
+    { heading: "172.17.0.0/16 collides with a great many corporate networks", body: "When a Docker network takes a range the host also routes elsewhere, the route to the container network wins. The symptom is one internal service or one VPN subnet becoming unreachable from that machine while everything else works, with nothing having changed in the application." },
+    { heading: "The fix is default-address-pools in daemon.json", body: "A base of 10.100.0.0/16 with size 24 gives 256 networks in a range almost nothing else claims. Restart the daemon after changing it." },
+    { heading: "Changing the setting does not move existing networks", body: "It is consulted when a network is created. Existing networks keep their subnets across a restart, so editing the file and restarting appears to do nothing at all, which is where the time on this usually goes." },
+    { heading: "The default bridge is a special case", body: "docker0 is not created from the pools, so default-address-pools does not move it. That one needs bip in daemon.json, which is the setting people miss after fixing everything else." },
+    { heading: "Networks leak from projects that were not brought down", body: "Deleting a project directory, or stopping containers by hand, leaves the network allocated and counting against the pool. docker network ls on a busy machine is usually a long list of networks nothing is using." },
+  ],
+};
+---
+
+<Tool slug="docker-network-subnet-calculator">
+  <span slot="intro" set:html={"Two things run out with Docker networking: the number of networks, and the address space itself. Give a count, or the ranges Docker must stay out of, or both."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A network count, and CIDRs to avoid"
+      placeholder={"40 networks\n172.17.0.0/16"}
+      accept=".txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateNetworkSubnets } from "../lib/tools/docker-ops";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Network Subnet Calculator",
+      exportName: "docker-network-subnet-calculator",
+      analyze: (input) => calculateNetworkSubnets(input),
+    });
+  }
+</script>
