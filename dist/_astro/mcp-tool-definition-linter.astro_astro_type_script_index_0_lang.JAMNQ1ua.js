@@ -1,0 +1,1 @@
+import{m as i}from"./workbench.j-SFeWiS.js";import{l as r}from"./mcp-schema.CtXEuBiD.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&i({root:o,toolName:"MCP Tool Definition Linter",exportName:"mcp-tool-lint",analyze:t=>r(t)});

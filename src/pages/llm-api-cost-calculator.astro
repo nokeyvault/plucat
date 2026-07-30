@@ -1,0 +1,50 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { COST_SECTIONS } from "../lib/tools/llm-budget";
+
+const explainer = {
+  title: "Why the forecast and the invoice disagree",
+  intro: "Three things account for almost every gap: output is priced several times higher than input, cache reads and writes are separate line items, and the field most people multiply by is not the whole prompt.",
+  sections: [
+    { heading: "input_tokens is the uncached remainder", body: "The full prompt is input_tokens plus cache_creation_input_tokens plus cache_read_input_tokens. A dashboard that reads the first field and multiplies by the input rate under-reports a cached workload by exactly as much as the cache is working, so the better your caching, the more wrong the number. If an agent that ran for hours shows a four-thousand-token prompt, this is why." },
+    { heading: "Output costs several times what input does", body: "The ratio is typically five to one. A workload whose bill is dominated by output gets no help from prompt caching, which only touches the input side. The lever there is asking for less: a conciseness instruction, or a lower effort level, moves the number where trimming the prompt does not." },
+    { heading: "A cache write is more expensive than an ordinary input token", body: "1.25x at the five minute TTL, 2x at one hour. Writes with no reads against them are pure loss, and that combination is common: a prefix that changes slightly every request writes a fresh cache every time and reads nothing. Check cache_read_input_tokens on a real response before assuming caching is helping." },
+    { heading: "Enter your own rates", body: "The built-in table has a date on it and is a convenience, not an authority. Published rates change, introductory rates expire, and partner platforms bill separately. Set input-rate and output-rate to the figures on your invoice and the table is ignored entirely, which is the mode this calculator is really for." },
+    { heading: "What this cannot see", body: "Your token counts, which are the whole input to the arithmetic. This page has no tokenizer, calls no API and does not estimate from character counts, because a bad estimate on a cost forecast is worse than no forecast. Measure with the provider's token counting endpoint against a representative prompt. It also does not know about batch discounts, committed-use pricing, priority tiers or anything else negotiated on your account: those change the rate, so put the changed rate in." },
+  ],
+};
+---
+
+<Tool slug="llm-api-cost-calculator">
+  <span slot="intro" set:html={"Price a workload from your own token counts, with cache reads and writes as separate lines. Fill in the two rate fields with the numbers on your invoice and the built-in table is ignored entirely."} />
+
+  <SpecForm slot="tool" sections={COST_SECTIONS} filename="llm-cost.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { calculateApiCost, readCostSpec } from "../lib/tools/llm-budget";
+  import { reportOutput, reportNotes, reportValidation } from "../lib/tools/form-report";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      readSpec: (data) => readCostSpec(data),
+      generate: (spec) => reportOutput(calculateApiCost(spec)),
+      notes: (spec) => reportNotes(calculateApiCost(spec)),
+      validate: (_output, spec) => reportValidation(calculateApiCost(spec)),
+      checkedBy: "Priced from the token counts and rates you entered",
+      filename: () => "llm-cost.txt",
+    });
+  }
+</script>

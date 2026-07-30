@@ -182,7 +182,10 @@ const CLAIMS = [
   // number. That is the right failure mode, and this is the fix for it.
   ["HANDOFF.md", /\*\*([A-Z][a-z]+ hundred and [a-z-]+) live tools\*\*/,
     `${["", "One", "Two", "Three", "Four", "Five"][Math.floor(live.length / 100)]} hundred and ${word(live.length % 100)}`],
-  ["HANDOFF.md", /\*\*(\d+) entries: \d+ `live`/, String(slugs.length)],
+  // Anchored on the count alone, not on the live/soon split beside it: the
+  // split wording disappeared when the last `soon` entry shipped, and an anchor
+  // that names it reports "cannot verify" rather than a wrong number.
+  ["HANDOFF.md", /holds \*\*(\d+) entries/, String(slugs.length)],
   ["HANDOFF.md", /holds \*\*(\d+) analysis modules\*\*/, String(modules.length)],
   ["HANDOFF.md", /\*\*([a-z-]+) harnesses\*\*, of which/, word(harnesses.length)],
   ["HANDOFF.md", /measured state is (\d+) live/, String(live.length)],
@@ -194,7 +197,7 @@ const CLAIMS = [
   ["NEXT-SESSION.md", /# every harness, (\d+) of them/, String(harnesses.length)],
   ["NEXT-SESSION.md", /\*\*(\d+) live tools\*\*/, String(live.length)],
   ["README.md", /HTML pages: (\d+) tool pages/, String(live.length)],
-  ["README.md", /entries, (\d+) `live`/, String(live.length)],
+  ["README.md", /entries, all (\d+) `live`/, String(live.length)],
 ];
 if (htmlCount !== null) {
   CLAIMS.push(

@@ -1,0 +1,51 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { WASTE_SECTIONS } from "../lib/tools/cloud-cost";
+
+const explainer = {
+  title: "The expensive waste is the kind nobody owns",
+  intro: "An idle instance is on somebody's dashboard and somebody's conscience. An unattached volume is on neither, which is why it bills for three years.",
+  sections: [
+    { heading: "Deletion is not the hard part", body: "Nobody deletes an unattached volume because nobody knows whose it was. The instance it belonged to is gone, so there is nothing to trace it back to, and deleting storage you cannot identify is a risk no engineer takes on a Friday. The blocker is attribution, not effort." },
+    { heading: "Snapshots grow by accretion", body: "Every backup job adds one. Almost no backup job removes any. The line on the bill goes up by a constant amount every week forever, which is exactly the shape nobody notices, because there is never a day it jumps. A one-off cleanup is undone within a quarter; a lifecycle policy with an expiry is not." },
+    { heading: "NAT gateways are the expensive surprise", body: "They charge per hour and per gigabyte processed. A gateway left in an emptied subnet is pure hourly cost with nothing to show, and it is often the single largest line in a torn-down environment. A VPC endpoint frequently replaces one outright and removes the data charge as well." },
+    { heading: "Idle load balancers outlive their targets", body: "Environments are usually torn down from the top: the application goes, then the instances, and the load balancer stays because nothing depended on it. It bills its hourly charge with no healthy targets and no traffic." },
+    { heading: "Enter your own rates, because a bundled price list would rot", body: "There is no built-in table here on purpose. Per-hour rates differ by provider, region, instance family, commitment and negotiated discount, and a table baked into a static page goes stale the week after it is written with nothing to notice. Any category you give a count and no rate is excluded from the total rather than guessed at, so the number is an undercount you can trust rather than an estimate you cannot." },
+    { heading: "What this cannot see", body: "Your account. It does nothing but arithmetic on numbers you type, in your browser, with no credentials and no API call, which is also why it is safe to use on infrastructure you would not describe to a stranger. It cannot tell you whether a resource is genuinely unused: an instance at two percent CPU may be a warm standby, and a volume with no attachment may be next week's restore. The counts are a question to ask an owner, not a delete list." },
+  ],
+};
+---
+
+<Tool slug="cloud-waste-calculator">
+  <span slot="intro" set:html={"Price the resources nobody is using, at rates you take from your own bill. There is no bundled price list: a category with a count and no rate is excluded from the total rather than estimated."} />
+
+  <SpecForm slot="tool" sections={WASTE_SECTIONS} filename="cloud-waste.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { calculateCloudWaste, readWasteSpec } from "../lib/tools/cloud-cost";
+  import { reportOutput, reportNotes, reportValidation } from "../lib/tools/form-report";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      readSpec: (data) => readWasteSpec(data),
+      generate: (spec) => reportOutput(calculateCloudWaste(spec)),
+      notes: (spec) => reportNotes(calculateCloudWaste(spec)),
+      validate: (_output, spec) => reportValidation(calculateCloudWaste(spec)),
+      checkedBy: "Your own rates only. A category with no rate is excluded, not estimated",
+      filename: () => "cloud-waste.txt",
+    });
+  }
+</script>

@@ -1334,4 +1334,241 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
       expectFinding: "REDIS-CC-SAMESLOT",
     },
   ],
+
+  // --- MCP -----------------------------------------------------------------
+
+
+  "mcp-server-config-validator": [
+    {
+      label: "Servers under no recognised key",
+      shows: "The file parses, the client finds nothing, and no error appears anywhere",
+      input: '{\n  "filesystem": {\n    "command": "npx",\n    "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/me"]\n  }\n}',
+      expectFinding: "MCP-VAL-NO-KEY",
+    },
+    {
+      label: "docker run -it",
+      shows: "The -t is habit from interactive shells and it corrupts the framing by echoing input back",
+      input: '{\n  "mcpServers": {\n    "db": {\n      "command": "docker",\n      "args": ["run", "-it", "--rm", "my/mcp-server"]\n    }\n  }\n}',
+      expectFinding: "MCP-VAL-DOCKER-TTY",
+    },
+    {
+      label: "args written as a string",
+      shows: "One argument containing a space, not two arguments",
+      input: '{\n  "mcpServers": {\n    "a": { "command": "npx", "args": "-y @scope/server" }\n  }\n}',
+      expectFinding: "MCP-VAL-ARGS-NOT-ARRAY",
+    },
+  ],
+
+  "mcp-jsonrpc-message-validator": [
+    {
+      label: "A null id",
+      shows: "Legal JSON-RPC 2.0 and forbidden by MCP, so a generic validator passes it",
+      input: '{"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error"}}',
+      expectFinding: "MCP-RPC-ID-NULL",
+    },
+    {
+      label: "args instead of arguments",
+      shows: "The tool runs with no arguments at all and reports a missing required field, which reads as a schema problem",
+      input: '{"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "read_file", "args": {"path": "/tmp/a"}}}',
+      expectFinding: "MCP-RPC-CALL-ARGS-KEY",
+    },
+    {
+      label: "A batch array",
+      shows: "Valid under revision 2025-03-26 and removed in 2025-06-18, so it now fails as a parse error rather than a version error",
+      input: '[{"jsonrpc": "2.0", "id": 1, "method": "ping"},\n {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]',
+      expectFinding: "MCP-RPC-BATCH",
+    },
+  ],
+
+  "mcp-stdio-session-debugger": [
+    {
+      label: "A log line on stdout",
+      shows: "One banner in the middle of the stream desynchronises the reader for everything after it",
+      input: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}\nServer running on stdio\n{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"s","version":"1"}}}\n{"jsonrpc":"2.0","method":"notifications/initialized"}',
+      expectFinding: "MCP-STDIO-POLLUTION",
+    },
+    {
+      label: "A request nobody answered",
+      shows: "The usual cause is a handler that threw inside an async function, rejecting a promise nobody awaited",
+      input: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}\n{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"s","version":"1"}}}\n{"jsonrpc":"2.0","method":"notifications/initialized"}\n{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"slow","arguments":{}}}',
+      expectFinding: "MCP-STDIO-UNANSWERED",
+    },
+    {
+      label: "An id reused after being answered",
+      shows: "MCP requires ids unique for the session, not merely unique among the requests still open",
+      input: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"1"}}}\n{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"s","version":"1"}}}\n{"jsonrpc":"2.0","method":"notifications/initialized"}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}',
+      expectFinding: "MCP-STDIO-ID-REUSED",
+    },
+  ],
+
+  "mcp-capability-negotiation-checker": [
+    {
+      label: "A server that declares nothing",
+      shows: "It implements tools and gets an empty tool list in every client, because a client does not call tools/list for an undeclared capability",
+      input: '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{},"serverInfo":{"name":"s","version":"1.0"}}}',
+      expectFinding: "MCP-CAP-SERVER-EMPTY",
+    },
+    {
+      label: "The server answered an older revision",
+      shows: "Negotiation working as designed, and the client now has to decide whether it can actually speak that revision",
+      input: '[{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"1"}}},\n {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"s","version":"1"}}}]',
+      expectFinding: "MCP-CAP-VERSION-MISMATCH",
+    },
+    {
+      label: "listChanged as a promise",
+      shows: "Declaring it tells clients to cache the list and wait for a notification, so never sending one leaves them stale forever",
+      input: '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"s","version":"1"}}}',
+      expectFinding: "MCP-CAP-LISTCHANGED",
+    },
+  ],
+
+  "mcp-tool-schema-validator": [
+    {
+      label: "The Anthropic spelling",
+      shows: "input_schema is camelCased inputSchema in MCP, and the client reads a tool with no schema at all",
+      input: '{\n  "name": "read_file",\n  "input_schema": {\n    "type": "object",\n    "properties": { "path": { "type": "string" } }\n  }\n}',
+      expectFinding: "MCP-SCHEMA-SNAKE-CASE",
+    },
+    {
+      label: "Constraints that get dropped",
+      shows: "maximum and maxLength are accepted and then not applied, so your tool receives values that violate them",
+      input: '{\n  "type": "object",\n  "properties": {\n    "name": { "type": "string", "description": "The name.", "maxLength": 40 },\n    "count": { "type": "integer", "description": "How many.", "maximum": 100 }\n  },\n  "required": ["name"]\n}',
+      expectFinding: "MCP-SCHEMA-WEAK-KEYWORDS",
+    },
+    {
+      label: "A recursive schema",
+      shows: "Fine where the schema is advisory, and rejected outright under strict structured output",
+      input: '{\n  "type": "object",\n  "properties": {\n    "value": { "type": "string", "description": "This node." },\n    "child": { "$ref": "#" }\n  },\n  "required": ["value"]\n}',
+      expectFinding: "MCP-SCHEMA-RECURSIVE",
+    },
+  ],
+
+  "mcp-tool-definition-linter": [
+    {
+      label: "Two tools a model cannot tell apart",
+      shows: "With the same vocabulary in both descriptions there is nothing to choose on, so it picks by name similarity",
+      input: '{"tools": [\n  {"name": "get_user", "description": "Fetch a user record from the database by identifier. Call this when you need user details.", "inputSchema": {"type": "object", "properties": {}}},\n  {"name": "fetch_user", "description": "Fetch a user record from the database by identifier. Call this when you need user details.", "inputSchema": {"type": "object", "properties": {}}}\n]}',
+      expectFinding: "MCP-LINT-AMBIGUOUS-PAIR",
+    },
+    {
+      label: "A description with no trigger",
+      shows: "Stating capability without stating when to call it under-triggers, and the lift comes from the tool's own description",
+      input: '{"tools": [\n  {"name": "get_weather", "description": "Returns the current weather for a city as a JSON object.", "inputSchema": {"type": "object", "properties": {"city": {"type": "string", "description": "City name."}}}}\n]}',
+      expectFinding: "MCP-LINT-NO-TRIGGER",
+    },
+    {
+      label: "Two tools with one name",
+      shows: "Most clients keep the last and drop the first without reporting it, so a tool silently stops existing",
+      input: '{"tools": [\n  {"name": "search", "description": "Search the docs. Call this when asked how something works.", "inputSchema": {"type": "object", "properties": {}}},\n  {"name": "search", "description": "Search the issue tracker. Call this when asked about bugs.", "inputSchema": {"type": "object", "properties": {}}}\n]}',
+      expectFinding: "MCP-LINT-DUPLICATE",
+    },
+  ],
+
+  "mcp-resource-uri-validator": [
+    {
+      label: "A glob, not a template",
+      shows: "The asterisk is a literal asterisk, so this addresses exactly one resource whose name contains one",
+      input: "file:///logs/*.log",
+      expectFinding: "MCP-URI-GLOB",
+    },
+    {
+      label: "Reserved expansion",
+      shows: "{+var} deliberately does not escape slashes, which is what lets a value contribute path structure and what lets it traverse",
+      input: "file:///project/{+path}/{name}.log\npath=logs/2026\nname=app",
+      expectFinding: "MCP-URI-RESERVED-EXPANSION",
+    },
+    {
+      label: "Two slashes in a file URI",
+      shows: "file://etc/hosts parses etc as a HOST; the empty authority in file:/// is what makes the rest a path",
+      input: "file://etc/hosts",
+      expectFinding: "MCP-URI-FILE-SLASHES",
+    },
+  ],
+
+  // --- AI infrastructure ---------------------------------------------------
+
+  "llm-sse-stream-decoder": [
+    {
+      label: "An answer that was cut off",
+      shows: "The text reads as finished and the stop reason says otherwise, which is the only place that fact appears",
+      input: 'event: message_start\ndata: {"type":"message_start","message":{"model":"claude-opus-5"}}\n\nevent: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\nevent: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"The three main causes are"}}\n\nevent: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\nevent: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}\n\nevent: message_stop\ndata: {"type":"message_stop"}',
+      expectFinding: "LLM-SSE-INCOMPLETE",
+    },
+    {
+      label: "A tool call cut off mid-argument",
+      shows: "Tool input arrives as partial_json fragments, and an incomplete concatenation is what a dropped stream looks like",
+      input: 'event: message_start\ndata: {"type":"message_start","message":{"model":"claude-opus-5"}}\n\nevent: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"t1","name":"get_weather","input":{}}}\n\nevent: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"loc"}}',
+      expectFinding: "LLM-SSE-TOOL-JSON-INCOMPLETE",
+    },
+    {
+      label: "The cached usage split",
+      shows: "input_tokens is the uncached remainder, so reading it alone under-reports the prompt by however well the cache is working",
+      input: 'event: message_start\ndata: {"type":"message_start","message":{"model":"claude-opus-5","usage":{"input_tokens":120,"cache_read_input_tokens":18400,"cache_creation_input_tokens":0}}}\n\nevent: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\nevent: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Done."}}\n\nevent: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\nevent: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\nevent: message_stop\ndata: {"type":"message_stop"}',
+      expectFinding: "LLM-SSE-USAGE-SPLIT",
+    },
+  ],
+
+  "llm-tool-definition-converter": [
+    {
+      label: "MCP annotations have nowhere to go",
+      shows: "readOnlyHint and its siblings are how a client decides what needs confirmation, and no other format has them",
+      input: 'to: anthropic\n{\n  "name": "delete_file",\n  "description": "Delete a file. Use this when the user asks to remove one.",\n  "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } } },\n  "annotations": { "destructiveHint": true, "idempotentHint": false }\n}',
+      expectFinding: "LLM-TOOL-ANNOTATIONS-LOST",
+    },
+    {
+      label: "strict without the conditions it requires",
+      shows: "Strict mode needs additionalProperties: false on every object, and the request is rejected rather than the call",
+      input: 'to: openai\n{\n  "name": "book",\n  "description": "Book a seat. Call this once the user confirms.",\n  "strict": true,\n  "input_schema": {\n    "type": "object",\n    "properties": { "seat": { "type": "string" } },\n    "required": ["seat"]\n  }\n}',
+      expectFinding: "LLM-TOOL-STRICT-ADDITIONAL",
+    },
+  ],
+
+  "llm-json-schema-strict-checker": [
+    {
+      label: "The two most common rejections",
+      shows: "additionalProperties: false is required on every object, and every property must appear in required",
+      input: '{\n  "type": "object",\n  "properties": {\n    "city": { "type": "string", "description": "City name." },\n    "units": { "type": "string", "description": "Units." }\n  },\n  "required": ["city"]\n}',
+      expectFinding: "LLM-STRICT-ADDITIONAL-PROPERTIES",
+    },
+    {
+      label: "A bound that is refused rather than ignored",
+      shows: "The same keyword is silently dropped in a non-strict request and rejects the request outright in a strict one",
+      input: '{\n  "type": "object",\n  "additionalProperties": false,\n  "properties": {\n    "days": { "type": "integer", "description": "How many days.", "maximum": 14 }\n  },\n  "required": ["days"]\n}',
+      expectFinding: "LLM-STRICT-REJECTED-KEYWORDS",
+    },
+    {
+      label: "Recursion cannot be compiled",
+      shows: "A self-reference has no bounded shape, so there is no grammar to build from it",
+      input: '{\n  "type": "object",\n  "additionalProperties": false,\n  "properties": {\n    "name": { "type": "string", "description": "This node." },\n    "child": { "$ref": "#" }\n  },\n  "required": ["name", "child"]\n}',
+      expectFinding: "LLM-STRICT-RECURSIVE",
+    },
+  ],
+
+
+
+
+
+  // --- Cost & compliance ---------------------------------------------------
+
+
+  "cloud-tagging-policy-validator": [
+    {
+      label: "Two capitalisations of one key",
+      shows: "Tag keys are case-sensitive, so every report grouped by one silently omits the resources carrying the other",
+      input: '{\n  "tags": {\n    "cc": { "tag_key": { "@@assign": "CostCenter" } },\n    "cc_legacy": { "tag_key": { "@@assign": "costcenter" } }\n  }\n}',
+      expectFinding: "CLOUD-TAG-CASE-COLLISION",
+    },
+    {
+      label: "Defined but not enforced",
+      shows: "Without enforced_for the policy is a compliance report, not a control: non-compliant resources are created successfully",
+      input: '{\n  "tags": {\n    "owner": { "tag_key": { "@@assign": "Owner" } }\n  }\n}',
+      expectFinding: "CLOUD-TAG-NOT-ENFORCED",
+    },
+    {
+      label: "An allow-list that allows both",
+      shows: "Permitting prod and Prod splits the dimension for the rest of time, which is what the allow-list existed to prevent",
+      input: '{\n  "tags": {\n    "env": {\n      "tag_key": { "@@assign": "Environment" },\n      "tag_value": { "@@assign": ["prod", "Prod", "staging"] }\n    }\n  }\n}',
+      expectFinding: "CLOUD-TAG-VALUE-CASE-VARIANTS",
+    },
+  ],
 };

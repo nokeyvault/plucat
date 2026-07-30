@@ -45,6 +45,16 @@ export const TOOL_CATEGORIES = [
     blurb: "Which slot a key lands in, and what the bytes on the wire actually say.",
   },
   {
+    key: "mcp",
+    name: "MCP",
+    blurb: "Why the server will not start, and what the client actually sees.",
+  },
+  {
+    key: "ai",
+    name: "AI infrastructure",
+    blurb: "The bytes on the wire, the schema the API accepts, and what it costs.",
+  },
+  {
     key: "web",
     name: "Web security",
     blurb: "The headers that decide what a browser will let your page do.",
@@ -856,9 +866,9 @@ export const TOOLS: Tool[] = [
     short: "Waste calculator",
     tagline: "Estimate what you are burning",
     description:
-      "Estimate how much of your cloud bill is going to idle instances, unattached disks, forgotten snapshots and orphaned IPs, based on your spend and workload profile.",
+      "Estimate what idle instances, unattached disks, stale snapshots and orphaned IPs cost you, priced at rates you enter rather than a table that goes stale.",
     icon: "M12 1v22 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
-    status: "soon",
+    status: "live",
     category: "cloud",
     keyword: "cloud waste calculator",
   },
@@ -899,16 +909,16 @@ export const TOOLS: Tool[] = [
     keyword: "aws arn decoder parser",
   },
   {
-    slug: "cis-benchmark-explorer",
-    name: "CIS Benchmark Explorer",
-    short: "CIS explorer",
-    tagline: "Work the controls, track the gaps",
+    slug: "cloud-tagging-policy-validator",
+    name: "Cloud Tagging Policy Validator",
+    short: "Tag policy validator",
+    tagline: "The tags your cost report will be missing",
     description:
-      "Browse the CIS Foundations Benchmark controls for AWS, Azure and GCP, tick off what you have covered, and export a gap report for your auditor.",
+      "Check an AWS Organizations tag policy or a tag list against your naming rules, and find the resources that will fall out of cost allocation.",
     icon: "M9 4.5h6v2.5H9z M9 5.75H7a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.75a1 1 0 0 0-1-1h-2 M9.5 13l2 2 3.5-3.5",
-    status: "soon",
+    status: "live",
     category: "cloud",
-    keyword: "cis benchmark checklist",
+    keyword: "aws tag policy validator",
   },
   {
     slug: "docker-compose-to-kubernetes",
@@ -2592,6 +2602,206 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "redis",
     keyword: "redis cluster compatibility checker crossslot",
+  },
+
+  // --- MCP -----------------------------------------------------------------
+  // Model Context Protocol. Config files, JSON-RPC frames and tool schemas:
+  // all static, all checkable in the browser, and all failing silently today.
+  {
+    slug: "mcp-server-config-generator",
+    name: "MCP Server Config Generator",
+    short: "MCP config generator",
+    tagline: "The config, and why yours does not start",
+    description:
+      "Generate an MCP server config for Claude Desktop, VS Code or .mcp.json, with the absolute-path and env-inheritance traps that stop a server starting.",
+    icon: "M5 3h8l5 5v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M13 3v5h5 M8 13h8 M8 17h5",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp server config generator",
+  },
+  {
+    slug: "mcp-server-config-validator",
+    name: "MCP Server Config Validator",
+    short: "MCP config validator",
+    tagline: "Why the server never came up",
+    description:
+      "Validate an MCP server config and find why the server never starts: a relative command path, npx without -y, or env the process never inherits.",
+    icon: "M12 2.5 20 7v10l-8 4.5L4 17V7l8-4.5Z M9 12l2 2 4-4",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp server config validator",
+  },
+  {
+    slug: "mcp-tool-schema-validator",
+    name: "MCP Tool Schema Validator",
+    short: "MCP schema validator",
+    tagline: "The keywords the client ignores",
+    description:
+      "Validate an MCP tool inputSchema against the JSON Schema subset clients actually support, and catch the keywords that are silently ignored.",
+    icon: "M4 6h16 M4 12h10 M4 18h7 M17 15l2 2 3-3",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp tool inputschema validator",
+  },
+  {
+    slug: "mcp-tool-definition-linter",
+    name: "MCP Tool Definition Linter",
+    short: "MCP tool linter",
+    tagline: "What your tool list costs every request",
+    description:
+      "Lint an MCP tools/list response for naming collisions, missing parameter descriptions and the token cost your tool definitions add to every request.",
+    icon: "M14.7 6.3a4 4 0 0 1-5 5L5 16v3h3l4.7-4.7a4 4 0 0 1 5-5l1.6-1.6-3-3Z",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp tool definition linter",
+  },
+  {
+    slug: "mcp-jsonrpc-message-validator",
+    name: "MCP JSON-RPC Message Validator",
+    short: "MCP message validator",
+    tagline: "Request, response or notification",
+    description:
+      "Validate an MCP JSON-RPC message: the id rules that separate a request from a notification, and the method names the protocol actually defines.",
+    icon: "M4 5h16v10H7l-3 3V5Z M8 9h8 M8 12h5",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp json-rpc message validator",
+  },
+  {
+    slug: "mcp-stdio-session-debugger",
+    name: "MCP stdio Session Debugger",
+    short: "MCP stdio debugger",
+    tagline: "The print statement that broke the stream",
+    description:
+      "Debug an MCP stdio session log and find the stdout writes that corrupt the JSON-RPC stream, the framing errors, and an out-of-order handshake.",
+    icon: "M4 4h16v14H4z M7 8h4 M7 11h7 M7 14h3 M16 12l2 2 3-3",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp stdio transport debugger",
+  },
+  {
+    slug: "mcp-capability-negotiation-checker",
+    name: "MCP Capability Negotiation Checker",
+    short: "MCP handshake checker",
+    tagline: "What the two sides actually agreed",
+    description:
+      "Check an MCP initialize handshake: protocol version mismatch, and the capabilities a client declares but never honours.",
+    icon: "M8 7 4 12l4 5 M16 7l4 5-4 5 M13 5l-2 14",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp initialize handshake checker",
+  },
+  {
+    slug: "mcp-resource-uri-validator",
+    name: "MCP Resource URI Validator",
+    short: "MCP URI validator",
+    tagline: "Expand the template, see the result",
+    description:
+      "Validate an MCP resource URI or RFC 6570 template, expand it against variables, and catch the scheme and encoding mistakes that return nothing.",
+    icon: "M9.5 14.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2 M14.5 9.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp resource uri template validator",
+  },
+
+  // --- AI infrastructure ---------------------------------------------------
+  // Developer tooling for the LLM APIs, in the same shape as everything else
+  // here: paste a thing, get a verdict. Nothing calls a model.
+  {
+    slug: "llm-sse-stream-decoder",
+    name: "LLM SSE Stream Decoder",
+    short: "SSE stream decoder",
+    tagline: "Reassemble the message from the wire",
+    description:
+      "Decode a raw LLM SSE stream from the Anthropic or OpenAI API, reassemble the message, and see exactly where a truncated response stopped.",
+    icon: "M3 12h4l2-6 3 12 3-9 2 3h4",
+    status: "live",
+    category: "ai",
+    keyword: "llm sse stream decoder",
+  },
+  {
+    slug: "llm-tool-definition-converter",
+    name: "LLM Tool Definition Converter",
+    short: "Tool format converter",
+    tagline: "Anthropic, OpenAI and MCP, both ways",
+    description:
+      "Convert an LLM tool definition between Anthropic, OpenAI and MCP formats, with the fields that have no equivalent named rather than dropped.",
+    icon: "M4 8h13l-3-3 M20 16H7l3 3",
+    status: "live",
+    category: "ai",
+    keyword: "llm tool definition converter",
+  },
+  {
+    slug: "llm-json-schema-strict-checker",
+    name: "LLM JSON Schema Strict Mode Checker",
+    short: "Strict schema checker",
+    tagline: "What structured output will refuse",
+    description:
+      "Check whether an LLM JSON schema survives strict structured output: recursion, minimum and maxLength are rejected, additionalProperties must be false.",
+    icon: "M6 3h9l4 4v14H6z M15 3v4h4 M9 13h6 M9 16h4",
+    status: "live",
+    category: "ai",
+    keyword: "llm structured output schema checker",
+  },
+  {
+    slug: "llm-context-window-planner",
+    name: "LLM Context Window Planner",
+    short: "Context window planner",
+    tagline: "Where the budget runs out",
+    description:
+      "Plan an LLM context window budget across system prompt, tools, history and output, and find where max_tokens truncates the answer instead of the input.",
+    icon: "M3 6h18v12H3z M8 6v12 M8 10h13",
+    status: "live",
+    category: "ai",
+    keyword: "llm context window calculator",
+  },
+  {
+    slug: "llm-prompt-caching-planner",
+    name: "LLM Prompt Caching Planner",
+    short: "Prompt caching planner",
+    tagline: "Where to put the breakpoint",
+    description:
+      "Plan LLM prompt caching breakpoints and get the break-even read count: cache writes cost 1.25x at five minutes and 2x at one hour, reads cost 0.1x.",
+    icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+    status: "live",
+    category: "ai",
+    keyword: "llm prompt caching calculator",
+  },
+  {
+    slug: "llm-api-cost-calculator",
+    name: "LLM API Cost Calculator",
+    short: "API cost calculator",
+    tagline: "The number that matches the invoice",
+    description:
+      "Calculate LLM API cost from your own token volumes and rates, including cache reads and writes, so the number matches the invoice rather than a guess.",
+    icon: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M8 7h8 M8 11h2 M12 11h2 M16 11h.01 M8 15h2 M12 15h2 M16 15h.01",
+    status: "live",
+    category: "ai",
+    keyword: "llm api cost calculator",
+  },
+  {
+    slug: "llm-model-cost-comparison",
+    name: "LLM Model Cost Comparison",
+    short: "Model cost comparison",
+    tagline: "Two models, one workload, your rates",
+    description:
+      "Compare LLM model cost side by side across Anthropic, OpenAI, Google and more, with your own rates overriding the table on either side.",
+    icon: "M9 3H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h4V3Z M15 3h4a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-4V3Z M12 8v8",
+    status: "live",
+    category: "ai",
+    keyword: "llm model cost comparison",
+  },
+  {
+    slug: "llm-rate-limit-planner",
+    name: "LLM API Rate Limit Planner",
+    short: "Rate limit planner",
+    tagline: "Which limit you hit first",
+    description:
+      "Plan around LLM API rate limits: what your request shape costs in tokens per minute, and which of RPM, input TPM or output TPM you hit first.",
+    icon: "M12 21a9 9 0 1 1 9-9 M12 7v5l3 2 M18 18l4 4 M22 18l-4 4",
+    status: "live",
+    category: "ai",
+    keyword: "llm api rate limit calculator",
   },
 ];
 

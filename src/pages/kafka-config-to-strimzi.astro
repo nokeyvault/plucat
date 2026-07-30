@@ -119,6 +119,7 @@ broker.id             -> assigned per pod`,
       placeholder={`broker.id=1\nlisteners=PLAINTEXT://:9092\nlog.dirs=/var/lib/kafka/data\nnum.partitions=6\ndefault.replication.factor=3\nmin.insync.replicas=2\noffsets.topic.replication.factor=3\nlog.retention.hours=168\ncompression.type=producer\nauto.create.topics.enable=false\nauthorizer.class.name=kafka.security.authorizer.AclAuthorizer\nsuper.users=User:admin`}
       accept=".properties,.conf,.cfg,.txt,text/plain"
       runLabel="Convert"
+      layout="split"
     />
   </div>
 

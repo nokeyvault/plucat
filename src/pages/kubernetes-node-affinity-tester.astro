@@ -51,6 +51,8 @@ const explainer = {
       placeholder={"apiVersion: v1\nkind: Pod\nmetadata:\n  name: api\nspec:\n  nodeSelector:\n    kubernetes.io/os: linux\n  affinity:\n    nodeAffinity:\n      requiredDuringSchedulingIgnoredDuringExecution:\n        nodeSelectorTerms:\n          - matchExpressions:\n              - key: topology.kubernetes.io/zone\n                operator: In\n                values: [eu-west-1a, eu-west-1b]\n      preferredDuringSchedulingIgnoredDuringExecution:\n        - weight: 50\n          preference:\n            matchExpressions:\n              - key: node.kubernetes.io/instance-type\n                operator: In\n                values: [m6i.xlarge]"}
       accept=".yaml,.yml,text/yaml,text/plain"
       runLabel="Test"
+      layout="split"
+      format="yaml"
     />
   </div>
 

@@ -13,7 +13,7 @@ Last rewritten 2026-07-29.
 **CloudOps Toolkit**, at **https://www.cloudopstoolkit.com**. The canonical URL
 form is **www with NO trailing slash**; five things have to agree on that and
 `SEO-STANDARDS.md` rule 6 lists them. A static Astro site of free
-browser-based tools for cloud config. 226 built pages, **205 live tools**.
+browser-based tools for cloud config. 261 built pages, **223 live tools**.
 
 Renamed from Plucat on 2026-07-29, before the domain was pointed. There is no
 `plucat` string anywhere in the repo or the build. If one appears, something was
@@ -60,25 +60,42 @@ as `live`. Every hand-kept status list in this repo has been wrong at least once
 | Kafka | 73 |
 | Kubernetes | 55 |
 | Redis | 53 |
+| MCP | 8 |
+| AI infrastructure | 8 |
 | AWS | 5 |
 | Docker | 4 |
 | General | 4 |
 | Data formats | 3 |
 | Encode & decode | 3 |
+| Cost & compliance | 2 |
 | Cryptography | 2 |
 | Terraform, Web security, Secrets | 1 each |
 
 Against the roadmaps: **Redis 53 of 82**, **Docker 3 of 84**, **Terraform 0 of
 74**. Kafka and Kubernetes are effectively complete against theirs.
 
+**MCP, AI infrastructure and Cost & compliance were added on 2026-07-30** and
+have no roadmap file, deliberately. The MCP protocol surface is small enough to
+be nearly covered by eight tools; the AI ones are the deterministic developer
+tooling only, which is the boundary the owner set. See the decisions below.
+
 ### Tool page pattern
 
-- **Examples: 123 of the 131 tools that can take one.** The other 8 structurally
+- **Examples: 150 of the 158 tools that can take one.** The other 8 structurally
   cannot; each reason is recorded in `TOOL-PAGE-PATTERN.md` and `npm run check`
   names them every run.
-- **Mistakes: 205 of 205. Complete.**
+- **Mistakes: 222 of 222. Complete.**
 
-A new tool ships with both, at the point it is added.
+A new tool ships with both, at the point it is added. The seventeen added on
+2026-07-30 did.
+
+### Blog
+
+**Thirteen posts**, up from one. Twelve were written on 2026-07-30 across MCP,
+AI infrastructure, Redis, Kubernetes, Kafka, Docker and AWS. Every one ties to a
+tool that exists and links to it, so the internal linking is real rather than
+decorative. They are globbed from `src/pages/blog/*.md` and need no registration
+anywhere.
 
 ### SEO and metadata
 
@@ -89,6 +106,36 @@ under 1 kB by loading the search index on focus.
 
 Both metadata rules are HARD FAILURES in `npm run check`, so neither can
 regress and a new tool cannot reintroduce them.
+
+---
+
+## Decisions taken on 2026-07-30
+
+Recorded here so they are not reopened by the next person who notices the gap.
+
+- **No token counter.** An exact one needs the real BPE vocabulary, which is
+  roughly a megabyte gzipped against a current largest chunk of 108 kB. An
+  approximate one, characters divided by four, fails the quality bar: it is
+  wrong by a wide and unpredictable margin on code and on non-English text, and
+  a confidently wrong token count is worse than none. Deferred until there is
+  Search Console traffic to justify the weight. **Every AI tool therefore takes
+  token counts as input and says on the page why it will not guess**, which is
+  the honest version and is also load-bearing for the no-backend promise.
+- **CIS Benchmark Explorer cut, not built.** It was one of the two `soon` cards.
+  Two reasons: CIS control text is licensed by the Center for Internet Security
+  with redistribution terms, and the page would have been a lookup table of
+  exactly the kind removed the day before. The Cloud Tagging Policy Validator
+  took its slot, which keeps Cost & compliance from being a one-tool category.
+- **MCP and AI are two categories, not one.** "MCP config validator" is its own
+  query set and should not land on a category page half about token costs. MCP
+  is also arguably ops rather than AI: it is config files, JSON-RPC frames and
+  transports, which is what the rest of this site is.
+- **No bundled cloud price list.** The waste calculator takes the visitor's own
+  rates and EXCLUDES any category given a count without one, rather than
+  estimating. Per-hour rates differ by provider, region, family, commitment and
+  negotiated discount, and a table on a static page rots with nothing to notice.
+  The one price table that does exist, in `llm-budget.ts`, carries the date it
+  was checked and is overridden by any rate the visitor enters.
 
 ---
 
@@ -187,11 +234,11 @@ All detailed in `SEO-STANDARDS.md`.
 ## Verifying
 
 ```bash
-npm run build          # 226 pages
+npm run build          # 261 pages
 npm run check          # expect 0 problems
 node scripts/roadmap-status.mjs
 
-# every harness, 55 of them
+# every harness, 58 of them
 for f in src/lib/tools/__check*.ts; do
   n=$(basename "$f" .ts)
   npx esbuild "$f" --bundle --platform=node --format=esm \

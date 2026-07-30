@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { MCP_CONFIG_SECTIONS } from "../lib/tools/mcp-config";
+
+const explainer = {
+  title: "Why an MCP server that runs in your terminal does not run in the client",
+  intro: "Almost every first-time failure is one of four things, and none of them produce a useful error message.",
+  sections: [
+    { heading: "The working directory is not where the config is", body: "A client spawns the server process from wherever the application happens to be running: the app bundle on macOS, the install directory on Windows, sometimes the user's home. It is never the folder holding the config file. So ./build/index.js, which is correct in your shell, resolves against a directory you have never looked at. Use an absolute path, or set the working directory field." },
+    { heading: "A GUI application does not read your shell profile", body: "PATH additions, nvm, pyenv, asdf and every variable exported from .zshrc apply to interactive shells. An app launched from the dock or the start menu is not one. That is why `node` can be missing from a config that works when you run the same command by hand, and why an API key you exported is simply absent. Name every variable in the environment field, and point at an interpreter by absolute path rather than trusting a shim." },
+    { heading: "npx asks a question nobody can answer", body: "When the package is not already cached, npx prompts before installing. The client attached pipes, not a terminal, so the prompt is written into the void and the process sits there. It works on your machine because you ran it once already. Put -y first in the arguments." },
+    { heading: "stdout is the transport, not a log", body: "On stdio the two processes talk in newline-delimited JSON over stdout. A banner, a progress bar, a console.log left in, or a dependency that prints on import all land in the middle of a message. The client fails to parse and, in most implementations, stays desynchronised for everything after. Every log line goes to stderr." },
+    { heading: "Secrets in this file are secrets in your git history", body: "A project .mcp.json is committed by definition, a desktop config is picked up by settings sync, and both get pasted into issue reports when a server will not start. Reference a credential rather than writing it: ${VAR} from the environment, or ${input:name} with an inputs entry if the target is VS Code. If you type a real token into the environment field, this tool substitutes the reference form into the output rather than handing it back to you." },
+    { heading: "What this cannot see", body: "Whether the command exists, whether the package name is real, whether the URL answers, and whether the server implements MCP at all. This builds the file from the fields above and nothing else: it runs entirely in your browser and contacts no registry. It also cannot know your client's version, and the config shapes differ between them, so treat the generated file as a starting point and check it against your client's own documentation. A config that passes every check here can still fail because the server itself crashes on startup, which is what the stdio session debugger is for." },
+  ],
+};
+---
+
+<Tool slug="mcp-server-config-generator">
+  <span slot="intro" set:html={"Fill in the server and get the entry for <code>claude_desktop_config.json</code>, <code>.mcp.json</code> or VS Code. The output carries the settings that stop a server starting, and any credential you type is replaced with a reference rather than written into the file."} />
+
+  <SpecForm slot="tool" sections={MCP_CONFIG_SECTIONS} filename="claude_desktop_config.json" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import {
+    generateServerConfig,
+    readMcpConfigSpec,
+    mcpConfigVisibility,
+    mcpConfigFilename,
+  } from "../lib/tools/mcp-config";
+  import { reportOutput, reportNotes, reportValidation } from "../lib/tools/form-report";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      readSpec: (data) => readMcpConfigSpec(data),
+      generate: (spec) => reportOutput(generateServerConfig(spec)),
+      notes: (spec) => reportNotes(generateServerConfig(spec)),
+      validate: (_output, spec) => reportValidation(generateServerConfig(spec)),
+      syncVisibility: mcpConfigVisibility,
+      checkedBy: "Checked against the traps that stop a server starting",
+      filename: mcpConfigFilename,
+    });
+  }
+</script>

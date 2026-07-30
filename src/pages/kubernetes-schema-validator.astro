@@ -47,6 +47,8 @@ const explainer = {
       placeholder={"apiVersion: extensions/v1beta1\nkind: Ingress\nmetadata:\n  name: web\n---\napiVersion: policy/v1beta1\nkind: PodDisruptionBudget\nmetadata:\n  name: api\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api"}
       accept=".yaml,.yml,text/yaml,text/plain"
       runLabel="Check"
+      layout="split"
+      format="yaml"
     />
   </div>
 

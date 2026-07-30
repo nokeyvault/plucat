@@ -132,6 +132,7 @@ const coverage = [
     placeholder={`partitions: 6\n\norder-1001\norder-1002\ncustomer-42\ncustomer-42\nnull\n\nFirst line sets the count. Write "partitions: 6 -> 12" to compare\ntwo counts, or add a "compare: 12" line.\n\nEvery other non-blank line is a key, exactly as written, including\nany leading or trailing whitespace. "null" on its own line means a\nrecord with no key. Wrap a line in double quotes to write an empty\nkey, or one whose whitespace is deliberate.`}
     accept=".txt,.csv,.log,text/plain"
     runLabel="Map keys to partitions"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

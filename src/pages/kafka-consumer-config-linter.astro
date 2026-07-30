@@ -130,6 +130,7 @@ fix:   nothing on the consumer, wait for transaction.timeout.ms`,
     placeholder={`bootstrap.servers=kafka-0:9092,kafka-1:9092\ngroup.id=orders-processor\nkey.deserializer=org.apache.kafka.common.serialization.StringDeserializer\nvalue.deserializer=org.apache.kafka.common.serialization.StringDeserializer\nmax.poll.records=500\n\nPaste your consumer config, or drop the file onto this panel.\nAdd a line reading  # ms-per-record=25  and the rebalance arithmetic is done with your number.`}
     accept=".properties,.conf,.cfg,.txt,text/plain"
     runLabel="Lint"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

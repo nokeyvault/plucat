@@ -166,6 +166,8 @@ deploy.update_config     strategy.rollingUpdate,
     placeholder={`services:\n  web:\n    image: nginx:1.25\n    ports:\n      - "8080:80"\n    volumes:\n      - ./html:/usr/share/nginx/html:ro\n    depends_on:\n      api:\n        condition: service_healthy\n  api:\n    image: ghcr.io/acme/api:2.1.0\n    command: ["--port", "9000"]\n    expose:\n      - "9000"\n    environment:\n      LOG_LEVEL: debug\n      DB_PASSWORD: hunter2\n    mem_limit: 512m\n    healthcheck:\n      test: ["CMD", "curl", "-f", "http://localhost:9000/healthz"]\n      interval: 10s\n      start_period: 40s\n  db:\n    image: postgres:16\n    volumes:\n      - pgdata:/var/lib/postgresql/data\nvolumes:\n  pgdata:`}
     accept=".yml,.yaml,text/yaml,text/plain"
     runLabel="Convert"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

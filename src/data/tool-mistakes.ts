@@ -1822,4 +1822,334 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
       instead: "Pass every key through KEYS.",
     },
   ],
+
+  // --- MCP -----------------------------------------------------------------
+
+  "mcp-server-config-generator": [
+    {
+      mistake: "Using a relative path because it works in your shell",
+      why: "The client spawns the process from the application directory or your home folder, never from where the config file lives. `./build/index.js` resolves against a directory you have never looked at.",
+      instead: "Absolute paths, or a PATH command such as `npx` with an absolute script argument.",
+    },
+    {
+      mistake: "Relying on PATH additions from .zshrc or .bashrc",
+      why: "Those apply to interactive shells. An app launched from a dock or start menu is not one, so nvm's node, pyenv's python and every exported variable are simply absent.",
+      instead: "Name each variable in the `env` block, and point at an interpreter by absolute path rather than trusting a version-manager shim.",
+    },
+    {
+      mistake: "Pasting a real token into `env`",
+      why: "A project `.mcp.json` is committed by definition, a desktop config is picked up by settings sync, and both get pasted into issue reports. The token is disclosed by all three routes.",
+      instead: "Reference it: `${VAR}` from the environment, or `${input:name}` with an inputs entry in VS Code. Rotate anything already committed.",
+    },
+  ],
+
+  "mcp-server-config-validator": [
+    {
+      mistake: "Putting the servers under the wrong key",
+      why: "Claude Desktop and `.mcp.json` read `mcpServers`; VS Code reads `servers`. The wrong one parses cleanly and produces an empty server list with no error anywhere, which is why it survives so long.",
+      instead: "Match the key to the client that will read the file.",
+    },
+    {
+      mistake: "Writing `docker run -it`",
+      why: "`-i` is required to keep stdin open. `-t` allocates a TTY, which echoes input back and rewrites line endings, and both land in the middle of the JSON-RPC stream.",
+      instead: "`-i` alone, plus `--rm` so a stopped container is not left behind on every client restart.",
+    },
+    {
+      mistake: "Adding a comment to explain a server entry",
+      why: "`claude_desktop_config.json` and `.mcp.json` are strict JSON with no comments and no trailing commas. One of either makes the whole file unparseable, which takes out every server rather than the one you edited.",
+      instead: "Keep notes outside the file. Only VS Code's `mcp.json` is JSONC.",
+    },
+  ],
+
+  "mcp-jsonrpc-message-validator": [
+    {
+      mistake: "Sending `\"id\": null` on an error response",
+      why: "Base JSON-RPC 2.0 permits it when a request could not be parsed. MCP removes that allowance, so a message a JSON-RPC library happily produces is rejected.",
+      instead: "Use a string or an integer. A genuinely unparseable request is a transport problem, not a message to send.",
+    },
+    {
+      mistake: "Giving a notification an id",
+      why: "The id is what makes a message a request. `notifications/initialized` with an id turns into a request for a method defined never to answer, so the sender waits forever.",
+      instead: "Omit the field entirely. Setting it to null does not help, because null is separately forbidden.",
+    },
+    {
+      mistake: "Returning a JSON-RPC error when a tool fails",
+      why: "A protocol error is handled by the client and never reaches the model, so the model cannot react to it. Reporting \"file not found\" as `-32603` hides the failure from the only participant that could recover.",
+      instead: "Return a normal result with `isError: true` and the reason in `content`. Reserve JSON-RPC errors for protocol problems.",
+    },
+  ],
+
+  "mcp-stdio-session-debugger": [
+    {
+      mistake: "Logging to stdout",
+      why: "stdout is the transport. A banner, a progress bar or a dependency's warning on import lands mid-frame, and most clients stay desynchronised for everything after it rather than recovering.",
+      instead: "Every log line to stderr. In Node that means `console.error`, and it includes anything printed by a package on import.",
+    },
+    {
+      mistake: "Pretty-printing messages for readability",
+      why: "The framing is one message per line. A multi-line JSON document is read as several broken frames, not as one nicely formatted message.",
+      instead: "Serialize compactly. Read the log through a formatter afterwards if you need it readable.",
+    },
+    {
+      mistake: "Resetting the request id counter",
+      why: "MCP requires ids unique for the whole session, not merely unique among the requests currently open. A reused id means a late response is matched against the wrong caller, which returns another request's answer as yours.",
+      instead: "One monotonically increasing counter for the session lifetime.",
+    },
+  ],
+
+  "mcp-capability-negotiation-checker": [
+    {
+      mistake: "Returning an empty capabilities object from a server that has tools",
+      why: "A well-behaved client does not call `tools/list` for a capability that was not declared, so the tool list comes back empty. The server is working correctly and appears broken.",
+      instead: "Declare each area you implement: `\"tools\": {}` at minimum.",
+    },
+    {
+      mistake: "Declaring `listChanged` without emitting the notification",
+      why: "The flag tells clients they may cache the list and wait to be told when it changes. A server that never tells them leaves every client on a stale list indefinitely.",
+      instead: "Emit the notification, or drop the flag so clients re-list instead.",
+    },
+    {
+      mistake: "Treating the protocol version as a range",
+      why: "Revisions are dated strings compared exactly. There is no compatible-with, and the differences are real: JSON-RPC batching exists in 2025-03-26 and not in 2025-06-18.",
+      instead: "Echo the requested version when you support it, otherwise return your newest. If the client cannot speak what comes back, it should close the connection.",
+    },
+  ],
+
+  "mcp-tool-schema-validator": [
+    {
+      mistake: "Copying `input_schema` from an Anthropic tool definition",
+      why: "MCP uses `inputSchema`. Under the other spelling the client sees a tool with no schema, tells the model it takes no arguments, and every call arrives empty. Nothing in the error mentions a field name.",
+      instead: "Rename it. The two protocols are close enough that this survives review.",
+    },
+    {
+      mistake: "Relying on `maximum` or `maxLength` to constrain the model",
+      why: "These keywords are frequently accepted and then not applied, so the model produces a violating value and your tool receives it. Under a strict mode the same keywords are rejected outright instead.",
+      instead: "Validate in the tool, and put the bound in the description as well. \"between 1 and 100\" changes behaviour where the keyword does not.",
+    },
+    {
+      mistake: "Leaving property descriptions off",
+      why: "The description is the only thing telling the model what a parameter means. A property called `id` could be a row, a user, a session or a request, and the model picks one.",
+      instead: "A sentence each, naming the format when it is not obvious: \"ISO 8601 date, for example 2026-07-30\".",
+    },
+  ],
+
+  "mcp-tool-definition-linter": [
+    {
+      mistake: "Writing descriptions that say what the tool does and not when to call it",
+      why: "Capability alone under-triggers. Models reach for a tool far more reliably when the trigger condition is written out, and that lift comes from the tool's own description rather than the system prompt.",
+      instead: "Add the clause: \"Call this when the user asks about current prices or recent events.\"",
+    },
+    {
+      mistake: "Distinguishing two similar tools by name alone",
+      why: "When both descriptions share the same vocabulary the model has nothing to choose on, so it falls back to name similarity or list position and is right about half the time.",
+      instead: "Write contrastively and name the other tool: \"Use this for a single record. For more than ten, use bulk_fetch.\"",
+    },
+    {
+      mistake: "Adding and removing tools during a conversation",
+      why: "Tool definitions render at position zero, ahead of the system prompt. Changing them changes the first byte of the prefix, which discards the entire prompt cache including the conversation history, not just the tool section.",
+      instead: "Keep the tool set fixed for the life of a conversation, and serialize it deterministically.",
+    },
+  ],
+
+  "mcp-resource-uri-validator": [
+    {
+      mistake: "Writing a glob where a URI template belongs",
+      why: "`uriTemplate` is RFC 6570, not a shell pattern. An asterisk outside an expression is a literal asterisk, so the template addresses one resource whose name contains one and matches nothing else.",
+      instead: "Use a named variable: `file:///logs/{name}.log`.",
+    },
+    {
+      mistake: "Reaching for `{+var}` to make a path work",
+      why: "Reserved expansion leaves slashes unescaped, which is the point and also the hole: a value of `../../etc/passwd` expands to exactly that, and the URI addresses something other than the template implies.",
+      instead: "Use plain `{var}` unless the variable genuinely needs to contribute path structure, and validate the value server-side when it does.",
+    },
+    {
+      mistake: "Assuming a missing variable produces an error",
+      why: "An undefined variable expands to nothing at all. `file:///{dir}/{name}` with no `dir` still produces a syntactically valid URI, pointing somewhere you did not intend.",
+      instead: "Supply every variable, and have the server reject a read whose URI is missing a component rather than resolving it.",
+    },
+  ],
+
+  // --- AI infrastructure ---------------------------------------------------
+
+  "llm-sse-stream-decoder": [
+    {
+      mistake: "Reading the text and ignoring the stop reason",
+      why: "`max_tokens`, `refusal` and `pause_turn` all produce readable text that is not a finished answer, and nothing in the text says so. Only `end_turn` means the model was done.",
+      instead: "Branch on the stop reason before you use the content. It arrives on `message_delta`, not on `message_stop`.",
+    },
+    {
+      mistake: "Parsing each `input_json_delta` as it arrives",
+      why: "The fragments are slices of one JSON document and are individually meaningless. This fails on the first tool call with more than a few characters of argument, and looks like the model emitting invalid JSON.",
+      instead: "Accumulate every `partial_json` for the block and parse once, after `content_block_stop`.",
+    },
+    {
+      mistake: "Treating `input_tokens` as the prompt size",
+      why: "With caching on it is the uncached remainder only. The full prompt is that plus `cache_creation_input_tokens` plus `cache_read_input_tokens`, so the better your caching, the more wrong the number.",
+      instead: "Sum all three.",
+    },
+  ],
+
+  "llm-tool-definition-converter": [
+    {
+      mistake: "Assuming the formats differ only in nesting",
+      why: "The envelope is a rename, and the guarantees are not portable. MCP annotations and `outputSchema` have no equivalent elsewhere, and `strict` has no equivalent in MCP.",
+      instead: "Check what was dropped after converting, and carry the missing metadata yourself if the calling side depends on it.",
+    },
+    {
+      mistake: "Setting `strict: true` on an existing schema",
+      why: "Strict mode also requires `additionalProperties: false` on every object and every property listed in `required`. The flag alone turns a working schema into a rejected request.",
+      instead: "Add both conditions, then check the schema with the strict mode checker before shipping.",
+    },
+    {
+      mistake: "Expecting the schema to behave the same after conversion",
+      why: "The JSON Schema is passed through byte for byte. What differs between the targets is which keywords each one enforces, and that is not visible in the document.",
+      instead: "Convert the envelope here, then validate the schema against the target's actual subset.",
+    },
+  ],
+
+  "llm-json-schema-strict-checker": [
+    {
+      mistake: "Putting `additionalProperties: false` on the root only",
+      why: "Strict mode requires it on every object, including ones nested inside `properties`, `items` and each `anyOf` branch. A schema with it at the top looks compliant and is rejected.",
+      instead: "Add it to each object schema. This is the single most common rejection.",
+    },
+    {
+      mistake: "Leaving optional properties out of `required`",
+      why: "Strict mode has no concept of an optional property, so a property missing from `required` is a schema error rather than an optional field.",
+      instead: "List every property in `required`, and express optionality by giving the value an `anyOf` with a null branch.",
+    },
+    {
+      mistake: "Keeping `minimum`, `pattern` or `maxLength` because they are harmless",
+      why: "They are harmless in a non-strict request, where they are ignored. In a strict one they are refused, so the same schema works in one mode and fails in the other.",
+      instead: "Remove them and enforce after parsing. Put the constraint in the description, which does influence generation.",
+    },
+  ],
+
+  "llm-context-window-planner": [
+    {
+      mistake: "Sizing the prompt against the context window and stopping there",
+      why: "`max_tokens` reserves space in the same window. A prompt that fits alone overflows once the answer's budget is added, and the failure is a rejected request or a response that stops mid-sentence.",
+      instead: "Budget prompt plus `max_tokens` against the window, not the prompt alone.",
+    },
+    {
+      mistake: "Setting `max_tokens` from the expected answer length with thinking on",
+      why: "Reasoning tokens are output tokens and count against the same cap. On a hard task they can consume the whole budget, producing a response that hit the limit having said nothing readable.",
+      instead: "Several times the expected answer on demanding work, and branch on the stop reason so truncation is detected.",
+    },
+    {
+      mistake: "Treating a comfortable margin as settled",
+      why: "History grows every turn without anyone deciding it should. A margin that looks fine at turn three is gone by turn thirty, and nothing prompts you to look.",
+      instead: "Decide the eviction strategy now, before you need it: compaction, clearing old tool results, or your own truncation.",
+    },
+  ],
+
+  "llm-prompt-caching-planner": [
+    {
+      mistake: "Caching a prefix that is read once",
+      why: "A write costs 1.25x the input rate at five minutes and 2x at one hour, against 1x for sending it uncached. Below the break-even, caching is a cost.",
+      instead: "Cache what is read at least twice on the five minute TTL, three times on the hour.",
+    },
+    {
+      mistake: "Assuming a prompt caches because you set `cache_control`",
+      why: "A prefix under the model's minimum is silently not cached. No error, no warning, and the cache-creation count comes back zero. The minimum ranges from 512 to 4096 tokens and is not lower on newer models as a rule.",
+      instead: "Check the minimum for your specific model, and verify with `cache_read_input_tokens` on a real response.",
+    },
+    {
+      mistake: "Interpolating anything dynamic into the system prompt",
+      why: "Caching is a prefix match, and the render order is tools, then system, then messages. A timestamp, a user id or an unsorted JSON serialization near the front invalidates everything after it, on every request.",
+      instead: "Stable content first, volatile content after the last breakpoint. Inject per-request context as a later message.",
+    },
+  ],
+
+  "llm-api-cost-calculator": [
+    {
+      mistake: "Multiplying `input_tokens` by the input rate",
+      why: "With caching on that field is the uncached remainder, not the prompt. A dashboard built on it under-reports by exactly as much as the cache is working.",
+      instead: "Add `cache_creation_input_tokens` and `cache_read_input_tokens` before multiplying, at their own rates.",
+    },
+    {
+      mistake: "Trying to cut an output-dominated bill with prompt caching",
+      why: "Caching touches input only, and output is priced several times higher. On a workload dominated by output it changes nothing measurable.",
+      instead: "Ask for less: a conciseness instruction or a lower effort level. Trim the prompt when input dominates, not before.",
+    },
+    {
+      mistake: "Pricing against a published rate table",
+      why: "Rates change, introductory pricing expires, and negotiated or partner-platform rates differ from list. A forecast built on someone else's table drifts from the invoice with nothing to signal it.",
+      instead: "Use the rates on your own invoice. This tool takes them as input for exactly that reason.",
+    },
+  ],
+
+  "llm-model-cost-comparison": [
+    {
+      mistake: "Applying one model's measured token counts to another model's rates",
+      why: "A cheaper model usually needs more tokens for the same task: more retries, longer reasoning, more tool calls to reach the same answer. Pricing one measurement against both rate cards systematically flatters the cheaper side, sometimes by more than the rate difference itself.",
+      instead: "Run both models over the same sample of real work, measure each, then price each against its own rates. A ratio from one measurement is a hypothesis.",
+    },
+    {
+      mistake: "Comparing on the input rate",
+      why: "Output is priced several times higher almost everywhere, so on a typical workload the output rate decides the ranking and the input rate is a rounding difference. It also means prompt caching, which only touches input, will not reorder the two.",
+      instead: "Compare on output first. Treat input-side optimisation as secondary unless your workload is genuinely prompt-heavy and answer-light.",
+    },
+    {
+      mistake: "Treating a cheaper model with a smaller context window as a substitute",
+      why: "Cost per request is irrelevant for a request that cannot be made. The same applies to the per-response output ceiling, which is a separate and much smaller limit than the window.",
+      instead: "Check your longest prompt against the smaller window and your longest expected answer against the smaller output cap before this is a choice at all.",
+    },
+  ],
+
+  "llm-rate-limit-planner": [
+    {
+      mistake: "Checking the request limit and assuming you fit",
+      why: "Three limits are enforced separately and only the smallest matters. A generous request limit means nothing if the token limit permits a fraction of that throughput.",
+      instead: "Divide each token limit by the tokens a request uses. The smallest resulting rate is your real ceiling.",
+    },
+    {
+      mistake: "Expecting prompt caching to relieve the rate limit",
+      why: "Caching cuts the price of a cached read to a tenth. It does not shrink the prompt, so those tokens count in full against the input limit. A workload caching made affordable can still be throttled.",
+      instead: "Budget cost on the cached split and rate limits on total prompt size. They are different numbers.",
+    },
+    {
+      mistake: "Treating a per-minute limit as a per-minute budget",
+      why: "Enforcement is continuous, not reset on the minute. Sending a minute's traffic in ten seconds hits the limit even though the average is fine, and that shape comes from concurrency rather than throughput.",
+      instead: "Cap concurrency, throttle on `x-ratelimit-remaining`, and honour `retry-after` rather than a fixed backoff.",
+    },
+  ],
+
+  // --- Cost & compliance ---------------------------------------------------
+
+  "cloud-waste-calculator": [
+    {
+      mistake: "Running a one-off cleanup and calling it done",
+      why: "Nothing changed about how resources are created, so the same categories are back within a quarter. Snapshots in particular grow by a constant amount every week forever.",
+      instead: "Lifecycle policies with expiries, and an owner tag required at creation so the next audit is a list of people to ask.",
+    },
+    {
+      mistake: "Deleting unattached storage without finding an owner",
+      why: "The instance it belonged to is gone, so there is nothing to trace it back to, and a volume with no attachment may be next week's restore. This is why nobody deletes them: the blocker is attribution, not effort.",
+      instead: "Tag at creation. Treat the counts here as a question for an owner, not a delete list.",
+    },
+    {
+      mistake: "Looking at instances and ignoring the network",
+      why: "NAT gateways charge per hour and per gigabyte processed, and one left in an emptied subnet is often the single largest line in a torn-down environment. Load balancers with no healthy targets bill the same way.",
+      instead: "Audit gateways and balancers alongside compute. A VPC endpoint frequently replaces a NAT gateway outright.",
+    },
+  ],
+
+  "cloud-tagging-policy-validator": [
+    {
+      mistake: "Allowing two capitalisations of the same tag key",
+      why: "Keys are case-sensitive, so `CostCenter` and `costcenter` are separate tags. Every report grouped by one omits the resources carrying the other, and because the grand total is unchanged the gap never announces itself.",
+      instead: "Pick one form and delete the other rule, before the tags are in use. Cost allocation history is not restated.",
+    },
+    {
+      mistake: "Rolling the tag out first and activating it afterwards",
+      why: "A tag produces nothing in cost reports until its key is activated as a cost allocation tag, and activation applies from that point forward only. Every day in between is a day of history you cannot break down later.",
+      instead: "Activate each key as it is defined, before the rollout.",
+    },
+    {
+      mistake: "Writing a policy without `enforced_for` and expecting it to prevent anything",
+      why: "A policy with no enforcement is a compliance report. Non-compliant resources are created successfully and appear in a report afterwards, which is not what most people believe they configured.",
+      instead: "Add `enforced_for` once the existing estate complies. Enforcing before that blocks legitimate work.",
+    },
+  ],
 };

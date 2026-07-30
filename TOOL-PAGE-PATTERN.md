@@ -37,6 +37,50 @@ block added above it costs the visitor who came to use the thing.
 
 ---
 
+## 2b. Layout and the Format button
+
+Two decisions taken on 2026-07-30, both after the owner looked at two adjacent
+tools and found them inconsistent.
+
+**Every workbench tool is `layout="split"`.** Input on the left, results on the
+right, input sticky. All 152 of them; there are no `stacked` pages left. The
+earlier rule chose per tool on how wide the input was, and the visible result
+was that two tools in the same category looked like different products. The
+cost is accepted rather than denied: a long JSON-RPC log line now wraps.
+
+**The input textarea is `wrap="off"`**, so a long line scrolls sideways rather
+than folding onto several rows. This is not a preference. Soft wrapping
+destroys the line number, which is how most of these inputs are read: a
+JSON-RPC log is one message per line, a validator reports "line 42, column 17",
+and there is no line 42 to count to in a wrapped box. It also misaligns any
+input where indentation carries meaning. It matters more since the split layout
+halved the width of the box. Every output `<pre>` on the site already carries
+`overflow-auto` for the same reason.
+
+**`format="json"` or `format="yaml"` adds a Format button** that pretty-prints
+the input in place. It is opt-in per page, and the test is not "does this page
+accept `.json`" but **"is the input ONE document of that language"**:
+
+| Do add it | Do not |
+|---|---|
+| A tool schema, a bucket policy, a manifest | A session log: many JSON documents, one per line, where reflowing destroys the framing the tool checks |
+| A `values.yaml`, a kubeconfig | A `.properties` file, a PEM block, an SSE capture |
+| A multi-document manifest, which survives the round trip | A template plus data: two languages in one box |
+| | Names, labels or quantities one per line |
+
+Three properties worth keeping if this is ever changed:
+
+- It rewrites the **input**, not a separate panel, so what you run is what you
+  are looking at.
+- **Malformed input is left exactly as typed.** A formatter that silently
+  rewrites a broken document destroys the line and column the validator is
+  about to report.
+- `js-yaml` is imported **on click**, not at module scope. It is a 44 kB chunk
+  and a page whose button is never pressed must not ship it. The workbench
+  chunk itself stayed at 8 kB.
+
+---
+
 ## 3. Examples
 
 The single highest-value addition, and the one most tools were missing. A tool
@@ -184,8 +228,26 @@ one-liner:
 grep -rl "your-hook-name" dist/_astro/*.js
 ```
 
-**A tool not built on ToolWorkbench will not get the example loader.** There are
-none today. If one appears, it needs its own `mountToolExamples` call.
+**A tool not built on ToolWorkbench will not get the example loader.** That is
+now most of the generators, and it is why the examples denominator in
+`npm run check` is smaller than the live tool count.
+
+The distinction is about the INPUT, not the output. A tool whose input is a
+document you paste is a `ToolWorkbench`, and can take examples. A tool whose
+input is a fixed set of choices is a **form**, built on `SpecForm.astro` and
+`mountFormGenerator`, and a worked example there would be a button that fills in
+fields the visitor can already see, which teaches nothing.
+
+Six tools were moved from the first shape to the second on 2026-07-30, after
+the owner pointed out that `mcp-server-config-generator` was asking people to
+type `client: claude-desktop` into a textarea when
+`kubernetes-yaml-generator` had offered a dropdown for months. Their example
+entries were deleted at the same time rather than left in place: unreachable
+data that reads as a shipped feature is exactly the `tool-search.ts` problem
+recorded in HANDOFF.md.
+
+**Getting this wrong is cheap to fix and worth avoiding.** Ask which shape the
+input is before writing the page, not after.
 
 ---
 

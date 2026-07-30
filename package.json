@@ -8,7 +8,10 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "check": "node scripts/check-consistency.mjs"
+    "check": "node scripts/check-consistency.mjs",
+    "deploy": "astro build && node scripts/check-consistency.mjs && node scripts/deploy-diff.mjs",
+    "deploy:diff": "node scripts/deploy-diff.mjs",
+    "deploy:confirm": "node scripts/deploy-diff.mjs --confirm"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",

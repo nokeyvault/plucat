@@ -35,6 +35,7 @@ const explainer = {
       placeholder={"apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: prod\nnamePrefix: prod-\ncommonLabels:\n  app.kubernetes.io/instance: prod\nimages:\n  - name: myapp\n    newTag: \"1.4.0\"\nreplicas:\n  - name: api\n    count: 5\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 1\n  selector:\n    matchLabels: { app: api }\n  template:\n    metadata:\n      labels: { app: api }\n    spec:\n      containers:\n        - name: api\n          image: myapp:1.0.0"}
       accept=".yaml,.yml,text/yaml,text/plain"
       runLabel="Build"
+      layout="split"
     />
   </div>
 

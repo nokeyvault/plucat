@@ -1,0 +1,1 @@
+import{m as a}from"./workbench.j-SFeWiS.js";import{m as r}from"./redis-capacity.NAq95Ucd.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&a({root:o,toolName:"Replication Bandwidth Calculator",exportName:"redis-replication-bandwidth-calculator",analyze:t=>r(t)});

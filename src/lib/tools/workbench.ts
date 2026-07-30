@@ -17,6 +17,7 @@ import {
 } from "./findings";
 import { renderDiagram } from "./diagram";
 import { mountToolExamples } from "./tool-examples";
+import { formatJson, formatYaml } from "./text-format";
 
 export interface WorkbenchOptions {
   /** The element carrying data-tool-root. */
@@ -100,6 +101,65 @@ export const mountWorkbench = (opts: WorkbenchOptions): void => {
   const formattedCode = q("formattedcode");
 
   if (!input || !results || !list) return;
+
+  // --- Format the input ----------------------------------------------------
+  //
+  // Present only where the page asked for it, because "beautify this" is not
+  // universally safe: an MCP stdio log is many JSON documents one per line and
+  // reflowing it destroys the framing the tool is checking, and a
+  // `.properties` file is not JSON at all.
+  //
+  // It reformats the INPUT rather than producing a separate panel, so the
+  // thing you then run is the thing you are looking at. Malformed input is
+  // left exactly as typed: a formatter that silently rewrites a broken
+  // document loses the error position the validator is about to report.
+  const formatButton = root.querySelector<HTMLElement>("[data-tool-format]");
+
+  if (formatButton !== null) {
+    const language = formatButton.dataset.toolFormat === "yaml" ? "yaml" : "json";
+
+    // Captured ONCE, at mount. Reading it inside flash() meant a second click
+    // within the reset window captured the flashed text as the label to
+    // restore, and the button was left permanently reading "Formatted".
+    const idleLabel = formatButton.textContent ?? "Format";
+    let resetTimer = 0;
+
+    const flash = (message: string, ok: boolean) => {
+      window.clearTimeout(resetTimer);
+      formatButton.textContent = message;
+      formatButton.classList.toggle("text-red-700", !ok);
+      formatButton.classList.toggle("text-emerald-700", ok);
+      resetTimer = window.setTimeout(() => {
+        formatButton.textContent = idleLabel;
+        formatButton.classList.remove("text-red-700", "text-emerald-700");
+      }, 2200);
+    };
+
+    formatButton.addEventListener("click", async () => {
+      const source = input.value;
+      if (source.trim() === "") return;
+
+      let result;
+      if (language === "json") {
+        result = formatJson(source);
+      } else {
+        // Imported on click rather than at module scope: js-yaml is a 44 kB
+        // chunk and a page whose button is never pressed must not ship it.
+        const { loadAll, dump } = await import("js-yaml");
+        result = formatYaml(source, loadAll, dump);
+      }
+
+      if (result.ok && result.text !== undefined) {
+        input.value = result.text;
+        flash("Formatted", true);
+      } else {
+        // Naming the line matters: "not valid" alone sends people looking at
+        // the wrong end of a long document. The input is left exactly as
+        // typed, so the validator can still report the real position.
+        flash(result.reason ?? "Not valid", false);
+      }
+    });
+  }
 
   let findings: Finding[] = [];
   let current: AnalysisResult | null = null;

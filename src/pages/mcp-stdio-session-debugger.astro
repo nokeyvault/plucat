@@ -1,0 +1,58 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The stdio transport, and the one write that breaks it",
+  intro: "stdio is newline-delimited JSON over the process's own stdout. That is a smaller contract than it sounds, and the commonest way to break it is a line of perfectly reasonable logging.",
+  sections: [
+    { heading: "stdout is the wire", body: "Not a place the server also writes to. Every byte on stdout is read as part of a message, so a startup banner, a progress bar, a leftover console.log or a dependency printing a deprecation warning on import all arrive in the middle of a frame. The client fails to parse it, and most implementations do not resynchronise afterwards: everything from that point is garbage. Route logs to stderr, which clients read separately and surface as server logs." },
+    { heading: "This is why it works in the inspector and fails in the client", body: "A manual run only exercises the paths you took. The noisy line often lives in an error branch, a cache miss, or a dependency that only prints on a cold start. The first time a real client hits that path, a server that has worked for weeks stops." },
+    { heading: "One message per line, and no newlines inside one", body: "A pretty-printed JSON message is a framing error, not a formatting preference: the reader takes the first line, fails to parse it, and the remaining lines arrive as further broken frames. Serialize compactly." },
+    { heading: "The handshake is three messages, not two", body: "initialize from the client, its result from the server, then notifications/initialized from the client. Servers are entitled to refuse work until the third arrives, so a client that skips it gets an empty tool list from a server that is behaving correctly. Nothing else may be exchanged before it completes, apart from ping." },
+    { heading: "Request ids are unique for the whole session", body: "Not merely unique among the requests currently in flight. Reusing an id after its response has arrived is still a violation, and the reason is a late or duplicated response being matched against the wrong caller. A counter that resets, or one that is per-connection in a server that reconnects, produces exactly this." },
+    { heading: "An unanswered request is usually an uncaught rejection", body: "Every request gets exactly one response, success or error. A handler that throws inside an async function without a catch rejects a promise nobody awaited, so no response is ever written and the caller hangs until its timeout. Wrap the dispatch, not the individual handlers." },
+    { heading: "What this cannot see", body: "The server's stderr, its exit code, and anything it did before the first byte reached stdout. Those three are where the cause usually is when initialize is never answered, and they are not in this log. It also assumes the paste is one session in order; interleaving two sessions produces false reports of reused ids. Everything here is read from the text in your browser, so nothing is uploaded and nothing is executed." },
+  ],
+};
+---
+
+<Tool slug="mcp-stdio-session-debugger">
+  <span slot="intro" set:html={"Paste a captured MCP stdio session and find the framing errors: a log line on stdout that corrupts the stream, a request that was never answered, a reused id, and a handshake in the wrong order."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Session log"
+      placeholder={`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"1.0"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"s","version":"1.0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}`}
+      accept=".log,.jsonl,.txt,text/plain"
+      runLabel="Debug"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { debugStdioSession } from "../lib/tools/mcp-protocol";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP stdio Session Debugger",
+      exportName: "mcp-session-report",
+      analyze: (input) => debugStdioSession(input),
+    });
+  }
+</script>

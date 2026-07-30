@@ -1,0 +1,51 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { RATE_LIMIT_SECTIONS } from "../lib/tools/llm-budget";
+
+const explainer = {
+  title: "Three limits, and only one of them binds",
+  intro: "Requests per minute, input tokens per minute and output tokens per minute are enforced separately. Which one stops you depends on the shape of your requests, not their number, and a tier upgrade raises all three whether or not you needed all three.",
+  sections: [
+    { heading: "Work out the throughput each limit permits, then take the smallest", body: "An input limit of 400,000 tokens a minute against a 10,000 token prompt permits forty requests a minute regardless of what the request limit says. Comparing your totals against each limit separately tells you whether you fit; dividing tells you which one binds and by how much." },
+    { heading: "Cache reads are cheap and are not free here", body: "Caching cuts the price of a cached read to a tenth. It does not shrink the prompt. Those tokens were still processed, so they count in full against the input limit. A workload that caching made affordable can still be rate-limited on precisely the tokens it stopped paying full price for, which is a genuinely surprising place to end up." },
+    { heading: "A per-minute limit is not a per-minute budget", body: "Enforcement is continuous rather than reset on the minute, so sending a minute's traffic in the first ten seconds hits the limit even though the average is fine. That shape comes from concurrency, not throughput. Cap concurrency at roughly your permitted rate divided by sixty, times the average request duration in seconds." },
+    { heading: "The headers tell you before the 429 does", body: "Every response carries the limit and the remaining allowance per axis. Throttling on x-ratelimit-remaining is how you avoid the wall; honouring retry-after is how you recover from it. Backing off on a fixed schedule instead means hammering a limit you are already over. The official SDKs retry 429 and 5xx with backoff; on raw HTTP that is yours to write." },
+    { heading: "A lopsided workload wastes a tier upgrade", body: "If input tokens bind five times sooner than requests, moving up a tier buys headroom on an axis you were not using to get it on the one you were. Reshaping the request is usually cheaper: fewer, larger calls move you along the request axis, shorter prompts along the input axis." },
+    { heading: "What this cannot see", body: "Your actual limits, which vary by organisation, tier, model and sometimes by feature: some capabilities draw on their own separate pool rather than the shared one. Read them from your own rate limit page and enter them here. It also cannot see burst behaviour, retry storms, or traffic from anything else in your organisation sharing the same quota. Everything is computed in your browser from what you type." },
+  ],
+};
+---
+
+<Tool slug="llm-rate-limit-planner">
+  <span slot="intro" set:html={"Enter the throughput you need, the shape of a request, and your own limits. Get the axis that binds first, the rate it actually permits, and why cache reads do not help."} />
+
+  <SpecForm slot="tool" sections={RATE_LIMIT_SECTIONS} filename="rate-limit-plan.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planRateLimits, readRateLimitSpec } from "../lib/tools/llm-budget";
+  import { reportOutput, reportNotes, reportValidation } from "../lib/tools/form-report";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      readSpec: (data) => readRateLimitSpec(data),
+      generate: (spec) => reportOutput(planRateLimits(spec)),
+      notes: (spec) => reportNotes(planRateLimits(spec)),
+      validate: (_output, spec) => reportValidation(planRateLimits(spec)),
+      checkedBy: "Each limit divided by what one request costs, smallest wins",
+      filename: () => "rate-limit-plan.txt",
+    });
+  }
+</script>

@@ -168,6 +168,8 @@ Service or to label something in prod`,
     placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  selector:\n    matchLabels:\n      app: api\n    matchExpressions:\n      - key: tier\n        operator: In\n        values: [web]\n  template:\n    metadata:\n      labels:\n        app: api\n        tier: web\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  selector:\n    app: api\n    tier: backend\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: api-debug\n  namespace: prod\n  labels:\n    app: api\n    tier: web`}
     accept=".yaml,.yml,text/yaml,text/plain"
     runLabel="Test selectors"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

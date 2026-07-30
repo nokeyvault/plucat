@@ -95,6 +95,7 @@ transforms.dropTest.type=org.apache.kafka.connect.\\
       placeholder={`{\n  "name": "orders-sink",\n  "config": {\n    "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",\n    "tasks.max": "4",\n    "topics": "orders",\n    "connection.password": "hunter2",\n    "value.converter": "org.apache.kafka.connect.json.JsonConverter",\n    "errors.tolerance": "all",\n    "transforms": "route",\n    "transforms.route.type": "org.apache.kafka.connect.transforms.RegexRouter"\n  }\n}`}
       accept=".json,.properties,.txt,text/plain,application/json"
       runLabel="Validate"
+      layout="split"
     />
   </div>
 

@@ -1,0 +1,64 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Three formats, one schema, and the fields that do not survive the trip",
+  intro: "The formats differ in their envelope, not in the schema language. That makes conversion mechanical and makes the losses easy to miss, because the part that changes shape is not the part that matters.",
+  sections: [
+    { heading: "The whole difference is one field name and one level of nesting", body: "Anthropic puts the schema in input_schema beside the name. OpenAI nests name, description and parameters under a function object with type: \"function\" outside it. MCP uses inputSchema, camelCased. The JSON Schema inside is identical in all three." },
+    { heading: "input_schema against inputSchema is a silent failure", body: "Because the two spellings differ only in case and an underscore, a tool copied from an Anthropic definition into an MCP server keeps the wrong one. The MCP client then sees a tool with no schema at all, tells the model it takes no arguments, and every call arrives empty. Nothing in the error mentions a field name." },
+    { heading: "MCP annotations have nowhere to go", body: "readOnlyHint, destructiveHint, idempotentHint and openWorldHint are how an MCP client decides which calls need human confirmation. The other formats have no equivalent, so converting away from MCP drops the safety metadata. This tool names each one it drops rather than removing it quietly." },
+    { heading: "outputSchema is MCP-only", body: "MCP lets a tool declare the shape of its result. The others describe inputs only, so a guarantee about what comes back becomes the caller's problem after conversion." },
+    { heading: "strict is a promise the target may not be able to keep", body: "Setting strict constrains decoding to the schema, and it also imposes requirements: additionalProperties: false on every object, and every property listed in required. A schema that was merely advisory becomes a rejected request the moment strict is set, which is why this tool checks those two conditions when it sees the flag." },
+    { heading: "What this cannot see", body: "Whether the schema is a good one, and whether the target enforces the keywords it contains. Conversion moves the document; it does not change which parts of it a given decoder honours. Run the result through the strict mode checker if the target uses constrained decoding, because the same schema is accepted in one mode and rejected in the other. Everything here happens in your browser against the text you paste." },
+  ],
+};
+---
+
+<Tool slug="llm-tool-definition-converter">
+  <span slot="intro" set:html={"Paste a tool definition in Anthropic, OpenAI or MCP form. The source format is detected; add a first line of <code>to: openai</code>, <code>to: anthropic</code> or <code>to: mcp</code> to choose the target. Fields with no equivalent are named rather than dropped."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Tool definition"
+      placeholder={`to: openai
+{
+  "name": "get_weather",
+  "description": "Get current weather. Call this when the user asks about conditions.",
+  "input_schema": {
+    "type": "object",
+    "properties": { "city": { "type": "string", "description": "City name." } },
+    "required": ["city"]
+  }
+}`}
+      accept=".json,application/json,text/plain"
+      runLabel="Convert"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertToolDefinition } from "../lib/tools/llm-wire";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "LLM Tool Definition Converter",
+      exportName: "tool-definition",
+      analyze: (input) => convertToolDefinition(input),
+    });
+  }
+</script>

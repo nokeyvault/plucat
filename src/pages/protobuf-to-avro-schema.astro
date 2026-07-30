@@ -74,6 +74,7 @@ const explainer = {
       placeholder={'syntax = "proto3";\npackage acme.orders;\n\nenum Status {\n  STATUS_UNSPECIFIED = 0;\n  PLACED = 1;\n}\n\nmessage Order {\n  int64 id = 1;\n  optional string coupon = 2;\n  repeated string tags = 3;\n  Status status = 4;\n}'}
       accept=".proto,.txt,text/plain"
       runLabel="Convert"
+      layout="split"
     />
   </div>
 

@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "RFC 6570 is not a glob, and the operator decides what gets escaped",
+  intro: "An MCP resource template is a URI Template, a specification with four levels and eight operators. Most people use one of them. The other seven change the expansion in ways that are easy to get wrong and impossible to notice.",
+  sections: [
+    { heading: "An asterisk is a literal asterisk", body: "file:///logs/*.log is not a pattern. It is a template with no variables that addresses exactly one resource whose name contains an asterisk. The template language uses named expressions: file:///logs/{name}.log. This is the mistake that makes a resource template match nothing and produce no error." },
+    { heading: "{+var} does not escape slashes, and that is the point", body: "Plain {var} percent-encodes everything outside the unreserved set, so a value containing a slash becomes %2F and stays inside one path segment. Reserved expansion with {+var} leaves the slash alone so the variable can contribute path structure. It also means a value of ../../etc/passwd expands into exactly that, so a template using + is a place to validate the value on the server rather than trusting the template to contain it." },
+    { heading: "An undefined variable expands to nothing", body: "Not to an error, and not to an empty placeholder. It simply disappears, so file:///{dir}/{name} with no dir becomes file:///​/name, which usually still parses. That is how a template produces a perfectly valid URI addressing the wrong resource." },
+    { heading: "An empty value is not an undefined one", body: "Under the path-parameter operator an empty value emits the bare name: {;x,empty} gives ;x=1&empty. Under the query operators it emits the name with an equals sign: {?x,empty} gives ?x=1&empty=. Implementations that treat the two the same pass most tests and fail these, which is why both forms are checked here against the specification's own example table." },
+    { heading: "file:// needs three slashes", body: "file://etc/hosts parses etc as a host, not as a path. The empty authority in file:///etc/hosts is what makes everything after it a path. Two slashes is a URI that is valid and refers to something else entirely." },
+    { heading: "A custom scheme is allowed and often right", body: "Resource URIs do not have to be http or file. repo://owner/name/blob, db://schema/table and note://id are all legitimate, and a scheme of your own is clearer than pretending a database row is a file. What is not allowed is no scheme: a resource URI is absolute, and there is no base to resolve a relative one against." },
+    { heading: "What this cannot see", body: "Whether the resource exists, whether the server can read it, and whether the variable values you supply are ones the server would accept. It parses and expands the template in your browser and requests nothing. The expansion follows the specification, which is not a guarantee that a given client's expander agrees: level 4 support in particular is uneven, so a template using prefix modifiers may expand differently elsewhere." },
+  ],
+};
+---
+
+<Tool slug="mcp-resource-uri-validator">
+  <span slot="intro" set:html={"Paste an MCP resource URI or a <code>uriTemplate</code>, then add <code>name=value</code> lines to see it expanded. The expansion follows RFC 6570 and is checked against the specification's own example table, including the four rows where an empty value differs from a missing one."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="URI or template"
+      placeholder={`file:///project/{+path}/{name}.log
+path=logs/2026
+name=app`}
+      accept=".txt,.json,text/plain"
+      runLabel="Expand"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateResourceUri } from "../lib/tools/mcp-schema";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP Resource URI Validator",
+      exportName: "mcp-uri-report",
+      analyze: (input) => validateResourceUri(input),
+    });
+  }
+</script>

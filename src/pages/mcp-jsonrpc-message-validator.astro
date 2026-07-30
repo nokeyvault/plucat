@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Where MCP is stricter than JSON-RPC 2.0",
+  intro: "A message can be valid JSON-RPC and still be rejected by an MCP peer. Three of the rules below exist only in MCP, so a generic JSON-RPC validator passes messages that will fail.",
+  sections: [
+    { heading: "id must not be null", body: "Base JSON-RPC 2.0 allows a null id on an error response when the request could not be parsed. MCP removes that allowance outright: on a request or a response the id is a string or a number, never null. This is the rule most often broken by code written against a JSON-RPC library rather than against MCP." },
+    { heading: "The id is what makes a request a request", body: "A message with a method and an id is a request and gets exactly one response. The same message without an id is a notification and gets none, ever. Send notifications/initialized with an id and you wait forever for a reply the protocol says will not come; send tools/list without one and the server may well do the work and drop the answer." },
+    { heading: "Batching was removed in 2025-06-18", body: "A JSON-RPC batch, an array of messages in one frame, was valid under 2025-03-26. Revision 2025-06-18 removed it. Current peers reject the array, and because the failure happens before any message inside it is read, the error looks like a parse problem rather than a version one." },
+    { heading: "Method names are exact and case-sensitive", body: "tools/List is not tools/list. The peer answers -32601 Method not found, which reads as a feature the server does not implement rather than as a typo. This is worth knowing because it is the one class of bug where the error message actively misleads." },
+    { heading: "A tool that failed is not a protocol error", body: "These are different channels and conflating them loses information. A JSON-RPC error means the protocol went wrong: unknown method, malformed arguments, handler threw. It is handled by the client and the model never sees it. A tool whose work failed returns a normal successful result with isError set to true and the reason in content, which does reach the model, so it can try something else. Returning -32603 for \"file not found\" hides the problem from the only participant that could recover from it." },
+    { heading: "What this cannot see", body: "Whether the arguments in a tools/call match the tool's own schema, because that schema is not in the message. Whether the id is unique across the session, because one message is not a session. Whether the peer would accept it, since implementations vary in how strict they are and a lax one accepts things listed here as errors. For per-session rules such as id reuse and handshake ordering, use the stdio session debugger on a whole log instead." },
+  ],
+};
+---
+
+<Tool slug="mcp-jsonrpc-message-validator">
+  <span slot="intro" set:html={"Paste one MCP JSON-RPC message and get told what it is, whether it is well-formed, and which of the MCP-specific rules it breaks. A <code>null</code> id and a batch array are both valid JSON-RPC and both rejected here, because MCP rejects them."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="JSON-RPC message"
+      placeholder={`{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "read_file", "arguments": {"path": "/tmp/a.txt"}}}`}
+      accept=".json,.jsonl,.log,text/plain"
+      runLabel="Validate"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateJsonRpcMessage } from "../lib/tools/mcp-protocol";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP JSON-RPC Message Validator",
+      exportName: "mcp-message-report",
+      analyze: (input) => validateJsonRpcMessage(input),
+    });
+  }
+</script>

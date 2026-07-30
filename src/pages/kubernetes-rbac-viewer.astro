@@ -77,6 +77,8 @@ resources: ["*"]           verbs: ["*"]   -> everything, including exec`,
     placeholder={`apiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: app-runner\nrules:\n  - apiGroups: [""]\n    resources: ["pods"]\n    verbs: ["create"]\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: RoleBinding\nmetadata:\n  name: app-runner\n  namespace: production\nroleRef:\n  kind: ClusterRole\n  name: app-runner\nsubjects:\n  - kind: ServiceAccount\n    name: runner\n    namespace: production\n\nPaste roles and bindings together, separated by ---`}
     accept=".yaml,.yml,text/yaml,text/plain"
     runLabel="Resolve"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

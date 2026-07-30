@@ -1,27 +1,74 @@
 ---
 import Base from "../../layouts/Base.astro";
 import { SITE_NAME } from "../../consts";
+import { TOOLS, TOOL_CATEGORIES } from "../../data/tools";
 
-const posts = Object.values(
-  import.meta.glob<{
-    frontmatter: { title: string; description: string; pubDate: string; tool?: string };
-    url?: string;
-  }>("./*.md", { eager: true }),
-).sort(
-  (a, b) =>
-    new Date(b.frontmatter.pubDate).getTime() -
-    new Date(a.frontmatter.pubDate).getTime(),
+interface PostModule {
+  frontmatter: {
+    title: string;
+    description: string;
+    pubDate: string;
+    tool?: string;
+  };
+  url?: string;
+  rawContent?: () => string;
+}
+
+const modules = Object.values(
+  import.meta.glob<PostModule>("./*.md", { eager: true }),
 );
+
+// The category label on a tile is derived from the tool the post is about
+// rather than from a frontmatter field. That keeps one source of truth: a tool
+// moving category takes its posts with it, and there is no second list to
+// forget to update.
+const categoryFor = (slug: string | undefined): string | null => {
+  if (slug === undefined) return null;
+  const tool = TOOLS.find((t) => t.slug === slug);
+  if (tool === undefined) return null;
+  return TOOL_CATEGORIES.find((c) => c.key === tool.category)?.name ?? null;
+};
+
+// Reading time from the real body. `rawContent` is guarded rather than assumed:
+// it is an Astro implementation detail, and a tile that silently reads "0 min"
+// is worse than one that says nothing at all.
+const readingMinutes = (post: PostModule): number | null => {
+  if (typeof post.rawContent !== "function") return null;
+  const body = post.rawContent().replace(/^---[\s\S]*?---/, "");
+  const words = body.split(/\s+/).filter(Boolean).length;
+  return words === 0 ? null : Math.max(1, Math.round(words / 200));
+};
+
+const posts = modules
+  .map((post) => ({
+    ...post,
+    category: categoryFor(post.frontmatter.tool),
+    minutes: readingMinutes(post),
+  }))
+  .sort(
+    (a, b) =>
+      new Date(b.frontmatter.pubDate).getTime() -
+      new Date(a.frontmatter.pubDate).getTime(),
+  );
+
+const [lead, ...rest] = posts;
+
+const dateOf = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 ---
 
 <Base
   title={`Blog | ${SITE_NAME}`}
   description="Notes on the config files cloud work runs on: the mistakes that are silent, the defaults that are wrong, and why the tools on this site check what they check."
 >
-  <section class="border-b border-ink-200">
-    <div class="mx-auto max-w-3xl px-6 py-14">
+  <section class="border-b border-ink-200 bg-gradient-to-b from-brand-50/40 to-transparent">
+    <div class="mx-auto max-w-6xl px-6 py-14">
       <h1 class="text-4xl font-semibold tracking-tight text-ink-900">Blog</h1>
-      <p class="mt-4 text-base leading-relaxed text-ink-600">
+      <p class="mt-4 max-w-2xl text-base leading-relaxed text-ink-600">
         Why the tools on this site check what they check. Mostly the failures
         that are silent: config that is valid and still wrong, defaults that
         cost money, and the errors nothing reports until much later.
@@ -29,34 +76,95 @@ const posts = Object.values(
     </div>
   </section>
 
-  <div class="mx-auto max-w-3xl px-6 py-10">
+  <div class="mx-auto max-w-6xl px-6 py-12">
     {
       posts.length === 0 ? (
         <p class="rounded-lg border border-dashed border-ink-200 p-8 text-center text-sm text-ink-600">
           No posts yet.
         </p>
       ) : (
-        <ul class="divide-y divide-ink-200 border-y border-ink-200">
-          {posts.map((post) => (
-            <li class="py-6">
-              <a href={`${post.url}/`} class="group block">
-                <p class="text-xs font-medium text-ink-500">
-                  {new Date(post.frontmatter.pubDate).toLocaleDateString("en-GB", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </p>
-                <h2 class="mt-1.5 text-xl font-semibold tracking-tight text-ink-900 transition group-hover:text-brand-600">
-                  {post.frontmatter.title}
-                </h2>
-                <p class="mt-2 text-sm leading-relaxed text-ink-600">
-                  {post.frontmatter.description}
-                </p>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <>
+          {/*
+            The newest post gets a wide tile. A grid where every card is
+            identical gives the reader no starting point, and the most recent
+            post is the one most likely to be worth their time.
+          */}
+          <a
+            href={`${lead.url}/`}
+            class="group block rounded-2xl border border-ink-200 bg-white p-8 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+          >
+            <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+              <span class="rounded-full bg-brand-50 px-2.5 py-1 font-semibold text-brand-700">
+                Latest
+              </span>
+              {lead.category && (
+                <span class="rounded-full bg-ink-50 px-2.5 py-1 text-ink-700">
+                  {lead.category}
+                </span>
+              )}
+              <span class="text-ink-500">{dateOf(lead.frontmatter.pubDate)}</span>
+              {lead.minutes && (
+                <span class="text-ink-500">{lead.minutes} min read</span>
+              )}
+            </div>
+            <h2 class="mt-4 text-2xl font-semibold tracking-tight text-ink-900 transition group-hover:text-brand-600 sm:text-3xl">
+              {lead.frontmatter.title}
+            </h2>
+            <p class="mt-3 max-w-3xl text-base leading-relaxed text-ink-600">
+              {lead.frontmatter.description}
+            </p>
+            <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600">
+              Read it
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                class="h-4 w-4 transition group-hover:translate-x-0.5"
+              >
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </span>
+          </a>
+
+          {rest.length > 0 && (
+            <ul class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {rest.map((post) => (
+                <li class="h-full">
+                  <a
+                    href={`${post.url}/`}
+                    class="group flex h-full flex-col rounded-2xl border border-ink-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+                  >
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+                      {post.category && (
+                        <span class="rounded-full bg-ink-50 px-2.5 py-1 text-ink-700">
+                          {post.category}
+                        </span>
+                      )}
+                      <span class="text-ink-500">
+                        {dateOf(post.frontmatter.pubDate)}
+                      </span>
+                    </div>
+                    <h2 class="mt-3 text-lg font-semibold leading-snug tracking-tight text-ink-900 transition group-hover:text-brand-600">
+                      {post.frontmatter.title}
+                    </h2>
+                    <p class="mt-2 flex-1 text-sm leading-relaxed text-ink-600">
+                      {post.frontmatter.description}
+                    </p>
+                    {post.minutes && (
+                      <span class="mt-4 text-xs font-medium text-ink-500">
+                        {post.minutes} min read
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )
     }
   </div>

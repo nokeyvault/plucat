@@ -1,0 +1,62 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The difference between a schema that is valid and one that is enforced",
+  intro: "An inputSchema is JSON Schema, and only part of JSON Schema survives the trip to a model. The keywords that do not survive are not rejected. They are ignored, which is a much quieter failure.",
+  sections: [
+    { heading: "A dropped constraint is not an error", body: "Write maximum: 100 and the model may still send 500. Nothing warns you, nothing rejects the request, and your tool receives the value. The constraint existed in the document and was never applied. Validate in the tool as well, and put the bound in the description too, because that part the model does read: \"between 1 and 100\" changes behaviour where a maximum keyword does not." },
+    { heading: "Under strict structured output the same keywords are rejected instead", body: "Which is better, because it fails at request time rather than at call time. Strict modes typically refuse numeric bounds, string length bounds, and recursive schemas outright, and require additionalProperties: false on every object. A schema that is merely advisory in one mode is a 400 in the other, so the same tool definition behaves differently depending on how it is being consumed." },
+    { heading: "The root is always an object", body: "Tool arguments are a named set. A root of type string or array has no property names for the model to fill in; clients either reject the tool or drop it from the list without reporting it, so the tool simply does not appear." },
+    { heading: "inputSchema, not input_schema", body: "MCP is camelCase. The Anthropic Messages API uses input_schema, and a tool copied from one to the other keeps the wrong spelling. The client then sees a tool with no schema at all and tells the model it takes no arguments, so every call arrives empty and the tool reports missing required fields. Nothing in the chain mentions the field name." },
+    { heading: "A description is not documentation, it is the interface", body: "The description on each property is the only thing telling the model what the parameter means. A property called `id` with no description could be a row, a user, a session or a request; the model picks one. Naming the format saves an entire failed round trip: \"ISO 8601 date, for example 2026-07-30\" is worth more than any keyword." },
+    { heading: "What this cannot see", body: "Which subset your specific client and model actually enforce, because that varies and is not published as a single list. The weak-keyword warnings here name the keywords that are commonly dropped; on some paths they are honoured. It also cannot tell you whether the schema describes what the tool really accepts, only whether the document is well-formed and portable. This runs on the pasted text in your browser and fetches nothing, so a $ref to a remote schema is reported as unresolvable rather than followed." },
+  ],
+};
+---
+
+<Tool slug="mcp-tool-schema-validator">
+  <span slot="intro" set:html={"Paste an MCP tool's <code>inputSchema</code>, or the whole tool object. Get the structural errors, the <code>$ref</code>s that will not resolve, and the JSON Schema keywords that are accepted and then silently not applied."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Tool schema"
+      placeholder={`{
+  "type": "object",
+  "properties": {
+    "path": { "type": "string", "description": "Absolute path to the file to read." },
+    "max_lines": { "type": "integer", "description": "Stop after this many lines.", "maximum": 1000 }
+  },
+  "required": ["path"]
+}`}
+      accept=".json,application/json,text/plain"
+      runLabel="Validate"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateToolSchema } from "../lib/tools/mcp-schema";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP Tool Schema Validator",
+      exportName: "mcp-schema-report",
+      analyze: (input) => validateToolSchema(input),
+    });
+  }
+</script>

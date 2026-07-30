@@ -1,0 +1,62 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What a client tells you when a server fails, and what it does not",
+  intro: "\"Server disconnected\" covers a crash on import, a missing binary, a prompt nobody answered and a config the client never read. This separates the ones visible in the file from the ones that are not.",
+  sections: [
+    { heading: "The wrong key means an empty list, not an error", body: "Claude Desktop and .mcp.json read mcpServers. VS Code reads servers. A file that parses as JSON but puts the entries anywhere else produces no servers and no complaint, because from the client's point of view you configured nothing. This is the failure that survives longest, since the file looks obviously correct." },
+    { heading: "Comments and trailing commas are not JSON", body: "VS Code's mcp.json is JSONC and accepts both. claude_desktop_config.json and .mcp.json are strict JSON and accept neither. A single trailing comma makes the whole file unparseable, which takes out every server in it rather than the one you just edited, so the symptom is that everything stopped working at once." },
+    { heading: "docker needs -i and must not have -t", body: "stdio needs stdin held open, which is what -i does. A TTY, which is what -t does, echoes input back and rewrites line endings; both land in the message stream and corrupt the framing. -it is muscle memory from interactive shells and is exactly wrong here. Use -i alone, and add --rm unless you want a stopped container for every client restart." },
+    { heading: "args is an array, and \"-y pkg\" is one argument", body: "Writing args as a string passes a single token containing a space, which the command sees as one strange argument rather than two. The error that comes back is from the package manager and does not mention the config." },
+    { heading: "${input:…} only resolves in VS Code", body: "It is a VS Code feature backed by its secret storage. Anywhere else the literal placeholder text is handed to the server as the value, so the server reports an authentication failure and the mistake reads as a bad credential rather than a config one." },
+    { heading: "What this cannot see", body: "Everything outside the file. Whether the command exists on your machine, whether the package resolves, whether the URL is reachable, whether the server crashes two lines into its own startup, and whether your client version supports the fields used here. It runs entirely in your browser and makes no request anywhere, so nothing about your actual environment is available to it. A config that passes here and still fails is a runtime problem: capture the session and use the stdio session debugger, or check the client's server log for stderr." },
+  ],
+};
+---
+
+<Tool slug="mcp-server-config-validator">
+  <span slot="intro" set:html={"Paste an MCP config and get the reasons it will not work: the wrong servers key, a relative command, <code>npx</code> without <code>-y</code>, <code>docker</code> without <code>-i</code>, and any credential written into the file. Credentials are reported by key and length, never echoed."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Config JSON"
+      placeholder={`{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/me"]
+    }
+  }
+}`}
+      accept=".json,application/json,text/plain"
+      runLabel="Validate"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateServerConfig } from "../lib/tools/mcp-config";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP Server Config Validator",
+      exportName: "mcp-config-report",
+      analyze: (input) => validateServerConfig(input),
+    });
+  }
+</script>

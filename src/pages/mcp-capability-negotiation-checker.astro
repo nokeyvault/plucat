@@ -1,0 +1,58 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What the two sides agreed, and what each is now allowed to do",
+  intro: "The initialize exchange decides the protocol revision and the feature set for the whole session. Both halves fail quietly: a version mismatch works until you use the feature that differs, and an undeclared capability produces an empty list rather than an error.",
+  sections: [
+    { heading: "A server that declares nothing serves nothing", body: "This is the single most common cause of \"my tools do not appear\". A well-behaved client does not call tools/list for a capability the server did not declare, so a server that implements tools perfectly and returns an empty capabilities object gets an empty tool list in every client. The server is working. The declaration is missing. Return \"tools\": {} at minimum." },
+    { heading: "Versions are dates, compared exactly", body: "Revisions are strings like 2025-06-18. There is no range, no compatible-with, and no semver. The client offers one, and the server either echoes it or answers with the newest it does support. If the client cannot speak what came back, the protocol says it should close the connection rather than continue, because the differences are real: batching exists in 2025-03-26 and not in 2025-06-18." },
+    { heading: "listChanged and subscribe are promises, not descriptions", body: "Declaring tools.listChanged tells the client it may cache the tool list and wait for a notification. A server that declares it and never sends one leaves clients on a stale list indefinitely, which is worse than not declaring it at all. resources.subscribe is a separate promise about a single resource's contents changing, and requires implementing resources/subscribe and resources/unsubscribe as well." },
+    { heading: "Three methods travel from server to client", body: "sampling/createMessage, roots/list and elicitation/create are sent by the server. Each requires the matching client capability, and a server that calls one the client did not offer gets a method-not-found back. sampling is the one to look at twice: it lets the server ask the client's model to complete something, which the user pays for." },
+    { heading: "instructions is charged on every turn", body: "The instructions string in the initialize result goes into the model's context for the session, not once. A long one is a standing per-request cost that also competes for attention with the actual task. Detail belongs in the tool descriptions, where it sits next to the thing it describes." },
+    { heading: "What this cannot see", body: "Whether either side honours what it declared. A server can advertise tools.listChanged and never emit the notification, and nothing in the handshake reveals that; only watching a session does. It also cannot tell you whether a revision it does not recognise is real: MCP revisions are dated, so one newer than this page will be reported as unknown rather than as wrong. Everything runs in your browser against the pasted text." },
+  ],
+};
+---
+
+<Tool slug="mcp-capability-negotiation-checker">
+  <span slot="intro" set:html={"Paste an MCP <code>initialize</code> request, its result, or both as an array. Get the negotiated revision, what each side is now permitted to call, and the declarations that commit a server to work it may not have implemented."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Handshake messages"
+      placeholder={`[
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"roots":{"listChanged":true}},"clientInfo":{"name":"my-client","version":"1.0"}}},
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"my-server","version":"1.0"}}}
+]`}
+      accept=".json,.jsonl,.log,text/plain"
+      runLabel="Check"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkCapabilityNegotiation } from "../lib/tools/mcp-protocol";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP Capability Negotiation Checker",
+      exportName: "mcp-handshake-report",
+      analyze: (input) => checkCapabilityNegotiation(input),
+    });
+  }
+</script>

@@ -1,0 +1,67 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Tag keys are case-sensitive, and cost reports are not restated",
+  intro: "Those two facts together are why a tagging mistake is expensive rather than annoying. CostCenter and costcenter are two different tags, both valid, both applied, and the history you lose to the split never comes back.",
+  sections: [
+    { heading: "A case collision splits a dimension in half, invisibly", body: "Every report grouped by CostCenter silently omits the resources tagged costcenter. Nothing errors, nothing looks wrong, and the grand total across all resources is unchanged, so the gap does not announce itself. It surfaces months later as a cost centre whose spend does not match what the team knows it is running." },
+    { heading: "Applying a tag is not activating it", body: "A perfectly tagged estate produces nothing in cost reports until each key is activated as a cost allocation tag, and that is a separate action in a separate console. Activation applies from that point forward: costs already incurred are not broken down retroactively. Every day between rollout and activation is a day of history you cannot analyse later, which makes the ordering of those two steps matter more than either one." },
+    { heading: "Without enforced_for, a policy is a report", body: "A tag policy with no enforced_for does not prevent anything. Non-compliant resources are created successfully and appear in a compliance report afterwards. That is a reasonable first step, and it is not what most people believe they configured. Enforce only once the existing estate complies, because enforcing before that blocks legitimate work." },
+    { heading: "Values are case-sensitive too, and an allow-list containing both defeats itself", body: "Permitting prod and Prod in the same tag_value list means both appear, which splits the dimension exactly as a key collision does. Pick one form. Lowercase is the usual choice, mostly because it is the only one nobody argues about." },
+    { heading: "An empty value passes the audit and answers nothing", body: "A policy that only requires the key to exist is satisfied by Owner= with nothing after it. The resource is compliant and you still do not know who owns it, which is the question the tag existed to answer." },
+    { heading: "The aws: prefix is not yours", body: "Keys beginning aws: are set by the service and cannot be created or modified. A policy governing one enforces nothing and can never be satisfied." },
+    { heading: "What this cannot see", body: "Your resources. It checks the policy document, or a list of tags you paste, and has no way to know which resources exist or what they currently carry. It also cannot tell you whether the taxonomy is a good one: a policy can be structurally perfect and still describe tags nobody can fill in correctly. Everything runs in your browser with no credentials and no API call." },
+  ],
+};
+---
+
+<Tool slug="cloud-tagging-policy-validator">
+  <span slot="intro" set:html={"Paste an AWS Organizations tag policy, or a plain list of <code>Key=Value</code> tags. The case collisions are the ones to look for: tag keys are case-sensitive, and a split dimension is not restated in cost history once it has happened."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Tag policy or tag list"
+      placeholder={`{
+  "tags": {
+    "costcenter": {
+      "tag_key": { "@@assign": "CostCenter" },
+      "tag_value": { "@@assign": ["platform", "data", "web"] },
+      "enforced_for": { "@@assign": ["ec2:instance", "s3:bucket"] }
+    },
+    "owner": {
+      "tag_key": { "@@assign": "Owner" }
+    }
+  }
+}`}
+      accept=".json,.txt,text/plain"
+      runLabel="Validate"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateTaggingPolicy } from "../lib/tools/cloud-cost";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Cloud Tagging Policy Validator",
+      exportName: "tag-policy-report",
+      analyze: (input) => validateTaggingPolicy(input),
+    });
+  }
+</script>

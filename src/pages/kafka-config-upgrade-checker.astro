@@ -127,6 +127,7 @@ const explainer = {
       placeholder={`# a producer config written for Kafka 2.8\nbootstrap.servers=broker-1:9092,broker-2:9092\nkey.serializer=org.apache.kafka.common.serialization.StringSerializer\nvalue.serializer=org.apache.kafka.common.serialization.StringSerializer\nbatch.size=32768\ncompression.type=snappy\n\n# nothing here mentions acks or enable.idempotence,\n# and both defaults moved in 3.0`}
       accept=".properties,.conf,.cfg,.txt,text/plain"
       runLabel="Check upgrade"
+      layout="split"
     />
   </div>
 

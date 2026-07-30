@@ -96,6 +96,7 @@ bin/kafka-storage.sh format \\
       placeholder={`broker.id=1\nzookeeper.connect=zk-1:2181,zk-2:2181,zk-3:2181\nzookeeper.connection.timeout.ms=18000\nlisteners=PLAINTEXT://:9092\nadvertised.listeners=PLAINTEXT://broker-1:9092\nlog.dirs=/var/lib/kafka/data\nnum.partitions=6\ndefault.replication.factor=3\nmin.insync.replicas=2\ninter.broker.protocol.version=3.8\nauthorizer.class.name=kafka.security.authorizer.AclAuthorizer\nsuper.users=User:admin`}
       accept=".properties,.conf,.cfg,.txt,text/plain"
       runLabel="Convert"
+      layout="split"
     />
   </div>
 

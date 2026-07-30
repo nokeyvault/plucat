@@ -95,6 +95,7 @@ where no substitution happens at all`,
     placeholder={`# application\nAPP_NAME=api\nPORT=8080\nDEBUG=true\nLOG_LEVEL=info\n\n# credentials\nDB_PASSWORD=hunter2\nDATABASE_URL=postgres://api:hunter2@db:5432/app\n\n# the one envFrom will drop\nspring.datasource.url=jdbc:postgresql://db/app`}
     accept=".env,.txt,text/plain"
     runLabel="Convert"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

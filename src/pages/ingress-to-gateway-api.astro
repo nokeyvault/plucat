@@ -232,6 +232,8 @@ spec:
     placeholder={`apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: web\n  namespace: prod\n  annotations:\n    nginx.ingress.kubernetes.io/rewrite-target: /$2\n    nginx.ingress.kubernetes.io/auth-url: https://auth.example.com/oauth2/auth\n    nginx.ingress.kubernetes.io/proxy-body-size: 50m\nspec:\n  ingressClassName: nginx\n  tls:\n    - hosts:\n        - app.example.com\n      secretName: web-tls\n  rules:\n    - host: app.example.com\n      http:\n        paths:\n          - path: /api(/|$)(.*)\n            pathType: ImplementationSpecific\n            backend:\n              service:\n                name: api\n                port:\n                  number: 8080`}
     accept=".yaml,.yml,.txt,text/yaml,text/plain"
     runLabel="Convert"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

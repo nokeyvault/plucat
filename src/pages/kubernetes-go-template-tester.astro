@@ -47,6 +47,7 @@ const explainer = {
       placeholder={"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}-config\n  labels:\n    {{- range $k, $v := .Values.labels }}\n    {{ $k }}: {{ $v | quote }}\n    {{- end }}\ndata:\n  replicas: {{ .Values.replicaCount | default 1 | quote }}\n  {{- if .Values.debug }}\n  debug: \"true\"\n  {{- end }}\n  config.yaml: |\n    {{- toYaml .Values.config | nindent 4 }}"}
       accept=".tpl,.yaml,.yml,.txt,text/plain"
       runLabel="Render"
+      layout="split"
     />
   </div>
 

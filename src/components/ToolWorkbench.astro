@@ -16,17 +16,30 @@ interface Props {
   /** Verb on the primary button, e.g. "Validate & format". */
   runLabel: string;
   /**
-   * "stacked" puts the results under a full-width editor, which is right when
-   * the input is a file: a Terraform config or a manifest needs the width.
+   * "split" puts the input on the left and the results on the right, with the
+   * input sticky so it stays put while you read. **Every tool uses this**, as
+   * of 2026-07-30, and the prop is kept only so a future page can opt out.
    *
-   * "split" puts the input and the results side by side, for the tools whose
-   * input is a few short lines: a CIDR list, an ARN, a cron expression. There
-   * the full-width box is mostly empty and the answer is off screen below it.
+   * The original rule was width-based: "stacked" for file-shaped input that
+   * needs the room, "split" for a few short lines. It was dropped because the
+   * result was that two adjacent tools in the same category looked like
+   * different products, and consistency turned out to matter more than the
+   * extra columns. The cost is real and was accepted: a long JSON-RPC log line
+   * now wraps in a half-width box.
    */
   layout?: "stacked" | "split";
+  /**
+   * Adds a Format button that pretty-prints the INPUT in place.
+   *
+   * Only set this where the input really is one document of that language. It
+   * is deliberately not a default: a session log is many JSON documents, one
+   * per line, and reformatting it would break the framing the tool exists to
+   * check. A `.properties` file is not JSON at all.
+   */
+  format?: "json" | "yaml";
 }
 
-const { placeholder, label, accept, runLabel, layout = "stacked" } = Astro.props;
+const { placeholder, label, accept, runLabel, layout = "stacked", format } = Astro.props;
 
 const split = layout === "split";
 
@@ -58,6 +71,15 @@ const resultsClass = split ? "scroll-mt-24" : "mt-10 scroll-mt-24";
           Upload a file
           <input data-tool-file type="file" accept={accept} class="sr-only" />
         </label>
+        {format && (
+          <button
+            type="button"
+            data-tool-format={format}
+            class="rounded-lg border border-ink-200 px-3 py-1.5 text-xs font-semibold text-ink-600 transition hover:bg-ink-50"
+          >
+            Format {format === "json" ? "JSON" : "YAML"}
+          </button>
+        )}
         <button
           type="button"
           data-tool-clear
@@ -69,16 +91,33 @@ const resultsClass = split ? "scroll-mt-24" : "mt-10 scroll-mt-24";
     </div>
 
     <label class="sr-only" for="tool-input">{label}</label>
+    <!--
+      wrap="off" is load-bearing, not cosmetic.
+
+      Soft wrapping breaks one visual line across several rows, which destroys
+      the thing most of these inputs are read by: a line number. A JSON-RPC log
+      is one message per line, a validator reports "line 42, column 17", and a
+      wrapped textarea has no line 42 you can count to. It also silently
+      misaligns any input where indentation carries meaning.
+
+      With it off the box scrolls sideways instead, so a long line stays one
+      line. This matters more since every tool moved to the split layout, where
+      the input box is half the width it used to be.
+
+      The VALUE is unaffected either way: only wrap="hard" inserts newlines, and
+      that is not what this is.
+    -->
     <textarea
       id="tool-input"
       data-tool-input
       rows="16"
+      wrap="off"
       spellcheck="false"
       autocomplete="off"
       autocapitalize="off"
       autocorrect="off"
       placeholder={placeholder}
-      class="block w-full resize-y rounded-lg border-0 bg-ink-50 p-4 font-mono text-[13px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+      class="block w-full resize-y overflow-auto rounded-lg border-0 bg-ink-50 p-4 font-mono text-[13px] leading-relaxed text-ink-900 placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/50"
     ></textarea>
 
     <div class="flex flex-wrap items-center gap-3 px-3 py-3">

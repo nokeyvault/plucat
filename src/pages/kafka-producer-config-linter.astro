@@ -137,6 +137,7 @@ buffer.memory default 33554432 must exceed batch.size and max.request.size`,
     placeholder={`bootstrap.servers=kafka-1:9092,kafka-2:9092\nkey.serializer=org.apache.kafka.common.serialization.StringSerializer\nvalue.serializer=org.apache.kafka.common.serialization.StringSerializer\nacks=1\nlinger.ms=0\nbatch.size=1048576\nmax.in.flight.requests.per.connection=10\n\nPaste your producer config, or drop the file onto this panel.`}
     accept=".properties,.conf,.cfg,.txt,text/plain"
     runLabel="Lint"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

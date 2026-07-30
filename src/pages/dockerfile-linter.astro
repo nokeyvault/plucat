@@ -87,6 +87,7 @@ ENTRYPOINT ["/app"]`,
     placeholder={`FROM node:22-slim\n\nWORKDIR /app\nCOPY . .\nRUN npm ci\n\nCMD npm start\n\nPaste your Dockerfile, or drop the file onto this panel.`}
     accept="Dockerfile,.dockerfile,text/plain"
     runLabel="Lint"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

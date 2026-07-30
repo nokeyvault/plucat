@@ -94,6 +94,8 @@ const explainer = {
       placeholder={`{\n  "type": "record",\n  "name": "Order",\n  "namespace": "com.example.orders",\n  "fields": [\n    {"name": "id", "type": "string"},\n    {"name": "qty", "type": "int"},\n    {"name": "placedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},\n    {"name": "note", "type": ["null", "string"], "default": null}\n  ]\n}`}
       accept=".avsc,.json,.txt,application/json,text/plain"
       runLabel="Generate"
+      layout="split"
+      format="json"
     />
   </div>
 

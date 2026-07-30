@@ -1,0 +1,64 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A truncated answer looks exactly like a finished one",
+  intro: "The text of a response says nothing about whether the model stopped because it was done. That fact lives in a separate field, on a different event, and code that reads only the text ships fragments to users.",
+  sections: [
+    { heading: "The stop reason is on message_delta, not message_stop", body: "end_turn means the model finished. max_tokens means the output cap was reached mid-sentence. refusal means classifiers declined. pause_turn means a server tool needs another round trip. Only the first is a complete answer, and all four produce readable text. Branch on the stop reason before you read the content." },
+    { heading: "Tool arguments arrive as fragments that mean nothing alone", body: "A tool call's input is streamed as a series of input_json_delta values, each holding a slice of the JSON. Concatenate them in order and parse only after content_block_stop. Parsing a fragment on arrival fails on the first call with more than a few characters of argument, and the failure looks like the model producing invalid JSON." },
+    { heading: "Thinking tokens spend the same budget as the answer", body: "Reasoning is output. It is billed as output and it counts against max_tokens, so a budget sized for the visible answer can be consumed entirely by thinking, leaving a response that hit the cap having produced nothing readable. This decoder reports the stop reason so that case is distinguishable from the model simply being brief." },
+    { heading: "input_tokens is the uncached remainder, not the prompt", body: "When caching is on, the full prompt is input_tokens plus cache_creation_input_tokens plus cache_read_input_tokens. Reading the first field alone under-reports by however well the cache is working, which is why an agent that ran for hours can show a four-thousand-token prompt." },
+    { heading: "A stream that stops is not a stream that finished", body: "A dropped connection produces a partial response with no stop reason at all. That is a different failure from max_tokens and needs a different fix: usually a client read timeout firing during a long thinking phase, when no bytes are on the wire for a while." },
+    { heading: "What this cannot see", body: "Whether the content is correct, and whether anything was lost before the capture began. It reads the frames you paste, in your browser, and contacts nothing. It handles the Anthropic event-typed dialect and the OpenAI chunk dialect; a stream from anything else may decode partially or not at all. Byte-level transport problems below SSE, such as a proxy re-chunking the body, are invisible here because by the time you have text they have already happened." },
+  ],
+};
+---
+
+<Tool slug="llm-sse-stream-decoder">
+  <span slot="intro" set:html={"Paste a raw SSE capture from the Anthropic or OpenAI API. Get the reassembled message, tool arguments rebuilt from their <code>partial_json</code> fragments, and a straight answer on whether the response actually finished."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Raw SSE stream"
+      placeholder={`event: message_start
+data: {"type":"message_start","message":{"model":"claude-opus-5","usage":{"input_tokens":12}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}`}
+      accept=".txt,.log,.sse,text/plain"
+      runLabel="Decode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodeSseStream } from "../lib/tools/llm-wire";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "LLM SSE Stream Decoder",
+      exportName: "sse-decode",
+      analyze: (input) => decodeSseStream(input),
+    });
+  }
+</script>

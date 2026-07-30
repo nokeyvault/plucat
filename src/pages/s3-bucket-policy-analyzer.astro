@@ -85,6 +85,8 @@ const coverage = [
     placeholder={`{\n  "Version": "2012-10-17",\n  "Statement": [\n    {\n      "Effect": "Allow",\n      "Principal": "*",\n      "Action": "s3:GetObject",\n      "Resource": "arn:aws:s3:::my-bucket/*"\n    }\n  ]\n}\n\nPaste a bucket policy here, or drop a .json file onto this panel.`}
     accept=".json,application/json,text/plain"
     runLabel="Check this policy"
+    layout="split"
+    format="json"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

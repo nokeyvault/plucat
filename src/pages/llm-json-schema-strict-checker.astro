@@ -1,0 +1,63 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The same schema is accepted in one mode and rejected in the other",
+  intro: "Without strict mode, unsupported keywords are ignored and your tool receives values that violate them. With strict mode, the same keywords are rejected before the request runs. Knowing which mode you are in decides which failure you get.",
+  sections: [
+    { heading: "additionalProperties: false on every object, not just the root", body: "This is the most common rejection, and the reason is that the default is true and leaving it out is invisible. It applies to nested objects, to objects inside items, and to every branch of an anyOf. A schema with it only at the top level looks compliant and is not." },
+    { heading: "Every property must be in required", body: "Strict mode has no concept of an optional property. Optionality is expressed by making the value nullable instead: keep the property in required and give it an anyOf with a null branch, so the model can decline to fill it in without omitting the key. This is unintuitive enough that it is the second most common rejection." },
+    { heading: "Numeric and string bounds are refused, not ignored", body: "minimum, maximum, multipleOf, minLength, maxLength, pattern, minItems and the rest express constraints a grammar cannot enforce during generation, so a constrained decoder refuses to compile the schema. In a non-strict request the same keywords are accepted and simply not applied. Put the constraint in the property's description as well; that part does influence what gets generated." },
+    { heading: "Recursion cannot be compiled at all", body: "A self-reference has no bounded shape, so there is no grammar to build. Flatten to a fixed depth, or take the nested structure as a JSON string and parse it yourself. A string field whose description gives the expected shape works well and costs one parse." },
+    { heading: "Only ten string formats are understood", body: "date-time, time, date, duration, email, hostname, uri, ipv4, ipv6 and uuid. Anything else is either rejected or ignored depending on the mode, and neither is what you wanted. Describe the shape in the description and give an example instead." },
+    { heading: "A new schema pays a compilation cost on its first request", body: "The schema is turned into a grammar once and cached for about a day. A workload that builds a fresh schema per request never hits that cache and pays the latency every time, which is a good reason to keep schemas stable rather than generating them." },
+    { heading: "What this cannot see", body: "Which exact subset your provider and model enforce today. The rules checked here are the widely documented ones, and a provider may be stricter or more forgiving in places. It also cannot tell you whether the schema describes what your code actually accepts: a schema can be perfectly strict-compliant and still be wrong about your tool. It reads the pasted document in your browser and calls nothing." },
+  ],
+};
+---
+
+<Tool slug="llm-json-schema-strict-checker">
+  <span slot="intro" set:html={"Paste a JSON schema, a tool definition or an <code>output_config</code> format block. Get the things a constrained decoder rejects outright, separated from the things it merely ignores."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="JSON schema"
+      placeholder={`{
+  "type": "object",
+  "properties": {
+    "city": { "type": "string", "description": "City name." },
+    "days": { "type": "integer", "description": "Forecast length.", "maximum": 14 }
+  },
+  "required": ["city"]
+}`}
+      accept=".json,application/json,text/plain"
+      runLabel="Check"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkStrictSchema } from "../lib/tools/llm-wire";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "LLM JSON Schema Strict Mode Checker",
+      exportName: "strict-schema-report",
+      analyze: (input) => checkStrictSchema(input),
+    });
+  }
+</script>

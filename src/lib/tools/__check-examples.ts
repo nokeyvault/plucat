@@ -39,6 +39,18 @@ import {
   analyzeTtl,
   analyzeStreamId,
 } from "./redis-analyze";
+import { generateServerConfig, validateServerConfig } from "./mcp-config";
+import {
+  validateJsonRpcMessage, debugStdioSession, checkCapabilityNegotiation,
+} from "./mcp-protocol";
+import {
+  validateToolSchema, lintToolDefinitions, validateResourceUri,
+} from "./mcp-schema";
+import { decodeSseStream, convertToolDefinition, checkStrictSchema } from "./llm-wire";
+import {
+  planContextWindow, planPromptCaching, calculateApiCost, planRateLimits,
+} from "./llm-budget";
+import { calculateCloudWaste, validateTaggingPolicy } from "./cloud-cost";
 import { analyzeSampleData, analyzeJsonSchemaToAvro, analyzeJsonToAvro } from "./avro-generate";
 import { analyzeHelmChart, analyzeValuesDiff } from "./k8s-overlay";
 import { analyzeConfigToStrimzi, analyzeZkToKraft } from "./kafka-migrate";
@@ -162,6 +174,17 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "redis-conf-validator": analyzeConfValidate,
   "redis-conf-generator": generateRedisConf,
   "redis-memory-stats-analyzer": analyzeMemoryStats,
+  "mcp-server-config-validator": validateServerConfig,
+  "mcp-jsonrpc-message-validator": validateJsonRpcMessage,
+  "mcp-stdio-session-debugger": debugStdioSession,
+  "mcp-capability-negotiation-checker": checkCapabilityNegotiation,
+  "mcp-tool-schema-validator": validateToolSchema,
+  "mcp-tool-definition-linter": lintToolDefinitions,
+  "mcp-resource-uri-validator": validateResourceUri,
+  "llm-sse-stream-decoder": decodeSseStream,
+  "llm-tool-definition-converter": convertToolDefinition,
+  "llm-json-schema-strict-checker": checkStrictSchema,
+  "cloud-tagging-policy-validator": validateTaggingPolicy,
   "redis-bigkeys-analyzer": analyzeBigkeys,
   "redis-client-list-analyzer": analyzeClientList,
   "redis-latency-analyzer": analyzeLatency,

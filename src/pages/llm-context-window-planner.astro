@@ -1,0 +1,51 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CONTEXT_SECTIONS } from "../lib/tools/llm-budget";
+
+const explainer = {
+  title: "The window holds the question and the answer together",
+  intro: "A prompt that fits on its own can still overflow, because max_tokens reserves space in the same window. That is the arithmetic this page does, and it is the one people skip.",
+  sections: [
+    { heading: "max_tokens is an output cap, not a window", body: "Two separate limits. The context window is the total the model can hold; the output ceiling is the most it will produce in one response, and it is much smaller. Exceeding the output ceiling is a rejected request. Exceeding the window is a rejected request or a truncated answer, depending on where the overflow happens." },
+    { heading: "Thinking spends the output budget", body: "Reasoning tokens are output tokens: billed as output, counted against max_tokens. A budget sized around the answer you expect can be consumed almost entirely by thinking on a hard task, producing a response that hit the cap having said nothing. Give it real headroom, several times the expected answer on demanding work." },
+    { heading: "History is the part that grows without a decision", body: "System prompt and tool definitions are chosen once. Conversation history grows every turn, and nothing prompts anyone to notice. A margin that looks comfortable at turn three is gone by turn thirty, which is why the tight-headroom warning here is a schedule rather than a suggestion." },
+    { heading: "Tool definitions render first and are paid every turn", body: "They sit ahead of the system prompt in the rendered prompt, so they are both a fixed per-request cost and the front of the cache prefix. When they are a large share of the prompt, the tool list is the request." },
+    { heading: "Decide the eviction strategy before you need it", body: "Something has to go when the window fills: compaction, which summarises earlier turns; context editing, which clears stale tool results outright; or your own truncation. All three are better chosen deliberately than discovered during an incident." },
+    { heading: "What this cannot see", body: "The token counts. This page ships no tokenizer and calls no API, so every figure it produces is exactly as accurate as the numbers you enter. A character-count approximation was considered and rejected: it is wrong by a wide and unpredictable margin, particularly on code and on non-English text, and a confidently wrong budget is worse than no budget. Use the provider's token counting endpoint against your real prompt, then bring the numbers here." },
+  ],
+};
+---
+
+<Tool slug="llm-context-window-planner">
+  <span slot="intro" set:html={"Break a request down across system prompt, tools, history, documents and reserved output, and see where it overflows. The counts are yours: this page has no tokenizer and will not guess at one."} />
+
+  <SpecForm slot="tool" sections={CONTEXT_SECTIONS} filename="context-budget.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planContextWindow, readContextSpec } from "../lib/tools/llm-budget";
+  import { reportOutput, reportNotes, reportValidation } from "../lib/tools/form-report";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      readSpec: (data) => readContextSpec(data),
+      generate: (spec) => reportOutput(planContextWindow(spec)),
+      notes: (spec) => reportNotes(planContextWindow(spec)),
+      validate: (_output, spec) => reportValidation(planContextWindow(spec)),
+      checkedBy: "Arithmetic on the token counts you entered, not a measurement of your prompt",
+      filename: () => "context-budget.txt",
+    });
+  }
+</script>

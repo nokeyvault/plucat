@@ -90,6 +90,7 @@ const explainer = {
       placeholder={`{\n  "$schema": "http://json-schema.org/draft-07/schema#",\n  "type": "object",\n  "required": ["id", "qty"],\n  "properties": {\n    "id": {"type": "string"},\n    "qty": {"type": "integer", "minimum": 1},\n    "placedAt": {"type": "string", "format": "date-time"},\n    "note": {"type": "string"}\n  }\n}`}
       accept=".json,.txt,application/json,text/plain"
       runLabel="Convert"
+      layout="split"
     />
   </div>
 

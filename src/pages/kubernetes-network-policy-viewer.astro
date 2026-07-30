@@ -80,6 +80,8 @@ add a policy allowing ingress from the gateway
     placeholder={`apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: default-deny\n  namespace: app\nspec:\n  podSelector: {}\n  policyTypes: ["Ingress", "Egress"]\n\nPaste every policy in the namespace, separated by ---`}
     accept=".yaml,.yml,text/yaml,text/plain"
     runLabel="Resolve"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

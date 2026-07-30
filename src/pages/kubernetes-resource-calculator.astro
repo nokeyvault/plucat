@@ -79,6 +79,8 @@ then Guaranteed`,
     placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n        - name: app\n          image: nginx\n          resources:\n            requests:\n              cpu: 250m\n              memory: 512Mi\n            limits:\n              cpu: 500m\n              memory: 512Mi\n\nPaste as many workloads as you like, separated by ---`}
     accept=".yaml,.yml,text/yaml,text/plain"
     runLabel="Add it up"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

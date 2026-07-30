@@ -196,6 +196,7 @@ PowerShell, cmd:
     placeholder={`{range .items[*]}{.metadata.name}{"\\t"}{.status.phase}{"\\n"}{end}\n{\n  "apiVersion": "v1",\n  "kind": "List",\n  "items": [\n    {\n      "metadata": {\n        "name": "api-7d9f5c8b64-lm2xq",\n        "labels": { "app.kubernetes.io/name": "api" },\n        "annotations": { "kubernetes.io/change-cause": "kubectl set image" }\n      },\n      "spec": { "nodeName": "ip-10-0-1-23" },\n      "status": { "phase": "Running" }\n    },\n    {\n      "metadata": { "name": "web-5f6c9d", "labels": { "app.kubernetes.io/name": "web" } },\n      "status": { "phase": "Pending" }\n    }\n  ]\n}`}
     accept=".json,.yaml,.yml,.txt,application/json,text/plain"
     runLabel="Evaluate"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

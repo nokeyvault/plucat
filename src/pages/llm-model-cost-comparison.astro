@@ -1,0 +1,52 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { COMPARE_SECTIONS } from "../lib/tools/llm-budget";
+
+const explainer = {
+  title: "A price ratio is not a cost saving",
+  intro: "Two models that differ fourfold in rate rarely differ fourfold in bill, because the cheaper one usually needs more tokens to finish the same task. This page prices the numbers you give it and says so plainly rather than pretending otherwise.",
+  sections: [
+    { heading: "Both columns use the same token counts, and the models will not", body: "You measured a prompt on one model. Applying those counts to another model's rates assumes the second model spends the same tokens reaching the same answer, and it usually does not: more retries, longer reasoning, more tool calls to get there. That systematically flatters the cheaper model, sometimes by more than the rate difference. Measure both over the same real sample, then price each against its own rates." },
+    { heading: "Output is where the money is, and where the ratio is decided", body: "Output is priced several times higher than input almost everywhere, so on a typical workload the output rate decides the ranking and the input rate is a rounding difference. That also means prompt caching, which only touches input, will not reorder the two." },
+    { heading: "A smaller context window is not a cheaper model, it is a different one", body: "Cost per request is irrelevant for a request that cannot be made. Check your prompt against the smaller of the two windows, and check your longest expected answer against the smaller output ceiling, before treating this as a choice at all." },
+    { heading: "Cache economics do not transfer between providers", body: "The read and write multipliers here are Anthropic's: a tenth for a read, and more than full price for a write. Other providers price cached input differently, several cache automatically with no breakpoint you control, and at least one charges nothing to write. The cache rows are only meaningful on the Anthropic side; for anything else, put the real cached-input rate in the input field and leave the cache rows at zero." },
+    { heading: "Where these rates came from, and why that matters", body: "The Anthropic figures come from a dated pricing reference. Every other model carries a published list price held in the code that has NOT been re-checked against a live source, and those are marked with an asterisk in the picker. Provider pricing changes, introductory rates expire, negotiated and committed-use rates differ from list, and none of that is visible to a page with no backend. Treat an unmarked rate as a starting point." },
+    { heading: "The four rate fields are the point of the tool", body: "They override the table completely, per side. Entering the numbers from your own invoice turns this from an approximation into arithmetic, and it is the only way the result will reconcile against a bill. It is also what makes the tool useful for a model whose listed rate here is stale." },
+    { heading: "What this cannot see", body: "Quality, latency, rate limits, and how many tokens either model actually needs. It multiplies counts by rates in your browser and calls nothing. It cannot tell you that the dearer model finished the task in one attempt where the cheaper one took three, which is the comparison that usually decides the question. Use this to size the gap, then run both on real work before moving anything." },
+  ],
+};
+---
+
+<Tool slug="llm-model-cost-comparison">
+  <span slot="intro" set:html={"Price the same workload on two models side by side, with your own rates overriding the table on either side. The output states the thing that makes most model comparisons wrong: both columns use the same token counts, and the two models will not."} />
+
+  <SpecForm slot="tool" sections={COMPARE_SECTIONS} filename="model-comparison.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { compareModelCost, readCompareSpec } from "../lib/tools/llm-budget";
+  import { reportOutput, reportNotes, reportValidation } from "../lib/tools/form-report";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      readSpec: (data) => readCompareSpec(data),
+      generate: (spec) => reportOutput(compareModelCost(spec)),
+      notes: (spec) => reportNotes(compareModelCost(spec)),
+      validate: (_output, spec) => reportValidation(compareModelCost(spec)),
+      checkedBy: "Arithmetic on the counts and rates you entered, on both sides",
+      filename: () => "model-comparison.txt",
+    });
+  }
+</script>

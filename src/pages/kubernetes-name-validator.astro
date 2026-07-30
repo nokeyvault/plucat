@@ -169,6 +169,7 @@ not checked  uniqueness in the namespace
     placeholder={`apiVersion: v1\nkind: Service\nmetadata:\n  name: api.internal\n  namespace: prod\nspec:\n  ports:\n    - name: http-metrics-endpoint\n      port: 80\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: checkout\nspec:\n  template:\n    spec:\n      containers:\n        - name: my_app\n          image: checkout:1.4.0\n\n# or one name per line, as kind/name:\n# service/api\n# cronjob/nightly-reconciliation-and-cleanup`}
     accept=".yaml,.yml,.txt,text/yaml,text/plain"
     runLabel="Validate"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

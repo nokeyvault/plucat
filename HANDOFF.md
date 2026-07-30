@@ -32,14 +32,13 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Two hundred and five live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **226 built pages**: 205 tool
-pages, the hub, about, the blog index, one blog post, 12 category pages under
+**Two hundred and twenty-three live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **261 built pages**: 223 tool
+pages, the hub, about, the blog index, thirteen blog posts, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **207 entries: 205 `live` and
-2 `soon`**, and `src/lib/tools/` holds **140 analysis modules** plus
-**fifty-five harnesses**, of which thirty are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **223 entries, all `live`**, and `src/lib/tools/` holds **148 analysis modules** plus
+**fifty-eight harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -69,7 +68,9 @@ before the names:
 | Web security | 1 | CSP evaluator |
 | Identifiers | 1 | UUID generator |
 | Kafka | 73 | Well over a third of the site and by far the largest category. Seven shipped 2026-07-27 over one shared `.properties` parser. Thirty more on 2026-07-28, and twenty-seven of those came from five shared foundations rather than thirty separate efforts: the versioned ConfigDef dataset behind `kafka-configdef.ts`, `kafka-sizing.ts` (four calculators), `kafka-config-generate.ts` (nine generators over one security block), `kafka-convert.ts` (five small exact tools), `kafka-connect-generate.ts` (four Connect and MirrorMaker tools) and `kafka-ops.ts` (five operational generators). Every generator emits a config provider reference rather than a credential, and every one checks its own output through an analyzer already on this site. Ten more later the same day over three modules: `kafka-calc.ts` (batching, segments, rebalance timing, cost at the visitor's own rates), `kafka-configdef-explore.ts` (the two reference views the ConfigDef dataset was built for) and `kafka-inspect.ts` (OAuth tokens, record headers, topic regex, ACL matrix). Ten more again: `kafka-validate.ts` (Connect config, group id coordinator placement), `kafka-assign.ts` (partition and consumer group assignment, with Kafka's three assignors implemented), `kafka-migrate.ts` (to KRaft, to Strimzi, to Docker Compose) and three reference datasets for protocol error codes, client exceptions and version compatibility |
-| Cost & compliance | 0 | Both entries are `soon` |
+| MCP | 8 | Added 2026-07-30 over three modules. Config generation and validation, the JSON-RPC message and stdio session tools, the handshake checker, and tool schema, tool linting and RFC 6570 resource URIs |
+| AI infrastructure | 8 | Added 2026-07-30 over two modules. SSE decoding, tool format conversion, strict-schema checking, and the four budget calculators. No token counter: an exact one needs a tokenizer of roughly a megabyte, and that decision is recorded in NEXT-SESSION.md |
+| Cost & compliance | 2 | Cloud Waste Calculator and Cloud Tagging Policy Validator, both shipped 2026-07-30. Neither bundles a price list |
 
 **The full list of tool names lives in [README.md](README.md) and in the
 registry, not here.** It used to be repeated in this file, and repeating
@@ -77,16 +78,18 @@ forty-eight names in a second place is how both copies ended up seventeen tools
 short of the truth. A count per category rots visibly; a name list rots
 invisibly.
 
-Two entries are listed as "In progress" in the nav and on the hub, rendered
-unlinked so they set expectation without producing a 404: **Cloud Waste
-Calculator** and **CIS Benchmark Explorer**.
+There are no "In progress" entries left. The last two were resolved on
+2026-07-30: the Cloud Waste Calculator shipped, and the CIS Benchmark Explorer
+was cut rather than built. CIS control text is licensed by the Center for
+Internet Security, and the page would have been a lookup table of the same kind
+removed the day before; the Cloud Tagging Policy Validator took its slot.
 
 `src/data/tools.ts` is the registry. It drives the nav dropdown, the hub, the
 footer, the category pages and the sitemap, so adding a tool is one entry plus
 one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu; a flat list would be two hundred and five entries now,
+become a wall rather than a menu; a flat list would be two hundred and twenty-three entries now,
 so the decision has only got more right. Each category links to
 `/category/<key>/`, which is generated from the registry and also targets the
 "kubernetes tools" kind of search that the hub, covering everything, was never
@@ -116,7 +119,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 205 live, 226 HTML files, 140 modules, fifty-five harnesses, and
+measured state is 223 live, 261 HTML files, 148 modules, fifty-eight harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -196,8 +199,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-29 there are **fifty-five** `__check*.ts` harnesses in
-`src/lib/tools/`, against 140 modules. The table below is the reason to keep
+of 2026-07-30 there are **fifty-eight** `__check*.ts` harnesses in
+`src/lib/tools/`, against 148 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -258,6 +261,9 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-redis-capacity.ts` | jemalloc rounding, the encoding cliff position, binary units, and that no sizing page renders NaN | 100 |
 | `__check-redis-generate.ts` | `redis-generate.ts` | 97 | Credentials never emitted, generated conf parses back, traps fire only on the shape that has them |
 | `__check-redis-inspect.ts` | `redis-inspect.ts`, `redis-command-build.ts` | 104 | redis-cli decoration, the swap-versus-fragmentation boundary, REV argument order, cluster slot discrimination |
+| `__check-text-format.ts` | The Format button: a BOM must not make correct input invalid, broken input is rejected without being rewritten, multi-document YAML keeps its separators | 41, 5 of 5 mutations caught |
+| `__check-mcp.ts` | All three MCP modules. RFC 6570 expansion against the specification's own example table, the rules where MCP is stricter than JSON-RPC, and that no pasted credential reaches a finding | 176, 11 of 11 mutations caught |
+| `__check-llm.ts` | `llm-wire.ts`, `llm-budget.ts`, `cloud-cost.ts`. Cache break-even read out of the library rather than recomputed, the non-monotonic cache minimum, hand-computed cost totals, and SSE tool-argument reassembly | 119, 12 of 12 mutations caught |
 
 **Every module added on 2026-07-27 shipped with its own harness**, which is the
 first time that has been true here. The five new ones total 733 assertions, and
@@ -388,7 +394,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 140, with all fifty-five harnesses. Something does enforce it now:
+  covers all 148, with all fifty-eight harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script
@@ -416,6 +422,41 @@ Two things were missing and now exist:
   HTML, `Options -Indexes`, and three security headers. Every block is wrapped in
   `<IfModule>` so a host missing a module serves the site rather than a 500.
 - **`src/pages/404.astro`**, `noindex` and excluded from the sitemap.
+
+### Deploying only what changed
+
+`dist/` is 583 files and about 31 MB, and a typical change touches a handful.
+Re-uploading the lot over FTP is slow enough that people start skipping
+deploys, so there is a second folder holding only the difference:
+
+```bash
+npm run deploy          # build, check, then write the diff into deploy/
+                        # upload the CONTENTS of deploy/ to the site root
+npm run deploy:confirm   # record that it went out
+```
+
+`deploy/` mirrors the directory structure, so it drags onto the server root
+as-is. `deploy/DEPLOY-NOTES.txt` carries the file list and, importantly, the
+**deletions**, which a copy-only folder cannot express: a page removed from the
+build keeps being served and keeps being indexed until somebody removes it from
+the server by hand. That is not hypothetical here, since eleven reference pages
+were deleted on 2026-07-29.
+
+Three things about it worth not undoing:
+
+- **The manifest only advances on `--confirm`.** A build you never uploaded must
+  not count as deployed, or the next diff silently omits those files and the
+  server keeps serving the old ones with nothing to show for it.
+- **Comparison is by SHA-256, not mtime.** Every build rewrites every HTML file
+  whether or not its content changed, so an mtime comparison reports all 260
+  pages as changed on every run and the folder is no smaller than `dist/`.
+- **`.htaccess` is called out loudly when it is in the set**, for the dotfile
+  reason below.
+
+`deploy/` and `.deploy-manifest.json` are gitignored. `deploy/` is derived and
+`.deploy-manifest.json` describes one machine's upload history, so neither
+belongs in the repo. Note this does not change what is already tracked: the
+`dist/` decision below is untouched and still the owner's call.
 
 Two traps worth keeping written down:
 

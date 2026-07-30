@@ -1,0 +1,52 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CACHING_SECTIONS } from "../lib/tools/llm-budget";
+
+const explainer = {
+  title: "A cache write costs more than not caching, which is the part people skip",
+  intro: "Reads are a tenth of the input rate. Writes are 1.25x at five minutes and 2x at one hour. Caching something read once is strictly more expensive than sending it uncached, and nothing warns you.",
+  sections: [
+    { heading: "The break-even is two requests, or three", body: "One write plus N reads has to beat N+1 uncached requests. At the five minute TTL that is 1.25 + 0.1N against N+1, which crosses after a single read: two requests in total. At one hour the write is 2x, so it takes two reads and three requests. Below that line the cache is a cost, not a saving." },
+    { heading: "The minimum cacheable prefix is not the same on every model, and it does not decrease with age", body: "It ranges from 512 to 4096 tokens depending on the model, and newer does not reliably mean lower: some older models require eight times the prefix of the current ones. Below the minimum the request succeeds, nothing errors, and the cache-creation count comes back zero. Moving a workload between models can therefore turn caching off with no code change at all." },
+    { heading: "Caching is a prefix match", body: "One changed byte anywhere invalidates everything after it. The rendered order is tools, then system, then messages, so anything volatile placed early poisons the whole prefix: a timestamp in the system prompt, a per-user id, an unsorted JSON serialisation, or a tool set that varies by request. The request still succeeds; the only symptom is the bill." },
+    { heading: "Changing tools discards everything", body: "Tool definitions are at position zero. Adding or removing one mid-conversation changes the first byte, which invalidates every breakpoint after it including the entire conversation history, not just the tool section." },
+    { heading: "Verify with the numbers, not by inspection", body: "cache_read_input_tokens on the response is the ground truth. If it is zero across repeated requests with what you believe is an identical prefix, something is moving. Diff the rendered prompt bytes between two calls rather than reading the code." },
+    { heading: "A gap longer than the TTL means every read is a miss", body: "The entry expires between requests, so each call writes a fresh cache and none of them reads one. You pay the write premium on every single request and get nothing back, which is worse than not caching at all. Either use the longer TTL, pre-warm on a schedule, or stop." },
+    { heading: "What this cannot see", body: "Your prefix. It cannot tell you whether the thing you plan to cache is genuinely stable, which is the question that decides whether any of this arithmetic applies. Rates come from a table with a date on it and are overridden by any input-rate you supply; use your own, because published pricing changes and a static page cannot notice. Everything runs in your browser." },
+  ],
+};
+---
+
+<Tool slug="llm-prompt-caching-planner">
+  <span slot="intro" set:html={"Work out whether caching a prefix pays, and by how much. A write costs <code>1.25x</code> the input rate at five minutes and <code>2x</code> at one hour; a read costs <code>0.1x</code>. Below the break-even, caching is more expensive than not caching."} />
+
+  <SpecForm slot="tool" sections={CACHING_SECTIONS} filename="caching-plan.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planPromptCaching, readCachingSpec } from "../lib/tools/llm-budget";
+  import { reportOutput, reportNotes, reportValidation } from "../lib/tools/form-report";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      readSpec: (data) => readCachingSpec(data),
+      generate: (spec) => reportOutput(planPromptCaching(spec)),
+      notes: (spec) => reportNotes(planPromptCaching(spec)),
+      validate: (_output, spec) => reportValidation(planPromptCaching(spec)),
+      checkedBy: "Break-even derived from the cache multipliers, at the rate you entered",
+      filename: () => "caching-plan.txt",
+    });
+  }
+</script>

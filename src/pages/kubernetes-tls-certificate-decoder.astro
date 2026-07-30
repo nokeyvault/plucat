@@ -127,6 +127,7 @@ read a CSR:         openssl req -in file.csr -noout -text`,
     placeholder={`-----BEGIN CERTIFICATE-----\nMIIDdzCCAl+gAwIBAgIEAgAAuTANBgkqhkiG9w0BAQUFADBaMQswCQYDVQQGEwJJ\n...\n-----END CERTIFICATE-----\n\nor a whole Secret:\n\napiVersion: v1\nkind: Secret\nmetadata:\n  name: api-tls\n  namespace: prod\ntype: kubernetes.io/tls\ndata:\n  tls.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t...\n  tls.key: LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0t...`}
     accept=".pem,.crt,.cer,.yaml,.yml,text/plain"
     runLabel="Decode"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

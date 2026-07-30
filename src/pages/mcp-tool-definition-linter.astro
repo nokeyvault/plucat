@@ -1,0 +1,63 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Your tool list is a prompt, and you pay for it on every request",
+  intro: "Tool definitions sit in the context before the conversation does. That makes them both the model's only guide to what your server can do, and a fixed cost on every single turn.",
+  sections: [
+    { heading: "Say when to call it, not only what it does", body: "A description that states capability under-triggers. Models reach for a tool far more reliably when the trigger condition is spelled out, and the lift comes from the tool's own description rather than from the system prompt. \"Search the documentation index\" is a description. \"Call this when the user asks how to do something in the product\" is the half that changes behaviour." },
+    { heading: "Two tools described alike are chosen at random", body: "When several tools share the same vocabulary the model has nothing to discriminate on and falls back to name similarity or list position. The fix is not longer descriptions; it is contrastive ones. Name the other tool: \"Use this for a single record. For more than ten, use bulk_fetch instead.\"" },
+    { heading: "Names are prefixed before they reach the model", body: "Clients namespace tools by the server name, so what the model sees is longer than what you wrote. A name that is legal alone can exceed the length limit once prefixed, and dots or spaces are rejected outright by the strictest consumer. Letters, digits, underscore and hyphen, and leave headroom." },
+    { heading: "Changing the tool set mid-conversation discards the whole cache", body: "Tools render at the very front of the prompt prefix, before the system prompt and before the messages. Adding or removing one changes byte zero, which invalidates every cache breakpoint after it, not just the tool section. That is why a server that adds tools dynamically is expensive in a way that does not show up in the tool list's own size." },
+    { heading: "The byte count here is exact; the token figure is not", body: "This page measures the serialized definitions in bytes, which it can do precisely. The token range beside it is derived from those bytes and is an estimate, because a real count needs the model's tokenizer and this page ships no tokenizer and calls no API. For an exact number, use the provider's token counting endpoint against the same JSON." },
+    { heading: "What this cannot see", body: "Whether the descriptions are accurate, whether the tools do what they claim, and whether the model actually confuses the pair it flags. The ambiguity check compares vocabulary, which is a proxy: two tools can share most of their words and still be clearly distinguished by one of them, and two tools can share none and still be confusable. Treat a flagged pair as worth rereading, not as a defect. It also cannot know your client's name-length limit, so it applies the strictest one in common use." },
+  ],
+};
+---
+
+<Tool slug="mcp-tool-definition-linter">
+  <span slot="intro" set:html={"Paste a <code>tools/list</code> response. Get the duplicate names, the descriptions that never say when to call the tool, the pairs a model cannot tell apart, and the exact number of bytes your tool definitions add to every request."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="tools/list response"
+      placeholder={`{
+  "tools": [
+    {
+      "name": "search_docs",
+      "description": "Search the documentation index.",
+      "inputSchema": { "type": "object", "properties": { "q": { "type": "string" } } }
+    }
+  ]
+}`}
+      accept=".json,application/json,text/plain"
+      runLabel="Lint"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { lintToolDefinitions } from "../lib/tools/mcp-schema";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP Tool Definition Linter",
+      exportName: "mcp-tool-lint",
+      analyze: (input) => lintToolDefinitions(input),
+    });
+  }
+</script>

@@ -170,6 +170,8 @@ node-role.kubernetes.io/control-plane`,
     placeholder={`apiVersion: v1\nkind: Node\nmetadata:\n  name: gpu-1\n  labels:\n    node-pool: gpu\nspec:\n  taints:\n    - key: dedicated\n      value: gpu\n      effect: NoSchedule\n---\napiVersion: v1\nkind: Node\nmetadata:\n  name: worker-1\n  labels:\n    node-pool: general\n---\napiVersion: v1\nkind: Pod\nmetadata:\n  name: trainer\n  namespace: prod\nspec:\n  tolerations:\n    - key: dedicated\n      operator: Equal\n      value: gpu\n      effect: NoSchedule\n  containers:\n    - name: train\n      image: trainer:1\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  namespace: prod\nspec:\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n        - name: app\n          image: api:1`}
     accept=".yaml,.yml,text/yaml,text/plain"
     runLabel="Check placement"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

@@ -159,6 +159,7 @@ not checked  whether the selector matches a pod
     placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n  labels:\n    app.kubernetes.io/name: api\n    app.kubernetes.io/version: 1.4.0+build.27\nspec:\n  selector:\n    matchLabels:\n      app.kubernetes.io/name: api\n  template:\n    metadata:\n      labels:\n        app.kubernetes.io/name: api\n        image: registry.example.com/platform/api:1.4.0\n        commit: 9f2c1ab4e7d3c5b8a0f6e2d4c7b9a1f3e5d7c9b2a4f6e8d0c2b4a6f8e0d2c4b6\n\n# or one pair per line:\n# app.kubernetes.io/version=1.4.0`}
     accept=".yaml,.yml,.txt,text/yaml,text/plain"
     runLabel="Validate"
+    layout="split"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">

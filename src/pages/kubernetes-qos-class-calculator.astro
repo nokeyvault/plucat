@@ -145,6 +145,8 @@ kubectl patch ... status.qosClass   no such thing`,
     placeholder={`apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 3\n  template:\n    spec:\n      initContainers:\n        - name: migrate\n          image: migrate:1\n      containers:\n        - name: app\n          image: api:1\n          resources:\n            requests:\n              cpu: 500m\n              memory: 512Mi\n            limits:\n              cpu: 500m\n              memory: 512Mi\n        - name: log-shipper\n          image: fluent-bit:2`}
     accept=".yaml,.yml,text/yaml,text/plain"
     runLabel="Classify"
+    layout="split"
+    format="yaml"
   />
 
   <section class="mx-auto max-w-5xl px-6 py-16">
