@@ -141,7 +141,30 @@ Recorded here so they are not reopened by the next person who notices the gap.
 
 ## Pick up here
 
-### 1. Next tool batch
+### 0. START HERE: the Terraform batch
+
+**Read `EXPANSION-PLAN.md` first.** It was written 2026-07-30 and the owner
+took three decisions from it:
+
+1. **Terraform is the next batch**, 12 to 15 tools over one HCL parser and one
+   expression evaluator. The batch is listed tool by tool in that file, already
+   filtered for reference pages.
+2. **Multi-cloud is on hold.** GCP, Azure and OCI wait until Terraform and
+   Docker are substantially built. Multi-cloud is more defensible from depth
+   than as a fourth simultaneous front.
+3. **No padding to a round number.** Categories get as many genuine tools as
+   they support. Cryptography, Encode & decode and Data formats top out around
+   20 to 25 before the remaining ideas become reference pages, and that is the
+   honest ceiling rather than a shortfall.
+
+**Terraform is 0 of 72 and is the largest gap on the site.** A cloud config
+toolkit with no Terraform tools is the thing a visitor notices first.
+
+Note before starting: `terraform-scanner` already exists and covers validation
+and `terraform fmt`, so `hcl-validator` on the roadmap may be a duplicate. That
+is a consolidation decision, not a build.
+
+### 1. Next tool batch, after Terraform
 
 **Redis is 53 of 82.** Two batches shipped on 2026-07-29: ten config
 generators (`redis-generate.ts`), then five analyzers and five command
@@ -238,7 +261,7 @@ npm run build          # 261 pages
 npm run check          # expect 0 problems
 node scripts/roadmap-status.mjs
 
-# every harness, 58 of them
+# every harness, 60 of them
 for f in src/lib/tools/__check*.ts; do
   n=$(basename "$f" .ts)
   npx esbuild "$f" --bundle --platform=node --format=esm \

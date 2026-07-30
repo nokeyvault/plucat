@@ -81,6 +81,58 @@ Three properties worth keeping if this is ever changed:
 
 ---
 
+## 2c. One tool, one page. And when a tool should not exist
+
+Asked on 2026-07-30: should the small encoders share one page, since
+individually they might be thin content?
+
+**Separate pages.** Two reasons, and the second is decisive.
+
+**They are not thin, if they are written properly.** Every one of the six
+encoders has four to seven real traps: `encodeURI` against
+`encodeURIComponent` and the RFC 3986 `!'()*` gap that breaks SigV4 signing;
+the unterminated-entity disagreement between browsers and XML parsers, which is
+a sanitiser bypass; base32's two overlapping alphabets decoding to different
+bytes; the shell single-quote escape that is command injection when written the
+obvious way; homograph attacks in a punycode label. A page with that much to say
+is not thin at 1,200 words.
+
+**Distinct search intent.** "url encoder", "html entity decoder", "hex to
+text" and "punycode converter" are four different people. The rule already
+written above applies: *one page hedging between two intents ranks for neither.*
+A combined page loses all four queries to win none.
+
+### The actual test
+
+The question to ask is not "will this page be long enough". It is:
+
+> **Is there a trap worth naming?**
+
+If yes, the page has content by construction, because the trap is the content.
+If no, **the tool should not ship at all** rather than be padded to length or
+bundled into a combined page to hide it. A bundle is where tools that failed
+this test go to avoid being deleted.
+
+Two worked examples:
+
+| Candidate | Trap | Verdict |
+|---|---|---|
+| URL encoder | Two functions differing on exactly the reserved set, plus the RFC gap | Ships, own page |
+| Text to binary converter | None. It is a base conversion with no failure mode | Does not ship |
+
+### The related rule: hashing is not encoding
+
+MD5, SHA-256 and SHA-512 belong in **Cryptography**, not Encode & decode.
+Encoding is reversible; a hash is a one-way digest. Filing a hash as an encoder
+teaches that it can be un-encoded, which is directly upstream of storing
+passwords as MD5.
+
+People do search "sha256 encoder", so the *query* is worth targeting. Do it in
+the title and description while the content corrects the model, rather than by
+moving the tool into the wrong category.
+
+---
+
 ## 3. Examples
 
 The single highest-value addition, and the one most tools were missing. A tool

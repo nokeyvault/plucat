@@ -37,8 +37,8 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 pages, the hub, about, the blog index, thirteen blog posts, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **223 entries, all `live`**, and `src/lib/tools/` holds **148 analysis modules** plus
-**fifty-eight harnesses**, of which thirty-two are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **223 entries, all `live`**, and `src/lib/tools/` holds **150 analysis modules** plus
+**sixty harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -119,7 +119,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 223 live, 261 HTML files, 148 modules, fifty-eight harnesses, and
+measured state is 223 live, 261 HTML files, 150 modules, fifty-eight harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -199,8 +199,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-30 there are **fifty-eight** `__check*.ts` harnesses in
-`src/lib/tools/`, against 148 modules. The table below is the reason to keep
+of 2026-07-30 there are **sixty** `__check*.ts` harnesses in
+`src/lib/tools/`, against 150 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -262,6 +262,8 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-redis-generate.ts` | `redis-generate.ts` | 97 | Credentials never emitted, generated conf parses back, traps fire only on the shape that has them |
 | `__check-redis-inspect.ts` | `redis-inspect.ts`, `redis-command-build.ts` | 104 | redis-cli decoration, the swap-versus-fragmentation boundary, REV argument order, cluster slot discrimination |
 | `__check-text-format.ts` | The Format button: a BOM must not make correct input invalid, broken input is rejected without being rewritten, multi-document YAML keeps its separators | 41, 5 of 5 mutations caught |
+| `__check-crypto-inspect.ts` | `crypto-inspect.ts`. Length names the whole candidate set, never one guess. Real bcrypt and Argon2 strings, and every cost threshold with a negative control | 68 |
+| `__check-codec.ts` | `codec.ts`. RFC 4648 vectors both ways, UTF-8 round trips, and the almost-identical variants compared against each other | 82, 7 of 7 mutations caught |
 | `__check-mcp.ts` | All three MCP modules. RFC 6570 expansion against the specification's own example table, the rules where MCP is stricter than JSON-RPC, and that no pasted credential reaches a finding | 176, 11 of 11 mutations caught |
 | `__check-llm.ts` | `llm-wire.ts`, `llm-budget.ts`, `cloud-cost.ts`. Cache break-even read out of the library rather than recomputed, the non-monotonic cache minimum, hand-computed cost totals, and SSE tool-argument reassembly | 119, 12 of 12 mutations caught |
 
@@ -394,7 +396,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 148, with all fifty-eight harnesses. Something does enforce it now:
+  covers all 150, with all sixty harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script
