@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Ten seconds of uptime resets the backoff",
+  intro: "Docker doubles the restart delay from 100ms up to a minute, and throws the counter away once a container has run for ten seconds. A process that dies after twelve seconds restarts at full speed, forever.",
+  sections: [
+    { heading: "The backoff, and when it does not apply", body: "100ms, then 200, 400, 800, and so on to a one minute cap. That protects the host from a container that crashes instantly. It does nothing for a container that starts, works for a while and then dies, because the counter has already reset. That crash loop runs at full speed indefinitely and looks healthy in uptime terms." },
+    { heading: "always and unless-stopped differ in one situation", body: "Both restart the container when it exits. The difference is what happens after you stop it by hand and then restart the daemon or reboot: always brings it back, unless-stopped leaves it stopped because Docker remembers the stop was deliberate. unless-stopped is what most people mean." },
+    { heading: "on-failure needs a number", body: "Without one it retries forever, which is always with an exception for a clean exit. on-failure:5 bounds it, and the question worth asking is what should happen after the fifth attempt, because Docker's answer is nothing." },
+    { heading: "A restart policy only reacts to the process exiting", body: "A container that is alive and wedged, deadlocked, out of file descriptors, or hung on a socket, is never restarted. From Docker's point of view nothing has happened." },
+    { heading: "A HEALTHCHECK does not fix that", body: "It marks the container unhealthy, and plain Docker has no action attached to health. Acting on it needs Swarm, an orchestrator, or something external watching. So the health state is worth having for visibility and is not a restart mechanism." },
+    { heading: "The default is no", body: "Which is why a container that exited overnight is simply gone in the morning, with nothing having retried it and nothing having said so." },
+  ],
+};
+---
+
+<Tool slug="docker-restart-policy-simulator">
+  <span slot="intro" set:html={"Work out when Docker restarts a container and how long it waits. Add a second line saying how long the container survives each time, because that number changes the answer completely."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A policy, and optionally how long it survives"
+      placeholder={"always\n12s"}
+      accept=".txt,text/plain"
+      runLabel="Simulate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { simulateRestartPolicy } from "../lib/tools/docker-runtime";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Restart Policy Simulator",
+      exportName: "docker-restart-policy-simulator",
+      analyze: (input) => simulateRestartPolicy(input),
+    });
+  }
+</script>

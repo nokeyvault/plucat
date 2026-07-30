@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Compose warns about an unset variable and carries on",
+  intro: "It does not stop. The variable becomes an empty string, so image: app:${TAG} becomes app: and the error you get is about the image name.",
+  sections: [
+    { heading: "What an empty substitution actually breaks", body: "image: app: fails with a confusing reference error. ports: \"${PORT}:80\" becomes \":80\", which binds a random host port rather than failing. An environment value becomes empty and the application starts with a blank credential. The warning about the unset variable scrolled past several lines above whatever went wrong." },
+    { heading: "The colon changes what counts as missing", body: "${VAR:-default} uses the default when the variable is unset OR empty. ${VAR-default} uses it only when UNSET, so a variable set to nothing, which is what an .env line reading NAME= gives you, keeps its empty value. That pair is a common source of a default that mysteriously does not apply." },
+    { heading: "Make it required rather than defaulting it", body: "${VAR:?message} stops Compose with your message instead of continuing with an empty value. For anything where there is no sensible default, that is a better failure than a container that starts wrong." },
+    { heading: "The .env file feeds the compose file, not the container", body: "Compose reads .env from the project directory and uses it to fill in ${ } while parsing the YAML. Nothing in it reaches the container unless the compose file also passes it through environment: or env_file:. Both files look like lists of environment variables, which is exactly why this is confusing." },
+    { heading: "$$ passes a literal dollar through", body: "Which is how a shell variable, a cron entry or an awk script survives being written in a compose file. A command that works in a terminal and fails under Compose is usually missing these." },
+    { heading: "The bare $NAME form works too", body: "And is interpolated identically. The braces are only required when the name is followed by characters that could be part of it." },
+  ],
+};
+---
+
+<Tool slug="compose-variable-interpolation-tester">
+  <span slot="intro" set:html={"See what Compose fills in. Put the <code>.env</code> values above a line of three dashes and the compose text below it."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label=".env values, --- , then the compose text"
+      placeholder={"TAG=1.2.3\n---\nimage: myapp:${TAG}\nports:\n  - \"${PORT:-8080}:80\""}
+      accept=".yml,.yaml,.env,.txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testComposeInterpolation } from "../lib/tools/compose-vars";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Compose Interpolation Tester",
+      exportName: "compose-variable-interpolation-tester",
+      analyze: (input) => testComposeInterpolation(input),
+    });
+  }
+</script>

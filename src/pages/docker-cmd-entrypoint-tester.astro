@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Shell form puts a shell at PID 1, and a shell does not forward SIGTERM",
+  intro: "That single fact is behind most of the questions about why containers take so long to stop and why shutdown handlers never run.",
+  sections: [
+    { heading: "What actually happens on docker stop", body: "Docker sends SIGTERM to PID 1 and waits ten seconds. With shell form, PID 1 is /bin/sh -c and your program is its child, so the shell receives the signal, does nothing with it, and your process never hears about it. After the grace period Docker sends SIGKILL. Every stop takes the full ten seconds, no cleanup runs, and in-flight requests are dropped rather than drained." },
+    { heading: "Exec form runs the program directly", body: "ENTRYPOINT [\"/app/server\"] makes your binary PID 1, so the signal arrives where the handler is. This is the form to use for anything long-running, and the only reason not to is if you genuinely need shell features like variable expansion or a pipe." },
+    { heading: "If you must use a shell, exec through it", body: "ENTRYPOINT [\"/bin/sh\", \"-c\", \"exec /app/server\"] runs the shell, and exec replaces the shell process with yours, so your program ends up as PID 1 anyway. Without the exec keyword the shell stays and the problem returns." },
+    { heading: "A shell-form ENTRYPOINT throws the CMD away", body: "CMD is appended to ENTRYPOINT only when ENTRYPOINT is in exec form. In shell form the whole thing becomes one string and the CMD is never used, so default arguments silently do nothing and arguments passed to docker run do nothing either." },
+    { heading: "Arguments on the run line replace the CMD entirely", body: "They do not merge. A CMD carrying three default flags loses all three the moment somebody passes one argument, which is how a container ends up running without flags nobody realised were defaults. Anything that must always apply belongs in the ENTRYPOINT." },
+    { heading: "PID 1 has one more job", body: "It reaps orphaned child processes. A program that never wrote that code accumulates zombies when it spawns subprocesses. --init inserts a tiny init that handles both reaping and signal forwarding, and is the right answer when the program at PID 1 was never designed to be one." },
+  ],
+};
+---
+
+<Tool slug="docker-cmd-entrypoint-tester">
+  <span slot="intro" set:html={"Work out what a container actually executes, and what ends up as PID 1. The answer decides whether <code>docker stop</code> is graceful or a ten second wait followed by a kill."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="ENTRYPOINT, CMD, and optionally a docker run line"
+      placeholder={"ENTRYPOINT [\"/app/server\"]\nCMD [\"--port\", \"8080\"]\ndocker run -d myimage --port 9090"}
+      accept=".dockerfile,Dockerfile,.txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testCmdEntrypoint } from "../lib/tools/docker-runtime";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker CMD and ENTRYPOINT Tester",
+      exportName: "docker-cmd-entrypoint-tester",
+      analyze: (input) => testCmdEntrypoint(input),
+    });
+  }
+</script>

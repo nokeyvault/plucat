@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Docker's rules sit in front of your firewall's",
+  intro: "Docker writes into the DOCKER chain of iptables, and that chain is consulted before the rules ufw and firewalld manage. A default-deny firewall does not stop a published port.",
+  sections: [
+    { heading: "A default-deny host still answers on every published port", body: "This surprises people because ufw status shows the port closed and the port is open. The forwarding happens in the nat table before the filter rules the firewall manages are reached. On a machine reachable from the internet, that is a database published to the internet by a command that looked local." },
+    { heading: "Bind explicitly and the problem disappears", body: "-p 127.0.0.1:8080:80 publishes to the loopback only, which is the right default for anything sitting behind a reverse proxy on the same host. Where a port genuinely must be public, rules belong in the DOCKER-USER chain, which Docker creates and never touches." },
+    { heading: "The left of the colon is the host", body: "hostPort:containerPort. Reversing them is the commonest typo, and it usually produces a working container that nothing can reach, because the host side is a port nobody is trying." },
+    { heading: "A single number is not the port you think", body: "-p 80 is the CONTAINER port, and Docker picks a random ephemeral host port for it. So the mapping changes on every run and docker port is the only way to find it. Almost nobody typing one number means that." },
+    { heading: "EXPOSE publishes nothing at all", body: "It records which ports an image listens on, for a human reading the Dockerfile and for -P. An image with EXPOSE 80 run without -p is not reachable, and an image with no EXPOSE publishes perfectly well with -p." },
+    { heading: "Use 127.0.0.1 rather than the name", body: "Docker resolves a hostname at container start. On a host where localhost resolves to ::1 first, the socket ends up on IPv6 only and an IPv4 client gets connection refused with nothing visibly wrong." },
+  ],
+};
+---
+
+<Tool slug="docker-port-mapping-tester">
+  <span slot="intro" set:html={"Resolve what each <code>-p</code> actually binds. The finding to read first is about the host firewall, because a published port is reachable whether or not <code>ufw</code> thinks it is."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One -p value per line"
+      placeholder={"8080:80\n127.0.0.1:5432:5432\n53:53/udp"}
+      accept=".txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testPortMapping } from "../lib/tools/docker-runtime";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Port Mapping Tester",
+      exportName: "docker-port-mapping-tester",
+      analyze: (input) => testPortMapping(input),
+    });
+  }
+</script>

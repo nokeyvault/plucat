@@ -22,7 +22,7 @@ notes on those rows before building anything near them.
 **/docker-run-to-kubernetes/ is live and is not a row here.** It belongs to
 the Kubernetes set by output format, so the count above excludes it.
 
-**5 done, 80 ready to build, 1 blocked on a decision, 0 declined, 86 total.**
+**15 done, 70 ready to build, 1 blocked on a decision, 0 declined, 86 total.**
 
 Status is measured, not typed: a tool counts as done only when
 `src/pages/<slug>.astro` exists AND the registry carries the slug as `live`.
@@ -46,9 +46,9 @@ node scripts/roadmap-status.mjs
 | pending | Dockerfile to Docker Compose scaffold | `/dockerfile-to-compose/` |  |
 | pending | Compose to Buildx bake file | `/compose-to-buildx-bake/` | **Waiting on** the hcl2json WASM wrapper, which Terraform needs too. Build it once, in whichever set is built first, and reuse |
 | pending | Shell form to exec form (CMD/ENTRYPOINT) | `/dockerfile-shell-exec-form-converter/` | pairs with the CMD/ENTRYPOINT tester and the PID 1 page. Shell form means PID 1 is /bin/sh -c, which is the root of most "my container ignores SIGTERM" reports |
-| pending | -v to --mount syntax converter | `/docker-volume-mount-converter/` |  |
+| done | -v to --mount syntax converter | `/docker-volume-mount-converter/` | Built 2026-07-30 |
 | pending | .env to Compose environment: | `/env-to-compose-environment/` |  |
-| pending | CPU limit converter (--cpus to quota/period/shares) | `/docker-cpu-limit-converter/` | --cpus=1.5 is sugar for --cpu-quota=150000 --cpu-period=100000. --cpu-shares is a relative weight, default 1024, meaningful only under contention. Say so on the page: a lot of people read it as a limit |
+| done | CPU limit converter (--cpus to quota/period/shares) | `/docker-cpu-limit-converter/` | Built 2026-07-30. --cpus=1.5 is sugar for --cpu-quota=150000 --cpu-period=100000. --cpu-shares is a relative weight, default 1024, meaningful only under contention. Say so on the page: a lot of people read it as a limit |
 | pending | Memory unit converter (b/k/m/g) | `/docker-memory-unit-converter/` |  |
 | pending | Compose version migrator (v2/v3 to compose-spec) | `/compose-version-migrator/` |  |
 | done | Multi-stage build analyzer | `/dockerfile-multi-stage-analyzer/` | Built 2026-07-30 on the EXISTING `dockerfile.ts` parser. Stage graph, reachability, `--from` resolution |
@@ -65,7 +65,7 @@ node scripts/roadmap-status.mjs
 | pending | Image config / history decoder | `/docker-image-config-viewer/` |  |
 | pending | Digest verifier (sha256 of pasted content) | `/docker-digest-verifier/` | crypto.subtle.digest, no dependency. Needs a secure context, which HTTPS already provides |
 | pending | Registry bearer token decoder (scope claims) | `/docker-registry-token-decoder/` |  |
-| pending | Compose interpolation tester (${VAR:-default}) | `/compose-variable-interpolation-tester/` |  |
+| done | Compose interpolation tester (${VAR:-default}) | `/compose-variable-interpolation-tester/` | Built 2026-07-30 |
 
 ### Generators (0 of 16 done)
 
@@ -109,7 +109,7 @@ node scripts/roadmap-status.mjs
 | pending | Base image size comparator (alpine/slim/distroless) | `/docker-base-image-comparison/` | curated dated dataset, refreshed periodically, never a live lookup. Label it with the capture date on the page |
 | pending | Layer count and squash impact calculator | `/docker-layer-calculator/` |  |
 | pending | Build time / cache hit estimator | `/docker-build-time-calculator/` |  |
-| pending | Container memory limit planner | `/docker-memory-limit-calculator/` |  |
+| done | Container memory limit planner | `/docker-memory-limit-calculator/` | Built 2026-07-30. Leads with --memory-swap defaulting to double |
 | pending | CPU shares to effective CPU calculator | `/docker-cpu-shares-calculator/` |  |
 | pending | Docker network subnet calculator | `/docker-network-subnet-calculator/` |  |
 | pending | Registry storage cost estimator | `/docker-registry-storage-calculator/` |  |
@@ -124,7 +124,7 @@ node scripts/roadmap-status.mjs
 | pending | Compose network / port map viewer | `/compose-network-viewer/` |  |
 | pending | Dockerfile diff | `/dockerfile-diff/` | the ManifestDiff component again |
 | pending | Compose file diff | `/docker-compose-diff/` | the ManifestDiff component again |
-| pending | Compose override merge previewer (-f a -f b) | `/compose-override-merge-previewer/` | the strongest row in the set. Merge semantics are per-key: scalars replace, mappings merge, sequences differ by field. Transcribe the spec's merge section into a table and drive the previewer off it rather than inferring. Real daily pain point with no good browser tool |
+| done | Compose override merge previewer (-f a -f b) | `/compose-override-merge-previewer/` | Built 2026-07-30. the strongest row in the set. Merge semantics are per-key: scalars replace, mappings merge, sequences differ by field. Transcribe the spec's merge section into a table and drive the previewer off it rather than inferring. Real daily pain point with no good browser tool |
 | pending | Image history analyzer (paste docker history) | `/docker-history-analyzer/` |  |
 | pending | Build context size analyzer (paste file list) | `/docker-build-context-analyzer/` |  |
 | pending | Volume and bind mount map viewer | `/docker-volume-map-viewer/` |  |
@@ -134,10 +134,10 @@ node scripts/roadmap-status.mjs
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
 | pending | .dockerignore pattern tester | `/dockerignore-pattern-tester/` | Go filepath.Match plus ** and ! exceptions, via moby/patternmatcher. minimatch diverges on leading /, ** depth and exception ordering. Port the ~200 lines or state the divergences, same honesty caveat as the JSONPath and Java-regex testers |
-| pending | CMD / ENTRYPOINT interaction tester | `/docker-cmd-entrypoint-tester/` | the whole value is the 2x2 of shell vs exec form crossed with the override rules: run args replace CMD but append to ENTRYPOINT, and shell-form ENTRYPOINT swallows CMD entirely. Render the final argv and say whether PID 1 will be /bin/sh -c |
-| pending | Port publishing syntax tester (-p forms) | `/docker-port-mapping-tester/` |  |
-| pending | Restart policy simulator (backoff timing) | `/docker-restart-policy-simulator/` |  |
-| pending | Env var precedence tester (ENV vs -e vs env_file) | `/docker-env-precedence-tester/` |  |
+| done | CMD / ENTRYPOINT interaction tester | `/docker-cmd-entrypoint-tester/` | Built 2026-07-30. Leads with PID 1 and SIGTERM. the whole value is the 2x2 of shell vs exec form crossed with the override rules: run args replace CMD but append to ENTRYPOINT, and shell-form ENTRYPOINT swallows CMD entirely. Render the final argv and say whether PID 1 will be /bin/sh -c |
+| done | Port publishing syntax tester (-p forms) | `/docker-port-mapping-tester/` | Built 2026-07-30. Leads with the DOCKER iptables chain |
+| done | Restart policy simulator (backoff timing) | `/docker-restart-policy-simulator/` | Built 2026-07-30, with the ten second counter reset |
+| done | Env var precedence tester (ENV vs -e vs env_file) | `/docker-env-precedence-tester/` | Built 2026-07-30. Leads with the shell not reaching the container |
 | pending | docker run command builder | `/docker-run-command-builder/` | the CLI-builder template again |
 | pending | docker build / buildx command builder | `/docker-build-command-builder/` | the CLI-builder template again |
 | pending | docker compose command builder | `/docker-compose-command-builder/` | the CLI-builder template again |
@@ -148,7 +148,7 @@ node scripts/roadmap-status.mjs
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
-| pending | Container exit code reference | `/docker-exit-code-reference/` | 125 daemon/CLI failure, 126 found but not executable, 127 not found, 128+n signal. 137 SIGKILL usually OOM, 139 SIGSEGV, 143 SIGTERM. Link 137 to the OOMKilled guide |
+| done | Container exit code reference | `/docker-exit-code-reference/` | Built 2026-07-30 as a LOOKUP tool rather than a reference page. 125 daemon/CLI failure, 126 found but not executable, 127 not found, 128+n signal. 137 SIGKILL usually OOM, 139 SIGSEGV, 143 SIGTERM. Link 137 to the OOMKilled guide |
 | pending | Dockerfile instruction reference | `/dockerfile-instruction-reference/` |  |
 | pending | Compose file reference (compose-spec keys) | `/docker-compose-file-reference/` |  |
 | pending | Docker CLI cheat sheet | `/docker-cli-cheat-sheet/` |  |

@@ -2604,6 +2604,131 @@ export const TOOLS: Tool[] = [
     keyword: "redis cluster compatibility checker crossslot",
   },
 
+  // --- Docker runtime, released 2026-07-30 ---------------------------------
+  // What a container DOES, as opposed to what its Dockerfile says. Every one
+  // of these exists because a Docker default is reasonable and its consequence
+  // is not.
+  {
+    slug: "docker-cmd-entrypoint-tester",
+    name: "Docker CMD and ENTRYPOINT Tester",
+    short: "CMD vs ENTRYPOINT",
+    tagline: "Why docker stop takes ten seconds",
+    description:
+      "See what a Dockerfile's ENTRYPOINT and CMD actually run, and whether PID 1 is your process or a shell that ignores SIGTERM.",
+    icon: "M4 17l6-5-6-5 M12 19h8",
+    status: "live",
+    category: "docker",
+    keyword: "docker cmd entrypoint tester",
+  },
+  {
+    slug: "docker-port-mapping-tester",
+    name: "Docker Port Mapping Tester",
+    short: "Port mapping",
+    tagline: "-p reaches past your firewall",
+    description:
+      "Resolve Docker -p port mappings, and find the ones published on every interface that bypass ufw and firewalld entirely.",
+    icon: "M4 12h4 M16 12h4 M9 8h6v8H9z",
+    status: "live",
+    category: "docker",
+    keyword: "docker port mapping tester",
+  },
+  {
+    slug: "docker-volume-mount-converter",
+    name: "Docker -v to --mount Converter",
+    short: "-v to --mount",
+    tagline: "-v invents missing directories",
+    description:
+      "Convert Docker -v mounts to --mount syntax. The difference that matters: -v creates a missing host path, --mount refuses to start.",
+    icon: "M3 7h6l2 2h10v10H3z",
+    status: "live",
+    category: "docker",
+    keyword: "docker volume mount converter",
+  },
+  {
+    slug: "docker-restart-policy-simulator",
+    name: "Docker Restart Policy Simulator",
+    short: "Restart policy",
+    tagline: "The backoff resets after ten seconds",
+    description:
+      "See when Docker will restart a container, how the backoff grows, and why a container that survives ten seconds never backs off at all.",
+    icon: "M3 12a9 9 0 1 0 3-6.7 M3 4v5h5",
+    status: "live",
+    category: "docker",
+    keyword: "docker restart policy simulator",
+  },
+  {
+    slug: "docker-exit-code-reference",
+    name: "Docker Exit Code Explainer",
+    short: "Exit codes",
+    tagline: "137 is two different problems",
+    description:
+      "Look up a Docker container exit code. 137 is either the OOM killer or a stop timeout, and docker inspect is the only thing that tells them apart.",
+    icon: "M9 12h6 M12 9v6 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z",
+    status: "live",
+    category: "docker",
+    keyword: "docker exit code reference",
+  },
+  {
+    slug: "docker-cpu-limit-converter",
+    name: "Docker CPU Limit Converter",
+    short: "CPU limits",
+    tagline: "--cpu-shares limits nothing",
+    description:
+      "Convert between Docker --cpus, --cpu-quota and --cpu-shares, and see why a quota throttles bursty work that looks well under its limit.",
+    icon: "M9 3v2 M15 3v2 M9 19v2 M15 19v2 M3 9h2 M3 15h2 M19 9h2 M19 15h2 M5 5h14v14H5z",
+    status: "live",
+    category: "docker",
+    keyword: "docker cpu limit converter",
+  },
+  {
+    slug: "docker-memory-limit-calculator",
+    name: "Docker Memory Limit Calculator",
+    short: "Memory limits",
+    tagline: "-m 512m allows a gigabyte",
+    description:
+      "Work out what a Docker memory limit actually allows. Without --memory-swap the container gets twice the limit before anything is killed.",
+    icon: "M6 4h12v16H6z M9 8h6 M9 12h6 M9 16h3",
+    status: "live",
+    category: "docker",
+    keyword: "docker memory limit calculator",
+  },
+  {
+    slug: "compose-variable-interpolation-tester",
+    name: "Docker Compose Interpolation Tester",
+    short: "Compose interpolation",
+    tagline: "An unset variable is an empty string",
+    description:
+      "Test Docker Compose ${VAR} interpolation with real .env values, including the difference between :- and - that only shows on empty values.",
+    icon: "M8 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h2 M16 3h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-2 M12 8v8",
+    status: "live",
+    category: "docker",
+    keyword: "compose variable interpolation tester",
+  },
+  {
+    slug: "docker-env-precedence-tester",
+    name: "Docker Environment Variable Precedence Tester",
+    short: "Env precedence",
+    tagline: "Your shell does not reach the container",
+    description:
+      "Work out which environment variable wins between Dockerfile ENV, env_file, environment and -e, and why your shell is not on the list.",
+    icon: "M4 6h16 M4 12h10 M4 18h6 M18 14l3 3-3 3",
+    status: "live",
+    category: "docker",
+    keyword: "docker env precedence tester",
+  },
+  {
+    slug: "compose-override-merge-previewer",
+    name: "Docker Compose Override Merge Previewer",
+    short: "Override merge",
+    tagline: "An override can add a port, never remove one",
+    description:
+      "See what docker compose -f a.yml -f b.yml produces. Some lists are appended and some are replaced, in the same merge.",
+    icon: "M8 4h8v6H8z M4 14h8v6H4z M12 14h8v6h-8z",
+    status: "live",
+    category: "docker",
+    keyword: "compose override merge previewer",
+  },
+
   // --- Docker structure, released 2026-07-30 -------------------------------
   // Both read the EXISTING dockerfile.ts parser. These answer structural
   // questions; dockerfile-linter answers per-rule ones.

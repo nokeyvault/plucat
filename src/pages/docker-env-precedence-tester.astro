@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A container does not inherit your shell",
+  intro: "That is the one people lose the most time to, because the same command works in a terminal and the container gets nothing.",
+  sections: [
+    { heading: "The order, highest to lowest", body: "-e on the command line, then environment: in the compose file, then env_file:, then the Dockerfile's ENV. Each is more specific than the one below it, which means a shared env_file cannot override a per-service value, and that is usually discovered by somebody trying exactly that." },
+    { heading: "Your shell is not on the list", body: "Compose reads your environment only to fill in ${ } while parsing the compose file. To pass a variable from your shell into the container you have to say so, with a bare key and no value: environment: [API_KEY]. That is the only route." },
+    { heading: ".env is a fourth thing again", body: "It populates ${ } in the compose file, from the project directory. It is not env_file:, it does not reach the container, and the same name can sit in both with different values and nothing will point that out." },
+    { heading: "Dockerfile ENV is a default and a disclosure", body: "It is the value when nothing else supplies one, and it is baked into the image metadata, so anybody who can pull the image can read it with docker history. A credential in an ENV is a published credential." },
+    { heading: "A value set in two places is a bug waiting", body: "Not because the resolution is ambiguous, it is not, but because whoever changes the losing one will believe they have changed the behaviour. One place per variable is worth more than knowing the order." },
+    { heading: "What this cannot see", body: "Anything you did not paste, including whether a variable exists at all. It resolves the sources you describe, in your browser." },
+  ],
+};
+---
+
+<Tool slug="docker-env-precedence-tester">
+  <span slot="intro" set:html={"Work out which value the container actually gets. Prefix each line with its source: <code>run</code>, <code>environment</code>, <code>env_file</code>, <code>dockerfile</code> or <code>shell</code>."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One source per line, prefixed"
+      placeholder={"dockerfile: ENV PORT=8080\nenv_file: PORT=9090\nenvironment: PORT=3000"}
+      accept=".txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testEnvPrecedence } from "../lib/tools/compose-vars";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Environment Variable Precedence Tester",
+      exportName: "docker-env-precedence-tester",
+      analyze: (input) => testEnvPrecedence(input),
+    });
+  }
+</script>

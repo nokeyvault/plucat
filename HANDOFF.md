@@ -32,13 +32,13 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Two hundred and sixty-seven live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **305 built pages**: 231 tool
+**Two hundred and seventy-seven live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **315 built pages**: 231 tool
 pages, the hub, about, the blog index, thirteen blog posts, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **267 entries, all `live`**, and `src/lib/tools/` holds **161 analysis modules** plus
-**seventy-one harnesses**, of which thirty-two are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **277 entries, all `live`**, and `src/lib/tools/` holds **164 analysis modules** plus
+**seventy-four harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -121,7 +121,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 267 live, 305 HTML files, 161 modules, fifty-eight harnesses, and
+measured state is 277 live, 315 HTML files, 164 modules, fifty-eight harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -201,8 +201,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-30 there are **seventy-one** `__check*.ts` harnesses in
-`src/lib/tools/`, against 161 modules. The table below is the reason to keep
+of 2026-07-30 there are **seventy-four** `__check*.ts` harnesses in
+`src/lib/tools/`, against 164 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -274,6 +274,9 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-terraform-refs.ts` | `terraform-refs.ts`. `~>` window arithmetic, address parsing and shell quoting, cidr math against hand-worked values, import id table | 152 |
 | `__check-terraform-files.ts` | `terraform-files.ts`. `zh` vs `h1` both ways, required-variable prompting, block bodies excluded from tfvars, no credential echoed | 144 |
 | `__check-terraform-json.ts` | `terraform-json.ts`. Paths-not-values in both documents, `after_unknown` vs `*_sensitive`, fragment-level leak check | 107 |
+| `__check-docker-runtime.ts` | `docker-runtime.ts`. PID 1 and signals, the DOCKER iptables chain, `-v` creating paths, the restart backoff reset, exit 137's two causes | 132 |
+| `__check-docker-limits.ts` | `docker-limits.ts`. Hand-worked CPU quota arithmetic and binary memory units, `--memory-swap` as a total | 90 |
+| `__check-compose-vars.ts` | `compose-vars.ts`. `:-` vs `-` on an empty value, the shell not reaching the container, appended vs replaced merge keys | 89 |
 | `__check-docker-inspect.ts` | `docker-inspect.ts`. `--from` an image vs a typo, forward and self references, transitive reachability, `.dockerignore` negation ordering, value redaction | 95 |
 | `__check-terraform-inspect.ts` | `terraform-inspect.ts`. version-is-registry-only, backend interpolation in both forms, hyphens breaking references, duplicate addresses | 69 |
 | `__check-codec.ts` | `codec.ts`. RFC 4648 vectors both ways, UTF-8 round trips, and the almost-identical variants compared against each other | 82, 7 of 7 mutations caught |
@@ -409,7 +412,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 161, with all sixty harnesses. Something does enforce it now:
+  covers all 164, with all sixty harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

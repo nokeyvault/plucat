@@ -1909,6 +1909,212 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  // --- Docker runtime ------------------------------------------------------
+
+  "docker-cmd-entrypoint-tester": [
+    {
+      label: "Shell form",
+      shows: "PID 1 is a shell, so docker stop waits the full grace period and then kills",
+      input: "CMD /app/server --port 8080",
+      expectFinding: "DOCKER_SHELL_FORM_PID1",
+    },
+    {
+      label: "A shell ENTRYPOINT with a CMD",
+      shows: "The CMD is thrown away entirely, and nothing says so",
+      input: "ENTRYPOINT /app/server\nCMD [\"--port\", \"8080\"]",
+      expectFinding: "DOCKER_SHELL_ENTRYPOINT_DISCARDS_CMD",
+    },
+    {
+      label: "Run arguments over a CMD",
+      shows: "They replace the whole CMD rather than merging with it",
+      input: "ENTRYPOINT [\"/app/server\"]\nCMD [\"--port\", \"8080\"]\ndocker run -d myimage --verbose",
+      expectFinding: "DOCKER_RUN_ARGS_REPLACE_CMD",
+    },
+  ],
+
+  "docker-port-mapping-tester": [
+    {
+      label: "A mapping on every interface",
+      shows: "Reachable from the network even with a default-deny host firewall",
+      input: "8080:80",
+      expectFinding: "DOCKER_PORT_BYPASSES_FIREWALL",
+    },
+    {
+      label: "A single number",
+      shows: "That is the container port, and the host side is chosen at random",
+      input: "80",
+      expectFinding: "DOCKER_PORT_RANDOM_HOST",
+    },
+    {
+      label: "localhost by name",
+      shows: "Resolved at container start, and on an IPv6-first host that means IPv6 only",
+      input: "localhost:8080:80",
+      expectFinding: "DOCKER_PORT_LOCALHOST_LITERAL",
+    },
+  ],
+
+  "docker-volume-mount-converter": [
+    {
+      label: "A bind mount",
+      shows: "The one difference between the syntaxes, and the reason to prefer --mount",
+      input: "/srv/data:/var/lib/data",
+      expectFinding: "DOCKER_MOUNT_BIND_CREATES_PATH",
+    },
+    {
+      label: "A path with no source",
+      shows: "An anonymous volume with a random name that nothing will ever refer to",
+      input: "/var/lib/data",
+      expectFinding: "DOCKER_MOUNT_ANONYMOUS",
+    },
+    {
+      label: "A relative path",
+      shows: "Means three different things across run, --mount and Compose",
+      input: "./data:/var/lib/data",
+      expectFinding: "DOCKER_MOUNT_RELATIVE_PATH",
+    },
+  ],
+
+  "docker-restart-policy-simulator": [
+    {
+      label: "A container that survives twelve seconds",
+      shows: "The backoff resets, so the crash loop never slows down",
+      input: "always\n12s",
+      expectFinding: "DOCKER_RESTART_COUNTER_RESET",
+    },
+    {
+      label: "The always policy",
+      shows: "Comes back after a reboot even if you stopped it deliberately",
+      input: "always",
+      expectFinding: "DOCKER_RESTART_ALWAYS_IGNORES_STOP",
+    },
+    {
+      label: "on-failure with no number",
+      shows: "Retries forever, which is always with an exception for a clean exit",
+      input: "on-failure",
+      expectFinding: "DOCKER_RESTART_ON_FAILURE_UNBOUNDED",
+    },
+  ],
+
+  "docker-exit-code-reference": [
+    {
+      label: "The one everybody arrives with",
+      shows: "SIGKILL, from either the OOM killer or a stop timeout, and they need different fixes",
+      input: "137",
+      expectFinding: "DOCKER_EXIT_137",
+    },
+    {
+      label: "A clean stop",
+      shows: "SIGTERM, handled properly. This is what a correct shutdown looks like",
+      input: "143",
+      expectFinding: "DOCKER_EXIT_143",
+    },
+    {
+      label: "Found but not executable",
+      shows: "Three likely causes, and none of them is a missing file",
+      input: "126",
+      expectFinding: "DOCKER_EXIT_126",
+    },
+  ],
+
+  "docker-cpu-limit-converter": [
+    {
+      label: "A fractional CPU limit",
+      shows: "Exactly a quota and a period, and the window is what causes throttling",
+      input: "--cpus=1.5",
+      expectFinding: "DOCKER_CPU_QUOTA_IS_A_WINDOW",
+    },
+    {
+      label: "Shares on their own",
+      shows: "A weight rather than a limit, so nothing caps this container at all",
+      input: "--cpu-shares=512",
+      expectFinding: "DOCKER_CPU_SHARES_ONLY_UNDER_CONTENTION",
+    },
+    {
+      label: "A pinned cpuset",
+      shows: "Caps usage only as a side effect, and fails to start on a smaller host",
+      input: "--cpuset-cpus=0-3",
+      expectFinding: "DOCKER_CPU_CPUSET_IS_PINNING",
+    },
+  ],
+
+  "docker-memory-limit-calculator": [
+    {
+      label: "A memory limit on its own",
+      shows: "The swap total defaults to double, which is almost never intended",
+      input: "-m 512m",
+      expectFinding: "DOCKER_MEM_SWAP_DEFAULT_IS_DOUBLE",
+    },
+    {
+      label: "Swap disabled",
+      shows: "The right setting for a service: hitting the limit is loud rather than slow",
+      input: "-m 512m --memory-swap 512m",
+      expectFinding: "DOCKER_MEM_SWAP_DISABLED",
+    },
+    {
+      label: "Unlimited swap",
+      shows: "Never OOM killed, and degrades until the host runs out",
+      input: "-m 512m --memory-swap -1",
+      expectFinding: "DOCKER_MEM_SWAP_UNLIMITED",
+    },
+  ],
+
+  "compose-variable-interpolation-tester": [
+    {
+      label: "An unset variable",
+      shows: "Becomes an empty string, and the error you get is about the image name",
+      input: "---\nimage: myapp:${TAG}",
+      expectFinding: "COMPOSE_INTERP_UNSET_IS_EMPTY",
+    },
+    {
+      label: "An empty value with the dash form",
+      shows: "Set but empty counts as set, so the default is skipped",
+      input: "TAG=\n---\nimage: myapp:${TAG-latest}",
+      expectFinding: "COMPOSE_INTERP_DASH_VS_COLON_DASH",
+    },
+    {
+      label: "A required variable",
+      shows: "Compose stops with your message rather than starting something wrong",
+      input: "---\nimage: myapp:${TAG:?TAG must be set}",
+      expectFinding: "COMPOSE_INTERP_REQUIRED_MISSING",
+    },
+  ],
+
+  "docker-env-precedence-tester": [
+    {
+      label: "Three layered sources",
+      shows: "environment: wins, and the Dockerfile value is only the floor",
+      input: "dockerfile: ENV PORT=8080\nenv_file: PORT=9090\nenvironment: PORT=3000",
+      expectFinding: "COMPOSE_ENV_FILE_LOSES_TO_ENVIRONMENT",
+    },
+    {
+      label: "A variable set in your shell",
+      shows: "Reaches nothing, and the Dockerfile default is what the container gets",
+      input: "shell: API_KEY=fromshell\ndockerfile: ENV API_KEY=default",
+      expectFinding: "COMPOSE_ENV_SHELL_DOES_NOT_PASS_THROUGH",
+    },
+  ],
+
+  "compose-override-merge-previewer": [
+    {
+      label: "Two port lists",
+      shows: "Appended, so the override adds a port and cannot take the first one away",
+      input: "services:\n  web:\n    image: myapp\n    ports:\n      - \"8080:80\"\n---\nservices:\n  web:\n    ports:\n      - \"9090:80\"",
+      expectFinding: "COMPOSE_MERGE_LISTS_ARE_APPENDED",
+    },
+    {
+      label: "Two commands",
+      shows: "Replaced wholesale, which is the opposite of how ports behaves",
+      input: "services:\n  web:\n    image: myapp\n    command: [\"serve\", \"--port\", \"80\"]\n---\nservices:\n  web:\n    command: [\"debug\"]",
+      expectFinding: "COMPOSE_MERGE_COMMAND_IS_REPLACED",
+    },
+    {
+      label: "The same host port twice",
+      shows: "What appending produces, and the error looks like something else holding the port",
+      input: "services:\n  web:\n    ports:\n      - \"8080:80\"\n---\nservices:\n  web:\n    ports:\n      - \"8080:3000\"",
+      expectFinding: "COMPOSE_MERGE_DUPLICATE_PORT",
+    },
+  ],
+
   // --- Docker structure ----------------------------------------------------
 
   "dockerfile-multi-stage-analyzer": [

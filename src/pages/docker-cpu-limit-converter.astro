@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "--cpus is sugar for a quota, and a quota is a window",
+  intro: "--cpus=1.5 sets --cpu-quota=150000 with --cpu-period=100000: 150ms of CPU in every 100ms window. That is enforced per window, not on average.",
+  sections: [
+    { heading: "Throttling that does not show up as high CPU", body: "Once a container has spent its quota for the current 100ms period it is stopped until the next one starts. A process idle for 80ms then wanting four cores for 20ms is throttled hard, while its average usage sits comfortably under the limit. The symptom is latency spikes with flat CPU graphs, and the evidence is nr_throttled in the cgroup's cpu.stat." },
+    { heading: "--cpu-shares does nothing on an idle host", body: "It is a proportional weight, applied only when containers compete for the same core. A container with 2 shares on a quiet machine uses everything available. So it constrains nothing you can test and behaves completely differently the moment a neighbour gets busy." },
+    { heading: "--cpuset-cpus pins rather than limits", body: "It ties the container to named cores, so it caps usage only as a side effect of how many you named. It is also not portable: a cpuset naming core 8 fails to start on a four-core host, which is how an image that works on one machine does not on another." },
+    { heading: "Setting a quota without a period is a factor-of-ten mistake", body: "The period defaults to 100000 microseconds. Somebody who sets --cpu-quota=50000 thinking in milliseconds gets half a CPU rather than the fifty they had in mind, or the other way round. Using --cpus avoids the arithmetic entirely." },
+    { heading: "Runtimes still size their thread pools from the host", body: "A quota does not change what /proc/cpuinfo reports. Modern JVMs read the cgroup; Node's libuv pool, Go before 1.25, and most thread-pool defaults do not. A container limited to one CPU on a 64-core host starts 64 workers that then fight over one core's quota." },
+    { heading: "The Kubernetes equivalents", body: "limits.cpu is the quota; requests.cpu is the share weight. So a Kubernetes pod with a request and no limit is the --cpu-shares situation, with all the same testing problems." },
+  ],
+};
+---
+
+<Tool slug="docker-cpu-limit-converter">
+  <span slot="intro" set:html={"Convert between the CPU flags and see what each one actually enforces. Two of them are not limits at all, and one of them throttles work that averages well below its ceiling."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A CPU flag"
+      placeholder={"--cpus=1.5"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertCpuLimits } from "../lib/tools/docker-limits";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker CPU Limit Converter",
+      exportName: "docker-cpu-limit-converter",
+      analyze: (input) => convertCpuLimits(input),
+    });
+  }
+</script>

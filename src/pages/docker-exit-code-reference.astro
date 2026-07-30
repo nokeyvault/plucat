@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Docker owns four ranges and the program owns the rest",
+  intro: "125, 126, 127 and everything above 128 come from Docker or the kernel. Anything else was chosen by the program, and Docker knows nothing about what it means.",
+  sections: [
+    { heading: "137 is SIGKILL, and there are two ways to get one", body: "Either the kernel's OOM killer ended the process because the container hit its memory limit, or docker stop timed out after the grace period and Docker escalated from SIGTERM. Those need completely different fixes. docker inspect --format '{{.State.OOMKilled}}' is the deciding field: true means memory, false means your process ignored SIGTERM, which usually means a shell at PID 1." },
+    { heading: "125, 126 and 127 are three different failures that look alike", body: "125 means the docker command itself failed and no container was created, so the error is on the command's own output. 126 means the file was found and could not be executed: not executable, CRLF line endings, or a shebang pointing at something absent. 127 means the file is not there at all, which on a distroless base is usually a shell that was never in the image." },
+    { heading: "Anything above 128 is 128 plus a signal", body: "So 143 is SIGTERM, which is a clean stop and the code you want to see. 139 is SIGSEGV, which in a container is often an architecture mismatch or a glibc binary on an Alpine base. 130 is Ctrl-C." },
+    { heading: "Exit 1 carries no information", body: "It is a generic non-zero chosen by the program. Docker records it and knows nothing more, so the logs are the only source." },
+    { heading: "An OOM kill leaves no trace in the application's log", body: "The kernel ends the process immediately: no signal handler, no flush, no final line. The log stops mid-sentence, which is itself the clue." },
+    { heading: "A clean exit stops an on-failure policy", body: "Which is why a container with on-failure that exits zero is not restarted, and why a wrapper script swallowing a failure turns a restart loop into silence." },
+  ],
+};
+---
+
+<Tool slug="docker-exit-code-reference">
+  <span slot="intro" set:html={"Paste the number from <code>docker ps -a</code>. The one people arrive with is 137, and it is two entirely different problems wearing the same number."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One exit code per line"
+      placeholder={"137"}
+      accept=".txt,text/plain"
+      runLabel="Explain"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { explainExitCode } from "../lib/tools/docker-runtime";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Exit Code Explainer",
+      exportName: "docker-exit-code-reference",
+      analyze: (input) => explainExitCode(input),
+    });
+  }
+</script>

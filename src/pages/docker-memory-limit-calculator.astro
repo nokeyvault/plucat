@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "-m on its own gives the container twice what it says",
+  intro: "--memory-swap is not the swap allowance. It is the total, and when unset it is twice --memory. So -m 512m permits 512 MiB of RAM and a further 512 MiB of swap.",
+  sections: [
+    { heading: "Why the default is worse than it sounds", body: "A leaking process does not crash at the limit. It slides into swap, where it is not killed and not healthy, just extraordinarily slow. The symptom is a service that has not failed and is not responding, which is far harder to diagnose than a crash. Setting --memory-swap equal to --memory turns that into an immediate, loud OOM kill." },
+    { heading: "An OOM kill gives the process no chance to react", body: "The kernel ends the largest process in the cgroup immediately. No signal handler, no flush, no final log line. The application's log stops mid-sentence, which is itself the clue, and the container exits 137." },
+    { heading: "137 does not always mean memory", body: "docker stop escalating to SIGKILL produces the same code. docker inspect --format '{{.State.OOMKilled}}' is the deciding field." },
+    { heading: "Runtimes that size their heap from the host will exceed this", body: "A JVM before 10, or one without container support enabled, reads the host's total memory and takes about a quarter of it as a heap. On a 64 GiB host inside a 512 MiB container that is a 16 GiB heap, so the process grows until the kernel kills it while believing it is being conservative. Node has the same problem with its default old-space size." },
+    { heading: "The limit covers the whole process, not the heap", body: "So a heap sized at the container limit leaves nothing for thread stacks, metaspace, native buffers or the runtime itself. Around 75% is a workable starting point, and it needs measuring rather than assuming." },
+    { heading: "The suffixes are binary", body: "512m is 512 MiB, not 512 MB. Kubernetes spells the same value 512Mi and uses 512M for the decimal megabyte, which is where the two get confused when a manifest is translated by hand." },
+  ],
+};
+---
+
+<Tool slug="docker-memory-limit-calculator">
+  <span slot="intro" set:html={"Work out the real ceiling. <code>--memory-swap</code> is the total of memory <em>and</em> swap, and it defaults to twice the memory limit, which is the most surprising default in Docker."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A memory flag"
+      placeholder={"-m 512m"}
+      accept=".txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateMemoryLimit } from "../lib/tools/docker-limits";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Memory Limit Calculator",
+      exportName: "docker-memory-limit-calculator",
+      analyze: (input) => calculateMemoryLimit(input),
+    });
+  }
+</script>

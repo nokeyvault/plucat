@@ -2375,6 +2375,188 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  // --- Docker runtime ------------------------------------------------------
+
+  "docker-cmd-entrypoint-tester": [
+    {
+      mistake: "Using shell form for a long-running service",
+      why: "PID 1 becomes /bin/sh, which does not forward SIGTERM. Every stop waits the full grace period and ends in SIGKILL, so no shutdown handler ever runs.",
+      instead: "Use exec form: ENTRYPOINT [\"/app/server\"]. If a shell is genuinely needed, exec through it so your process replaces the shell.",
+    },
+    {
+      mistake: "Pairing a shell-form ENTRYPOINT with a CMD",
+      why: "CMD is only appended to an exec-form ENTRYPOINT. In shell form it is discarded, so the defaults you wrote are never used and nobody is told.",
+      instead: "Put the ENTRYPOINT in exec form, then CMD becomes its default arguments as intended.",
+    },
+    {
+      mistake: "Putting flags that must always apply in the CMD",
+      why: "Any argument on docker run replaces the whole CMD, so all the defaults disappear at once.",
+      instead: "Keep required flags in the ENTRYPOINT and use CMD only for things a caller should be able to change.",
+    },
+  ],
+
+  "docker-port-mapping-tester": [
+    {
+      mistake: "Publishing a database with -p 5432:5432 on a public host",
+      why: "It binds every interface and Docker's rules are consulted before the host firewall's, so the port is reachable from the internet even with a default-deny policy.",
+      instead: "Bind it: -p 127.0.0.1:5432:5432. If it must be reachable, put the restriction in the DOCKER-USER chain.",
+    },
+    {
+      mistake: "Writing -p 80 and expecting port 80 on the host",
+      why: "A single number is the container port. Docker assigns a random host port, which changes on every run.",
+      instead: "Write 80:80.",
+    },
+    {
+      mistake: "Relying on EXPOSE to publish a port",
+      why: "EXPOSE is documentation. It opens nothing, so the container is not reachable until something passes -p or -P.",
+      instead: "Publish with -p, and keep EXPOSE for describing the image.",
+    },
+  ],
+
+  "docker-volume-mount-converter": [
+    {
+      mistake: "Using -v for a bind mount in a script",
+      why: "A typo in the host path creates an empty root-owned directory rather than failing, so the container starts against no data and looks healthy.",
+      instead: "Use --mount type=bind. It errors on a missing source, which is what you want from automation.",
+    },
+    {
+      mistake: "Writing -v /var/lib/data with no source",
+      why: "That is an anonymous volume with a random name. It survives the container, nothing references it, and it is invisible until docker system df shows the size.",
+      instead: "Name it: -v myapp-data:/var/lib/data.",
+    },
+    {
+      mistake: "Assuming a relative path means the same thing everywhere",
+      why: "docker run resolves it against your shell's directory, --mount rejects it, and Compose resolves it against the compose file's directory.",
+      instead: "Use absolute paths in anything scripted.",
+    },
+  ],
+
+  "docker-restart-policy-simulator": [
+    {
+      mistake: "Using always when you mean unless-stopped",
+      why: "always brings the container back after a reboot even if you stopped it deliberately, which is the opposite of what stopping it meant.",
+      instead: "Use unless-stopped for anything you might want to stop by hand.",
+    },
+    {
+      mistake: "Assuming the backoff will slow down a crash loop",
+      why: "The counter resets after ten seconds of uptime, so a container that runs for twelve seconds and dies restarts every twelve seconds at full speed forever.",
+      instead: "Fix the crash. If it must be bounded, use on-failure:N, which counts regardless of uptime.",
+    },
+    {
+      mistake: "Expecting a restart policy to handle a hung process",
+      why: "It only reacts to the process exiting. A deadlocked container never exits, so it is never restarted.",
+      instead: "Add a HEALTHCHECK for visibility, and something that acts on it if a restart is what you need.",
+    },
+  ],
+
+  "docker-exit-code-reference": [
+    {
+      mistake: "Treating every 137 as an out-of-memory problem",
+      why: "It is SIGKILL, which is also what docker stop sends after the grace period. Raising the memory limit for a shutdown problem changes nothing.",
+      instead: "Check docker inspect --format '{{.State.OOMKilled}}' first. False means the process is ignoring SIGTERM.",
+    },
+    {
+      mistake: "Looking in the container logs after a 125",
+      why: "No container was created, so there are no logs. The error is on the output of the run command itself.",
+      instead: "Read the command's own output. It names the flag or the conflict.",
+    },
+    {
+      mistake: "Reading 126 as a missing file",
+      why: "The file was found. It could not be executed, which is usually a missing execute bit, Windows line endings, or a shebang naming an interpreter the image does not have.",
+      instead: "chmod +x in the Dockerfile, check the line endings, and confirm the interpreter exists.",
+    },
+  ],
+
+  "docker-cpu-limit-converter": [
+    {
+      mistake: "Using --cpu-shares as a limit",
+      why: "It is a relative weight that only applies under contention. On an idle host the container uses everything, so the limit you thought you set does not exist.",
+      instead: "Use --cpus for a ceiling. Keep shares for expressing priority between containers that genuinely compete.",
+    },
+    {
+      mistake: "Raising the CPU limit to fix latency spikes",
+      why: "If the cause is quota throttling on a bursty workload, more quota helps only until the burst grows. The stall is caused by the window, not by the total.",
+      instead: "Check nr_throttled in cpu.stat first. A shorter --cpu-period reduces the size of each stall.",
+    },
+    {
+      mistake: "Leaving thread pools at their defaults in a limited container",
+      why: "Most runtimes read the host's core count, so a one-CPU container starts as many workers as the host has cores and they all contend for one core's quota.",
+      instead: "Set GOMAXPROCS, UV_THREADPOOL_SIZE and equivalent limits explicitly from the container's CPU limit.",
+    },
+  ],
+
+  "docker-memory-limit-calculator": [
+    {
+      mistake: "Setting -m without --memory-swap",
+      why: "The container gets twice the limit including swap, so it degrades into swap rather than failing. A slow service is much harder to diagnose than a crashed one.",
+      instead: "Set --memory-swap equal to --memory. Hitting the limit then produces an immediate, obvious OOM kill.",
+    },
+    {
+      mistake: "Not telling the runtime what the limit is",
+      why: "A JVM or a Node process that sizes its heap from the host's memory will exceed a container limit and be killed, while its own numbers look reasonable.",
+      instead: "Set -XX:MaxRAMPercentage or --max-old-space-size from the container limit, leaving headroom for everything outside the heap.",
+    },
+    {
+      mistake: "Reading 512m as 512 megabytes",
+      why: "Docker's suffixes are binary, so it is 536,870,912 bytes. Translating to a Kubernetes manifest as 512M silently shrinks it.",
+      instead: "Use Mi and Gi in Kubernetes to mean the same thing.",
+    },
+  ],
+
+  "compose-variable-interpolation-tester": [
+    {
+      mistake: "Relying on a variable being set without a default or a required marker",
+      why: "Compose warns and substitutes an empty string, so the failure appears somewhere else and the warning is off-screen by then.",
+      instead: "Use ${VAR:-default} where a default makes sense and ${VAR:?message} where it does not.",
+    },
+    {
+      mistake: "Using ${VAR-default} and finding the default ignored",
+      why: "Without the colon the default applies only when the variable is unset. An .env line reading VAR= sets it to empty, which counts as set.",
+      instead: "Use ${VAR:-default}, which treats empty and unset the same.",
+    },
+    {
+      mistake: "Expecting .env to populate the container's environment",
+      why: "It fills in ${ } in the compose file. Nothing from it reaches the container on its own.",
+      instead: "Add the variable under environment: or point env_file: at the file.",
+    },
+  ],
+
+  "docker-env-precedence-tester": [
+    {
+      mistake: "Exporting a variable in your shell and expecting the container to see it",
+      why: "Containers do not inherit the shell's environment. Compose reads it only for interpolating the compose file.",
+      instead: "Pass it explicitly with a bare key: environment: [API_KEY].",
+    },
+    {
+      mistake: "Putting a value in a shared env_file to override a service's environment:",
+      why: "environment: is more specific, so it always wins. The env_file value is simply ignored.",
+      instead: "Remove it from whichever place should not own it, so there is one source to check.",
+    },
+    {
+      mistake: "Putting a credential in a Dockerfile ENV",
+      why: "It is baked into the image metadata and readable with docker history by anybody who can pull the image.",
+      instead: "Pass it at run time, and use a build secret mount if it is needed during the build.",
+    },
+  ],
+
+  "compose-override-merge-previewer": [
+    {
+      mistake: "Writing an override to stop publishing a port",
+      why: "ports is appended, so the result publishes both. There is no syntax for removing an entry.",
+      instead: "Take the port out of the base file and add it in the overrides that want it.",
+    },
+    {
+      mistake: "Expecting command to append like ports does",
+      why: "command, entrypoint and healthcheck are replaced entirely, even though they are written as lists.",
+      instead: "Write the whole command in the override. Nothing from the base carries over.",
+    },
+    {
+      mistake: "Keeping override files in a subdirectory",
+      why: "Relative paths resolve against the first file's directory, so a build context written relative to the override points somewhere that does not exist.",
+      instead: "Keep them beside the base file, use absolute paths, or pass --project-directory.",
+    },
+  ],
+
   // --- Docker structure ----------------------------------------------------
 
   "dockerfile-multi-stage-analyzer": [

@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "-v creates a missing host path, --mount errors",
+  intro: "A typo in a bind mount path gives you a new empty directory owned by root, not an error. The container starts, finds nothing, and initialises itself from scratch.",
+  sections: [
+    { heading: "The failure mode this prevents", body: "A database container with a mistyped data path mounts a fresh empty directory, sees no data, and initialises a new empty database. Everything comes up healthy. The old data is still on disk at the path you meant, and nothing has said a word. --mount fails to start the container instead, which is the outcome you want." },
+    { heading: "Three things -v can mean, told apart by the source", body: "A path starting with / or . is a bind mount of that host directory. A plain name is a named volume, created if it does not exist. A single path with no colon is an ANONYMOUS volume with a random 64-character name." },
+    { heading: "Anonymous volumes accumulate invisibly", body: "They survive the container, nothing refers to them, and they only show up in docker volume ls as a wall of hex. This is where the reclaimable gigabytes in docker system df usually come from. Naming the volume costs nothing and makes it backupable." },
+    { heading: "Relative paths behave differently in the three places you write them", body: "docker run -v resolves against your current directory. --mount refuses a relative path outright. Compose resolves against the compose file's directory, not against where you ran the command. So the same string means three things." },
+    { heading: "--mount is the only form for some options", body: "tmpfs sizing, some volume driver options, and the clearer readonly spelling. It is also self-documenting, since every part is a key=value rather than a position in a colon-separated string." },
+    { heading: "What this cannot see", body: "Whether the host path exists, or what is in it. It converts the syntax, in your browser, and touches nothing." },
+  ],
+};
+---
+
+<Tool slug="docker-volume-mount-converter">
+  <span slot="intro" set:html={"Convert <code>-v</code> to <code>--mount</code>. They do the same job with one behavioural difference, and that difference is why scripted deployments should use the longer form."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One -v value per line"
+      placeholder={"/srv/data:/var/lib/data\npgdata:/var/lib/postgresql/data\n./conf:/etc/app:ro"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertVolumeMounts } from "../lib/tools/docker-runtime";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker -v to --mount Converter",
+      exportName: "docker-volume-mount-converter",
+      analyze: (input) => convertVolumeMounts(input),
+    });
+  }
+</script>

@@ -85,6 +85,22 @@ import {
   viewState,
   viewPlanJson,
 } from "./terraform-json";
+import {
+  testCmdEntrypoint,
+  testPortMapping,
+  convertVolumeMounts,
+  simulateRestartPolicy,
+  explainExitCode,
+} from "./docker-runtime";
+import {
+  convertCpuLimits,
+  calculateMemoryLimit,
+} from "./docker-limits";
+import {
+  testComposeInterpolation,
+  testEnvPrecedence,
+  previewComposeMerge,
+} from "./compose-vars";
 import { analyzeMultiStage, analyzeDockerignore } from "./docker-inspect";
 import {
   convertHclToJson, validateModuleSources, decodeBackendConfig, validateNaming,
@@ -259,6 +275,16 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "terraform-deprecation-checker": checkTerraformDeprecations,
   "terraform-state-viewer": viewState,
   "terraform-plan-json-viewer": viewPlanJson,
+  "docker-cmd-entrypoint-tester": testCmdEntrypoint,
+  "docker-port-mapping-tester": testPortMapping,
+  "docker-volume-mount-converter": convertVolumeMounts,
+  "docker-restart-policy-simulator": simulateRestartPolicy,
+  "docker-exit-code-reference": explainExitCode,
+  "docker-cpu-limit-converter": convertCpuLimits,
+  "docker-memory-limit-calculator": calculateMemoryLimit,
+  "compose-variable-interpolation-tester": testComposeInterpolation,
+  "docker-env-precedence-tester": testEnvPrecedence,
+  "compose-override-merge-previewer": previewComposeMerge,
   "dockerfile-multi-stage-analyzer": analyzeMultiStage,
   "dockerignore-validator": analyzeDockerignore,
   "hcl-to-json-converter": convertHclToJson,

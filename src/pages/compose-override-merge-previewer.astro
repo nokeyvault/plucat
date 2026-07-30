@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Some lists append and some replace, in the same file",
+  intro: "ports, volumes and cap_add are concatenated. command, entrypoint and healthcheck are replaced. Both are lists and there is nothing in the syntax to tell them apart.",
+  sections: [
+    { heading: "Appending means an override can never remove", body: "An override written to stop publishing a port publishes both. A base with a development bind mount cannot have it taken away in a production override. There is no removal syntax at all, so the only fix is restructuring so the base does not have the entry in the first place." },
+    { heading: "Which is why the base should be minimal", body: "Anything environment-specific belongs in the overrides rather than as a default in the base that one of them then tries to undo. That inverts the instinct to put sensible defaults at the bottom." },
+    { heading: "command and entrypoint replace wholesale", body: "Despite being lists. They are single values that happen to be written as sequences, so the override's version stands alone and nothing from the base survives. That is the opposite of ports, in the same merge." },
+    { heading: "environment and labels merge by key", body: "So an override can change one variable without restating the rest, and both the list form and the map form work. This is the behaviour people expect from all of it, which is part of why the appended keys surprise." },
+    { heading: "Relative paths resolve against the FIRST file's directory", body: "The project directory comes from the first -f. A build context or a bind mount written relative to an override kept in a subdirectory resolves somewhere else entirely, and the error is a missing path that plainly exists." },
+    { heading: "docker compose config is authoritative", body: "It prints the merged result, and it is worth running before any apply you care about. This page shows the same thing without needing the files on disk, which is useful when you are reading a repository rather than running it." },
+  ],
+};
+---
+
+<Tool slug="compose-override-merge-previewer">
+  <span slot="intro" set:html={"See what a stack of <code>-f</code> files produces. Put the base above a line of three dashes and the override below, in the order you pass them."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Base file, --- , then the override"
+      placeholder={"services:\n  web:\n    image: myapp\n    ports:\n      - \"8080:80\"\n---\nservices:\n  web:\n    ports:\n      - \"9090:80\""}
+      accept=".yml,.yaml,.env,.txt,text/plain"
+      runLabel="Merge"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { previewComposeMerge } from "../lib/tools/compose-vars";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Compose Override Merge Previewer",
+      exportName: "compose-override-merge-previewer",
+      analyze: (input) => previewComposeMerge(input),
+    });
+  }
+</script>
