@@ -975,11 +975,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Ignoring whether the lag ever clears", why: "Lag that grows during peak and drains overnight is capacity working as designed. Lag that never returns to zero means the consumer is permanently slower than the producer.", instead: "Check the shape over a full cycle before adding consumers." },
   ],
 
-  "kafka-consumer-lag-troubleshooting": [
-    { mistake: "Adding consumers to a group already at the partition count", why: "A partition goes to exactly one consumer, so beyond that the extras idle and add rebalance cost without adding throughput.", instead: "Add partitions first, or make each consumer faster." },
-    { mistake: "Treating lag on one partition as a group problem", why: "Lag concentrated on a few partitions is a key-skew problem, not a capacity one. Scaling the group changes nothing.", instead: "Look at per-partition lag. Even lag means capacity, uneven means keys." },
-    { mistake: "Restarting the consumer to clear lag", why: "A restart triggers a rebalance, which stops consumption entirely for its duration and makes the lag worse.", instead: "Fix the cause. Restarting is the one action guaranteed to add lag." },
-  ],
 
   "kafka-cost-estimator": [
     { mistake: "Estimating from produce volume alone", why: "Replication multiplies stored bytes by the replication factor and consumer fan-out multiplies egress. Both dwarf the raw produce figure.", instead: "Include RF for storage and the consumer group count for network." },
@@ -1005,11 +1000,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Using the container name as the advertised host for external clients", why: "It resolves inside the compose network and nowhere else, so anything on the host fails with an unresolvable address.", instead: "Advertise localhost with the mapped port for the external listener." },
   ],
 
-  "kafka-error-code-reference": [
-    { mistake: "Treating a retriable error as a fault", why: "NOT_LEADER_FOR_PARTITION, LEADER_NOT_AVAILABLE and REQUEST_TIMED_OUT are normal during a leader election. The client retries and succeeds.", instead: "Alert on the rate, not on occurrence. A steady trickle is Kafka working." },
-    { mistake: "Retrying a non-retriable error", why: "RECORD_TOO_LARGE and INVALID_CONFIG will never succeed on retry, and retrying hides the real fault behind a delay.", instead: "Check the retriable flag before building a retry path." },
-    { mistake: "Reading NOT_ENOUGH_REPLICAS as a producer problem", why: "It means the in-sync replica count is below min.insync.replicas. The producer is correct and the cluster is degraded.", instead: "Look at broker health, not the client." },
-  ],
 
   "kafka-exactly-once-config-generator": [
     { mistake: "Configuring only the producer half", why: "Transactions without read_committed consumers means aborted records are still read. Half of exactly-once is worse than none, because it costs the throughput and delivers nothing.", instead: "Configure both sides, or do not claim the guarantee." },
@@ -1017,17 +1007,7 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Setting transaction.timeout.ms above the broker's maximum", why: "transaction.max.timeout.ms on the broker caps it, and a producer asking for more is rejected at initialisation.", instead: "Keep the producer value at or below the broker maximum." },
   ],
 
-  "kafka-exception-reference": [
-    { mistake: "Matching on the exception name alone", why: "TimeoutException covers metadata fetch, buffer exhaustion and request timeout, which have different causes and different fixes.", instead: "Read the message and the context. The class name narrows it only a little." },
-    { mistake: "Treating CommitFailedException as a commit problem", why: "It usually means the consumer was removed from the group for exceeding max.poll.interval.ms, so the commit was rejected because the partitions were already reassigned.", instead: "Look at processing time per poll, not at the commit." },
-    { mistake: "Catching and retrying WakeupException", why: "It is thrown deliberately by wakeup() to interrupt a blocking poll, normally for shutdown. Retrying defeats the shutdown.", instead: "Treat it as a shutdown signal." },
-  ],
 
-  "kafka-jmx-metrics-reference": [
-    { mistake: "Collecting every mbean", why: "Kafka exposes thousands, including per-partition metrics that multiply with topic count. Scraping them all costs real broker CPU.", instead: "Whitelist the ones you alert on. The per-topic and per-partition families are the ones that explode." },
-    { mistake: "Alerting on UnderReplicatedPartitions alone", why: "It is the right metric and it is zero during a clean leader election too. UnderMinIsrPartitionCount is the one that means writes are failing.", instead: "Alert on both, with different urgency." },
-    { mistake: "Reading RequestHandlerAvgIdlePercent as a percentage", why: "It is a fraction between 0 and 1. Reading 0.3 as thirty percent idle is correct; reading it as thirty out of a hundred alert thresholds is not.", instead: "Alert below roughly 0.3, and know the units." },
-  ],
 
   "kafka-mtls-config-generator": [
     { mistake: "Assuming mTLS gives authorisation", why: "The certificate establishes an identity. What that identity may do is ACLs, evaluated separately, and by default an authenticated principal can do nothing.", instead: "Grant ACLs to the principal derived from the certificate." },
@@ -1065,11 +1045,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Estimating from broker count alone", why: "The cost is dominated by the data each broker must re-replicate, which depends on partition count and retention, not on how many brokers there are.", instead: "Estimate from bytes to move and the replication throughput available." },
   ],
 
-  "kafka-rebalance-troubleshooting": [
-    { mistake: "Reading heartbeats as progress", why: "The heartbeat thread is separate from processing, so a consumer stuck in a long poll keeps heartbeating while doing nothing. session.timeout.ms will not catch it.", instead: "max.poll.interval.ms is the one that detects a stuck consumer." },
-    { mistake: "Lowering session.timeout.ms to detect failures faster", why: "It makes the group more sensitive to a GC pause or a network blip, so rebalances become more frequent and each one stops consumption.", instead: "Leave it and fix the underlying pause." },
-    { mistake: "Using the eager protocol on a large group", why: "Every membership change stops every consumer. On a group of thirty, one restart pauses all of them.", instead: "Use cooperative-sticky, which only moves the partitions that must move." },
-  ],
 
   "kafka-sasl-jaas-generator": [
     { mistake: "Mixing the four syntaxes", why: "The same login module is written differently in a JAAS file, in sasl.jaas.config, in a Java system property and in Kubernetes. Copying between them without translating produces a parse error at best.", instead: "Generate for the target, and note that sasl.jaas.config must end with a semicolon inside its quoted value." },
@@ -1101,11 +1076,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Choosing cleanup.policy=compact for an event stream", why: "Compaction keeps the latest value per key and discards the history, which for an event log is silent data loss.", instead: "compact for state, delete for events, and compact,delete only when you mean both." },
   ],
 
-  "kafka-version-compatibility-matrix": [
-    { mistake: "Assuming any client works with any broker", why: "Kafka 4.0 removed support for clients older than 2.1 and is KRaft only. Both boundaries are hard and produce connection failures rather than degraded behaviour.", instead: "Check both boundaries before upgrading." },
-    { mistake: "Upgrading clients before brokers", why: "The documented order is brokers first. A newer client against an older broker can request a protocol version the broker does not have.", instead: "Brokers, then inter.broker.protocol.version, then clients." },
-    { mistake: "Forgetting that ZooKeeper is gone in 4.0", why: "There is no ZooKeeper mode to fall back to, so the migration to KRaft must happen before the upgrade rather than after.", instead: "Migrate to KRaft on 3.x first, then upgrade." },
-  ],
 
   "kcat-command-builder": [
     { mistake: "Expecting Java client property names to work", why: "kcat is built on librdkafka, which has its own names. max.poll.records and several others simply do not exist.", instead: "Use the librdkafka names. The overlap is partial and the differences are silent." },
@@ -1167,17 +1137,7 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Forgetting the chart version is separate from appVersion", why: "Helm tracks changes by chart version. Bumping only appVersion means helm upgrade sees no change to the chart.", instead: "Bump version on every chart change." },
   ],
 
-  "kubectl-cheat-sheet": [
-    { mistake: "Using kubectl edit on something a controller owns", why: "The change is reverted at the next reconcile, and in the meantime it diverges from Git without a record.", instead: "Change the source. Use edit only for genuinely cluster-local resources." },
-    { mistake: "Running delete without checking the context", why: "The current context applies to every command that does not override it, and there is no confirmation.", instead: "Show the context in your prompt, and set a default namespace per context." },
-    { mistake: "Assuming apply and create are interchangeable", why: "create fails if the object exists, and apply records the configuration for future three-way merges. Mixing them leaves objects without the annotation apply relies on.", instead: "Use apply consistently." },
-  ],
 
-  "kubernetes-api-version-reference": [
-    { mistake: "Assuming every removed API has a drop-in replacement", why: "PodSecurityPolicy was removed in 1.25 with no equivalent object. The replacement is Pod Security admission, which is configured entirely differently.", instead: "Check for a replacement rather than assuming a version bump is enough." },
-    { mistake: "Reading deprecated as safe", why: "Deprecated means it still works. Removed means the apply fails. The window between them is usually a few releases, not a few years.", instead: "Track the removal version, which is the date that matters." },
-    { mistake: "Checking only your own manifests", why: "Charts, operators and vendored YAML carry old apiVersions too, and they fail the same way.", instead: "Render everything that gets applied, then check." },
-  ],
 
   "kubernetes-cluster-cost-estimator": [
     { mistake: "Costing nodes and stopping there", why: "Load balancers, persistent volumes, snapshots, egress and the control plane are frequently a larger share than compute, and none appears on the node bill.", instead: "Include all of them. Egress in particular surprises people." },
@@ -1197,11 +1157,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Setting replicas in the manifest while an HPA manages it", why: "They fight: the HPA scales up and the next apply scales back down.", instead: "Remove replicas from the manifest once an HPA owns it." },
   ],
 
-  "kubernetes-exit-code-reference": [
-    { mistake: "Reading 137 as always OOMKilled", why: "137 is 128 plus 9, so SIGKILL. The OOM killer sends it, and so does a failed liveness probe and a termination that exceeded the grace period.", instead: "Check the pod's reason field and the node's events. The code alone does not distinguish them." },
-    { mistake: "Treating 143 as a failure", why: "143 is SIGTERM, which is a normal shutdown. Seeing it after a rollout means the container did what it was asked.", instead: "Only investigate it when nothing asked for a shutdown." },
-    { mistake: "Ignoring 126 and 127", why: "126 means the command was found and not executable, 127 means not found. Both are usually a bad entrypoint or a missing shell in a distroless image.", instead: "Check the image's actual contents, not the Dockerfile." },
-  ],
 
   "kubernetes-hpa-generator": [
     { mistake: "Not setting resource requests", why: "The HPA computes utilisation as a percentage of the request. With no request there is no denominator, so it reports unknown and never scales.", instead: "Set CPU and memory requests on every container the HPA targets." },
@@ -1257,11 +1212,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Expecting a PDB to prevent all disruption", why: "It only covers voluntary evictions. A node failure, an OOM kill or a delete ignores it entirely.", instead: "It is a drain guard, not an availability guarantee." },
   ],
 
-  "kubernetes-pod-status-reference": [
-    { mistake: "Reading the STATUS column as a phase", why: "Only Pending, Running, Succeeded, Failed and Unknown are real phases. CrashLoopBackOff, ErrImagePull and Terminating are reasons and states kubectl composes for display.", instead: "Use kubectl get pod -o jsonpath for status.phase when you need the actual phase." },
-    { mistake: "Reading Running as healthy", why: "Running means the container started. A pod failing its readiness probe is Running and serving nothing.", instead: "Check the Ready column, which is the one that decides traffic." },
-    { mistake: "Treating Terminating as stuck", why: "A pod stays Terminating for its grace period, and longer if a finalizer has not completed. That is usually correct behaviour rather than a hang.", instead: "Check for finalizers before force deleting, which can orphan resources." },
-  ],
 
   "kubernetes-probe-generator": [
     { mistake: "Using a liveness probe with a short initial delay", why: "The container is killed before it finishes starting, which produces a restart loop that looks like a crash.", instead: "Use a startup probe for slow starters, and let liveness begin after it passes." },
@@ -1311,11 +1261,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Assuming the whole chain expires together", why: "The leaf, the intermediates and the root have separate dates, and an intermediate expiring breaks everything under it.", instead: "Track all of them, not just the leaf." },
   ],
 
-  "kubernetes-well-known-labels": [
-    { mistake: "Inventing labels that duplicate a well-known one", why: "Tools read app.kubernetes.io/name and kubernetes.io/arch. A custom equivalent is invisible to every dashboard and selector that expects the standard.", instead: "Use the well-known label where one exists." },
-    { mistake: "Using a well-known label for something else", why: "app.kubernetes.io/component has a defined meaning, and repurposing it produces confusing output in anything that reads it.", instead: "Add your own prefixed label instead." },
-    { mistake: "Putting a well-known label in a Deployment selector", why: "Selectors are immutable, so a label whose meaning may evolve is a poor choice to freeze.", instead: "Select on a stable internal label and use the well-known ones for description." },
-  ],
 
   "kubernetes-yaml-generator": [
     { mistake: "Generating a manifest and applying it unchanged", why: "A generator produces a starting point. Resource requests, probes and security context all depend on the workload and no generator can know them.", instead: "Treat the output as a draft, and fill in the parts specific to your application." },
@@ -1431,5 +1376,450 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Costing instances and stopping there", why: "Cross-zone replication, consumer egress, backups and snapshots are all billed separately and frequently exceed compute.", instead: "Include every line. Egress in particular surprises people." },
     { mistake: "Provisioning memory as though all of it is usable", why: "Only 60 to 70% is available for data once buffers and fork headroom are accounted for.", instead: "Cost the usable capacity, not the provisioned figure." },
     { mistake: "Committing to reserved capacity before rightsizing", why: "A commitment on capacity you did not need locks the waste in for a year.", instead: "Rightsize first, then commit to what remains." },
+  ],
+  "redis-conf-generator": [
+    {
+      mistake: "Setting maxmemory to the size of the machine",
+      why: "Replication buffers, client buffers and the fork during a save all live outside that limit, so resident memory goes above it and the kernel kills the process.",
+      instead: "Leave 30 to 40 percent free.",
+    },
+    {
+      mistake: "Leaving maxmemory-policy at the default on a cache",
+      why: "The default is noeviction. Writes start failing at the limit while reads keep working, so the instance looks healthy and stops caching anything new.",
+      instead: "Set allkeys-lru or allkeys-lfu explicitly.",
+    },
+    {
+      mistake: "Putting requirepass in the file and committing it",
+      why: "The credential is then in the repository history, and it outlives every rotation. Removing the line later does not remove it from history.",
+      instead: "Inject it at runtime from a secret store.",
+    },
+    {
+      mistake: "Assuming CONFIG SET changes survive a restart",
+      why: "CONFIG SET applies immediately and is lost on restart unless CONFIG REWRITE is run. A setting fixed during an incident quietly reverts.",
+      instead: "Run CONFIG REWRITE, or change the file and restart.",
+    },
+  ],
+  "redis-acl-generator": [
+    {
+      mistake: "Writing -@dangerous before +@all",
+      why: "Rules apply left to right, so the revocation happens to a user with no permissions and the grant then hands back everything. The result is a superuser that reads like a restricted account.",
+      instead: "Grant first, revoke second.",
+    },
+    {
+      mistake: "Using the > form with a clear-text password",
+      why: "The password ends up in the config file, in shell history and in any log that captured the command.",
+      instead: "Use the # form with a SHA-256 hash.",
+    },
+    {
+      mistake: "Granting a key pattern but no commands",
+      why: "The user authenticates and then fails every call, which looks like a network or client fault rather than a permissions one.",
+      instead: "Grant both, and test with the real application.",
+    },
+    {
+      mistake: "Assuming ~pattern covers pub/sub channels",
+      why: "Channels use &pattern and are tracked separately. From Redis 7 the default is no channels at all.",
+      instead: "Add &pattern explicitly if the user subscribes.",
+    },
+  ],
+  "redis-maxmemory-config-generator": [
+    {
+      mistake: "Setting maxmemory to the machine size",
+      why: "The fork during a background save needs memory proportional to the write rate, and it comes from outside the limit. The kernel kills the process during the save.",
+      instead: "Use about 65 percent, and less if writes are heavy.",
+    },
+    {
+      mistake: "Choosing a volatile- policy without setting TTLs",
+      why: "Nothing is eligible for eviction, so writes fail at the limit exactly as they would under noeviction.",
+      instead: "Confirm keys get a TTL, or use the allkeys- variant.",
+    },
+    {
+      mistake: "Setting the container memory limit equal to maxmemory",
+      why: "Resident size is always larger, so the container is killed instead of the policy applying.",
+      instead: "Set the container limit above maxmemory.",
+    },
+    {
+      mistake: "Leaving maxmemory-samples at 5",
+      why: "LRU and LFU are approximate: Redis samples that many keys and evicts the best of the sample. At 5 the choice is noticeably worse than true LRU.",
+      instead: "Use 10 unless CPU is the bottleneck.",
+    },
+  ],
+  "redis-persistence-config-generator": [
+    {
+      mistake: "Sizing the machine for the dataset and not the fork",
+      why: "A background save forks, and copy-on-write means the extra memory is proportional to the writes during the save. On a write-heavy instance that approaches a second copy.",
+      instead: "Size for the peak during a save.",
+    },
+    {
+      mistake: "Choosing appendfsync always for safety",
+      why: "It costs roughly an order of magnitude in throughput to remove a one second window that almost nobody actually needs removed.",
+      instead: "Use everysec unless you can state why one second matters.",
+    },
+    {
+      mistake: "Turning off stop-writes-on-bgsave-error",
+      why: "It is usually turned off to stop an alert. It makes a failed save silent, so a full disk produces no symptom until the snapshot is needed.",
+      instead: "Leave it on and fix the underlying failure.",
+    },
+    {
+      mistake: "Backing up by copying the AOF while it is being written",
+      why: "The copy can land mid-rewrite and be unusable. There is no lock to tell you this happened.",
+      instead: "Copy the RDB, or use BGSAVE and copy the result.",
+    },
+  ],
+  "redis-lua-script-generator": [
+    {
+      mistake: "Building a key name inside the script",
+      why: "Redis Cluster routes by the keys in KEYS. A key constructed in the body is invisible to routing, so the script works on one instance and breaks when the data is sharded.",
+      instead: "Compute key names in the client and pass them in KEYS.",
+    },
+    {
+      mistake: "Expecting a failed script to roll back",
+      why: "Atomic means uninterrupted, not transactional. Commands that already ran stay applied when a later one raises.",
+      instead: "Validate everything before the first write.",
+    },
+    {
+      mistake: "Iterating a large collection inside a script",
+      why: "The whole server is stopped for the duration. Once it passes busy-reply-threshold, SCRIPT KILL will not work if the script has written.",
+      instead: "Bound the work, or do it in the client across several calls.",
+    },
+    {
+      mistake: "Sending only EVALSHA and never the body",
+      why: "The script cache is in memory and is not replicated. After a restart or a failover every call fails with NOSCRIPT.",
+      instead: "Handle NOSCRIPT by resending the script once.",
+    },
+    {
+      mistake: "Getting the key count wrong in EVALSHA",
+      why: "The number after the sha is the key count. Too low and the extra names land in ARGV, so the script reads empty values and does nothing, silently.",
+      instead: "Count the keys, and let the client library do it.",
+    },
+  ],
+  "redis-tls-config-generator": [
+    {
+      mistake: "Setting tls-port and thinking the migration is done",
+      why: "The plaintext port stays open until port is set to 0, and a client using it looks exactly like one that is not.",
+      instead: "Set port 0 once every client has moved.",
+    },
+    {
+      mistake: "Leaving tls-replication off",
+      why: "The replication link stays unencrypted, so the whole dataset crosses the network in the clear on every full resync.",
+      instead: "Set tls-replication yes and tls-cluster yes.",
+    },
+    {
+      mistake: "Pointing tls-ca-cert-file at a public CA bundle",
+      why: "That would trust any certificate signed by any public CA, which is every certificate on the internet.",
+      instead: "Point it at the CA that signed your client certificates.",
+    },
+    {
+      mistake: "Not tracking certificate expiry",
+      why: "Expiry is a cluster-wide authentication outage that arrives without warning.",
+      instead: "Automate renewal and alert well before the date.",
+    },
+  ],
+  "redis-sentinel-config-generator": [
+    {
+      mistake: "Running two sentinels",
+      why: "A majority of two is two, so losing either one makes failover impossible. Two sentinels detect an outage and can do nothing about it.",
+      instead: "Run three, on three separate hosts.",
+    },
+    {
+      mistake: "Lowering the quorum to make failover easier",
+      why: "The quorum only controls agreement that the primary is down. The majority requirement for performing the failover is separate and cannot be lowered.",
+      instead: "Add sentinels rather than lowering the quorum.",
+    },
+    {
+      mistake: "Pointing clients at the primary's address",
+      why: "After a promotion the client keeps writing to the old primary, which now rejects writes with READONLY.",
+      instead: "Use the client library's Sentinel support.",
+    },
+    {
+      mistake: "Deploying sentinel.conf from configuration management on every restart",
+      why: "Sentinel rewrites the file to record the current primary and its peers. Overwriting it discards that state.",
+      instead: "Template it once, then exclude it.",
+    },
+  ],
+  "redis-cluster-config-generator": [
+    {
+      mistake: "Opening the client port and not the bus port",
+      why: "Nodes gossip on the client port plus 10000. Without it every node believes the others are down while clients connect normally.",
+      instead: "Open both between all nodes.",
+    },
+    {
+      mistake: "Running fewer than three primaries",
+      why: "Failover needs a majority of primaries, which cannot exist below three.",
+      instead: "Run three, even if one would hold the data.",
+    },
+    {
+      mistake: "Copying nodes.conf between nodes",
+      why: "It is written by Redis and carries the node's own id and its view of the cluster. Two nodes with the same id will not form a cluster.",
+      instead: "Let each node create its own.",
+    },
+    {
+      mistake: "Leaving a database index in the connection string",
+      why: "Cluster mode supports database 0 only, and SELECT fails on anything else.",
+      instead: "Remove the index from every connection URL.",
+    },
+  ],
+  "redis-docker-compose-generator": [
+    {
+      mistake: "Publishing 6379 without an address",
+      why: "Docker publishes to every interface and writes its own firewall rules, so the host firewall does not stop it. An unauthenticated Redis on a reachable address is remote code execution.",
+      instead: "Bind it to 127.0.0.1, or do not publish it.",
+    },
+    {
+      mistake: "Relying on an anonymous volume",
+      why: "docker compose down removes it, and down is a routine command.",
+      instead: "Use a named volume.",
+    },
+    {
+      mistake: "Treating container start as readiness",
+      why: "Dependent services connect before Redis answers, producing intermittent failures on the first request.",
+      instead: "Add a healthcheck that runs redis-cli ping.",
+    },
+    {
+      mistake: "Using the development file in production",
+      why: "It has no password, no TLS and no resource limits, because those cannot be generated meaningfully.",
+      instead: "Treat it as a starting point and add all three.",
+    },
+  ],
+  "redis-client-config-generator": [
+    {
+      mistake: "Leaving the socket timeout unset",
+      why: "A dropped connection blocks the calling thread until the kernel's TCP timeout, which can be minutes. In a thread pool that takes the whole service down.",
+      instead: "Set both a connect and a command timeout.",
+    },
+    {
+      mistake: "Raising the pool size to fix latency",
+      why: "Redis runs commands on one thread, so extra connections add contention rather than capacity.",
+      instead: "Use pipelining, and size the pool for concurrency.",
+    },
+    {
+      mistake: "Putting the password in source",
+      why: "It ends up in version control history, and deleting the line later does not remove it from history.",
+      instead: "Read it from the environment or a secret store.",
+    },
+    {
+      mistake: "Assuming the library defaults are conservative",
+      why: "go-redis defaults to ten connections per CPU and ioredis retries twenty times per request. Neither is what most people expect.",
+      instead: "Set the values explicitly.",
+    },
+  ],
+  "redis-memory-stats-analyzer": [
+    {
+      mistake: "Reading a fragmentation ratio below 1.0 as good",
+      why: "It means resident memory is smaller than allocated, so the process is partly in swap. That is worse than fragmentation, not better.",
+      instead: "Check the operating system and remove the swap pressure.",
+    },
+    {
+      mistake: "Running activedefrag because the ratio is not 1.0",
+      why: "Defragmentation cannot help a ratio below 1.0, and it costs CPU. It only addresses the case above roughly 1.5.",
+      instead: "Read which side of 1.0 the number is on first.",
+    },
+    {
+      mistake: "Sizing the machine from current allocation",
+      why: "Memory is released to the allocator but often not to the operating system, so resident size tracks the peak rather than the current total.",
+      instead: "Size for peak.allocated.",
+    },
+    {
+      mistake: "Treating one node's output as the cluster's",
+      why: "Each node reports only its own memory. A shard with a problem does not appear in another shard's numbers.",
+      instead: "Collect it from every node.",
+    },
+  ],
+  "redis-bigkeys-analyzer": [
+    {
+      mistake: "Chasing the biggest --bigkeys key for a memory problem",
+      why: "It reports element count for collections. A key with fewer, larger elements can use much more memory.",
+      instead: "Run --memkeys, or MEMORY USAGE on the specific keys.",
+    },
+    {
+      mistake: "Deleting a huge collection with DEL",
+      why: "DEL is O(N) for collections and blocks the single thread for the whole free.",
+      instead: "Use UNLINK, which frees it on a background thread.",
+    },
+    {
+      mistake: "Running it against the primary during peak",
+      why: "It walks the entire keyspace issuing commands per key, which is sustained extra load.",
+      instead: "Run it against a replica.",
+    },
+    {
+      mistake: "Treating the summary as a complete picture",
+      why: "It names only the largest key per type. Many medium keys can matter more in total and never appear.",
+      instead: "Use a prefix breakdown for aggregate shape.",
+    },
+  ],
+  "redis-client-list-analyzer": [
+    {
+      mistake: "Leaving a MONITOR session running",
+      why: "It receives every command the server executes, at a large sustained cost on the one thread.",
+      instead: "CLIENT KILL it, and use SLOWLOG instead.",
+    },
+    {
+      mistake: "Raising client-output-buffer-limit to stop disconnects",
+      why: "The disconnect is the symptom. Raising the limit moves the failure into the server's memory, which is outside maxmemory.",
+      instead: "Fix why the client is not reading.",
+    },
+    {
+      mistake: "Opening a connection per request",
+      why: "Connections share one execution thread, so more of them add contention rather than capacity.",
+      instead: "Use a pool sized for concurrency.",
+    },
+    {
+      mistake: "Setting a server-side timeout to clear idle connections",
+      why: "Pooled clients hold idle connections on purpose. Closing them causes reconnect churn.",
+      instead: "Leave them unless the count is growing.",
+    },
+  ],
+  "redis-latency-analyzer": [
+    {
+      mistake: "Reading an empty report as a healthy server",
+      why: "The monitor is disabled by default, so an empty report is also what a server with constant stalls produces.",
+      instead: "CONFIG SET latency-monitor-threshold 100 first.",
+    },
+    {
+      mistake: "Setting the threshold at runtime only",
+      why: "CONFIG SET is lost on restart, so the monitoring quietly stops after the next one.",
+      instead: "Put it in redis.conf as well.",
+    },
+    {
+      mistake: "Treating a fork event as something to tune",
+      why: "Fork cost scales with mapped memory and is inherent to saving. There is no setting that removes it.",
+      instead: "Move saves to a replica, or reduce memory per instance.",
+    },
+    {
+      mistake: "Using LATENCY to find which command was slow",
+      why: "It names the subsystem, not the command.",
+      instead: "Use SLOWLOG for the specific command and its arguments.",
+    },
+  ],
+  "redis-keyspace-analyzer": [
+    {
+      mistake: "Using KEYS * to get the list",
+      why: "It blocks the server for the whole scan, which on a large keyspace is a visible outage.",
+      instead: "Use redis-cli --scan.",
+    },
+    {
+      mistake: "Counting keys by summing SCAN batch sizes",
+      why: "SCAN can return the same key more than once, so the sum overcounts.",
+      instead: "Deduplicate, or use DBSIZE for a count.",
+    },
+    {
+      mistake: "Assuming a big prefix means a memory problem",
+      why: "This counts keys, not bytes. A small family of large values can use far more memory.",
+      instead: "Cross-check with --memkeys.",
+    },
+    {
+      mistake: "Treating one scan as a census",
+      why: "It is a sample spread over the time the scan took, on one node.",
+      instead: "Repeat it, and scan every node on a cluster.",
+    },
+  ],
+  "redis-set-command-builder": [
+    {
+      mistake: "Rewriting a key with a plain SET and expecting the TTL to survive",
+      why: "It does not. The expiry is discarded and the key becomes permanent.",
+      instead: "Pass KEEPTTL, or set the expiry again.",
+    },
+    {
+      mistake: "Releasing a SET NX lock with DEL",
+      why: "If your lock already expired, DEL removes whoever holds it now.",
+      instead: "Use a Lua compare-and-delete against your token.",
+    },
+    {
+      mistake: "Using SETEX and a separate SETNX for a lock",
+      why: "Two commands are not atomic, so the process can die between them and leave a key with no expiry.",
+      instead: "One SET with NX and EX together.",
+    },
+    {
+      mistake: "Assuming NX with GET works everywhere",
+      why: "It is a syntax error before Redis 7.0.",
+      instead: "Check the server version, or use a script.",
+    },
+  ],
+  "redis-zrange-builder": [
+    {
+      mistake: "Writing REV bounds low then high",
+      why: "REV expects the higher bound first. The other order describes an empty range and returns nothing, with no error.",
+      instead: "Put the high bound first when using REV.",
+    },
+    {
+      mistake: "Paginating with an index range and LIMIT",
+      why: "LIMIT is not valid with an index range.",
+      instead: "Use BYSCORE with LIMIT offset count.",
+    },
+    {
+      mistake: "Using BYLEX on a set with varying scores",
+      why: "Lexicographic order only holds when every member shares a score. Otherwise the result is not alphabetical.",
+      instead: "Use a single score, conventionally 0, or use BYSCORE.",
+    },
+    {
+      mistake: "Dropping the parenthesis on an exclusive bound",
+      why: "Bounds are inclusive by default, so the range quietly includes one extra element.",
+      instead: "Keep ( attached to the value.",
+    },
+  ],
+  "redis-scan-planner": [
+    {
+      mistake: "Counting keys by summing SCAN batch lengths",
+      why: "SCAN can return the same key more than once, so the total overcounts.",
+      instead: "Deduplicate on the client, or use DBSIZE.",
+    },
+    {
+      mistake: "Stopping when a batch comes back empty",
+      why: "An empty batch with a non-zero cursor is normal, especially with MATCH.",
+      instead: "Stop only when the returned cursor is 0.",
+    },
+    {
+      mistake: "Raising COUNT to make a selective MATCH cheaper for the server",
+      why: "It does make each call more productive, but it also makes each call longer, and MATCH never reduces the work done.",
+      instead: "Balance it; a few hundred is usually right.",
+    },
+    {
+      mistake: "Scanning one node of a cluster",
+      why: "You see only the slots that node owns.",
+      instead: "Iterate every primary and combine.",
+    },
+  ],
+  "redis-key-name-validator": [
+    {
+      mistake: "Using one hash tag for every key",
+      why: "It forces the whole keyspace into one slot on one node, so the cluster cannot balance.",
+      instead: "Tag by the group that must stay together, such as a tenant id.",
+    },
+    {
+      mistake: "Building a key from unsanitised user input",
+      why: "A newline or a null byte produces a key nobody can see in any diagnostic.",
+      instead: "Strip control characters, or hash the variable part.",
+    },
+    {
+      mistake: "Assuming {} makes a hash tag",
+      why: "An empty brace pair is not a tag, and neither is an unclosed brace. The whole key is hashed instead.",
+      instead: "Put a real value between the braces.",
+    },
+    {
+      mistake: "Mixing colons, dots and dashes as separators",
+      why: "Prefix patterns written for one convention silently miss the others.",
+      instead: "Pick one separator and use it everywhere.",
+    },
+  ],
+  "redis-cluster-compatibility-checker": [
+    {
+      mistake: "Assuming a multi-key command works because it works today",
+      why: "On a single instance every key is in the same place. The failure appears only after sharding.",
+      instead: "Hash-tag keys that are read together.",
+    },
+    {
+      mistake: "Keeping a database index in the connection string",
+      why: "Cluster mode has only database 0 and SELECT fails on anything else.",
+      instead: "Remove the index and use key prefixes.",
+    },
+    {
+      mistake: "Running KEYS or DBSIZE against one node for a cluster-wide answer",
+      why: "Each node knows only its own slots, so the answer is a fraction.",
+      instead: "Query every primary and combine.",
+    },
+    {
+      mistake: "Building key names inside a Lua script",
+      why: "Routing uses the declared KEYS. A key built in the body is invisible to it.",
+      instead: "Pass every key through KEYS.",
+    },
   ],
 };

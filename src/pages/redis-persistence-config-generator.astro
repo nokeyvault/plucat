@@ -1,0 +1,56 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "AOF and RDB do different jobs, and both cost a fork",
+  intro: "The two are usually presented as alternatives. They are better understood as a recovery mechanism and a backup mechanism, and most production instances want both.",
+  sections: [
+    { heading: "The AOF is what you recover from", body: "It is a log of every write, replayed on startup. With appendfsync everysec the worst case is one second of writes, which is what makes it the recovery path rather than the snapshot." },
+    { heading: "The RDB is what you copy off the box", body: "A single compact file at a point in time. It loads much faster than replaying an AOF and it is what a backup job should take. It is a poor recovery mechanism precisely because it is point in time." },
+    { heading: "appendfsync always is not the safe default", body: "It makes every write wait for an fsync, costing roughly an order of magnitude in throughput. It is the strongest durability Redis offers and it is rarely what was intended: everysec is the default because losing at most one second is usually the right trade." },
+    { heading: "Peak disk is not the dataset size", body: "A rewrite writes a new AOF while the old one still exists, so peak disk is roughly the dataset plus the RDB plus two AOF copies. A full disk during a rewrite stops writes with a MISCONF error, which is a confusing symptom for a disk problem." },
+    { heading: "Rewrites are triggered by growth, not by the clock", body: "auto-aof-rewrite-percentage 100 means rewrite when the file has doubled since the last one. The interval therefore depends entirely on the write rate, so an instance can go from one rewrite a day to one every few minutes when traffic changes." },
+  ],
+};
+---
+
+<Tool slug="redis-persistence-config-generator">
+  <span slot="intro">
+    Choose a durability level and get the AOF and RDB settings that deliver it, with the resources they need stated rather than assumed. Both mechanisms fork, and the fork is what sizing usually misses.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="What you can afford to lose"
+      placeholder={`durability: balanced
+role: datastore`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generatePersistence } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Persistence Config Generator",
+      exportName: "redis-persistence-config-generator",
+      analyze: (input) => generatePersistence(input),
+    });
+  }
+</script>

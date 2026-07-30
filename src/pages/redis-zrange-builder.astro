@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "One command, three range types, and an argument order that flips",
+  intro: "Redis 6.2 merged six commands into ZRANGE. The options are clearer than the old names, and two of them interact in ways that fail silently.",
+  sections: [
+    { heading: "REV swaps which bound comes first", body: "Without REV you give the low bound then the high one. With REV you give the HIGH bound then the low one. Getting it the wrong way round is not an error: it describes an empty range, so Redis returns nothing and nothing explains why. This is the most common ZRANGE bug there is." },
+    { heading: "LIMIT only exists for BYSCORE and BYLEX", body: "An index range already takes a start and a stop, so an offset and count would be meaningless and Redis rejects the combination. For score ranges LIMIT is how pagination works, and it is the reason to prefer BYSCORE over index ranges for paging." },
+    { heading: "BYLEX is only meaningful when every score is identical", body: "Lexicographic ordering assumes the set is ordered by member. If scores differ, the ordering is by score first, and the result is not the alphabetical range it appears to be. Nothing warns about this, because it is a valid query over a set that happens to be shaped differently than assumed." },
+    { heading: "A leading parenthesis makes a bound exclusive", body: "Bounds are inclusive by default and the parenthesis is the only way to exclude an endpoint. It is easy to lose when a bound is built by string concatenation, and losing it produces an off-by-one that is invisible in the query." },
+    { heading: "The old commands still work", body: "ZRANGEBYSCORE, ZREVRANGE and the rest are soft-deprecated rather than removed. On a server older than 6.2 they are the only option, because ZRANGE there does not accept BYSCORE, BYLEX or REV." },
+  ],
+};
+---
+
+<Tool slug="redis-zrange-builder">
+  <span slot="intro" set:html={"Build a <code>ZRANGE</code>. The bug this exists to prevent: with <code>REV</code>, the <strong>higher</strong> bound comes first. Writing the arguments in the order you say them out loud returns an empty result with no error at all."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The query"
+      placeholder={`key: leaderboard
+by: score
+min: 100
+max: 500
+with-scores: yes`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Build"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { buildZrange } from "../lib/tools/redis-command-build";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis ZRANGE Query Builder",
+      exportName: "redis-zrange-builder",
+      analyze: (input) => buildZrange(input),
+    });
+  }
+</script>

@@ -1,9 +1,16 @@
 ---
-// The reference pages: a filter box over a set of entries.
+// The reference pages: a set of entries, rendered and nothing else.
 //
-// Markup only. Filtering is mountReference() in src/lib/tools/reference.ts,
-// wired through data-reference-* attributes, the same split every other tool
-// on this site uses.
+// STATIC ON PURPOSE. There was a filter box here until 2026-07-29, driven by
+// mountReference(). It was removed, and browser find got BETTER as a result:
+// the filter worked by setting `hidden` on non-matching rows, so Ctrl+F could
+// not see anything the filter had hidden. Now every entry is always in the
+// document, so find highlights matches, steps between them, and works with
+// JavaScript disabled.
+//
+// It also removed the only JavaScript these pages had. Ten of the thirteen had
+// shipped with the box present and mountReference() never called, so it was
+// inert on every one of them and nothing noticed.
 //
 // Rendered as a definition list of cards rather than a <table> on purpose.
 // These entries have one short key and two or three paragraphs of prose, and
@@ -32,43 +39,16 @@ export interface ReferenceGroup {
 
 interface Props {
   groups: ReferenceGroup[];
-  searchPlaceholder: string;
 }
 
-const { groups, searchPlaceholder } = Astro.props;
+const { groups } = Astro.props;
 const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
 ---
 
 <div data-reference class="mx-auto max-w-5xl px-6">
-  <div class="sticky top-0 z-10 -mx-6 bg-white/90 px-6 py-4 backdrop-blur">
-    <label class="relative block">
-      <span class="sr-only">Filter entries</span>
-      <svg
-        class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-600"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="7"></circle>
-        <path d="m20 20-3.5-3.5"></path>
-      </svg>
-      <input
-        type="search"
-        data-reference-search
-        placeholder={searchPlaceholder}
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        class="w-full rounded-xl border border-ink-300 bg-white py-3 pl-11 pr-4 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-      />
-    </label>
-    <p data-reference-count class="mt-2 text-xs font-medium text-ink-600">
-      {total} entries
-    </p>
-  </div>
+  <p class="text-xs font-medium text-ink-600">
+    {total} entries. Use your browser's find, Ctrl+F or Cmd+F, to jump to one.
+  </p>
 
   <div class="mt-4 flex flex-col gap-10">
     {
@@ -112,13 +92,4 @@ const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
       ))
     }
   </div>
-
-  <p
-    data-reference-empty
-    hidden
-    class="mt-8 rounded-xl border border-ink-200 bg-ink-50 p-6 text-sm text-ink-700"
-  >
-    Nothing matches that. Try the number on its own, or a single word from the
-    message.
-  </p>
 </div>

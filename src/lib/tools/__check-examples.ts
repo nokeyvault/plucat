@@ -118,6 +118,17 @@ import {
   analyzeClusterSlots,
   analyzeKeyspaceFlags,
 } from "./redis-ops-analyze";
+import {
+  analyzeMemoryStats, analyzeBigkeys, analyzeClientList, analyzeLatency, analyzeKeyspace,
+} from "./redis-inspect";
+import {
+  buildSetCommand, buildZrange, planScan, validateKeyNames, checkClusterCompatibility,
+} from "./redis-command-build";
+import {
+  generateRedisConf, generateAcl, generateMaxmemory, generatePersistence,
+  generateLuaScript, generateTls, generateSentinel, generateCluster,
+  generateCompose, generateClientConfig,
+} from "./redis-generate";
 
 const failures: string[] = [];
 let pass = 0;
@@ -149,6 +160,26 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "redis-ttl-converter": (i) => analyzeTtl(i, "seconds"),
   "redis-stream-id-parser": analyzeStreamId,
   "redis-conf-validator": analyzeConfValidate,
+  "redis-conf-generator": generateRedisConf,
+  "redis-memory-stats-analyzer": analyzeMemoryStats,
+  "redis-bigkeys-analyzer": analyzeBigkeys,
+  "redis-client-list-analyzer": analyzeClientList,
+  "redis-latency-analyzer": analyzeLatency,
+  "redis-keyspace-analyzer": analyzeKeyspace,
+  "redis-set-command-builder": buildSetCommand,
+  "redis-zrange-builder": buildZrange,
+  "redis-scan-planner": planScan,
+  "redis-key-name-validator": validateKeyNames,
+  "redis-cluster-compatibility-checker": checkClusterCompatibility,
+  "redis-acl-generator": generateAcl,
+  "redis-maxmemory-config-generator": generateMaxmemory,
+  "redis-persistence-config-generator": generatePersistence,
+  "redis-lua-script-generator": generateLuaScript,
+  "redis-tls-config-generator": generateTls,
+  "redis-sentinel-config-generator": generateSentinel,
+  "redis-cluster-config-generator": generateCluster,
+  "redis-docker-compose-generator": generateCompose,
+  "redis-client-config-generator": generateClientConfig,
   "redis-config-linter": analyzeConfLint,
   "redis-conf-to-config-set": analyzeConfToConfigSet,
   "redis-acl-decoder": analyzeAclDecode,

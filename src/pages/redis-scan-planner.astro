@@ -1,0 +1,56 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The guarantees SCAN gives, and the ones it does not",
+  intro: "SCAN is the safe way to walk a keyspace, and its contract is weaker than most code assumes.",
+  sections: [
+    { heading: "A key can be returned more than once", body: "The guarantee is that a key present for the whole iteration is returned at least once, and that a key absent throughout is never returned. Keys added or removed during the scan may or may not appear, and any key may appear repeatedly. Code that counts by summing batch sizes overcounts, and code that acts on each key must be safe to run twice." },
+    { heading: "COUNT is a hint about work, not a page size", body: "The server uses it to decide how much to do per call and may return more keys, fewer, or none at all while still returning a non-zero cursor. An empty batch does not mean the end. The iteration is finished when the RETURNED cursor is 0, and nothing else." },
+    { heading: "MATCH filters after the work is done", body: "The pattern does not make the scan cheaper. The server still walks COUNT keys and then discards those that do not match, so a selective pattern over a large keyspace produces many empty batches while paying full cost for each. Raise COUNT when the pattern is selective." },
+    { heading: "A large COUNT is a latency spike", body: "Each call is a single operation on the one thread. A large COUNT trades round trips for a longer pause per call, and past a few thousand that pause is measurable by every other client. A few hundred is the usual working range." },
+    { heading: "On a cluster, SCAN covers one node", body: "Each node has its own cursor space and its own slots. Scanning one node and treating the result as the keyspace silently sees a fraction of it. Every primary has to be iterated separately." },
+  ],
+};
+---
+
+<Tool slug="redis-scan-planner">
+  <span slot="intro" set:html={"Plan a <code>SCAN</code> loop. Two things about it are routinely assumed and wrong: <code>COUNT</code> is a hint rather than a page size, and the same key can be returned more than once in a single iteration."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The iteration"
+      placeholder={`keyspace-size: 5000000
+count: 500
+match: session:*
+cluster: no`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Plan"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { planScan } from "../lib/tools/redis-command-build";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis SCAN Iteration Planner",
+      exportName: "redis-scan-planner",
+      analyze: (input) => planScan(input),
+    });
+  }
+</script>

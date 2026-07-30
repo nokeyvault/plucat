@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What changes when you turn cluster mode on",
+  intro: "Cluster mode is not a transparent scale-out. Several things that worked before stop working, and they fail in ways that point at the application rather than at the cluster.",
+  sections: [
+    { heading: "Three primaries is the minimum, whatever the data size", body: "Failover requires a majority of primaries to agree a node is down, which is impossible below three. If one node would hold all the data, that is fine: run three anyway, or use a single instance with replicas and Sentinel." },
+    { heading: "The bus port is a separate firewall rule", body: "Nodes gossip on the client port plus 10000. Open the client port and not the bus port and clients connect to every node perfectly well while the nodes all believe each other are down. The symptom looks like a network problem inside the cluster, because it is one." },
+    { heading: "Only database 0 exists", body: "SELECT on any other index fails. A connection URL with a database number in it cannot work against a cluster, and the error appears at connect time rather than where the number was configured." },
+    { heading: "Multi-key commands need the keys in one slot", body: "MGET, MSET and anything else touching several keys fails with CROSSSLOT unless every key hashes to the same slot. A hash tag, the part in braces, is what forces that, and choosing the tag badly concentrates the keyspace on one node." },
+    { heading: "cluster-require-full-coverage is a real choice", body: "On, which is the default, the whole cluster stops serving if any slot is unassigned: consistency over availability. Off, it serves the slots it has. Neither is wrong, and defaulting into one without deciding usually is." },
+  ],
+};
+---
+
+<Tool slug="redis-cluster-config-generator">
+  <span slot="intro">
+    Generate the cluster-mode settings and the redis-cli command that creates the cluster. The failure that costs the most time is the bus port: nodes gossip on the client port plus 10000, and opening only the client port produces a cluster where every node thinks the others are down.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The cluster shape"
+      placeholder={`primaries: 3
+replicas-per-primary: 1
+port: 6379`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateCluster } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Cluster Config Generator",
+      exportName: "redis-cluster-config-generator",
+      analyze: (input) => generateCluster(input),
+    });
+  }
+</script>

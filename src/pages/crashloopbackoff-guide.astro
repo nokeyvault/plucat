@@ -85,7 +85,6 @@ report-x   0/1   CrashLoopBackOff   5
   <ReferenceTable
     slot="tool"
     groups={CRASHLOOP_GROUPS}
-    searchPlaceholder="137, OOMKilled, liveness, ImagePullBackOff, init"
   />
 
   <ToolExplainer
@@ -94,10 +93,3 @@ report-x   0/1   CrashLoopBackOff   5
     sections={explainer.sections}
   />
 </Tool>
-
-<script>
-  import { mountReference } from "../lib/tools/reference";
-
-  const root = document.querySelector<HTMLElement>("[data-reference]");
-  if (root) mountReference({ root });
-</script>

@@ -1,1 +1,0 @@
-import{m as a}from"./workbench.C0ULU552.js";import{a as t}from"./iam.CLDM8lwD.js";import"./findings.CcSFcu9F.js";import"./consts.D5ewjxM6.js";import"./diagram.CgGmbGCr.js";import"./json-lint.Bbe6Xl3n.js";const o=document.querySelector("[data-tool-root]");o&&a({root:o,toolName:"IAM Policy Analyzer",analyze:t,exportName:"iam-policy-analysis"});

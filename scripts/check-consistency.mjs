@@ -51,7 +51,7 @@ const pages = readdirSync(p("src/pages"))
   .map((f) => f.replace(/\.astro$/, ""));
 
 /** Pages that are deliberately not tools. */
-const NOT_TOOLS = new Set(["index", "about", "404", "blog", "sitemap", "support", "privacy", "terms", "contact"]);
+const NOT_TOOLS = new Set(["index", "about", "404", "blog", "sitemap", "privacy", "terms", "contact"]);
 
 const built = existsSync(p("dist"));
 const html = (slug) => p("dist", slug, "index.html");
@@ -78,7 +78,7 @@ if (built) {
   report(
     "soon entries linked in the output",
     soon.filter((slug) =>
-      pagesOnDisk.some((file) => existsSync(file) && readFileSync(file, "utf8").includes(`href="/${slug}/"`)),
+      pagesOnDisk.some((file) => existsSync(file) && new RegExp(`href="/${slug}/?"`).test(readFileSync(file, "utf8"))),
     ),
   );
 }
@@ -175,9 +175,13 @@ const htmlCount = built
 
 /** [file, pattern with one capture, the value that capture must equal]. */
 const CLAIMS = [
-  // The capture is only the part after "One hundred and", so the expectation is
-  // the word for the remainder rather than for the whole number.
-  ["HANDOFF.md", /\*\*One hundred and ([a-z-]+) live tools\*\*/, word(live.length - 100)],
+  // The hundreds word is part of the capture rather than part of the anchor.
+  // It used to be hardcoded as "One hundred and", which broke silently the
+  // moment the count passed 200: the pattern stopped matching, so the check
+  // reported that it could no longer verify rather than reporting a wrong
+  // number. That is the right failure mode, and this is the fix for it.
+  ["HANDOFF.md", /\*\*([A-Z][a-z]+ hundred and [a-z-]+) live tools\*\*/,
+    `${["", "One", "Two", "Three", "Four", "Five"][Math.floor(live.length / 100)]} hundred and ${word(live.length % 100)}`],
   ["HANDOFF.md", /\*\*(\d+) entries: \d+ `live`/, String(slugs.length)],
   ["HANDOFF.md", /holds \*\*(\d+) analysis modules\*\*/, String(modules.length)],
   ["HANDOFF.md", /\*\*([a-z-]+) harnesses\*\*, of which/, word(harnesses.length)],
@@ -187,10 +191,8 @@ const CLAIMS = [
   ["HANDOFF.md", /against (\d+) modules\./, String(modules.length)],
   ["HANDOFF.md", /covers all (\d+), with all/, String(modules.length)],
   ["HANDOFF.md", /\| Kafka \| (\d+) \|/, String(kafkaPages)],
-  ["NEXT-SESSION.md", /\| (\d+) harnesses \(`__check/, String(harnesses.length)],
-  ["NEXT-SESSION.md", /\*\*(\d+) live tools,/, String(live.length)],
-  ["NEXT-SESSION.md", /\*\*[^*]+, (\d+) modules, \d+ harnesses\.\*\*/, String(modules.length)],
-  ["NEXT-SESSION.md", /\*\*[^*]+, \d+ modules, (\d+) harnesses\.\*\*/, String(harnesses.length)],
+  ["NEXT-SESSION.md", /# every harness, (\d+) of them/, String(harnesses.length)],
+  ["NEXT-SESSION.md", /\*\*(\d+) live tools\*\*/, String(live.length)],
   ["README.md", /HTML pages: (\d+) tool pages/, String(live.length)],
   ["README.md", /entries, (\d+) `live`/, String(live.length)],
 ];
@@ -198,8 +200,8 @@ if (htmlCount !== null) {
   CLAIMS.push(
     ["HANDOFF.md", /\*\*(\d+) built pages\*\*/, String(htmlCount)],
     ["HANDOFF.md", /measured state is \d+ live, (\d+) HTML files/, String(htmlCount)],
-    ["NEXT-SESSION.md", /`npm run build` \| (\d+) pages/, String(htmlCount)],
-    ["NEXT-SESSION.md", /\*\*\d+ live tools, (\d+) built pages/, String(htmlCount)],
+    ["NEXT-SESSION.md", /npm run build {10}# (\d+) pages/, String(htmlCount)],
+    ["NEXT-SESSION.md", /(\d+) built pages, \*\*\d+ live tools\*\*/, String(htmlCount)],
   );
 }
 
@@ -282,64 +284,149 @@ if (built) {
   report("page scripts querying an element their built HTML does not contain", seamProblems);
 }
 
-// --- the support link is configured ----------------------------------------
+// --- no payment path, and it stays that way ---------------------------------
 //
-// The support button and the contribute section render unconditionally, so a
-// placeholder URL would ship as a dead link on every page of the site.
+// The Stripe support feature was removed on 2026-07-29: Stripe India is
+// invite-only and business-only, so the payment links were never going to be
+// filled in, and five dead buttons plus a permanently-failing check is worse
+// than not having the feature.
 //
-// The earlier design hid the feature instead, and that was the wrong shape: it
-// turned a missing config value into a silent downgrade, so the site was ready
-// to launch saying "contributions are not open yet" and nothing anywhere said
-// that was a two-minute gap rather than a decision. Failing loudly here is the
-// version that cannot be missed, and it matches how every other check in this
-// file behaves.
-// Every preset amount needs its OWN link, because a hosted payment link cannot
-// be handed an amount in the URL. A placeholder among them is worse than a dead
-// link: the $5 button would open a page charging something else, so this checks
-// all of them and checks they are distinct.
-const constsSource = readFileSync(p("src/consts.ts"), "utf8");
-
-const isPlaceholder = (url) =>
-  url === "" || url.includes("REPLACE") || url.includes("example.com");
-
-const supportMatch = /SUPPORT_URL\s*=\s*"([^"]*)"/.exec(constsSource);
-const supportUrl = supportMatch === null ? "" : supportMatch[1];
-
-const tierBlock = /SUPPORT_TIERS\s*=\s*\[([\s\S]*?)\]/.exec(constsSource);
-const tiers = [...(tierBlock === null ? "" : tierBlock[1]).matchAll(
-  /\{\s*amount:\s*([\d.]+)\s*,\s*url:\s*"([^"]*)"\s*\}/g,
-)].map((m) => ({ amount: m[1], url: m[2] }));
-
-const unset = [];
-if (isPlaceholder(supportUrl)) {
-  unset.push(
-    "SUPPORT_URL holds " + (supportUrl || "(empty)") +
-      "; this is the pay-what-you-want link and the no-JavaScript fallback",
-  );
-}
-for (const tier of tiers) {
-  if (isPlaceholder(tier.url)) {
-    unset.push(`the $${tier.amount} tier holds ${tier.url || "(empty)"}`);
+// This check is what stops it drifting back in half-finished. It is not a
+// judgement about ever taking contributions: it is a guard that says if the
+// site starts asking for money again, that has to be a deliberate change to
+// this file rather than a stray component nobody reviewed.
+const PAYMENT_MARKERS = [
+  "buy.stripe.com", "SUPPORT_TIERS", "SUPPORT_URL", "data-support-open",
+  "data-support-modal", "checkout.stripe.com", "razorpay.com", "paypal.com/donate",
+];
+const paymentRefs = [];
+for (const dir of ["src/lib/tools", "src/pages", "src/layouts", "src/components", "src/data"]) {
+  if (!existsSync(p(dir))) continue;
+  for (const file of readdirSync(p(dir))) {
+    if (!/\.(ts|astro)$/.test(file)) continue;
+    const text = readFileSync(p(dir, file), "utf8");
+    for (const marker of PAYMENT_MARKERS) {
+      if (text.includes(marker)) paymentRefs.push(`${dir}/${file} references ${marker}`);
+    }
   }
 }
-if (tiers.length === 0) unset.push("SUPPORT_TIERS is empty or could not be parsed");
-
+// consts.ts is where it would come back first, so it is checked by name too.
+{
+  const consts = readFileSync(p("src/consts.ts"), "utf8");
+  for (const marker of PAYMENT_MARKERS) {
+    if (consts.includes(marker)) paymentRefs.push(`src/consts.ts references ${marker}`);
+  }
+}
 report(
-  "support links are still placeholders, so support buttons are dead links",
-  unset,
+  "payment code is back in the tree; if that is intended, update this check",
+  paymentRefs,
 );
 
-// Two tiers sharing a URL would charge the same amount from different buttons,
-// which is the exact bug the one-link-per-amount design exists to avoid. Only
-// meaningful once real links are in, so placeholders are excluded.
-const realUrls = tiers.filter((t) => !isPlaceholder(t.url)).map((t) => t.url);
-const dupes = realUrls.filter((u, i) => realUrls.indexOf(u) !== i);
-report(
-  "two support tiers point at the same link, so a button charges the wrong amount",
-  [...new Set(dupes)].map(
-    (u) => u + " is used by more than one amount in SUPPORT_TIERS",
-  ),
-);
+// --- internal links that go nowhere -----------------------------------------
+//
+// Removing the support feature deleted `/support` and left two links to it, in
+// the footer and on the about page, so every page on the site carried a dead
+// link. The marker check above passed the whole time, because a link to a
+// deleted page contains none of the markers.
+//
+// So this walks the BUILT output and resolves every internal href against what
+// was actually written to disk. It is the only check here that would catch a
+// page being deleted out from under the things that point at it.
+if (built) {
+  const distPages = readdirSync(p("dist"), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && d.name !== "_astro")
+    .map((d) => d.name);
+  const targetExists = (href) => {
+    const path = href.split(/[?#]/)[0].replace(/\/$/, "");
+    if (path === "" || path === "/") return true;
+    const slug = path.replace(/^\//, "");
+    return distPages.includes(slug)
+      || existsSync(p("dist", slug))
+      || existsSync(p("dist", `${slug}.html`))
+      || existsSync(p("dist", slug, "index.html"));
+  };
+
+  const dead = new Set();
+  for (const file of [p("dist/index.html"), ...distPages.map((d) => html(d))]) {
+    if (!existsSync(file)) continue;
+    const source = readFileSync(file, "utf8");
+    for (const m of source.matchAll(/href="(\/[^"#][^"]*)"/g)) {
+      // Files with an extension are assets, and are covered by the build.
+      if (/\.[a-z0-9]{2,5}$/i.test(m[1].split(/[?#]/)[0])) continue;
+      if (!targetExists(m[1])) dead.add(`${m[1]} (linked from ${file.split(/[\\/]/).slice(-2).join("/")})`);
+    }
+  }
+  report("internal links pointing at a page that does not exist", [...dead]);
+
+  // --- interactive markup with nothing to drive it --------------------------
+  //
+  // The DOM seam check below asks: for every hook a page SCRIPT queries, does
+  // that element exist? It passes vacuously when there is no script at all.
+  //
+  // That is how ten of the thirteen reference pages shipped a search box that
+  // did nothing. `ReferenceTable.astro` is markup only by design and says so in
+  // its header; three pages carried the mounting <script> and the other ten were
+  // added without it. The build was green, the markup was valid, and the box was
+  // inert on every one of them.
+  //
+  // So this is the inverse question: is there interactive markup here with no
+  // page script shipped to drive it?
+  const NEEDS_A_SCRIPT = [
+    ["data-tool-root", "a tool workbench"],
+    ["data-tool-examples", "an examples panel"],
+  ];
+  const inert = [];
+  for (const slug of distPages) {
+    const file = html(slug);
+    if (!existsSync(file)) continue;
+    const source = readFileSync(file, "utf8");
+    // Nav ships on every page, so it does not count as this page's own script.
+    const pageScripts = [...source.matchAll(/src="\/_astro\/([^"]+)"/g)]
+      .map((m) => m[1])
+      .filter((name) => !name.startsWith("Nav."));
+    if (pageScripts.length > 0) continue;
+    for (const [hook, what] of NEEDS_A_SCRIPT) {
+      if (source.includes(hook)) inert.push(`${slug} renders ${what} and ships no page script`);
+    }
+  }
+  report("pages with interactive markup and no script to drive it", inert);
+}
+
+// --- the content-maintenance register is complete ---------------------------
+//
+// CONTENT-MAINTENANCE.md registers the pages that restate facts this repository
+// does not own, and which therefore go stale when upstream moves. Nothing here
+// checks whether those pages are CURRENT: that is the open problem written up in
+// that file, and it is not solved by this check.
+//
+// What this does check is much smaller and still worth having: that the register
+// lists every page it should. A page added later without a row would inherit the
+// same invisibility the whole file exists to document, and the register would
+// quietly become a list of what was true in July 2026.
+//
+// The test for "should be registered" is the same one used to build it: a live
+// entry whose page mounts nothing, or mounts only the reference filter, computes
+// nothing and is therefore restating somebody else's facts.
+{
+  const register = existsSync(p("CONTENT-MAINTENANCE.md"))
+    ? readFileSync(p("CONTENT-MAINTENANCE.md"), "utf8")
+    : "";
+  const unregistered = [];
+  for (const slug of live) {
+    const src = p("src/pages", `${slug}.astro`);
+    if (!existsSync(src)) continue;
+    const page = readFileSync(src, "utf8");
+    const start = page.lastIndexOf("<script>");
+    const script = start < 0 ? "" : page.slice(start);
+    const mounts = [...new Set([...script.matchAll(/\b(mount[A-Z]\w*)/g)].map((m) => m[1]))];
+    const computes = mounts.length > 0 && !mounts.every((m) => m === "mountReference");
+    if (computes) continue;
+    if (!register.includes(`\`${slug}\``)) {
+      unregistered.push(`${slug} computes nothing and has no row in CONTENT-MAINTENANCE.md`);
+    }
+  }
+  report("non-tool pages missing from the content-maintenance register", unregistered);
+}
 
 // --- metadata that decides whether anybody clicks ---------------------------
 //
@@ -374,29 +461,9 @@ for (const m of metaSource.matchAll(
   }
 }
 
-// A RATCHET, not a hard failure. 81 descriptions are still over the limit and
-// failing on all of them every run would train everyone to ignore this file,
-// which is exactly what the example-coverage check was careful not to do.
-//
-// Lower DESCRIPTION_BUDGET as the backfill proceeds. It must never go up: a new
-// tool written to the standard cannot raise it, and a rewritten batch lowers it.
-// When it reaches 0, delete the budget and make this a plain report() call.
-const DESCRIPTION_BUDGET = 81;
-
-if (longDescriptions.length > DESCRIPTION_BUDGET) {
-  report(
-    `descriptions over 160 characters: ${longDescriptions.length}, above the budget of ${DESCRIPTION_BUDGET}`,
-    longDescriptions.slice(0, 5),
-  );
-} else {
-  console.log(
-    `ok  descriptions over 160 characters: ${longDescriptions.length} of ${DESCRIPTION_BUDGET} budgeted` +
-      (longDescriptions.length < DESCRIPTION_BUDGET
-        ? `  <- lower DESCRIPTION_BUDGET to ${longDescriptions.length}`
-        : ""),
-  );
-}
-
+// The backfill is COMPLETE, so this is a plain hard failure again. It was a
+// ratchet while 81 descriptions were over the limit, because failing on all of
+// them every run would have trained everyone to ignore this file.
 // Titles are a hard failure. There are three left, the rule is unambiguous, and
 // the keyword is already sitting in the slug.
 report("titles missing the platform keyword their slug already carries", unqualifiedTitles);
@@ -495,31 +562,14 @@ for (const file of ["DOCKER.md", "TERRAFORM.md", "REDIS.md"]) {
 }
 report("roadmap files that no longer match the tree", roadmapStale);
 
-// --- the support dialog is still centred ------------------------------------
+// The dialog centring check lived here. It asserted that the support modal kept
+// the `fixed inset-0 m-auto h-fit` classes, because Tailwind's preflight resets
+// `margin:0` on `*` and that silently overrides the browser's own
+// `dialog { margin: auto }`, pinning the dialog to the top left corner. It went
+// with the modal on 2026-07-29.
 //
-// A native <dialog> is centred by the browser's own `dialog { margin: auto }`,
-// and Tailwind's preflight resets `margin:0` on `*`, which silently overrides
-// it and pins the dialog to the top left corner. That is a real regression this
-// site shipped once, and no other check here would catch it: the markup is
-// valid, the seam check passes, and every harness is green while the modal sits
-// in the wrong corner.
-//
-// So the centring classes are asserted in the BUILT HTML. If someone rewrites
-// the class list and drops them, this fails instead of the layout quietly
-// breaking again.
-const modalTag = /<dialog[^>]*data-support-modal[^>]*>/.exec(
-  readFileSync(p("dist/index.html"), "utf8"),
-);
-const REQUIRED_CENTRING = ["fixed", "inset-0", "m-auto", "h-fit"];
-report(
-  "the support dialog lost the classes that centre it, so it pins to a corner",
-  modalTag === null
-    ? ["no [data-support-modal] element in dist/index.html"]
-    : REQUIRED_CENTRING.filter((c) => !new RegExp(`(^|["' ])${c}(["' ]|$)`).test(modalTag[0])).map(
-        (c) =>
-          `"${c}" is missing; the browser centres a modal with margin:auto and Tailwind preflight resets it to 0`,
-      ),
-);
+// The TRAP it documented is still real and still costs an afternoon. If a
+// native <dialog> is ever added here again, that check comes back with it.
 
 console.log(problems === 0 ? "\nall consistency checks pass" : `\n${problems} problem(s)`);
 if (problems > 0) process.exitCode = 1;

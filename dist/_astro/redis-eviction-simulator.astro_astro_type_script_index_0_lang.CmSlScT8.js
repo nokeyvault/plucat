@@ -1,0 +1,1 @@
+import{m as i}from"./workbench.CPfcXcN1.js";import{g as r}from"./redis-capacity.NAq95Ucd.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&i({root:o,toolName:"Eviction Policy Simulator",exportName:"redis-eviction-simulator",analyze:t=>r(t)});

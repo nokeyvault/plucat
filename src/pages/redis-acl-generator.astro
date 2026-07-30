@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Why the order of an ACL rule decides what it means",
+  intro: "ACL rules are not a set of permissions. They are a sequence of instructions applied left to right, and that is the source of nearly every ACL that does not do what its author intended.",
+  sections: [
+    { heading: "+@all -@dangerous and -@dangerous +@all are opposites", body: "The first grants everything then takes the dangerous commands back. The second removes dangerous commands from a user who has none, then grants everything, including the ones just removed. Nothing warns about the second, and ACL GETUSER shows the resulting permissions rather than the mistake." },
+    { heading: "The password is stored as a hash, and should be supplied as one", body: "The > form takes clear text, which then lives in the config file, in shell history and in any log that captured the command. The # form takes a SHA-256 hash and never exposes the original. ACL GETUSER shows existing hashes, so an existing user can be moved without knowing the password." },
+    { heading: "A user with no key pattern can read nothing", body: "The default is no access at all rather than full access, which is the right way round. It also means a rule that grants commands but forgets ~pattern produces a user that authenticates successfully and then fails every command, which reads like a broken connection." },
+    { heading: "Channels are separate from keys", body: "Pub/sub permissions use &pattern and are not covered by ~pattern. Before Redis 7 the default was all channels; from Redis 7 it is none. A rule written against the old default silently loses pub/sub access on upgrade." },
+    { heading: "What this cannot check", body: "It cannot see your keyspace, so it cannot tell you whether the pattern matches the keys the application actually uses. Test the rule with the real application before it reaches production, because an ACL failure looks like an application bug." },
+  ],
+};
+---
+
+<Tool slug="redis-acl-generator">
+  <span slot="intro">
+    Describe what an application needs and get an ACL SETUSER rule. Rules apply strictly left to right, so the order matters more than the contents: the same words in the other order produce a superuser.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="What the user needs to do"
+      placeholder={`username: app
+key-pattern: app:*
+access: readwrite`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateAcl } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis ACL Generator",
+      exportName: "redis-acl-generator",
+      analyze: (input) => generateAcl(input),
+    });
+  }
+</script>

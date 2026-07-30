@@ -39,7 +39,7 @@ arrived or stopped existing. That last part is the deprecated-config
 checker: 4.0 is KRaft only, so the ZooKeeper settings do not exist there
 rather than merely being discouraged.
 
-**79 done, 0 ready to build, 0 blocked on a decision, 6 declined, 85 total.**
+**73 done, 6 ready to build, 0 blocked on a decision, 6 declined, 85 total.**
 
 Status is measured, not typed: a tool counts as done only when
 `src/pages/<slug>.astro` exists AND the registry carries the slug as `live`.
@@ -164,16 +164,16 @@ node scripts/roadmap-status.mjs
 | **done** | ksqlDB query builder | `/ksqldb-query-builder/` |  |
 | **done** | Connect SMT predicate tester | `/kafka-smt-predicate-tester/` |  |
 
-### Reference pages (8 of 9 done)
+### Reference pages (2 of 9 done)
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
-| **done** | Protocol error code reference | `/kafka-error-code-reference/` |  |
-| **done** | Common exception reference | `/kafka-exception-reference/` |  |
-| **done** | Consumer rebalance troubleshooting guide | `/kafka-rebalance-troubleshooting/` |  |
-| **done** | Consumer lag troubleshooting guide | `/kafka-consumer-lag-troubleshooting/` |  |
-| **done** | JMX metrics reference | `/kafka-jmx-metrics-reference/` |  |
+| pending | Protocol error code reference | `/kafka-error-code-reference/` |  |
+| pending | Common exception reference | `/kafka-exception-reference/` |  |
+| pending | Consumer rebalance troubleshooting guide | `/kafka-rebalance-troubleshooting/` |  |
+| pending | Consumer lag troubleshooting guide | `/kafka-consumer-lag-troubleshooting/` |  |
+| pending | JMX metrics reference | `/kafka-jmx-metrics-reference/` |  |
 | **done** | Default config reference by version | `/kafka-default-config-reference/` | wants the versioned ConfigDef dataset |
-| **done** | Client and broker compatibility matrix | `/kafka-version-compatibility-matrix/` |  |
+| pending | Client and broker compatibility matrix | `/kafka-version-compatibility-matrix/` |  |
 | declined | CLI cheat sheet | `/kafka-cli-cheat-sheet/` | **Declined.** superseded by the single CLI command builder, which produces the exact command rather than a list to adapt |
 | **done** | Delivery semantics explained | `/kafka-delivery-semantics/` |  |

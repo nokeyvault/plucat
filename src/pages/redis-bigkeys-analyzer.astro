@@ -1,0 +1,56 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Why the biggest key is not the biggest problem",
+  intro: "These two tools look interchangeable and answer different questions. Choosing the wrong one sends you after the wrong key.",
+  sections: [
+    { heading: "--bigkeys counts elements, --memkeys measures bytes", body: "For collections, --bigkeys reports how many members a key has. A list of 100,000 small integers can occupy less memory than a list of 1,000 long strings, so ranking by element count does not rank by memory. If the question is 'what is using the RAM', --memkeys is the tool." },
+    { heading: "A large collection is a latency problem before it is a memory problem", body: "Redis executes on one thread, so any O(N) command over a large collection blocks every other client for the duration. DEL is itself O(N) for collections, which is why deleting a huge key can cause a visible stall. UNLINK frees it on a background thread instead." },
+    { heading: "On a cluster, one key cannot be split", body: "A key lives entirely in one slot, which lives on one node. A single enormous collection therefore caps how evenly the data can shard, and no amount of rebalancing helps, because the unit of movement is the slot and the key cannot leave it." },
+    { heading: "The scan itself costs something", body: "Both modes walk the whole keyspace with SCAN and issue a type and size command per key. They do not block, but on a large keyspace they add sustained load, and the result is spread over however long the run took rather than being a single consistent moment." },
+    { heading: "What this cannot see", body: "Only the largest key per type is in the summary, so a thousand keys of moderate size, which together matter more, do not appear at all. Use the keyspace prefix breakdown for that shape." },
+  ],
+};
+---
+
+<Tool slug="redis-bigkeys-analyzer">
+  <span slot="intro" set:html={"Paste the summary from <code>redis-cli --bigkeys</code> or <code>--memkeys</code>. The distinction decides everything: <code>--bigkeys</code> counts elements, <code>--memkeys</code> measures memory, and the largest key under one is often not the largest under the other."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="--bigkeys or --memkeys output"
+      placeholder={`-------- summary -------
+
+Biggest   string found '"session:abc"' has 1048576 bytes
+Biggest     list found '"queue:jobs"' has 2000000 items`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeBigkeys } from "../lib/tools/redis-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Bigkeys Output Analyzer",
+      exportName: "redis-bigkeys-analyzer",
+      analyze: (input) => analyzeBigkeys(input),
+    });
+  }
+</script>

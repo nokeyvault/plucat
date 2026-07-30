@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "SET has more behaviour than it looks",
+  intro: "It is the first command anybody learns and it has four options whose interaction decides whether data expires, whether a write is atomic, and whether it works at all on your server version.",
+  sections: [
+    { heading: "A plain SET destroys the existing expiry", body: "Rewriting a key with SET discards its TTL unless you pass KEEPTTL or set a new expiry. A key that was expiring in an hour becomes permanent. There is no error and no warning, and on a cache it means the key is never reclaimed until eviction pressure removes it." },
+    { heading: "SET NX with an expiry is a lock, and releasing it is the hard part", body: "Acquiring is easy. The failure is releasing a lock that already expired and was taken by somebody else, because a plain DEL then deletes the other holder's lock. The release has to be a compare-and-delete that checks the value still matches your own token, which means a Lua script." },
+    { heading: "NX combined with GET needs Redis 7.0", body: "Before 7.0 the server rejected that combination as a syntax error. It is genuinely useful, because it tells you the existing value in the same round trip in which your write was refused." },
+    { heading: "EXAT sets an absolute time, and needs 6.2", body: "EX is relative to now, so recomputing a duration on every write lets the expiry drift forward indefinitely. EXAT takes a Unix timestamp and does not drift." },
+    { heading: "SETNX, SETEX and PSETEX are superseded", body: "They still work and are not being removed. SET with options does everything they do and can combine an expiry with a conditional set in one atomic command, which they cannot." },
+  ],
+};
+---
+
+<Tool slug="redis-set-command-builder">
+  <span slot="intro" set:html={"Build a <code>SET</code> with its options. The one that catches people: a <code>SET</code> without an expiry and without <code>KEEPTTL</code> <strong>removes</strong> whatever TTL the key already had, silently, so a cache entry becomes permanent."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The write"
+      placeholder={`key: session:abc123
+value: hello
+expiry: seconds
+ttl-seconds: 3600
+mode: only-if-new`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Build"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { buildSetCommand } from "../lib/tools/redis-command-build";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis SET Command Builder",
+      exportName: "redis-set-command-builder",
+      analyze: (input) => buildSetCommand(input),
+    });
+  }
+</script>

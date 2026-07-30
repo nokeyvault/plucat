@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What atomic means here, and what it does not",
+  intro: "Lua in Redis gives you one strong guarantee and one that people assume but do not get. The gap between them causes real data problems.",
+  sections: [
+    { heading: "Nothing else runs during a script", body: "Lua executes on the same single thread that serves every client, and it runs to completion with nothing interleaved. That is exactly why a check followed by a write is safe here and is a race when done as two commands from a client." },
+    { heading: "A script that fails partway is NOT rolled back", body: "Atomic here means uninterrupted, not transactional. If the third command raises an error, the first two have already applied and they stay applied. Redis has no rollback, for scripts or for MULTI. Do every validation before the first write." },
+    { heading: "Every key must be declared in KEYS", body: "Redis Cluster routes a script by the keys passed in KEYS. A key built inside the script body, or concatenated from ARGV, is invisible to that routing. The script works perfectly on a single instance and breaks the day the data is sharded, which is the worst possible time to discover it." },
+    { heading: "A long script is an outage", body: "Because nothing else runs, a script that loops over a large collection stalls every other connection. Past busy-reply-threshold the only ways out are SCRIPT KILL, which fails once the script has written, and SHUTDOWN NOSAVE, which loses whatever was not persisted." },
+    { heading: "EVALSHA fails after a restart or a failover", body: "The script cache is in memory and is not replicated to a promoted replica. A client that only ever sends EVALSHA breaks at exactly the moment of a failover. Every mature client library handles the NOSCRIPT error by resending the body; confirm yours is one of them." },
+  ],
+};
+---
+
+<Tool slug="redis-lua-script-generator">
+  <span slot="intro">
+    Pick an operation and get a Lua script that runs it atomically. Two rules decide whether a script survives contact with production: every key goes through KEYS, and the script stays short, because it stops the whole server while it runs.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The operation"
+      placeholder={`operation: compare-and-delete`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateLuaScript } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Lua Script Generator",
+      exportName: "redis-lua-script-generator",
+      analyze: (input) => generateLuaScript(input),
+    });
+  }
+</script>

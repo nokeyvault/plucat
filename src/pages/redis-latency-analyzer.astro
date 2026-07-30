@@ -1,0 +1,56 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What each latency event is actually telling you",
+  intro: "Redis names the subsystem that stalled rather than the command that suffered, which is more useful once the names are familiar.",
+  sections: [
+    { heading: "An empty report is ambiguous, and that is the first thing to resolve", body: "latency-monitor-threshold defaults to 0, which means the monitor records nothing at all. An empty LATENCY LATEST is therefore consistent with a perfectly healthy server and with a server that has been stalling for months. Set the threshold before concluding anything." },
+    { heading: "fork is the cost of a background save", body: "Redis forks for BGSAVE and for AOF rewrite, and the pause scales with how much memory the process has mapped. On virtualised hardware it is often several times worse than on bare metal. Moving saves to a replica removes it from the primary entirely." },
+    { heading: "command means an O(N) call over something large", body: "A command event is dead time for every other client, because there is one thread. It is almost always KEYS, a full HGETALL or SMEMBERS, or a wide range query. SLOWLOG names the specific command; LATENCY only says that one was slow." },
+    { heading: "expire-cycle and eviction-cycle are capacity signals", body: "The first means a large number of keys expired at once, which is fixed by adding jitter to TTLs so they do not land in the same second. The second means the instance is at maxmemory and doing eviction work constantly, which is a sizing problem rather than a tuning one." },
+    { heading: "What this cannot see", body: "Only events above the threshold, only since the last LATENCY RESET, and only on this node. Latency the client experienced from network or from its own connection pool never appears here at all." },
+  ],
+};
+---
+
+<Tool slug="redis-latency-analyzer">
+  <span slot="intro" set:html={"Paste the output of <code>redis-cli LATENCY LATEST</code>. Before reading it, know this: the latency monitor is <strong>disabled by default</strong>, so an empty report means either no spikes or nothing recorded, and those look identical."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="LATENCY LATEST output"
+      placeholder={`1) 1) "command"
+   2) (integer) 1699000000
+   3) (integer) 250
+   4) (integer) 1500`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeLatency } from "../lib/tools/redis-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis LATENCY Report Analyzer",
+      exportName: "redis-latency-analyzer",
+      analyze: (input) => analyzeLatency(input),
+    });
+  }
+</script>

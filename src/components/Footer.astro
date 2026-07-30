@@ -37,7 +37,7 @@ const categories = TOOLS_BY_CATEGORY.map((group) => ({
       {
         categories.map((group) => (
           <li>
-            <a href={`/category/${group.key}/`} class="group block">
+            <a href={`/category/${group.key}`} class="group block">
               <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700">
                 {group.name}
 
@@ -53,9 +53,8 @@ const categories = TOOLS_BY_CATEGORY.map((group) => ({
 
     <div class="mt-12 border-t border-ink-200 pt-6">
       <p class="text-sm leading-relaxed text-ink-600">
-        Free, open to everyone, and paid for with time.
-        <a href="/support/" class="font-medium text-brand-600 transition hover:text-brand-700">Support it</a>
-        if it has saved you an afternoon.
+        Free, open to everyone, and paid for with time. Nothing here is sold,
+        and nothing you paste ever leaves your browser.
       </p>
 
       <div class="mt-4 flex flex-col gap-3 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between">

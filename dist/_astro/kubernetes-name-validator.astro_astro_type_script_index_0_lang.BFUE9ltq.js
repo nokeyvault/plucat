@@ -1,1 +1,0 @@
-import{m as e}from"./workbench.C0ULU552.js";import{a as t}from"./k8s-names.Dcb9vtM3.js";import"./findings.CcSFcu9F.js";import"./consts.D5ewjxM6.js";import"./diagram.CgGmbGCr.js";import"./js-yaml.B7BmobBU.js";const o=document.querySelector("[data-tool-root]");o&&e({root:o,toolName:"Kubernetes Resource Name Validator",analyze:t,exportName:"name-check"});

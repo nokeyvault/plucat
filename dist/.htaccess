@@ -82,31 +82,61 @@ ErrorDocument 404 /404.html
   AddType application/xml .xml
 </IfModule>
 
-# --- canonical host and HTTPS ------------------------------------------------
+# --- canonical host, HTTPS and trailing slash --------------------------------
 #
-# ENABLED. Both rules must stay together and must agree with SITE_URL in
-# src/consts.ts, which is https://cloudopstoolkit.com with no www. A redirect
-# that disagrees with the canonical tag sends search engines round a loop.
+# ENABLED. The canonical URL is https://www.cloudopstoolkit.com/foo : www, and
+# NO trailing slash. Five things have to agree on that or they fight each other:
+# SITE_URL in src/consts.ts, the canonical tag, og:url, the sitemap, and these
+# rules. Change one and change all five.
 #
-# ORDER MATTERS and each RewriteCond binds only to the RewriteRule immediately
-# after it. A rule left without its condition redirects EVERY request, which is
-# what happened when these were uncommented by a careless search and replace:
-# the escaped dot in the old hostname did not match a literal substitution, so
-# one condition stayed commented while its rule went live.
+# Turn the HTTPS rule on only once a certificate exists. An HTTPS redirect
+# without one makes the site unreachable rather than insecure.
 #
-# Turn HTTPS on only once a certificate exists. An HTTPS redirect without one
-# makes the site unreachable rather than insecure.
-#
+# mod_dir would 301 /foo to /foo/ to reach foo/index.html, which would make
+# every canonical point at a redirect. Turning it off is what lets the unslashed
+# URL be served directly. Options -Indexes below is what stops that becoming a
+# directory listing.
+<IfModule mod_dir.c>
+  DirectorySlash Off
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # http to https, preserving the host so this works on any hostname.
-  RewriteCond %{HTTPS} !=on
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # ORDER MATTERS, and each RewriteCond binds ONLY to the RewriteRule directly
+  # after it. A rule that loses its condition redirects every request. That has
+  # already happened here once, when a search and replace missed an escaped dot
+  # and left one condition commented while its rule went live.
 
-  # www to the apex, which is what SITE_URL and every canonical tag declare.
-  RewriteCond %{HTTP_HOST} ^www\.cloudopstoolkit\.com$ [NC]
-  RewriteRule ^ https://cloudopstoolkit.com%{REQUEST_URI} [L,R=301]
+  # 1. http to https. Sent straight to the canonical host so a request for
+  #    http://cloudopstoolkit.com/x takes one hop rather than two.
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://www.cloudopstoolkit.com%{REQUEST_URI} [L,R=301]
+
+  # 2. apex to www. www is canonical: SITE_URL, every canonical tag, og:url and
+  #    the sitemap all say www, and the server must agree or they fight.
+  RewriteCond %{HTTP_HOST} !^www\. [NC]
+  RewriteRule ^ https://www.cloudopstoolkit.com%{REQUEST_URI} [L,R=301]
+
+  # 3. strip a trailing slash, except on the root. /foo/ 301s to /foo.
+  #
+  #    The guard is "a page exists behind it", NOT "this is not a directory".
+  #    The obvious form is RewriteCond %{REQUEST_FILENAME} !-d, and it is wrong:
+  #    for a request to /foo/ the filename IS the directory dist/foo, so !-d is
+  #    false, the slash is never stripped, and with DirectorySlash Off and
+  #    Options -Indexes that request 403s instead of redirecting.
+  #
+  #    Testing for the index.html also leaves /_astro/ alone, which has none.
+  RewriteCond %{DOCUMENT_ROOT}/$1/index.html -f
+  RewriteRule ^(.+?)/+$ /$1 [L,R=301]
+
+  # 4. serve /foo from foo/index.html. Internal rewrite, no redirect, so the
+  #    URL the visitor sees stays unslashed and matches the canonical.
+  #    The two conditions stop this touching a real file or a request that has
+  #    no matching page.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{DOCUMENT_ROOT}/$1/index.html -f
+  RewriteRule ^(.+?)/?$ /$1/index.html [L]
 </IfModule>
 
 # --- directory listings ------------------------------------------------------

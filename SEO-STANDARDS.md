@@ -56,7 +56,34 @@ renders as a blank card, which is worse than declaring `summary`.
 An `h2` filled in later by JavaScript is empty to a crawler and to a screen
 reader. Render a sensible default in the HTML and let the script replace it.
 
-### 6. Sitemap: per-URL lastmod, honest changefreq
+### 6. The canonical URL form: www, and NO trailing slash
+
+```
+https://www.cloudopstoolkit.com/kubernetes-taint-toleration-tester
+```
+
+Neither choice is a ranking factor. What matters is that FIVE things agree, and
+if you change one you change all five:
+
+1. `SITE_URL` in `src/consts.ts`
+2. `site` in `astro.config.mjs`, with `trailingSlash: "never"`
+3. the canonical tag, `og:url` and the JSON-LD `url`, all derived from those
+4. `src/pages/sitemap.xml.ts` and `public/robots.txt`
+5. the rewrite rules in `public/.htaccess`
+
+Two traps, both hit while making this change:
+
+- **`build.format: "file"` is the obvious way to serve an unslashed URL and it
+  is wrong.** It emits `foo.html`, so `Astro.url.pathname` ends in `.html` and
+  every canonical carries it. Keep directory output and strip the slash in
+  Apache instead.
+- **`RewriteCond %{REQUEST_FILENAME} !-d` looks like the right guard for the
+  slash-stripping rule and inverts its own purpose.** For a request to `/foo/`
+  the filename IS the directory, so the condition fails, the slash is never
+  stripped, and with `DirectorySlash Off` the request 403s. Guard on
+  `%{DOCUMENT_ROOT}/$1/index.html -f` instead.
+
+### 7. Sitemap: per-URL lastmod, honest changefreq
 
 One `lastmod` for 213 URLs tells a crawler nothing about what changed. A
 `changefreq: weekly` on a blog with one old post is a claim the content
@@ -107,40 +134,43 @@ re-measure an audit before scoping from it.
 
 ---
 
-## Done
+## Done, 2026-07-29
 
-- **Renamed to CloudOps Toolkit on cloudopstoolkit.com**, 2026-07-29, before the
-  domain was pointed. Small because `SITE_NAME` was abstracted: 18 files read
-  it and none hardcoded it.
-- **The .htaccess canonical block is enabled** and points at the apex, matching
-  `SITE_URL`. It was broken briefly during the rename, which is worth reading
-  the comment in that file about: a search and replace missed `cloudopstoolkit.com`
-  because of the escaped dot, so one `RewriteCond` stayed commented while its
-  `RewriteRule` went live. A rule without its condition redirects everything.
-- **The grammar bug is fixed** across all 196 tool pages.
+All of Tier 1 and Tier 2, plus the nav from Tier 4. Measured before and after.
 
-## Backlog, in the order worth doing it
+| | Before | After |
+|---|---:|---:|
+| Descriptions over 160 characters | 189 | **0** |
+| Titles missing the platform keyword | 63 | **0** |
+| Titles over 60 characters | 4 | **0** |
+| Pages with an empty `h2` | 121 | **0** |
+| Pages with no `og:image` | 203 | **0** |
+| Nav JavaScript on first load | 127 kB | **under 1 kB** |
+| Sitemap URLs with a `lastmod` | 2 of 213 | **217 of 217** |
+| Canonical host and URL form | apex, trailing slash | **www, no slash** |
+| `BreadcrumbList` schema | none | all 196 tool pages |
 
-### Tier 1, mechanical and sitewide
+Notes worth keeping:
 
-| Fix | Scope | Note |
-|---|---|---|
-| ~~`"This tool is free, and stay that way"`~~ | `SupportCta.astro` | **DONE.** Now "and will stay that way" on all 196 |
-| Empty `h2` | `ToolWorkbench.astro` | `data-tool-count` is empty until a result renders. 121 pages |
-| `og:image` + `apple-touch-icon` + manifest | `Base.astro` | One default image unblocks every share |
-| ~~Uncomment the HTTPS and www redirect~~ | `.htaccess` | **DONE.** Enabled and pointed at cloudopstoolkit.com |
-| `BreadcrumbList` schema | `Tool.astro` | The breadcrumb is already rendered |
-| Sitemap: add legal pages, per-URL lastmod, honest changefreq | sitemap config | |
+- **The 81 hardest descriptions were written, not trimmed.** The other 107 took
+  their own first sentence, which the author had written as the lede, and only
+  where that landed between 70 and 160 characters. A description cut mid-clause
+  is worse than a long one.
+- **`og.png` is generated**, 1200x630, by a minimal PNG encoder using Node's
+  zlib. Pointing `og:image` at a file that does not exist breaks the card
+  rather than letting it fall back. There is no font rasteriser available, so it
+  carries the mark and not the wordmark. Replace `public/og.png` to improve it.
+- **The nav loads the search index on focus**, via dynamic import. The listener
+  replays the input event afterwards, because otherwise a fast typist loses
+  their first keystrokes into a box that is not listening yet.
+- **The description check was briefly a ratchet** while 81 were outstanding, and
+  became a hard failure again the moment the count hit zero. A budget of zero is
+  just a check.
+- **The rename cost nine characters of title budget** on every page, because
+  "| CloudOps Toolkit" is 18 characters against "| Plucat" at 9. Four titles had
+  to be shortened.
 
-### Tier 2, the biggest CTR lever
-
-63 titles and 188 descriptions. This is real writing, not a script: a truncated
-description rewritten by regex is still bad, just shorter. Do it per category so
-the phrasing stays consistent within a set.
-
-Add a check that FAILS on a description over 160 characters or a title missing
-its category keyword, so the fix cannot regress and new tools cannot reintroduce
-it.
+## Still open
 
 ### Tier 3, consolidation
 

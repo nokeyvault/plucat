@@ -32,14 +32,14 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**One hundred and ninety-six live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **218 built pages**: 196 tool
+**Two hundred and five live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **226 built pages**: 205 tool
 pages, the hub, about, the blog index, one blog post, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **198 entries: 196 `live` and
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **207 entries: 205 `live` and
 2 `soon`**, and `src/lib/tools/` holds **140 analysis modules** plus
-**fifty-five harnesses**, of which twenty-nine are committed.
+**fifty-five harnesses**, of which thirty are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -58,7 +58,7 @@ before the names:
 
 | Category | Live | Notes |
 |---|---|---|
-| Kubernetes | 60 | Two thirds of the site. Validators, generators, calculators, testers, three reference pages, and the Gateway API, topology, patch and JSONPath tools added 2026-07-27 |
+| Kubernetes | 55 | Validators, generators, calculators and testers, plus the Gateway API, topology, patch and JSONPath tools added 2026-07-27. Its reference pages were removed on 2026-07-29; see `CONTENT-MAINTENANCE.md` |
 | AWS | 5 | Including the IAM Policy Evaluator, the strongest tool here |
 | Networking & scheduling | 4 | CIDR calculator, subnet planner, cron explainer, cron generator |
 | Docker | 4 | Dockerfile linter, docker run converter, image reference parser, Compose converter |
@@ -68,7 +68,7 @@ before the names:
 | Terraform | 1 | Validator and `terraform fmt` formatter |
 | Web security | 1 | CSP evaluator |
 | Identifiers | 1 | UUID generator |
-| Kafka | 79 | Well over a third of the site and by far the largest category. Seven shipped 2026-07-27 over one shared `.properties` parser. Thirty more on 2026-07-28, and twenty-seven of those came from five shared foundations rather than thirty separate efforts: the versioned ConfigDef dataset behind `kafka-configdef.ts`, `kafka-sizing.ts` (four calculators), `kafka-config-generate.ts` (nine generators over one security block), `kafka-convert.ts` (five small exact tools), `kafka-connect-generate.ts` (four Connect and MirrorMaker tools) and `kafka-ops.ts` (five operational generators). Every generator emits a config provider reference rather than a credential, and every one checks its own output through an analyzer already on this site. Ten more later the same day over three modules: `kafka-calc.ts` (batching, segments, rebalance timing, cost at the visitor's own rates), `kafka-configdef-explore.ts` (the two reference views the ConfigDef dataset was built for) and `kafka-inspect.ts` (OAuth tokens, record headers, topic regex, ACL matrix). Ten more again: `kafka-validate.ts` (Connect config, group id coordinator placement), `kafka-assign.ts` (partition and consumer group assignment, with Kafka's three assignors implemented), `kafka-migrate.ts` (to KRaft, to Strimzi, to Docker Compose) and three reference datasets for protocol error codes, client exceptions and version compatibility |
+| Kafka | 73 | Well over a third of the site and by far the largest category. Seven shipped 2026-07-27 over one shared `.properties` parser. Thirty more on 2026-07-28, and twenty-seven of those came from five shared foundations rather than thirty separate efforts: the versioned ConfigDef dataset behind `kafka-configdef.ts`, `kafka-sizing.ts` (four calculators), `kafka-config-generate.ts` (nine generators over one security block), `kafka-convert.ts` (five small exact tools), `kafka-connect-generate.ts` (four Connect and MirrorMaker tools) and `kafka-ops.ts` (five operational generators). Every generator emits a config provider reference rather than a credential, and every one checks its own output through an analyzer already on this site. Ten more later the same day over three modules: `kafka-calc.ts` (batching, segments, rebalance timing, cost at the visitor's own rates), `kafka-configdef-explore.ts` (the two reference views the ConfigDef dataset was built for) and `kafka-inspect.ts` (OAuth tokens, record headers, topic regex, ACL matrix). Ten more again: `kafka-validate.ts` (Connect config, group id coordinator placement), `kafka-assign.ts` (partition and consumer group assignment, with Kafka's three assignors implemented), `kafka-migrate.ts` (to KRaft, to Strimzi, to Docker Compose) and three reference datasets for protocol error codes, client exceptions and version compatibility |
 | Cost & compliance | 0 | Both entries are `soon` |
 
 **The full list of tool names lives in [README.md](README.md) and in the
@@ -86,7 +86,7 @@ footer, the category pages and the sitemap, so adding a tool is one entry plus
 one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu; a flat list would be one hundred and ninety-six entries now,
+become a wall rather than a menu; a flat list would be two hundred and five entries now,
 so the decision has only got more right. Each category links to
 `/category/<key>/`, which is generated from the registry and also targets the
 "kubernetes tools" kind of search that the hub, covering everything, was never
@@ -116,7 +116,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 196 live, 218 HTML files, 140 modules, fifty-five harnesses, and
+measured state is 205 live, 226 HTML files, 140 modules, fifty-five harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -237,7 +237,6 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-kafka-validate.ts` | Java's String.hashCode against published values, Integer.MIN_VALUE through Kafka's mask rather than Math.abs, the Connect misconfigurations that raise no error, and that no credential value is printed | 160 |
 | `__check-kafka-assign.ts` | The three assignors hand-derived from Kafka's algorithms, and a leadership skew found while replica counts are perfectly even | 116 |
 | `__check-kafka-migrate.ts` | The authorizer swap, that nothing without a KRaft equivalent is dropped silently, Strimzi's forbidden keys, and Compose listeners on distinct ports | 198 |
-| `__check-reference.ts` | All six reference datasets, structurally: duplicate codes, empty groups, missing fields, prose rules and command-block width. Checks no facts, by design | 109 |
 | `__check-avro-schema.ts` | Name and namespace resolution, the union default belonging to the first branch, the parsing canonical form written out from the specification's six transformations, and CRC-64-AVRO against its EMPTY constant plus a bit-at-a-time oracle | 114 |
 | `__check-avro-binary.ts` | The specification's zig-zag table and its worked example, little-endian floats, 64-bit longs exact and refused past the range, and the wrong-schema signals a decoder can actually produce | 87 |
 | `__check-avro-compat.ts` | Reader and writer resolution in both directions, one-way promotion, enum defaults, transitive versus latest-only, and a cross-check that the diff's stated impact agrees with the resolution rules | 83 |
@@ -253,11 +252,12 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-go-template.ts` | Go truthiness, indent against nindent, pipeline argument order, and that every unimplemented construct is reported rather than skipped | 77 |
 | `__check-k8s-overlay.ts` | Kustomize transformer order, filesystem references reported not dropped, commonLabels reaching the selector, Helm SemVer, and preferred affinity excluding nothing | 90 |
 | `__check-kafka-compression.ts` | The batching before measurement, the ratio arithmetic at both boundaries, and that zstd is reported unmeasurable rather than estimated | 52 |
-| `__check-support-amount.ts` | That no amount ever routes to a fixed-price link charging something else, that parsing rounds rather than truncates, and that a missing link disables the button | 64 |
 | `__check-redis.ts` | The hash slot against Redis's own keyHashSlot, RESP strictness, glob fidelity to stringmatchlen, and the k versus kb rule | 214 |
 | `__check-redis-ops.ts` | ACL rule ordering, redis.conf quoting and accumulation, slot coverage to the single slot, and migrating slots not counted as owned | 170 |
 | `__check-examples.ts` | That every worked example produces the finding its label claims, via the real analyzer | 340 |
 | `__check-redis-capacity.ts` | jemalloc rounding, the encoding cliff position, binary units, and that no sizing page renders NaN | 100 |
+| `__check-redis-generate.ts` | `redis-generate.ts` | 97 | Credentials never emitted, generated conf parses back, traps fire only on the shape that has them |
+| `__check-redis-inspect.ts` | `redis-inspect.ts`, `redis-command-build.ts` | 104 | redis-cli decoration, the swap-versus-fragmentation boundary, REV argument order, cluster slot discrimination |
 
 **Every module added on 2026-07-27 shipped with its own harness**, which is the
 first time that has been true here. The five new ones total 733 assertions, and

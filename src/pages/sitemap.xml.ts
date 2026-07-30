@@ -12,14 +12,25 @@ interface Entry {
   lastmod?: string;
 }
 
+// No trailing slashes: the canonical form is /foo, and a sitemap listing /foo/
+// hands a crawler a URL that 301s.
+//
+// The legal pages are included. They were omitted, and privacy and terms being
+// indexed is a small trust signal that costs nothing.
+//
+// changefreq is a hint and a weak one, but it should not be a lie. The blog
+// claimed weekly with one old post in it.
 const staticPages: Entry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
-  { path: "/blog/", changefreq: "weekly", priority: "0.7" },
-  { path: "/about/", changefreq: "monthly", priority: "0.4" },
+  { path: "/blog", changefreq: "monthly", priority: "0.7" },
+  { path: "/about", changefreq: "monthly", priority: "0.4" },
+  { path: "/privacy", changefreq: "yearly", priority: "0.3" },
+  { path: "/terms", changefreq: "yearly", priority: "0.3" },
+  { path: "/contact", changefreq: "yearly", priority: "0.3" },
 ];
 
 const toolPages: Entry[] = LIVE_TOOLS.map((tool) => ({
-  path: `/${tool.slug}/`,
+  path: `/${tool.slug}`,
   changefreq: "monthly",
   priority: "0.9",
 }));
@@ -36,7 +47,7 @@ const toolPages: Entry[] = LIVE_TOOLS.map((tool) => ({
 const categoryPages: Entry[] = TOOL_CATEGORIES.filter((category) =>
   TOOLS.some((tool) => tool.category === category.key),
 ).map((category) => ({
-  path: `/category/${category.key}/`,
+  path: `/category/${category.key}`,
   changefreq: "monthly",
   priority: "0.8",
 }));
@@ -47,7 +58,7 @@ const blogModules = import.meta.glob<{
 }>("./blog/*.md", { eager: true });
 
 const blogPages: Entry[] = Object.values(blogModules).map((m) => ({
-  path: `${m.url}/`.replace(/\/+$/, "/"),
+  path: (m.url ?? "").replace(/\/+$/, ""),
   changefreq: "monthly",
   priority: "0.6",
   lastmod: m.frontmatter.updatedDate ?? m.frontmatter.pubDate,
@@ -55,7 +66,16 @@ const blogPages: Entry[] = Object.values(blogModules).map((m) => ({
 
 export const GET: APIRoute = ({ site }) => {
   const origin = (site?.toString() ?? `${SITE_URL}/`).replace(/\/$/, "");
-  const entries = [...staticPages, ...categoryPages, ...toolPages, ...blogPages];
+
+  // Every URL carries a lastmod. Without one a crawler cannot tell which of 200
+  // pages changed, which matters on a site this size with a finite crawl
+  // budget. A blog post supplies its own date; everything else is generated at
+  // build time, so the build date is the honest answer for when this copy of
+  // the page came into existence.
+  const built = new Date().toISOString().slice(0, 10);
+  const entries = [...staticPages, ...categoryPages, ...toolPages, ...blogPages].map(
+    (e) => ({ ...e, lastmod: e.lastmod ?? built }),
+  );
 
   const urls = entries
     .map((e) => {

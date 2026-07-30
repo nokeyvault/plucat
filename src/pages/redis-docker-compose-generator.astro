@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Two Docker defaults that surprise people with Redis",
+  intro: "Neither is a Redis problem. Both bite harder with Redis than with most images, because an unauthenticated Redis reachable from a network is not merely a data leak.",
+  sections: [
+    { heading: "Published ports go to 0.0.0.0", body: "ports: 6379:6379 publishes to every interface, and on many setups this bypasses the host firewall entirely, because Docker writes its own iptables rules. An unauthenticated Redis on a reachable address allows an attacker to write a file anywhere the process can write, which is remote code execution rather than a data leak." },
+    { heading: "A container filesystem is not storage", body: "Without a named volume, everything written is removed with the container, and docker compose down is a routine command rather than a destructive one. A named volume survives down and is removed only by down -v." },
+    { heading: "Running is not ready", body: "A container reporting healthy on process liveness alone will accept dependent services before Redis is answering. A healthcheck that runs redis-cli ping is the difference between a clean start and an intermittent failure on the first request." },
+    { heading: "Cluster mode needs an announced address", body: "Nodes advertise the address they are configured with, so a client outside the Compose network receives an internal container IP it cannot reach. cluster-announce-ip and cluster-announce-port are what fix that, and the bus port must be published as well." },
+    { heading: "This is for development", body: "The file has no password, no TLS and no resource limits, because they would be placeholders. It is a local development environment written to be safe on a laptop, not a production deployment." },
+  ],
+};
+---
+
+<Tool slug="redis-docker-compose-generator">
+  <span slot="intro">
+    Generate a Compose file for local Redis. Two defaults in Docker make this worth generating rather than typing: published ports go to every interface, and an unnamed volume means the data dies on the next docker compose down.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The topology"
+      placeholder={`topology: standalone
+version: 7.4
+persistence: yes`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateCompose } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Docker Compose Generator",
+      exportName: "redis-docker-compose-generator",
+      analyze: (input) => generateCompose(input),
+    });
+  }
+</script>

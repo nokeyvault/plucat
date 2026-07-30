@@ -128,6 +128,44 @@ That is the first real gap to close.
 - **Not a dumping ground.** A tool belongs here if a cloud engineer would
   plausibly search for it. "Would somebody type this into Google at 4pm on a
   Tuesday" is the test.
+- **Not asking for money.** There is no contribution link, no payment path and
+  nothing to buy. See below.
+
+---
+
+## Why there is no payment path
+
+A Stripe contribution feature was built and then removed on 2026-07-29: an
+amount picker, four tier links, a pay-what-you-want fallback and a modal.
+
+**Stripe India is invite-only and business-only.** The links were never going
+to be filled in, so what shipped would have been five dead buttons and a check
+that failed forever. Deleting it was cheaper than maintaining a feature waiting
+on an invitation that may not come.
+
+That was the trigger. The reason not to rush a replacement in is better:
+
+**A site with nothing to sell has no reason to want your data**, and that is the
+whole argument for pasting a Kubernetes Secret or a Kafka credential into it.
+The privacy promise on every tool page is stronger when there is no commercial
+relationship anywhere near it. Removing the payment path made the site's central
+claim easier to believe, not harder.
+
+If contributions are ever revisited, two things hold:
+
+1. **A HOSTED link, never an embedded checkout.** A payment widget puts a
+   third-party script and an outbound request into a shipped chunk, which is
+   exactly what the client-side rule in `src/lib/tools/README.md` forbids. A
+   hosted link is an `<a href>`: the visitor leaves and this site never sees a
+   request.
+2. **The framing is "support", never "donation".** Under Indian law a donation
+   from abroad implicates FCRA, while a voluntary payment for a freely provided
+   service is an export of services under FEMA. The word choice is not cosmetic.
+
+`npm run check` fails if payment markers reappear in the tree. That guard is not
+a judgement that this can never change; it is there so that if the site starts
+asking for money again, it is a deliberate edit to that check rather than a
+stray component nobody reviewed.
 
 ---
 

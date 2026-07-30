@@ -175,10 +175,18 @@ const resultsClass = split ? "scroll-mt-24" : "mt-10 scroll-mt-24";
     </div>
 
     <div class="mt-10 flex flex-wrap items-baseline justify-between gap-4">
+      {/*
+        The default text matters. This heading is replaced by the script once a
+        result renders, and it used to ship EMPTY: 121 pages had an <h2></h2> in
+        their HTML, which is invisible to a crawler and announced as a blank
+        heading by a screen reader. Rendering the resting state server-side
+        costs nothing and the script overwrites it on the first run.
+      */}
       <h2
         data-tool-count
         class="text-2xl font-bold tracking-tight text-ink-900"
       >
+        Results
       </h2>
       <div class="flex gap-2">
         <button

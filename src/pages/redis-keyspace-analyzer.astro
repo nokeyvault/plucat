@@ -1,0 +1,58 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What a prefix breakdown tells you that a memory tool does not",
+  intro: "MEMORY STATS says how much is used. --bigkeys names the single largest key. Neither says which of your key families is the one growing without bound.",
+  sections: [
+    { heading: "The dominant prefix is usually the one with no TTL", body: "A family that is most of the keyspace is where growth and memory will come from, and in practice it is the one nobody set an expiry on. TTL on a sample key answers it in one command: -1 means no expiry." },
+    { heading: "Use SCAN, never KEYS", body: "KEYS returns everything in a single blocking operation, so on a large keyspace it stops the server for the entire scan. SCAN spreads the same work across many short calls, which is why it is safe against a live instance. redis-cli --scan does the loop for you." },
+    { heading: "A SCAN sample can contain duplicates", body: "SCAN guarantees that a key present throughout is returned at least once, not exactly once. Keys added or removed during the iteration may or may not appear. So counts from a scan are approximate, and code that processes each key must tolerate seeing one twice." },
+    { heading: "Keys without a namespace cannot be managed as a group", body: "A shared prefix is what lets you count, find or expire a family of keys together. Keys with no separator can only ever be handled one at a time, which stops being viable at any real scale." },
+    { heading: "What this cannot see", body: "Key names only. It says nothing about the size of the values behind them, so a small family of large values will look unimportant here. Combine it with --memkeys for that." },
+  ],
+};
+---
+
+<Tool slug="redis-keyspace-analyzer">
+  <span slot="intro" set:html={"Paste keys from <code>redis-cli --scan</code>, one per line. Grouping by prefix answers the question a memory tool cannot: which family of keys is growing, and whether anybody gave it a TTL."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Key names, one per line"
+      placeholder={`session:a1b2
+session:c3d4
+session:e5f6
+cache:user:1
+cache:user:2
+queue:jobs`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKeyspace } from "../lib/tools/redis-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Keyspace Prefix Analyzer",
+      exportName: "redis-keyspace-analyzer",
+      analyze: (input) => analyzeKeyspace(input),
+    });
+  }
+</script>

@@ -1,0 +1,1 @@
+import{m as a}from"./workbench.CPfcXcN1.js";import{a as t}from"./kafka-replication.CXgisMOX.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";import"./kafka-properties.D0bgzauy.js";const o=document.querySelector("[data-tool-root]");o&&a({root:o,toolName:"Kafka Replication Safety Checker",analyze:t,exportName:"kafka-replication-safety"});

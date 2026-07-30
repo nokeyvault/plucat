@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The fields that explain an unexplained slowdown",
+  intro: "CLIENT LIST is twenty-odd fields per connection. Three of them account for most real incidents.",
+  sections: [
+    { heading: "flags=O is a MONITOR session, and it is expensive", body: "MONITOR streams every command the server executes to that client. On a single-threaded server that is a large sustained cost, and a forgotten debugging session is a classic cause of a slowdown nobody can explain. SLOWLOG and LATENCY answer the same questions for almost nothing." },
+    { heading: "omem is unread output, and it is outside maxmemory", body: "It is memory the server has produced that the client has not consumed. When it crosses client-output-buffer-limit the server disconnects that client, which the application sees as a dropped connection rather than as backpressure. Raising the limit hides the symptom and moves the failure into the server's own memory." },
+    { heading: "A slow pub/sub subscriber is the usual cause", body: "Pub/sub has no acknowledgement and no flow control, so a subscriber that reads slower than the publisher writes accumulates output buffer until the limit disconnects it. The default limit for pubsub clients is deliberately lower than for normal ones for exactly this reason." },
+    { heading: "Many connections from one host means no pooling", body: "Every connection costs a file descriptor and its own buffers, and they all share the single thread that executes commands. Extra connections add contention rather than throughput. A count that grows over time rather than settling is a leak." },
+    { heading: "Idle is usually fine", body: "Pooled clients hold idle connections deliberately. A long idle time is only interesting when the count keeps climbing or the buffers are large. Setting the server timeout to close them produces reconnect churn on a healthy pool." },
+  ],
+};
+---
+
+<Tool slug="redis-client-list-analyzer">
+  <span slot="intro" set:html={"Paste the output of <code>redis-cli CLIENT LIST</code>. Two fields carry most of the signal: <code>flags=O</code> marks a MONITOR session receiving every command the server runs, and <code>omem</code> is output the client has not read."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="CLIENT LIST output"
+      placeholder={`id=3 addr=10.0.0.5:59234 age=100 idle=0 flags=N db=0 omem=0 cmd=get
+id=4 addr=10.0.0.6:59235 age=100 idle=0 flags=O db=0 omem=0 cmd=monitor`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeClientList } from "../lib/tools/redis-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis CLIENT LIST Analyzer",
+      exportName: "redis-client-list-analyzer",
+      analyze: (input) => analyzeClientList(input),
+    });
+  }
+</script>

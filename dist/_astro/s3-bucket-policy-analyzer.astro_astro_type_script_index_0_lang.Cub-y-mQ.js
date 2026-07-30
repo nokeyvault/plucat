@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.CPfcXcN1.js";import{a as r}from"./s3-policy.CGZupYri.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";import"./iam.cr_d0K-C.js";import"./json-lint.ClK81lsP.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"S3 Bucket Policy Analyzer",analyze:r,exportName:"s3-bucket-policy-review"});

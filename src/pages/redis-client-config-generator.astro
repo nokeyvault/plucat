@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The settings that decide what happens when the network fails",
+  intro: "A Redis client works identically in every library while the network is healthy. What separates them is the behaviour during a partition, and that is set by options most people never touch.",
+  sections: [
+    { heading: "No timeout means blocking until the OS gives up", body: "Most clients default to no socket timeout. A dropped connection then blocks the calling thread until the kernel's TCP timeout expires, which can be minutes. In a request-handling thread pool that is an outage of the whole service, not of one request." },
+    { heading: "Connect and command timeouts are separate", body: "Every one of these libraries has two, and setting only one leaves the other unbounded. A connect timeout does nothing for a command that was accepted and never answered." },
+    { heading: "A bigger pool does not mean more throughput", body: "Redis executes commands on a single thread, so every connection in the pool shares one executor. Extra connections add memory and contention rather than capacity. Pipelining is what raises throughput; more connections is not." },
+    { heading: "The defaults differ in ways that matter", body: "go-redis sizes its pool at ten per CPU, which on a large machine is far more connections than intended. ioredis retries each request twenty times by default, so a partition can keep a request alive for a long time before it fails. Lettuce shares one thread-safe connection and needs a pool only for blocking commands." },
+    { heading: "The password does not belong in the file", body: "Every snippet here reads it from the environment. A literal in source ends up in version control history, where removing the line later does not remove it." },
+  ],
+};
+---
+
+<Tool slug="redis-client-config-generator">
+  <span slot="intro">
+    Generate connection settings for one of four client libraries. They disagree on option names and on defaults, and the defaults that differ most are the ones that matter during a network partition.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The client library"
+      placeholder={`library: redis-py
+tls: yes
+pool-size: 10`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateClientConfig } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Client Config Generator",
+      exportName: "redis-client-config-generator",
+      analyze: (input) => generateClientConfig(input),
+    });
+  }
+</script>

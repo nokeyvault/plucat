@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Three connections, and TLS is configured separately for each",
+  intro: "A Redis node makes more than one kind of connection, and enabling TLS for clients does not enable it for the others.",
+  sections: [
+    { heading: "port 0 is what closes the plaintext listener", body: "Setting tls-port adds a TLS listener. It does not remove the plaintext one. Until port is set to 0, the instance still accepts unencrypted connections, and nothing in a successful client connection reveals which listener it used." },
+    { heading: "Replication is a separate connection", body: "A replica connecting to its primary does not use TLS just because client TLS is on. tls-replication yes is what encrypts it, and without it the entire dataset crosses the network in the clear on every full resync." },
+    { heading: "The cluster bus is another one again", body: "Nodes gossip over the bus port, and tls-cluster controls that independently. Leaving it off means cluster state and the node ids travel unencrypted while client traffic is protected." },
+    { heading: "Encryption is not authentication", body: "TLS without client certificates gives confidentiality only: anyone who can reach the port still connects and authenticates with a password. tls-auth-clients yes requires a certificate signed by your CA, and that certificate can then serve as the identity an ACL is written against." },
+    { heading: "Expiry is an outage with no warning", body: "Certificates expire on a date that is rarely diarised, and the failure is total authentication loss across the cluster. Redis reloads certificates on CONFIG SET, so renewal does not require a restart, which makes automating it straightforward." },
+  ],
+};
+---
+
+<Tool slug="redis-tls-config-generator">
+  <span slot="intro">
+    Generate the TLS block for redis.conf. The trap is that TLS is a separate port: setting tls-port does not close the plaintext one, so an instance can look migrated while still accepting unencrypted connections on 6379.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="How clients authenticate"
+      placeholder={`tls-port: 6379
+client-certificates: yes
+allow-plaintext: no`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateTls } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis TLS Config Generator",
+      exportName: "redis-tls-config-generator",
+      analyze: (input) => generateTls(input),
+    });
+  }
+</script>

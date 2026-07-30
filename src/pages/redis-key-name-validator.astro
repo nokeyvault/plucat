@@ -1,0 +1,56 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Redis accepts any bytes, and that is the problem",
+  intro: "A key can contain a newline, a space or a null byte and Redis will store and return it perfectly. Everything else in your stack will not cope as well.",
+  sections: [
+    { heading: "Control characters make a key invisible in every diagnostic", body: "A key with a trailing newline looks identical to one without in redis-cli output, in MONITOR, in SLOWLOG and in your logs. It stores and retrieves correctly, so the bug is a lookup that fails for no visible reason, and a difference nobody can see is one nobody can fix." },
+    { heading: "A hash tag decides which node the key lives on", body: "Only the text between the first brace and the first closing brace after it is hashed. That is what makes multi-key commands possible on a cluster. Using the same tag for every key puts the entire keyspace on one node, so the cluster cannot balance and one node carries all the traffic." },
+    { heading: "Braces have three rules and two of them surprise people", body: "An empty pair is not a tag. An unclosed brace is not a tag. Only the first brace, paired with the first closing brace after it, counts. A key that looks tagged may not be, and it will land in a different slot than the one you intended." },
+    { heading: "Key names cost memory, once per key", body: "The name is stored in full, in memory, for every key, and it is copied into every reply and every log line. At tens of millions of keys the names alone become a measurable fraction of the dataset. The limit is 512 MB, so this is a cost question rather than a validity one." },
+    { heading: "Mixed separators break prefix matching", body: "A SCAN pattern written for one convention silently misses keys following another. Pick one, conventionally the colon, and use it everywhere." },
+  ],
+};
+---
+
+<Tool slug="redis-key-name-validator">
+  <span slot="intro" set:html={"Paste key names, one per line. Redis accepts almost any byte sequence as a key, so nothing here is about validity: it is about names that work in a shell, in a log, and on a cluster."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Key names, one per line"
+      placeholder={`user:{42}:profile
+user:{42}:settings
+session:abc123
+cache.page.home`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateKeyNames } from "../lib/tools/redis-command-build";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Key Name Validator",
+      exportName: "redis-key-name-validator",
+      analyze: (input) => validateKeyNames(input),
+    });
+  }
+</script>

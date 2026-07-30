@@ -1,0 +1,16 @@
+{
+  "name": "CloudOps Toolkit",
+  "short_name": "CloudOps",
+  "description": "Free browser tools for cloud config.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafaf9",
+  "theme_color": "#fafaf9",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

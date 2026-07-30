@@ -1,0 +1,57 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The quorum is not the whole story",
+  intro: "Sentinel has two separate thresholds and configuring only the visible one is the usual reason a failover does not happen when it should.",
+  sections: [
+    { heading: "Quorum decides agreement, majority decides authority", body: "The quorum is how many sentinels must agree the primary is down. Actually performing the failover additionally requires a majority of ALL configured sentinels to be reachable. Setting a quorum of 1 across two sentinels does not make failover easier: the majority is still 2." },
+    { heading: "Two sentinels can never fail over", body: "Losing one leaves a single sentinel, which is not a majority of two, so no failover can be authorised. Three is the minimum, on three separate hosts, and an even number above that buys nothing over the odd number below it." },
+    { heading: "Clients must talk to Sentinel, not to the primary", body: "Sentinel does not proxy traffic; it tells clients where the primary is. A client configured with the primary's host and port keeps pointing at the old primary after a promotion, and the symptom is writes failing with READONLY." },
+    { heading: "down-after-milliseconds is a trade, not a tuning knob", body: "Too low and an ordinary garbage collection pause triggers a failover nobody wanted. Too high and a real outage lasts longer than it needs to. The right value depends on how long your primary can legitimately stall." },
+    { heading: "Sentinel rewrites its own config file", body: "It records the current primary and the other sentinels it has discovered. Deploying the same file to every host from configuration management will overwrite that state, so exclude it after the first start." },
+  ],
+};
+---
+
+<Tool slug="redis-sentinel-config-generator">
+  <span slot="intro">
+    Generate sentinel.conf for a monitored primary. Two things decide whether failover works, and only one of them is the quorum: performing a failover also needs a majority of all sentinels to be reachable, which is why two sentinels can never fail over.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The primary and the sentinel count"
+      placeholder={`master-name: mymaster
+master-host: 10.0.0.1
+sentinels: 3`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateSentinel } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Sentinel Config Generator",
+      exportName: "redis-sentinel-config-generator",
+      analyze: (input) => generateSentinel(input),
+    });
+  }
+</script>

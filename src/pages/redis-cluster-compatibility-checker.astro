@@ -1,0 +1,56 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "What cluster mode takes away",
+  intro: "Cluster mode is not a transparent scale-out. Several things that worked before stop working, and they fail in ways that point at your application rather than at the cluster.",
+  sections: [
+    { heading: "Multi-key commands need every key in one slot", body: "MGET, MSET, SUNION, ZUNIONSTORE, RENAME and the rest fail with CROSSSLOT unless the keys share a slot. This works on a single instance, and on a cluster where the keys happen to collide, so it can pass every test you have and fail in production. A shared hash tag is what makes it reliable." },
+    { heading: "Only database 0 exists", body: "SELECT on any other index fails. A connection URL carrying a database number cannot work at all, and the error surfaces at connect time rather than where the number was configured." },
+    { heading: "KEYS, SCAN, DBSIZE and FLUSHDB answer for one node", body: "Each node knows only its own slots. Code that runs one of these against a single node and treats the answer as the keyspace silently sees a fraction of it, and the fraction changes as slots move." },
+    { heading: "Transactions and scripts are bound by the same rule", body: "Every key touched between MULTI and EXEC must share a slot, and the failure arrives at EXEC rather than at the command that introduced the second slot. A Lua script is routed by its declared KEYS, so a key built inside the script body is invisible to routing and the script runs on a node that may not own it." },
+    { heading: "Pub/sub is broadcast unless it is sharded", body: "An ordinary PUBLISH propagates across the whole cluster bus, so it reaches every subscriber on every node. That is convenient and it means pub/sub throughput does not improve as you add shards. SPUBLISH and SSUBSCRIBE, added in Redis 7.0, are routed by slot instead." },
+  ],
+};
+---
+
+<Tool slug="redis-cluster-compatibility-checker">
+  <span slot="intro" set:html={"Paste commands, one per line. Everything here works on a single instance. The point is what stops working the day the data is sharded, which is usually long after the code was written and always at the worst moment."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Redis commands, one per line"
+      placeholder={`MGET user:1:name user:1:email
+SELECT 1
+KEYS session:*
+EVAL "return 1" 1 mykey`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkClusterCompatibility } from "../lib/tools/redis-command-build";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Cluster Compatibility Checker",
+      exportName: "redis-cluster-compatibility-checker",
+      analyze: (input) => checkClusterCompatibility(input),
+    });
+  }
+</script>

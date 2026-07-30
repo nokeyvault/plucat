@@ -6,7 +6,6 @@ import "@fontsource/jetbrains-mono/latin-700.css";
 import "../styles/global.css";
 import Nav from "../components/Nav.astro";
 import Footer from "../components/Footer.astro";
-import SupportModal from "../components/SupportModal.astro";
 import { SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, ALLOW_INDEX } from "../consts";
 
 interface Props {
@@ -46,6 +45,8 @@ const structured = [websiteSchema, ...perPage];
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/og.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#fafaf9" />
 
     <title>{title}</title>
@@ -60,6 +61,18 @@ const structured = [websiteSchema, ...perPage];
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content="en_US" />
+    {/*
+      og:image is REQUIRED because twitter:card declares summary_large_image,
+      and that is a promise. Without an image every share on X, LinkedIn, Slack
+      and Discord rendered as a blank card, which is worse than declaring
+      summary. The dimensions are stated so a scraper does not have to fetch the
+      file to lay the card out.
+    */}
+    <meta property="og:image" content={new URL("/og.png", Astro.site).toString()} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${SITE_NAME}: ${SITE_TAGLINE}`} />
+    <meta name="twitter:image" content={new URL("/og.png", Astro.site).toString()} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
@@ -76,6 +89,5 @@ const structured = [websiteSchema, ...perPage];
       <slot />
     </main>
     <Footer />
-    <SupportModal />
   </body>
 </html>

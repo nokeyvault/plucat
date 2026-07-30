@@ -1,0 +1,56 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Why maxmemory is not the memory the machine has",
+  intro: "maxmemory bounds the dataset. It does not bound the process, and the difference is what kills instances.",
+  sections: [
+    { heading: "The fork during a save is the expensive part", body: "A background save forks the process. Copy-on-write means the extra memory needed is proportional to what is WRITTEN during the save, not to the dataset, so a read-heavy instance barely notices and a write-heavy one can approach a second full copy. This is the most common cause of a Redis instance being OOM killed." },
+    { heading: "Buffers live outside the limit", body: "Replication buffers, client output buffers and the AOF rewrite buffer are all outside maxmemory. A single slow consumer of a large pub/sub stream can hold a substantial buffer, and it does not count towards the number you set." },
+    { heading: "A container limit equal to maxmemory kills the container", body: "Resident size is reliably larger than maxmemory for the reasons above. Setting both to the same number means the container is killed rather than the eviction policy being applied." },
+    { heading: "volatile- policies can evict nothing", body: "Every volatile- policy considers only keys with a TTL. If nothing in the keyspace has one, there is nothing eligible and the instance behaves exactly like noeviction: writes fail at the limit. This looks like the policy being ignored." },
+    { heading: "maxmemory-clients is Redis 7 only", body: "It caps the total memory used by client output buffers, which is one of the things that previously had no bound at all. On Redis 6 and earlier the only control is the per-class client-output-buffer-limit." },
+  ],
+};
+---
+
+<Tool slug="redis-maxmemory-config-generator">
+  <span slot="intro">
+    Give the machine size and get a maxmemory value that leaves room for the things Redis needs outside that limit. The common failure is setting the limit to the machine size, which is reliably fatal during a background save.
+  </span>
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The machine and the workload"
+      placeholder={`machine-memory: 16gb
+role: cache`}
+      accept=".txt,.conf,.yml,.yaml,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateMaxmemory } from "../lib/tools/redis-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis Maxmemory Config Generator",
+      exportName: "redis-maxmemory-config-generator",
+      analyze: (input) => generateMaxmemory(input),
+    });
+  }
+</script>

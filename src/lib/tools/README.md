@@ -97,7 +97,7 @@ Two things this does **not** claim, because overclaiming is worse than the gap:
   requested and from which IP. That is inherent to web hosting and covers URLs,
   never pasted content. It is the reason the form rule above matters.
 - There are no outbound links to a parent product any more: the Nuvozy references were removed on 2026-07-29 and the closing band on every tool page is now a support ask. The only outbound link on the site is the payment link on the support page, and it is a plain `<a href>` for the reason below.
-- A payment widget would be the one piece of third-party code here. Stripe.js, or any embedded checkout, puts a script from another origin and an outbound request into a shipped chunk, which checks 1b and 3 exist to catch. A hosted Payment Link keeps the guarantee whole: the visitor leaves, and this site never sees a request.
+- A payment widget would be the one piece of third-party code here, and there is now none: the Stripe support feature was removed on 2026-07-29 because Stripe India is invite-only and business-only. If contributions are ever revisited, a HOSTED link is the only shape that keeps this guarantee whole. An embedded checkout puts a script from another origin and an outbound request into a shipped chunk, which is exactly what checks 1b and 3 exist to catch.
 - The old note said the outbound link omitted `noreferrer`, so a visitor who
   clicks it sends the referring page URL. That is a user-initiated navigation
   and a deliberate decision recorded in HANDOFF.md, not a background call.
@@ -222,7 +222,6 @@ license comment in the CSS. Do not "fix" them.
 | `k8s-scheduling.ts` | Selector matching and taint/toleration evaluation: the two "why did nothing happen" questions |
 | `k8s-service.ts` | Does this Service reach any pods? A selector matching nothing is accepted and has no endpoints |
 | `k8s-timing.ts` | Probe, rollout and shutdown timing, which is arithmetic across five fields and mixed units |
-| `reference.ts` | Behaviour for the reference pages: pod exit codes, CrashLoopBackOff, pod status |
 | `tool-search.ts` | Find a tool by typing. Currently unreachable: see the open decision in HANDOFF.md |
 | `k8s-workload-generate.ts` | Deployment and StatefulSet generators. One file because they share the pod template |
 | `k8s-service-generate.ts` | Service generator. Six lines that decide whether traffic arrives at all |
@@ -260,8 +259,6 @@ license comment in the CSS. Do not "fix" them.
 | `k8s-overlay.ts` | The workbench half of the four overlay and templating tools. Same split as `avro-analyze.ts` over `avro-schema.ts` |
 | `k8s-cluster.ts` | Five small Kubernetes tools sharing a file the way `kafka-convert.ts` does: node affinity, cluster CIDR planning, cost at the visitor's own rates, Secret encoding and the apiVersion checker |
 | `kafka-compression.ts` | Codec ratios measured on the visitor's own bytes, because ratio depends almost entirely on the data. Measures a batch rather than a record, since that is what Kafka compresses. Reports zstd as unmeasurable rather than estimating it |
-| `support-amount.ts` | Which checkout link a chosen amount goes to. Works in minor units because a hosted payment link cannot be handed an amount in the URL, so each preset needs its own link and anything else must route to a pay-what-you-want link rather than to a tier charging a different price |
-| `support-modal.ts` | Mounts the amount picker on a native `<dialog>`, so the focus trap, ESC and inert background come from the browser. Every trigger stays a real anchor, so the no-JavaScript path still reaches a payment page |
 | `redis-slot.ts` | Redis Cluster hash slots: CRC16/XMODEM masked to 16,384, plus the hash tag rules. Transcribed from keyHashSlot, including the three ways a tag silently does nothing. Differentially tested against `cluster-key-slot`, which disagrees on one case (`{}` followed by a later `}`) where it, not this, is wrong |
 | `resp.ts` | RESP2 and RESP3, decode and encode. Strict about a bare LF and about a bulk length that disagrees with the data, because those are what a real capture gets wrong and what a real client rejects. Works on bytes throughout, since a bulk length counts bytes |
 | `redis-glob.ts` | A direct port of Redis's `stringmatchlen`, not a regex translation and not minimatch. Carries the `skipLongerMatches` memo from the C, without which a pattern like `a*a*a*b` is exponential and hangs the page |
@@ -275,6 +272,9 @@ license comment in the CSS. Do not "fix" them.
 | `redis-ops-analyze.ts` | The seam between those four and the workbench for the second batch of ten Redis pages |
 | `redis-memory.ts` | The Redis memory model: jemalloc size classes, sds headers, and which encoding a collection lands in for a given version and set of thresholds. Every output is a RANGE, because the exact figure depends on allocator behaviour and on data no estimate can see |
 | `redis-capacity.ts` | The thirteen capacity calculators, all reading through that model. Uniform `key: value` input, and every one carries the caveat that the answer is an estimate and MEMORY USAGE on a real key is the ground truth |
+| `redis-generate.ts` | The ten Redis config generators. One emitter, because the alternative is ten copies of the same quoting logic drifting apart. No generator ever writes a credential into its output |
+| `redis-inspect.ts` | Five analyzers over redis-cli output: MEMORY STATS, --bigkeys, CLIENT LIST, LATENCY and a keyspace prefix breakdown. The shared job is saying which number matters, because it is rarely the biggest one: a fragmentation ratio BELOW 1.0 means swapping |
+| `redis-command-build.ts` | Five builders and checkers for commands whose options fail silently: SET clearing a TTL, ZRANGE REV swapping its own argument order, SCAN's COUNT being a hint, key naming, and cluster slot rules |
 | `tool-examples.ts` | Loads a worked example into the tool above it. Reads the sample out of the rendered `<pre>` rather than a data attribute, so the text on screen is the single source of truth and the page still teaches with JavaScript off |
 
 `data/tools.ts` is the registry. It feeds the hub page, the nav dropdown, the
@@ -1083,7 +1083,6 @@ What exists today, and none of these are scratch:
 | `__check-kafka-validate.ts` | Java's `String.hashCode` against published values including the Aa/BB collision, `Integer.MIN_VALUE` through Kafka's mask rather than `Math.abs`, a Filter with no predicate, and that a credential name is printed while its value never is |
 | `__check-kafka-assign.ts` | Kafka's three assignors written out by hand from the algorithms, range's remainder going to the first members, and a leadership skew reported while replicas are perfectly even |
 | `__check-kafka-migrate.ts` | That the ZooKeeper authorizer is swapped and a custom one is not, that nothing without a KRaft equivalent is dropped silently, and that the Compose listeners do not share a port |
-| `__check-reference.ts` | The six reference datasets, structurally: no duplicate code within a page, no empty group, every entry with a meaning long enough to be an explanation, and the house prose rules. Deliberately checks no facts, which is stated as an assertion so it is read rather than assumed |
 | `__check-avro-schema.ts` | Name resolution against the specification's own rules, the union default belonging to the first branch, the canonical form written out by hand from the six transformations, and CRC-64-AVRO against the specification's EMPTY constant plus a bit-at-a-time oracle. States that no published fingerprint vector was available, so the limit is read rather than assumed |
 | `__check-avro-binary.ts` | The specification's zig-zag table and its worked example (`{"a": 27, "b": "foo"}` to `36 06 66 6f 6f`), little-endian floats, 64-bit longs decoded exactly and refused past the range, and the wrong-schema signals: leftover bytes, an impossible union index, a length past the buffer |
 | `__check-avro-compat.ts` | That BACKWARD makes the new schema the reader, that promotion widens in one direction only, that an enum default has to be in the reader's own schema, and that a chain of individually safe versions can still fail transitively. Cross-checks the diff's stated impact against the resolution rules, so a drift in either shows up here |
@@ -1099,11 +1098,12 @@ What exists today, and none of these are scratch:
 | `__check-go-template.ts` | Go truthiness, where an empty map and an empty list are FALSE and JavaScript disagrees, `indent` against `nindent`, pipeline argument order, and that every unimplemented construct is REPORTED rather than silently skipped |
 | `__check-k8s-overlay.ts` | Kustomize transformer ORDER, that anything needing a filesystem is reported rather than dropped, commonLabels reaching the immutable selector, Helm SemVer rules, and that a preferred node-affinity rule excludes nothing |
 | `__check-kafka-compression.ts` | Everything around the codecs rather than the codecs themselves: that a batch is built before measuring, the ratio arithmetic at both boundaries, and that zstd is reported as unmeasurable rather than estimated |
-| `__check-support-amount.ts` | That no amount ever reaches a fixed-price link charging something else, that parsing rounds rather than truncates (573 of 10000 two-decimal amounts undercharge by a cent under `Math.trunc`), and that a missing link disables the button rather than degrading to a tier |
 | `__check-redis.ts` | That the hash slot is exactly Redis's, that RESP rejects what a real client rejects, that glob matching is `stringmatchlen` rather than shell glob, and that `k` and `kb` differ. 214 assertions, 33 of 34 mutations caught |
 | `__check-redis-ops.ts` | ACL rule ordering, config quoting and accumulation, slot coverage arithmetic to the single slot, and that migrating slots are not counted as owned. 170 assertions |
 | `__check-examples.ts` | That every worked example still demonstrates what its label claims: each `expectFinding` is run through the real analyzer and must fire. Also that no example is orphaned by a rename, and that at least one per tool shows a problem |
 | `__check-redis-capacity.ts` | That jemalloc rounding is applied and never loses bytes, that the encoding cliff is found at the right element count, that units are binary where Redis says binary, and that no calculator renders NaN or Infinity. 100 assertions, 23 of 23 mutations caught |
+| `__check-redis-generate.ts` | 97 checks. Asserts no generator emits a supplied credential, that every generated redis.conf parses back through the real parser, and that the advice is safe as well as the config |
+| `__check-redis-inspect.ts` | 104 checks over both modules. Asserts the parsers survive redis-cli decoration including NESTED `1) 1)` markers, and that the counter-intuitive readings are the right way round: fragmentation below 1.0 is swapping, and ZRANGE REV takes its bounds in the opposite order |
 
 A scratch harness written to chase one bug should still be deleted. The
 distinction being drawn, if the decision goes that way, is between a harness

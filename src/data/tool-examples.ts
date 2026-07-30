@@ -1036,4 +1036,302 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     { label: "A six node cluster", shows: "With realistic egress, which is often a large share of the bill", input: "nodes: 6\nnode-hourly: 0.25\negress-gib-month: 2000\negress-per-gib: 0.09", expectFinding: "REDIS-COST-EGRESS" },
     { label: "Compute only", shows: "The same cluster with no cross-zone traffic, for comparison", input: "nodes: 6\nnode-hourly: 0.25\negress-gib-month: 0", expectFinding: "REDIS-COST-RATES" },
   ],
+  "redis-conf-generator": [
+    {
+      label: "Bound to every interface",
+      shows: "The one that turns a data leak into remote code execution",
+      input: "role: cache\nbind: 0.0.0.0\nmaxmemory: 4gb",
+      expectFinding: "REDIS-GEN-BIND",
+    },
+    {
+      label: "A cache that refuses writes",
+      shows: "noeviction on a cache, which is the default and is wrong",
+      input: "role: cache\nmaxmemory-policy: noeviction\nmaxmemory: 2gb",
+      expectFinding: "REDIS-GEN-NOEVICT",
+    },
+    {
+      label: "A datastore with no AOF",
+      shows: "Snapshots alone lose every write since the last one",
+      input: "role: datastore\nappendonly: no\nmaxmemory: 8gb",
+      expectFinding: "REDIS-GEN-NOAOF",
+    },
+    {
+      label: "A policy that does not exist",
+      shows: "A typo that stops the server starting, named exactly",
+      input: "role: cache\nmaxmemory-policy: allkeys-mru",
+      expectFinding: "REDIS-GEN-POLICY",
+    },
+  ],
+  "redis-acl-generator": [
+    {
+      label: "A read-only reporting user",
+      shows: "Grants come before revocations, which is what makes it restrictive",
+      input: "username: reporting\nkey-pattern: metrics:*\naccess: read",
+      expectFinding: "REDIS-GEN-ACL-ORDER",
+    },
+    {
+      label: "An admin that is not a superuser",
+      shows: "+@all then -@dangerous, in that order and not the other",
+      input: "username: ops\nkey-pattern: *\naccess: admin",
+      expectFinding: "REDIS-GEN-ACL-HASH",
+    },
+  ],
+  "redis-maxmemory-config-generator": [
+    {
+      label: "A policy that may evict nothing",
+      shows: "volatile-lru with no TTLs behaves exactly like noeviction",
+      input: "machine-memory: 16gb\nmaxmemory-policy: volatile-lru",
+      expectFinding: "REDIS-GEN-VOLATILE",
+    },
+    {
+      label: "A small machine",
+      shows: "The headroom matters more, not less, as the machine gets smaller",
+      input: "machine-memory: 2gb\nrole: cache",
+      expectFinding: "REDIS-GEN-HEADROOM",
+    },
+  ],
+  "redis-persistence-config-generator": [
+    {
+      label: "Nothing written to disk",
+      shows: "The right answer for a pure cache, and data loss for anything else",
+      input: "durability: none\nrole: cache",
+      expectFinding: "REDIS-GEN-NONE",
+    },
+    {
+      label: "Every write waits for an fsync",
+      shows: "The strongest durability, and roughly an order of magnitude slower",
+      input: "durability: strict\nrole: datastore",
+      expectFinding: "REDIS-GEN-FSYNC-ALWAYS",
+    },
+  ],
+  "redis-lua-script-generator": [
+    {
+      label: "A counter with a ceiling",
+      shows: "The TTL is set on the first write only, so the window does not slide",
+      input: "operation: atomic-counter",
+      expectFinding: "REDIS-GEN-LUA-TTL",
+    },
+    {
+      label: "Delete only if unchanged",
+      shows: "The comparison and the delete happen with nothing in between",
+      input: "operation: compare-and-delete",
+      expectFinding: "REDIS-GEN-LUA-KEYS",
+    },
+  ],
+  "redis-tls-config-generator": [
+    {
+      label: "Both ports open during a migration",
+      shows: "Unmigrated clients keep using plaintext, silently",
+      input: "tls-port: 6379\nallow-plaintext: yes",
+      expectFinding: "REDIS-GEN-TLS-BOTH",
+    },
+    {
+      label: "TLS without client certificates",
+      shows: "Encrypted, but the client is still not identified",
+      input: "tls-port: 6379\nclient-certificates: no",
+      expectFinding: "REDIS-GEN-TLS-NOAUTH",
+    },
+  ],
+  "redis-sentinel-config-generator": [
+    {
+      label: "Two sentinels",
+      shows: "Losing one leaves no majority, so failover can never be authorised",
+      input: "master-name: mymaster\nsentinels: 2",
+      expectFinding: "REDIS-GEN-SENTINEL-TOOFEW",
+    },
+    {
+      label: "An even number",
+      shows: "Four buys nothing over three and makes a split vote possible",
+      input: "master-name: mymaster\nsentinels: 4",
+      expectFinding: "REDIS-GEN-SENTINEL-EVEN",
+    },
+  ],
+  "redis-cluster-config-generator": [
+    {
+      label: "Two primaries",
+      shows: "Below three, no majority exists, so failover cannot happen",
+      input: "primaries: 2\nreplicas-per-primary: 1",
+      expectFinding: "REDIS-GEN-CLUSTER-MIN",
+    },
+    {
+      label: "No replicas",
+      shows: "Losing one primary stops the whole cluster under the default setting",
+      input: "primaries: 3\nreplicas-per-primary: 0",
+      expectFinding: "REDIS-GEN-CLUSTER-NOREPLICA",
+    },
+  ],
+  "redis-docker-compose-generator": [
+    {
+      label: "Cluster mode locally",
+      shows: "Nodes advertise an address a client outside Compose cannot reach",
+      input: "topology: cluster\nversion: 7.4",
+      expectFinding: "REDIS-GEN-COMPOSE-CLUSTER",
+    },
+    {
+      label: "A standalone instance",
+      shows: "Bound to localhost, with a named volume so down is not destructive",
+      input: "topology: standalone\npersistence: yes",
+      expectFinding: "REDIS-GEN-COMPOSE-EXPOSED",
+    },
+  ],
+  "redis-client-config-generator": [
+    {
+      label: "Without TLS",
+      shows: "The password crosses the network in the clear, because AUTH is an ordinary command",
+      input: "library: redis-py\ntls: no",
+      expectFinding: "REDIS-GEN-CLIENT-PLAINTEXT",
+    },
+    {
+      label: "A large pool",
+      shows: "More connections share the same single-threaded executor",
+      input: "library: go-redis\npool-size: 200",
+      expectFinding: "REDIS-GEN-CLIENT-POOL",
+    },
+  ],
+  "redis-memory-stats-analyzer": [
+    {
+      label: "Swapping, not fragmentation",
+      shows: "A ratio below 1.0, which is the more urgent problem and the better-looking number",
+      input: "total.allocated\n536870912\nfragmentation\n0.85",
+      expectFinding: "REDIS-MEM-SWAP",
+    },
+    {
+      label: "Real fragmentation",
+      shows: "Above 1.5 the allocator is holding memory the dataset is not using",
+      input: "total.allocated\n1073741824\nfragmentation\n2.10\nfragmentation.bytes\n400000000",
+      expectFinding: "REDIS-MEM-FRAG",
+    },
+    {
+      label: "Overhead dominating",
+      shows: "Most of the memory is bookkeeping, which means too many tiny keys",
+      input: "total.allocated\n1000000000\noverhead.total\n700000000\nkeys.count\n5000000\nkeys.bytes-per-key\n60",
+      expectFinding: "REDIS-MEM-OVERHEAD",
+    },
+  ],
+  "redis-bigkeys-analyzer": [
+    {
+      label: "Element counts, not memory",
+      shows: "A two million item list, and why that number does not answer a memory question",
+      input: "Biggest     list found '\"queue:jobs\"' has 2000000 items",
+      expectFinding: "REDIS-BIG-COLLECTION",
+    },
+    {
+      label: "A large string",
+      shows: "Every read copies the whole value into a client output buffer",
+      input: "Biggest   string found '\"cache:page\"' has 20971520 bytes",
+      expectFinding: "REDIS-BIG-STRING",
+    },
+  ],
+  "redis-client-list-analyzer": [
+    {
+      label: "A forgotten MONITOR",
+      shows: "Every command the server runs is being streamed to this client",
+      input: "id=9 addr=10.0.0.9:4444 age=90000 idle=0 flags=O db=0 omem=0 cmd=monitor",
+      expectFinding: "REDIS-CLIENT-MONITOR",
+    },
+    {
+      label: "A slow subscriber",
+      shows: "Output the client has not read, which will end in a disconnect",
+      input: "id=4 addr=10.0.0.6:59235 age=100 idle=0 flags=N db=0 omem=41943040 cmd=subscribe",
+      expectFinding: "REDIS-CLIENT-OMEM",
+    },
+  ],
+  "redis-latency-analyzer": [
+    {
+      label: "A 1.5 second command",
+      shows: "One thread, so this is dead time for every other client",
+      input: "1) 1) \"command\"\n   2) (integer) 1699000000\n   3) (integer) 250\n   4) (integer) 1500",
+      expectFinding: "REDIS-LAT-COMMAND",
+    },
+    {
+      label: "Nothing recorded",
+      shows: "The report is empty, which usually means the monitor was never switched on",
+      input: "(empty array)",
+      expectFinding: "REDIS-LAT-THRESHOLD",
+    },
+  ],
+  "redis-keyspace-analyzer": [
+    {
+      label: "One family dominating",
+      shows: "Three quarters of the sample under one prefix, which is where growth comes from",
+      input: "session:a\nsession:b\nsession:c\ncache:x",
+      expectFinding: "REDIS-KEYSPACE-DOMINANT",
+    },
+    {
+      label: "Keys with no namespace",
+      shows: "Keys that cannot be counted, found or expired as a group",
+      input: "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\neta\ntheta\niota\nkappa\nsession:1",
+      expectFinding: "REDIS-KEYSPACE-FLAT",
+    },
+  ],
+  "redis-set-command-builder": [
+    {
+      label: "The default that clears a TTL",
+      shows: "No expiry and no KEEPTTL, so an existing expiry is discarded",
+      input: "key: session:abc\nvalue: hello",
+      expectFinding: "REDIS-SET-TTL-LOST",
+    },
+    {
+      label: "A lock",
+      shows: "SET NX with an expiry, and why releasing it needs more than DEL",
+      input: "key: lock:orders\nvalue: token-123\nmode: only-if-new\nexpiry: seconds\nttl-seconds: 30",
+      expectFinding: "REDIS-SET-NX-LOCK",
+    },
+  ],
+  "redis-zrange-builder": [
+    {
+      label: "A reversed range",
+      shows: "The higher bound comes first, which is what REV requires",
+      input: "key: leaderboard\nby: score\nmin: 100\nmax: 500\nreverse: yes",
+      expectFinding: "REDIS-ZRANGE-REV",
+    },
+    {
+      label: "LIMIT on an index range",
+      shows: "A combination Redis rejects, because index ranges already take start and stop",
+      input: "key: leaderboard\nby: index\nmin: 0\nmax: -1\nlimit: 0 10",
+      expectFinding: "REDIS-ZRANGE-LIMIT",
+    },
+  ],
+  "redis-scan-planner": [
+    {
+      label: "A COUNT that will stall the server",
+      shows: "Each call is one operation on the single thread, so a huge COUNT is a pause",
+      input: "keyspace-size: 10000000\ncount: 50000",
+      expectFinding: "REDIS-SCAN-COUNT",
+    },
+    {
+      label: "Scanning a cluster",
+      shows: "SCAN answers for one node, not for the cluster",
+      input: "keyspace-size: 5000000\ncount: 500\ncluster: yes",
+      expectFinding: "REDIS-SCAN-CLUSTER",
+    },
+  ],
+  "redis-key-name-validator": [
+    {
+      label: "Every key in one slot",
+      shows: "A constant hash tag puts the whole keyspace on a single node",
+      input: "{app}:user:1\n{app}:user:2\n{app}:user:3\n{app}:user:4\n{app}:user:5\n{app}:user:6",
+      expectFinding: "REDIS-KEY-HOTSLOT",
+    },
+    {
+      label: "A key with a space",
+      shows: "Legal, and painful in every shell and every log",
+      input: "user:1\na key with spaces\nsession:abc",
+      expectFinding: "REDIS-KEY-WHITESPACE",
+    },
+  ],
+  "redis-cluster-compatibility-checker": [
+    {
+      label: "Keys in different slots",
+      shows: "A multi-key command that fails with CROSSSLOT once sharded",
+      input: "MGET user:1:name user:2:email",
+      expectFinding: "REDIS-CC-CROSSSLOT",
+    },
+    {
+      label: "The same command, hash-tagged",
+      shows: "The keys share a slot, so this one works on a cluster",
+      input: "MGET user:{42}:name user:{42}:email",
+      expectFinding: "REDIS-CC-SAMESLOT",
+    },
+  ],
 };

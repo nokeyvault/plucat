@@ -1,5 +1,5 @@
 ---
-import { NAV_LINKS, SITE_NAME, SUPPORT_URL } from "../consts";
+import { NAV_LINKS, SITE_NAME } from "../consts";
 import { TOOLS_BY_CATEGORY } from "../data/tools";
 
 // Split into two real columns rather than letting a CSS grid flow them, so the
@@ -74,7 +74,7 @@ const MENU_COLUMNS = [
                   <div class="divide-y divide-ink-100">
                     {column.map((group) => (
                       <a
-                        href={`/category/${group.key}/`}
+                        href={`/category/${group.key}`}
                         class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"
                       >
                         <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900">
@@ -158,16 +158,6 @@ const MENU_COLUMNS = [
         </div>
       </div>
 
-      <a
-        href={SUPPORT_URL}
-        data-support-open
-        class="hidden items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 shadow-sm transition hover:border-brand-300 hover:bg-brand-100 sm:flex"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5" aria-hidden="true">
-          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-        </svg>
-        Support us
-      </a>
     </div>
 
     <button
@@ -193,7 +183,7 @@ const MENU_COLUMNS = [
         {
           TOOLS_BY_CATEGORY.map((group) => (
             <a
-              href={`/category/${group.key}/`}
+              href={`/category/${group.key}`}
               class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"
             >
               {group.name}
@@ -219,13 +209,6 @@ const MENU_COLUMNS = [
             </a>
           ))
         }
-        <a
-          href={SUPPORT_URL}
-        data-support-open
-          class="block rounded px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
-        >
-          Support us
-        </a>
       </div>
     </div>
   </div>
@@ -293,12 +276,41 @@ const MENU_COLUMNS = [
 
 
 <script>
-  import { mountToolSearch } from "../lib/tools/tool-search";
-  import { SEARCH_RECORDS } from "../data/search-index";
-
-  // Records are passed in rather than read from a JSON script tag, so the
-  // registry ships as ONE cached chunk instead of 99 kB inlined into every
-  // page. Inlined it would be 17.8 MB of markup across the site.
+  // The index is loaded ON FIRST INTERACTION, not on page load.
+  //
+  // It was a static import, which put the whole registry in the nav chunk: 127
+  // kB downloaded by every first-time visitor, on every page, to power a search
+  // box most of them never open. It is one cached file rather than 200 copies,
+  // so the cost is first-visit rather than per-page, but first visit is the one
+  // that decides whether somebody stays.
+  //
+  // A dynamic import splits it into its own chunk fetched on focus. The nav
+  // itself drops to a few kB and the search is ready before anyone can finish
+  // typing a word.
   const root = document.querySelector<HTMLElement>("[data-search]");
-  if (root) mountToolSearch(root, SEARCH_RECORDS);
+  const input = root?.querySelector<HTMLInputElement>("[data-search-input]");
+
+  if (root !== null && input !== null && input !== undefined) {
+    let loading: Promise<void> | null = null;
+
+    const load = () => {
+      // Guard so focus, pointerdown and a keystroke together load it once.
+      if (loading !== null) return loading;
+      loading = (async () => {
+        const [{ mountToolSearch }, { SEARCH_RECORDS }] = await Promise.all([
+          import("../lib/tools/tool-search"),
+          import("../data/search-index"),
+        ]);
+        mountToolSearch(root, SEARCH_RECORDS);
+        // The mount does not see the focus that triggered it, so hand back the
+        // value already typed. Without this, a fast typist loses their first
+        // keystrokes into a box that was not listening yet.
+        if (input.value !== "") input.dispatchEvent(new Event("input", { bubbles: true }));
+      })();
+      return loading;
+    };
+
+    input.addEventListener("focus", load, { once: false });
+    input.addEventListener("pointerdown", load, { once: false });
+  }
 </script>

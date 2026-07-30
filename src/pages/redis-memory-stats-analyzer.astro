@@ -1,0 +1,58 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Four numbers that are read the wrong way round",
+  intro: "MEMORY STATS is thirty-odd fields with no ordering by importance. These are the ones where the obvious reading is the wrong one.",
+  sections: [
+    { heading: "A fragmentation ratio BELOW 1.0 means swapping", body: "The ratio is resident memory divided by allocated memory. Above 1.0 the allocator is holding extra, which is fragmentation. Below 1.0 the resident set is SMALLER than what Redis allocated, which can only mean part of the process is in swap. On a single-threaded server every swapped page turns a microsecond command into a disk read, and it looks like a lower, healthier number." },
+    { heading: "Overhead is not waste, until it is most of the total", body: "Overhead covers the main dictionary, the expires table, client buffers and the replication backlog. Some is unavoidable. When it passes half the allocated total, the instance is mostly bookkeeping, and that shape almost always means a very large number of very small keys rather than anything misconfigured." },
+    { heading: "Bytes per key includes the key name", body: "Every key costs a dictionary entry, a redis object and the key string, roughly 50 to 100 bytes before any value. When bytes-per-key is under about 100, the overhead is comparable to the data, and grouping those keys into hashes is the single biggest saving available." },
+    { heading: "Peak is what the machine has to fit", body: "Redis releases memory when keys go away, but the allocator does not necessarily return it to the operating system, so resident size stays near the peak and the fragmentation ratio then reports the gap. Size the machine for the peak, not for what MEMORY STATS says right now." },
+    { heading: "What this cannot see", body: "One instance at one moment. On a cluster each node reports only its own memory, so a problem on one shard is invisible in another's output, and a quiet sample says nothing about behaviour under load." },
+  ],
+};
+---
+
+<Tool slug="redis-memory-stats-analyzer">
+  <span slot="intro" set:html={"Paste the output of <code>redis-cli MEMORY STATS</code>. The number that matters is rarely the biggest one: a fragmentation ratio below 1.0 is more urgent than a large overhead figure, and it reads like the better number."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="MEMORY STATS output"
+      placeholder={`1) "peak.allocated"
+2) (integer) 1073741824
+3) "total.allocated"
+4) (integer) 536870912
+5) "fragmentation"
+6) (double) 1.25`}
+      accept=".txt,.log,.conf,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeMemoryStats } from "../lib/tools/redis-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Redis MEMORY STATS Analyzer",
+      exportName: "redis-memory-stats-analyzer",
+      analyze: (input) => analyzeMemoryStats(input),
+    });
+  }
+</script>
