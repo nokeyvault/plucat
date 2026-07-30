@@ -131,10 +131,48 @@ change" below.
 
 ## Theme
 
-**Light**, white canvas, **orange** accent, near-black primary buttons, Inter
-headings, generous radii, soft tinted shadows. Monospace only in code, output
-panels and small labels. Nuvozy is indigo on cool slate, so the two read as
-separate properties.
+**Light and dark, since 2026-07-30.** White or near-black canvas, **orange**
+accent, Inter headings, generous radii, soft tinted shadows. Monospace only in
+code, output panels and small labels. Nuvozy is indigo on cool slate, so the
+two read as separate properties.
+
+### How dark mode works, and the one rule about it
+
+**There is not a single `dark:` variant in the repo, and there must never be
+one.** Every colour utility in Tailwind 4 compiles to `var(--color-*)`,
+including `bg-white`, so the entire site themes from one `@theme` block in
+`src/styles/global.css`. No page was edited for colour when this shipped, and
+none should be. **If you find yourself reaching for `dark:`, the TOKEN is
+wrong.**
+
+The mechanism is CSS `light-dark()`: each token carries both values on one
+line, so the two themes cannot drift apart the way two duplicated blocks would.
+`color-scheme` selects between them, and is set three ways at the bottom of
+that file: follow the operating system by default, or be pinned by a
+`data-theme` attribute.
+
+Consequences worth knowing before you change anything:
+
+- **The neutral ramp INVERTS.** `bg-ink-900 text-white` is therefore correct in
+  both themes without being touched: a near-black button with white text, then
+  a near-white button with dark text. Most of the site works for this reason.
+- **Two things must NOT flip and have their own fixed tokens.**
+  `--color-code` and `--color-codefg` keep code blocks dark like an editor;
+  `--color-onfill` is white text sitting on a saturated fill, such as the
+  wordmark on the orange gradient or a label inside a diagram segment. Use
+  those rather than inventing an exception.
+- **The default needs no JavaScript.** `color-scheme: light dark` follows the
+  operating system in pure CSS, so the common case is right before a byte of
+  script runs and is still right with JavaScript disabled. An inline blocking
+  script in `Base.astro` replays a stored override before first paint; it has
+  to be inline, or dark readers get a white flash on every page.
+- **The toggle stores one key, `cot-theme`.** That is the ONLY storage on the
+  site and the one documented exception to the rule in
+  `src/lib/tools/README.md`. `npm run check` fails on any other key.
+
+Verify a theme change with `JSDOM_DIR=... node scripts/browser/drive-theme.mjs`
+(29 checks against the built page) and `npm run check`, which measures nine text/surface pairs in
+both themes.
 
 It went through three passes in one day, and the rejected ones are the useful
 record:
@@ -156,9 +194,54 @@ Notes for anyone re-theming again:
 - **Also watch for collapsed hover states.** Mapping both `text-brand-700` and
   `hover:text-brand-700` down to `600` leaves links with no hover feedback.
   This also happened; grep for a base colour equal to its own hover.
-- **Contrast is checked, not assumed.** `ink-600` body on white is 7.5:1,
-  nothing muted goes below `ink-500` (5.0:1), text accent is `brand-600`
-  (4.6:1). `brand-500` on white is ~2:1 and is a fill colour only.
+- **Contrast is checked by the BUILD, not by this file.** `npm run check`
+  measures nine text/surface pairs in both themes and fails under 4.5:1. Today:
+  `ink-600` body on white 7.56:1, `ink-500` muted 4.83:1, accent
+  `brand-600` 4.91:1 on white and 4.70:1 on the tinted sections.
+  `brand-500` on white is ~2:1 and is a fill colour only.
+- **This bullet used to claim the accent was 4.6:1. It was 3.56:1**, and
+  Google Lighthouse reported it against roughly forty elements on the home
+  page before anyone here noticed. That is the reason the check exists: a
+  contrast claim written in prose is not a check, and this one was wrong for
+  as long as it took an external audit to say so. The light half of
+  `brand-600` moved from `#ea580c` to `#c54709`; the dark half was already
+  7.61:1 and did not move.
+
+## Worked examples: two mechanisms, not one
+
+A tool page carries worked examples from ONE of two data files, never both.
+
+**`tool-examples.ts`** is the common case: one `input` string, loaded into a
+textarea. The loader lives inside `mountWorkbench`, which is the part that
+catches people out: **a page that does not use `ToolWorkbench` cannot load
+examples however much data it has.** That is why the IAM policy evaluator had
+none for months, and why `npm run check` used to report 100% coverage while it
+sat empty: the coverage line counted only workbench pages and silently dropped
+the rest from the denominator. It now NAMES them, currently 70.
+
+**`tool-scenarios.ts`** is for a tool whose input is a set of FIELDS. The IAM
+policy evaluator takes an action, a resource, a principal, a same-account flag,
+any number of context keys and four separate policy documents; no single string
+could ever drive it. A scenario carries all of that, `ToolScenarios.astro`
+renders it, and `scenario-loader.ts` fills the form.
+
+`expectOutcome` is to a scenario what `expectFinding` is to an example: a claim
+about behaviour that `__check-scenarios.ts` runs through the real `evaluate()`
+on every check. A card labelled "an explicit Deny wins" that evaluates to
+allowed fails the build rather than teaching the wrong rule.
+
+Two things the loader does that are not obvious, and that a rewrite must keep:
+
+- It CLEARS all four policy fields before filling any. Without that, loading a
+  scenario with no SCP after one with an SCP leaves the previous SCP in place
+  and silently changes the answer, which is exactly the class of bug the tool
+  exists to explain.
+- It creates context rows by clicking the component's own add button rather
+  than cloning its template, so the row gets the component's wiring instead of
+  a duplicate that looks right and does nothing.
+
+Neither is provable without a DOM, so `scripts/browser/drive-scenarios.mjs` loads
+the built page in jsdom and clicks every button. 69 checks.
 
 ## Performance
 

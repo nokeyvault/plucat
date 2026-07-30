@@ -561,6 +561,77 @@ console.log(
     `\n  mistakes  ${mistakeSlugs.length}/${live.length} of all live tools (${pct(mistakeSlugs.length, live.length)})`,
 );
 
+// --- text contrast, in both themes ------------------------------------------
+//
+// Added 2026-07-30, after Google Lighthouse reported the accent colour against
+// about forty elements on the home page. It had been wrong for a long time, a
+// comment in global.css asserted the opposite, and nothing here was measuring.
+// A claim about contrast in a comment is not a check; this is.
+//
+// The tokens are read out of the stylesheet source, so this measures what the
+// site actually ships rather than what anyone intended.
+{
+  const cssSource = readFileSync(p("src/styles/global.css"), "utf8");
+
+  const tokens = new Map();
+  for (const m of cssSource.matchAll(/(--color-[a-z0-9-]+):\s*([^;]+);/g)) {
+    tokens.set(m[1], m[2].trim());
+  }
+
+  const srgb = (hex) => {
+    const h = hex.replace("#", "");
+    const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255);
+  };
+  const luminance = ([r, g, b]) => {
+    const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  /** The light or dark half of a light-dark() pair, or a plain value. */
+  const half = (name, which) => {
+    const raw = tokens.get(`--color-${name}`);
+    if (raw === undefined) return null;
+    const pair = /^light-dark\(\s*([^,]+),\s*(.+)\)$/.exec(raw);
+    const value = pair === null ? raw : (which === "light" ? pair[1] : pair[2]).trim();
+    return /^#[0-9a-f]{3,8}$/i.test(value) ? srgb(value) : null;
+  };
+
+  // Only hex tokens are checked. The semantic palettes are oklch and are
+  // covered by their own generated values; these are the pairs that carry the
+  // page and the ones Lighthouse walks first.
+  const PAIRS = [
+    ["body text on a card", "ink-600", "white"],
+    ["headings on a card", "ink-900", "white"],
+    ["muted text on a card", "ink-500", "white"],
+    ["body text on a tint", "ink-600", "ink-50"],
+    ["muted text on a tint", "ink-500", "ink-50"],
+    ["accent text on a card", "brand-600", "white"],
+    ["accent text on a tint", "brand-600", "ink-50"],
+    ["accent text, darker shade", "brand-700", "white"],
+    ["code block text", "codefg", "code"],
+  ];
+
+  const failures = [];
+  for (const mode of ["light", "dark"]) {
+    for (const [label, fg, bg] of PAIRS) {
+      const a = half(fg, mode);
+      const b = half(bg, mode);
+      if (a === null || b === null) continue;
+      const r = contrast(a, b);
+      if (r < 4.5) {
+        failures.push(`${mode}: ${label} is ${r.toFixed(2)}:1 (${fg} on ${bg}, needs 4.5)`);
+      }
+    }
+  }
+
+  report("text colour pairs below the 4.5:1 contrast floor", failures);
+}
+
 // --- a Format button belongs only on a tool that takes that format ----------
 //
 // `format="json"` on a ToolWorkbench renders a "Format JSON" button that runs

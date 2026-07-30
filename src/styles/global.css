@@ -12,19 +12,23 @@
  *   - Inter for headings, JetBrains Mono confined to code and small labels
  *   - generous radii and soft tinted shadows rather than hairline rules
  *
- * Contrast is checked, not assumed. Body text is ink-600 on white (7.56:1) and
- * muted text is ink-500 (4.83:1), both measured from the built stylesheet
- * rather than estimated.
+ * Contrast is checked, not assumed, and it is checked by `npm run check`
+ * rather than by this comment. Body text is ink-600 on white (7.56:1), muted
+ * text is ink-500 (4.83:1), and the accent used for text clears 4.5:1 on both
+ * the white card and the ink-50 tinted section.
  *
- * KNOWN AND UNFIXED, measured 2026-07-30: this comment used to claim that
- * `text-brand-600` on white is 4.6:1. It is 3.56:1, which is under the 4.5
- * floor for normal text. brand-600 is fine as a FILL and fine in dark mode
- * (7.61:1 there), and `text-brand-700` is 5.5:1 and safe in both. The cheap fix
- * is to use brand-700 wherever brand-600 is text, but that changes the accent
- * colour on every page and is a design decision rather than a theming one, so
- * it is recorded here instead of being made quietly. Roughly a dozen real text
- * usages are affected; the other 40-odd are hover states and checkbox accents,
- * where the floor is 3:1 and it passes.
+ * FIXED 2026-07-30. This comment previously claimed the accent was 4.6:1 on
+ * white. It was 3.56:1, under the floor for normal text, and Google Lighthouse
+ * reported it against roughly forty elements on the home page, every one of
+ * them a `text-brand-600`. The old value was orange-600 #ea580c.
+ *
+ * The fix is in the token rather than in the pages, because brand-600 is used
+ * as text in about a dozen places and would be reintroduced by the next person
+ * who reached for the accent. Note that only the LIGHT half moved: on a dark
+ * background #fb923c was already 7.61:1 and lightening it further would have
+ * been wrong. brand-600 is still used for the wordmark gradient's far end and
+ * its shadow, which simply became a shade deeper; brand-500 dominates that
+ * gradient, so the mark is unchanged to the eye.
  *
  * ---------------------------------------------------------------------------
  * DARK MODE, added 2026-07-30.
@@ -73,14 +77,20 @@
      400 and 500 are fills and are identical in both themes: a saturated orange
      reads correctly on white and on near-black. 600 and 700 are the TEXT
      shades, and they lift in dark mode because orange-600 on #161b26 is only
-     4.2:1, under the floor this file holds everywhere else. */
+     4.2:1, under the floor this file holds everywhere else.
+
+     600's light value is #c54709 rather than Tailwind's orange-600 #ea580c,
+     which measured 3.56:1 on white and failed Lighthouse. #c54709 is 4.91:1 on
+     white and 4.70:1 on ink-50, so it clears the floor on both surfaces the
+     accent actually appears on, with enough margin that a small change to
+     either surface will not silently drop it back under. */
   --color-brand-50: light-dark(#fff7ed, #2b1a0d);
   --color-brand-100: light-dark(#ffedd5, #3b2413);
   --color-brand-200: light-dark(#fed7aa, #4f3019);
   --color-brand-300: light-dark(#fdba74, #6d4222);
   --color-brand-400: #fb923c;
   --color-brand-500: #f97316;
-  --color-brand-600: light-dark(#ea580c, #fb923c);
+  --color-brand-600: light-dark(#c54709, #fb923c);
   --color-brand-700: light-dark(#c2410c, #fdba74);
   --color-brand-800: light-dark(#9a3412, #fed7aa);
   --color-brand-900: light-dark(#7c2d12, #ffedd5);

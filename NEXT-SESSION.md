@@ -4,7 +4,9 @@
 the tree rather than appended to, because a 500-line file of stacked status
 notes is one nobody reads to the bottom of. Everything below was measured.
 
-Last rewritten 2026-07-29.
+Last rewritten 2026-07-30, after the AWS batch, the theme toggle and a
+round of doc corrections. Everything below was measured against the tree on
+that date, not carried over.
 
 ---
 
@@ -60,19 +62,27 @@ as `live`. Every hand-kept status list in this repo has been wrong at least once
 | Kafka | 73 |
 | Kubernetes | 55 |
 | Redis | 53 |
+| Docker | 36 |
+| Terraform | 35 |
+| AWS | 20 |
+| Encode & decode | 9 |
 | MCP | 8 |
 | AI infrastructure | 8 |
-| AWS | 5 |
-| Docker | 4 |
+| Cryptography | 4 |
 | General | 4 |
-| Encode & decode | 9 |
 | Data formats | 3 |
 | Cost & compliance | 2 |
-| Cryptography | 4 |
-| Terraform, Web security, Secrets | 1 each |
+| Web security, Secrets | 1 each |
 
-Against the roadmaps: **Redis 53 of 82**, **Docker 3 of 84**, **Terraform 0 of
-74**. Kafka and Kubernetes are effectively complete against theirs.
+**312 live tools, 350 built pages, 177 engine modules, 87 harnesses.**
+
+Against the roadmaps: **Redis 53 of 82**, **Docker 36 of 84**, **Terraform 35
+of 74**. Kafka and Kubernetes are effectively complete against theirs.
+
+The same table lives in README.md and is GENERATED there by
+`node scripts/readme-categories.mjs`. This one is by hand, so if the two
+disagree, README.md is right: `npm run check` verifies it against the registry
+and does not verify this one.
 
 **MCP, AI infrastructure and Cost & compliance were added on 2026-07-30** and
 have no roadmap file, deliberately. The MCP protocol surface is small enough to
@@ -81,13 +91,18 @@ tooling only, which is the boundary the owner set. See the decisions below.
 
 ### Tool page pattern
 
-- **Examples: 150 of the 158 tools that can take one.** The other 8 structurally
-  cannot; each reason is recorded in `TOOL-PAGE-PATTERN.md` and `npm run check`
-  names them every run.
-- **Mistakes: 222 of 222. Complete.**
+- **Examples: 233 of the 241 tools that can take one.** The other 8
+  structurally cannot; each reason is in `TOOL-PAGE-PATTERN.md` and
+  `npm run check` names them every run.
+- **Mistakes: 312 of 312. Complete.**
+- **Scenarios: 1.** A second mechanism, added 2026-07-30 for tools whose input
+  is a set of FIELDS rather than one pasted document. See the note below.
+- **Unservable: 70.** Live tools that no example loader can serve, almost all
+  generators driven by a form. `npm run check` now NAMES this number instead
+  of dropping those tools from the denominator, which is what let the coverage
+  line read 100% while the IAM policy evaluator had nothing.
 
-A new tool ships with both, at the point it is added. The seventeen added on
-2026-07-30 did.
+A new tool ships with examples and mistakes at the point it is added.
 
 ### Blog
 
@@ -137,32 +152,88 @@ Recorded here so they are not reopened by the next person who notices the gap.
   The one price table that does exist, in `llm-budget.ts`, carries the date it
   was checked and is overridden by any rate the visitor enters.
 
+### Later on 2026-07-30
+
+- **The storage rule now has exactly one exception, and it is enforced.** The
+  theme toggle needs to remember your choice across 350 full page loads, which
+  is impossible without storage. The rule was narrowed from "no storage" to
+  **no storage of anything derived from your input**, with one permitted key,
+  `cot-theme`, holding `light` or `dark`. `npm run check` scans built HTML
+  AND chunks and fails on any other key or on any use of cookies or indexedDB.
+  `privacy.astro` was corrected: it had said "no local storage", which the
+  toggle would have made false. If a second key is ever proposed, the test is
+  whether it could be reconstructed from tool input; if it could, the answer is
+  no.
+- **Dark mode is done entirely in tokens, and `dark:` is banned.** Every
+  Tailwind 4 colour utility compiles to `var(--color-*)`, including
+  `bg-white`, so one block in `global.css` themes all 350 pages using CSS
+  `light-dark()`. There is not one `dark:` variant in the repo and there
+  should never be: if you reach for it, the TOKEN is wrong. Two things must not
+  flip and have fixed tokens, `--color-code` and `--color-onfill`. The default
+  follows the operating system in pure CSS, so it is right with JavaScript
+  disabled.
+- **Contrast is checked by the build now, not by a comment.** Lighthouse
+  reported the accent colour against about forty elements. `text-brand-600`
+  was 3.56:1 on white while a comment in `global.css` claimed 4.6:1. The light
+  half moved to `#c54709` (4.91:1 on white, 4.70:1 on the tinted sections);
+  the dark half was already 7.61:1 and did not move. `npm run check` now
+  measures nine text/surface pairs in both themes and fails under 4.5:1.
+  Separately, three of the four severity chips were at **1.3:1** on every tool
+  page, light text on a pale tint, and were fixed to the `-900` shade.
+- **The README category table is generated.** It had drifted to the point of
+  being actively misleading: Terraform listed as 1 tool when there were 35, AWS
+  as 5 when there were 20, and NO ROW AT ALL for Redis, MCP, AI infrastructure
+  or Secrets. Three separate wrong conclusions about the SITE were drawn from
+  that FILE. Run `node scripts/readme-categories.mjs`; `npm run check` fails
+  if it drifts again.
+- **A Format button now has to match what the tool accepts.** `/csp-evaluator`
+  offered "Format JSON" on an input that is a `Content-Security-Policy`
+  header, so clicking it ran `JSON.parse` on a CSP and flashed a parse error.
+  Removed, and a check added across all 46 pages that carry a format button.
+
 ---
 
 ## Pick up here
 
-### 0. START HERE: the Terraform batch
+### 0. START HERE: pick one of the four open items
 
-**Read `EXPANSION-PLAN.md` first.** It was written 2026-07-30 and the owner
-took three decisions from it:
+Nothing is half-built. The tree is green, `dist/` is current and deployable,
+and the Terraform batch that used to be section 0 is done: **Terraform went
+from 0 to 35 tools**, then Docker to 36 and AWS to 20. Sections 1 and 2 below
+are still accurate about what remains.
 
-1. **Terraform is the next batch**, 12 to 15 tools over one HCL parser and one
-   expression evaluator. The batch is listed tool by tool in that file, already
-   filtered for reference pages.
-2. **Multi-cloud is on hold.** GCP, Azure and OCI wait until Terraform and
-   Docker are substantially built. Multi-cloud is more defensible from depth
-   than as a fourth simultaneous front.
-3. **No padding to a round number.** Categories get as many genuine tools as
-   they support. Cryptography, Encode & decode and Data formats top out around
-   20 to 25 before the remaining ideas become reference pages, and that is the
-   honest ceiling rather than a shortfall.
+The four open items, none of which is started, all of which have the
+investigation already done:
 
-**Terraform is 0 of 72 and is the largest gap on the site.** A cloud config
-toolkit with no Terraform tools is the thing a visitor notices first.
+**a. Fourteen generators are on the wrong layout.** Audited 2026-07-30. Of 78
+generator-style tools, 40 use a form and 33 use a paste-a-document workbench.
+Nineteen of those 33 are right, because their input genuinely IS a document:
+`terraform-variables-generator` scans your `.tf` for `var.` references, and
+no form can express "here is my config". The other **14 take a plain list of
+answers and should be forms**: 12 Redis (conf, ACL, maxmemory, persistence,
+Lua, TLS, sentinel, cluster, compose, client config, SET builder, ZRANGE
+builder), plus `sts-assume-role-builder` and `oci-image-labels-generator`.
+The evidence is their own placeholders, e.g. `redis-conf-generator` asks you
+to type `role: cache` / `maxmemory: 4gb` into a textarea. Converting needs
+the option set for each decided, which is design work, not mechanical.
 
-Note before starting: `terraform-scanner` already exists and covers validation
-and `terraform fmt`, so `hcl-validator` on the roadmap may be a duplicate. That
-is a consolidation decision, not a build.
+**b. Homepage discoverability.** The homepage links **69 of 312 tools**,
+because it shows a fixed 6 per category regardless of size: Kafka's 73 are
+represented by 6. Everything is 2 clicks away and all 312 are in the sitemap,
+so nothing is unreachable, but there is no browse-everything page. Two
+options: a `/tools` page listing all 312 grouped, linked from nav and footer;
+or raise the per-category cap. NOTE before touching this: `Nav.astro` records
+that per-category COUNTS were removed deliberately, so putting them back is a
+reversal to make knowingly.
+
+**c. The other 70 tools cannot have worked examples at all.** They are forms,
+and the example loader only fills a textarea. `tool-scenarios.ts` is the
+mechanism that fixed this for the IAM policy evaluator and could be extended,
+one form-shaped tool at a time. This overlaps with (a): converting a tool to a
+form makes it unservable by the example loader, so do (a) and (c) together or
+neither.
+
+**d. Redis and Docker roadmap remainders**, in sections 1 and 2 below.
 
 ### 1. Next tool batch, after Terraform
 
@@ -261,7 +332,7 @@ npm run build          # 350 pages
 npm run check          # expect 0 problems
 node scripts/roadmap-status.mjs
 
-# every harness, 87 of them
+# every harness, 87 of them (86 named __check-*.ts, plus __check.ts)
 for f in src/lib/tools/__check*.ts; do
   n=$(basename "$f" .ts)
   npx esbuild "$f" --bundle --platform=node --format=esm \
@@ -269,6 +340,22 @@ for f in src/lib/tools/__check*.ts; do
     && node "$TEMP/$n.mjs"
 done
 ```
+
+Two things `npm run check` cannot do, so they are run by hand from the
+repo, with jsdom resolved from a scratch directory (jsdom is installed THERE, never as a dependency):
+
+```bash
+# jsdom is NOT a dependency. Install it once in a scratch dir, then point at it:
+mkdir -p /tmp/oracle && (cd /tmp/oracle && npm init -y >/dev/null && npm i jsdom)
+
+JSDOM_DIR=/tmp/oracle node scripts/browser/drive-theme.mjs      # 29 checks
+JSDOM_DIR=/tmp/oracle node scripts/browser/drive-scenarios.mjs  # 69 checks
+```
+
+Both load a real file out of `dist/`, run the shipped scripts against it and
+click things. Re-run them after touching `scenario-loader.ts`,
+`PolicyEvaluator.astro`, `Nav.astro` or the theme CSS. The method is written
+up in `src/lib/tools/README.md`.
 
 `npx tsc --noEmit` reports about 70 errors. All are pre-existing classes:
 `process` and `Buffer` in node-run harnesses, `.astro` imports from data files,
@@ -282,11 +369,21 @@ them by adding `@types/node` without reading why they are there.
 **A green build is not evidence.** Astro silently dropped a `<script>` twice:
 once from a component whose whole template is a single `{cond && (...)}`
 expression, once from a layout placed after `</Base>`. Both builds reported
-success while every button was inert. Verify the chunk exists:
+success while every button was inert.
+
+**But do not grep only the chunks.** That trap has a second half, found
+2026-07-30: Astro INLINES a small component script into the page instead of
+emitting a chunk. Grepping `dist/_astro/*.js` for the theme toggle returned
+nothing and looked exactly like the failure above, when in fact the script had
+shipped fine, inside the HTML. Search both:
 
 ```bash
-grep -rl "your-hook-name" dist/_astro/*.js
+grep -rl "your-hook-name" dist/_astro/*.js dist/**/*.html
 ```
+
+The same mistake was in the storage sweep documented in
+`src/lib/tools/README.md`, which checked only the chunks and would have missed
+the one storage call on the site. Both are fixed.
 
 **Shell escaping eats replacements silently.** A `$` inside a double-quoted
 `node -e`, a backslash in a regex, an escaped dot in a hostname: all have
