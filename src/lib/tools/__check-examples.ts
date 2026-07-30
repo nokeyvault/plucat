@@ -85,6 +85,47 @@ import {
   viewState,
   viewPlanJson,
 } from "./terraform-json";
+import { analyzeTaskDefinition } from "./aws-ecs";
+import {
+  analyzeLifecyclePolicy,
+  decodePresignedUrl,
+} from "./aws-s3-tools";
+import {
+  analyzeLambdaConfig,
+  calculateVisibilityTimeout,
+  testEventBridgePattern,
+} from "./aws-serverless";
+import {
+  calculateDynamoCapacity,
+  validateResourceName,
+  analyzeAwsProfiles,
+} from "./aws-misc";
+import {
+  analyzeTrustPolicy,
+  identifyAccessKey,
+  buildAssumeRole,
+  analyzeKmsKeyPolicy,
+} from "./aws-identity";
+import {
+  analyzeSecurityGroups,
+  checkNaclReturnTraffic,
+} from "./aws-network";
+import {
+  generateLoggingConfig,
+  generateNonRootUser,
+  generateOciLabels,
+} from "./docker-config-gen";
+import {
+  calculateHubRateLimit,
+  calculateRegistryStorage,
+  analyzeBuildContext,
+} from "./docker-capacity";
+import {
+  convertComposeToRun,
+  migrateComposeVersion,
+  viewComposeNetworks,
+  explainDockerCommand,
+} from "./docker-convert";
 import {
   generateCacheMounts,
   generateSecretMounts,
@@ -291,6 +332,31 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "terraform-deprecation-checker": checkTerraformDeprecations,
   "terraform-state-viewer": viewState,
   "terraform-plan-json-viewer": viewPlanJson,
+  "ecs-task-definition-analyzer": analyzeTaskDefinition,
+  "s3-lifecycle-policy-analyzer": analyzeLifecyclePolicy,
+  "s3-presigned-url-decoder": decodePresignedUrl,
+  "lambda-config-analyzer": analyzeLambdaConfig,
+  "sqs-visibility-timeout-calculator": calculateVisibilityTimeout,
+  "eventbridge-pattern-tester": testEventBridgePattern,
+  "dynamodb-capacity-calculator": calculateDynamoCapacity,
+  "aws-resource-name-validator": validateResourceName,
+  "aws-cli-profile-analyzer": analyzeAwsProfiles,
+  "iam-trust-policy-analyzer": analyzeTrustPolicy,
+  "aws-access-key-identifier": identifyAccessKey,
+  "sts-assume-role-builder": buildAssumeRole,
+  "kms-key-policy-analyzer": analyzeKmsKeyPolicy,
+  "aws-security-group-analyzer": analyzeSecurityGroups,
+  "aws-nacl-return-traffic-checker": checkNaclReturnTraffic,
+  "docker-logging-driver-generator": generateLoggingConfig,
+  "dockerfile-nonroot-user-generator": generateNonRootUser,
+  "oci-image-labels-generator": generateOciLabels,
+  "docker-hub-rate-limit-calculator": calculateHubRateLimit,
+  "docker-registry-storage-calculator": calculateRegistryStorage,
+  "docker-build-context-analyzer": analyzeBuildContext,
+  "compose-to-docker-run": convertComposeToRun,
+  "compose-version-migrator": migrateComposeVersion,
+  "compose-network-viewer": viewComposeNetworks,
+  "docker-command-explainer": explainDockerCommand,
   "buildkit-cache-mount-generator": generateCacheMounts,
   "buildkit-secret-mount-generator": generateSecretMounts,
   "dockerignore-pattern-tester": testDockerignorePattern,

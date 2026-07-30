@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A write is charged once for the table and once for every index",
+  intro: "A 6 KB item written to a table with three global secondary indexes costs 24 write units, not 6. This is the usual reason a table's bill is several times what the write rate suggests.",
+  sections: [
+    { heading: "An index that projects ALL is charged on every write to the item", body: "Even when the attribute that changed is not one the index is queried on. Projecting only what each index needs is the single largest lever on a write-heavy table." },
+    { heading: "A throttled index throttles the table", body: "If a global secondary index runs out of write capacity, the back pressure reaches the base table and writes start failing there. The error names the table, so the index is the last place anybody looks." },
+    { heading: "Reads round up to 4 KB and writes round up to 1 KB", body: "A 4.1 KB item costs the same to read as an 8 KB one. Attribute names count toward the item size, so shortening them is one of the few optimisations that is purely arithmetic." },
+    { heading: "Eventually consistent reads cost half, and are the default", body: "GetItem, Query and Scan are all eventually consistent unless ConsistentRead is set. A global secondary index cannot be read strongly consistently at all, which is occasionally the reason a design has to change." },
+    { heading: "A single partition tops out at 3,000 read units", body: "However much the table is provisioned. If the traffic concentrates on one partition key it throttles there, and the error is a plain ProvisionedThroughputExceededException that says nothing about partitions. Writes cap at 1,000, which a timestamp partition key hits by construction." },
+    { heading: "A filter on a Scan does not reduce what is read", body: "DynamoDB reads the whole table, charges for every item, then applies the filter. A Scan that returns three items can consume the capacity of the entire table, which makes it a table design problem rather than a query problem." },
+  ],
+};
+---
+
+<Tool slug="dynamodb-capacity-calculator">
+  <span slot="intro" set:html={"Capacity units only, with no prices, because prices differ per region and go stale in a page like this. The arithmetic is what people get wrong anyway."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The table and its workload"
+      placeholder={"item size: 6\nreads per second: 100\nwrites per second: 50\nindexes: 2"}
+      accept=".txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateDynamoCapacity } from "../lib/tools/aws-misc";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS DynamoDB Capacity Calculator",
+      exportName: "dynamodb-capacity-calculator",
+      analyze: (input) => calculateDynamoCapacity(input),
+    });
+  }
+</script>

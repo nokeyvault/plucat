@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The prefix tells you the whole story",
+  intro: "AWS assigns a four-letter prefix per resource type. AKIA is a permanent IAM user key, ASIA is a temporary STS session, and AROA or AIDA are not credentials at all.",
+  sections: [
+    { heading: "AKIA is the one that matters", body: "It never expires. Every one is a permanent secret somebody has to rotate, and it is the credential type that ends up in git history, in CI variables and in screenshots. Automated scanners find them in public repositories within minutes of a push." },
+    { heading: "ASIA is far less alarming on its own", body: "It comes from STS, it expires, and it is useless without the matching session token. An ASIA key id in a log is close to harmless; an AKIA one is an incident." },
+    { heading: "AROA and AIDA are identifiers, not secrets", body: "They appear in the aws:userid condition key and in CloudTrail. AROA is a role's unique id, which is how a policy can match a specific role regardless of its name, and renaming the role does not change it. That is precisely why it is used there." },
+    { heading: "Deactivate before you delete", body: "Deactivating a leaked key is instant and reversible, and it stops the bleeding while CloudTrail is checked. Deleting first destroys the ability to correlate the key with what it did." },
+    { heading: "The account id is inside the key id", body: "The characters after the prefix encode the account number, so a key id alone identifies which account it belongs to without any API call and without the secret. Useful when triaging a leak offline." },
+    { heading: "What this cannot see", body: "Whether the key is active, or what it can do. Only the id is read, in your browser. Never paste the secret access key anywhere, including here." },
+  ],
+};
+---
+
+<Tool slug="aws-access-key-identifier">
+  <span slot="intro" set:html={"Work out what you are looking at from the first four characters. The difference between <code>AKIA</code> and <code>ASIA</code> decides whether a leak is an emergency."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="An access key id, or several"
+      placeholder={"AKIAIOSFODNN7EXAMPLE"}
+      accept=".txt,text/plain"
+      runLabel="Identify"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { identifyAccessKey } from "../lib/tools/aws-identity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS Access Key ID Identifier",
+      exportName: "aws-access-key-identifier",
+      analyze: (input) => identifyAccessKey(input),
+    });
+  }
+</script>

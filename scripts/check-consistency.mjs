@@ -487,12 +487,14 @@ report("titles missing the platform keyword their slug already carries", unquali
 // it. See TOOL-PAGE-PATTERN.md for the backfill order.
 const exampleSource = readFileSync(p("src/data/tool-examples.ts"), "utf8");
 const mistakeSource = readFileSync(p("src/data/tool-mistakes.ts"), "utf8");
+const scenarioSource = readFileSync(p("src/data/tool-scenarios.ts"), "utf8");
 
 const keyedSlugs = (source) =>
   [...source.matchAll(/^  "([a-z0-9-]+)":\s*\[/gm)].map((m) => m[1]);
 
 const exampleSlugs = keyedSlugs(exampleSource);
 const mistakeSlugs = keyedSlugs(mistakeSource);
+const scenarioSlugs = keyedSlugs(scenarioSource);
 
 report(
   "example slugs that are not a live tool",
@@ -501,6 +503,14 @@ report(
 report(
   "mistake slugs that are not a live tool",
   mistakeSlugs.filter((s) => !live.includes(s)),
+);
+report(
+  "scenario slugs that are not a live tool",
+  scenarioSlugs.filter((s) => !live.includes(s)),
+);
+report(
+  "slugs carrying both examples and scenarios, which renders two Examples headings",
+  scenarioSlugs.filter((s) => exampleSlugs.includes(s)),
 );
 
 // Examples need a ToolWorkbench, because the loader is mounted from
@@ -511,8 +521,26 @@ report(
 // live tool.
 const workbenchSlugs = live.filter((slug) => {
   const file = p("src/pages", `${slug}.astro`);
-  return existsSync(file) && readFileSync(file, "utf8").includes("mountWorkbench");
+  // The CALL, not the word. A page that merely mentions mountWorkbench in a
+  // comment is not a workbench page, and matching the bare token put the IAM
+  // policy evaluator in this list the moment its comment explained why it is
+  // not one.
+  return existsSync(file) && readFileSync(file, "utf8").includes("mountWorkbench(");
 });
+
+// A tool that is neither a workbench nor a scenario page can carry no worked
+// examples at all, because those are the only two loaders that exist. Such
+// tools used to vanish from the denominator entirely, so this line read 100%
+// while two AWS tools had nothing. Dropping something silently and then
+// reporting a percentage on what is left is how a check comes to lie, so they
+// are named here rather than excluded.
+const unservable = live.filter((slug) => {
+  const file = p("src/pages", `${slug}.astro`);
+  if (!existsSync(file)) return false;
+  const source = readFileSync(file, "utf8");
+  return !source.includes("mountWorkbench(") && !source.includes("mountToolScenarios(");
+});
+
 
 const pct = (n, of) => (of === 0 ? "n/a" : `${((n / of) * 100).toFixed(0)}%`);
 const exampleGap = workbenchSlugs.filter((s) => !exampleSlugs.includes(s));
@@ -521,6 +549,15 @@ console.log(
   `\ntool page pattern:` +
     `\n  examples  ${exampleSlugs.length}/${workbenchSlugs.length} of the tools that can take them (${pct(exampleSlugs.length, workbenchSlugs.length)})` +
     (exampleGap.length > 0 ? `\n            still open: ${exampleGap.join(", ")}` : "") +
+    `\n  scenarios ${scenarioSlugs.length} tool(s) whose input is a set of fields rather than one document` +
+    // Named, not hidden. These have no loader that could carry a worked
+    // example, so excluding them from the percentage above is honest only if
+    // the exclusion is visible. It was not, and the line read 100% while the
+    // IAM policy evaluator had nothing.
+    `\n  unservable ${unservable.length} live tool(s) with no example loader at all, mostly generators` +
+    (unservable.length > 0
+      ? `\n            give one a ToolWorkbench, a tool-scenarios.ts entry, or its own loader to change this`
+      : "") +
     `\n  mistakes  ${mistakeSlugs.length}/${live.length} of all live tools (${pct(mistakeSlugs.length, live.length)})`,
 );
 

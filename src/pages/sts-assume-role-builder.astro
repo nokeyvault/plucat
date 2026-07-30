@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Role chaining is capped at one hour and ignores your request",
+  intro: "Assuming a role using credentials that came from another assumed role is chaining. STS caps that at one hour and silently ignores a longer DurationSeconds rather than erroring.",
+  sections: [
+    { heading: "The role's maximum is the other limit", body: "A request longer than an hour fails unless the role's MaxSessionDuration has been raised, and the error names the duration rather than the role setting, so people adjust the request instead. Twelve hours is the ceiling." },
+    { heading: "Issued credentials cannot be revoked", body: "There is no revoke call. Deleting the role, detaching its policies or removing the trust does not invalidate sessions already issued: they work until they expire. A twelve hour session that leaks is twelve hours of access, which is the argument for short durations." },
+    { heading: "The documented way to cut sessions off", body: "An inline deny policy on the role with a condition on aws:TokenIssueTime invalidates everything issued before a moment. It is the mechanism the console's revoke button uses, and it is worth knowing exists before you need it." },
+    { heading: "The session name is the only trace of who", body: "It appears in CloudTrail and in aws:userid. A session name of session or temp makes every entry indistinguishable, which is discovered during an investigation rather than before one. It can also be constrained in the trust policy with a condition on sts:RoleSessionName." },
+    { heading: "An external id is for third parties", body: "It is not a secret and not authentication. It stops the third party being tricked into using your role on behalf of another of their customers, which makes their confused deputy problem yours to opt out of." },
+    { heading: "The profile form is usually better", body: "role_arn and source_profile in ~/.aws/config make the SDK fetch and refresh the credentials for you, rather than handing you three environment variables that expire mid-task." },
+  ],
+};
+---
+
+<Tool slug="sts-assume-role-builder">
+  <span slot="intro" set:html={"Build the call, and see the two duration rules that catch people: the role's own maximum, and the separate cap that applies when you chain."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A role ARN, and any options"
+      placeholder={"arn:aws:iam::111122223333:role/Deployer\nsession: alice@example.com\nduration: 3600"}
+      accept=".txt,text/plain"
+      runLabel="Build"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { buildAssumeRole } from "../lib/tools/aws-identity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS STS Assume Role Command Builder",
+      exportName: "sts-assume-role-builder",
+      analyze: (input) => buildAssumeRole(input),
+    });
+  }
+</script>

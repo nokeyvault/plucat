@@ -32,13 +32,13 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Two hundred and eighty-seven live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **325 built pages**: 231 tool
+**Three hundred and twelve live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **350 built pages**: 231 tool
 pages, the hub, about, the blog index, thirteen blog posts, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **287 entries, all `live`**, and `src/lib/tools/` holds **167 analysis modules** plus
-**seventy-seven harnesses**, of which thirty-two are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **312 entries, all `live`**, and `src/lib/tools/` holds **177 analysis modules** plus
+**eighty-seven harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -121,7 +121,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 287 live, 325 HTML files, 167 modules, fifty-eight harnesses, and
+measured state is 312 live, 350 HTML files, 177 modules, fifty-eight harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -201,8 +201,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-30 there are **seventy-seven** `__check*.ts` harnesses in
-`src/lib/tools/`, against 167 modules. The table below is the reason to keep
+of 2026-07-30 there are **eighty-seven** `__check*.ts` harnesses in
+`src/lib/tools/`, against 177 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -274,6 +274,16 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-terraform-refs.ts` | `terraform-refs.ts`. `~>` window arithmetic, address parsing and shell quoting, cidr math against hand-worked values, import id table | 152 |
 | `__check-terraform-files.ts` | `terraform-files.ts`. `zh` vs `h1` both ways, required-variable prompting, block bodies excluded from tfvars, no credential echoed | 144 |
 | `__check-terraform-json.ts` | `terraform-json.ts`. Paths-not-values in both documents, `after_unknown` vs `*_sensitive`, fragment-level leak check | 107 |
+| `__check-scenarios.ts` | `tool-scenarios.ts` against the real `evaluate()`, plus the loader's markup contract | 70 |
+| `__check-aws-ecs.ts` | `aws-ecs.ts`. Execution versus task role, the Fargate sizing table, awsvpc constraints | 108 |
+| `__check-aws-s3-tools.ts` | `aws-s3-tools.ts`. Minimum billable durations and presigned URL lifetimes | 94 |
+| `__check-aws-serverless.ts` | `aws-serverless.ts`. Lambda limits, SQS visibility arithmetic, the EventBridge matcher | 161 |
+| `__check-aws-misc.ts` | `aws-misc.ts`. DynamoDB capacity units, per-service naming rules, CLI profile files | 124 |
+| `__check-aws-identity.ts` | `aws-identity.ts`. Account-root delegation, OIDC subject conditions, chaining caps, KMS lockout | 116 |
+| `__check-aws-network.ts` | `aws-network.ts`. Stateful vs stateless, ephemeral return traffic, first-match ACL ordering | 67 |
+| `__check-docker-config-gen.ts` | `docker-config-gen.ts`. json-file vs local rotation, numeric USER, the OCI source label | 99 |
+| `__check-docker-capacity.ts` | `docker-capacity.ts`. Hand-worked Hub quota and shared-layer storage maths, context grouping | 83 |
+| `__check-docker-convert.ts` | `docker-convert.ts`. The network Compose supplies, the version key removal, reachability both ways, dangerous flags | 100 |
 | `__check-docker-build.ts` | `docker-build.ts`. The apt prelude, ARG vs ENV leakage, and Go glob semantics tested directly | 99 |
 | `__check-docker-registry.ts` | `docker-registry.ts`. Attestation entries, `diff_ids` vs layer digests, token scope, fixed clock | 102 |
 | `__check-docker-ops.ts` | `docker-ops.ts`. Hand-worked healthcheck timing and pool capacity, history redaction | 121 |
@@ -415,7 +425,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 167, with all sixty harnesses. Something does enforce it now:
+  covers all 177, with all sixty harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "There is one specification now, and the version key means nothing",
+  intro: "The 2.x and 3.x split existed because 3.x was written for Swarm and dropped keys 2.x had. The Compose Specification merged them, and the key that used to select between them is obsolete.",
+  sections: [
+    { heading: "Compose v2 warns about it on every command", body: "Which is noise on every up, down and config, and noise trains people to stop reading warnings. Deleting the line changes nothing else: v2 reads every file the same way regardless of what the key said." },
+    { heading: "mem_limit and cpus work again", body: "They were the casualties of the 3.x split and are back at the service level in the specification. So you do not need a deploy block to set a memory limit outside Swarm." },
+    { heading: "Most of deploy is still Swarm-only", body: "replicas, placement, update_config and restart_policy under deploy are silently ignored by docker compose up. deploy.resources IS honoured, which is the confusing part: one subkey works and the rest are decoration." },
+    { heading: "The short depends_on waits for start, not readiness", body: "A database container starts in a second and accepts connections some time later. The short form is satisfied by the first, so the application starts, fails to connect and exits. Everybody meets this once and concludes depends_on is broken; it is doing exactly what it says." },
+    { heading: "links has done nothing useful for years", body: "Services on the same network already resolve each other by name. The only remaining behaviour is an implied startup order, which depends_on says better." },
+    { heading: "container_name prevents scaling and collides across projects", body: "Docker container names are unique per host, so a fixed one means exactly one replica and refuses to coexist with another project using the same name." },
+  ],
+};
+---
+
+<Tool slug="compose-version-migrator">
+  <span slot="intro" set:html={"Bring a Compose file up to the Compose Specification. For most files the whole migration is deleting one line, and the rest is things that were always questionable."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A compose file"
+      placeholder={"version: \"3.8\"\nservices:\n  web:\n    image: nginx\n    container_name: my-web\n    depends_on:\n      - db\n  db:\n    image: postgres:16"}
+      accept=".yml,.yaml,.txt,text/plain"
+      runLabel="Migrate"
+      layout="split"
+      format="yaml"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { migrateComposeVersion } from "../lib/tools/docker-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Compose Version Migrator",
+      exportName: "compose-version-migrator",
+      analyze: (input) => migrateComposeVersion(input),
+    });
+  }
+</script>

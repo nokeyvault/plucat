@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Removing the wrong statement locks the key permanently",
+  intro: "If no principal in the document can call kms:PutKeyPolicy, the policy cannot be edited by anybody, including the account root and AWS Support.",
+  sections: [
+    { heading: "And the data goes with it", body: "The key can still be scheduled for deletion, and when that completes every ciphertext under it is unrecoverable by anyone. This is the one AWS misconfiguration with no way back, which is why the default key policy contains a statement most people are tempted to tidy away." },
+    { heading: "That statement is a delegation, not a grant", body: "Allowing the account root kms:* does not give the root user anything special. It tells KMS to honour IAM policies for this key. Without it, only the principals named in the key policy can use the key, however many IAM policies say otherwise, and the resulting access denied mentions neither." },
+    { heading: "A key policy grants directly", body: "Unlike a bucket policy, where an IAM policy is a second gate the caller also has to pass, a key policy can grant on its own. So a wildcard principal here is a grant to every AWS account rather than a widening of something IAM still controls." },
+    { heading: "Grants are a separate path this document does not show", body: "A KMS grant gives a principal use of a key without appearing in the key policy at all, and AWS services create them on your behalf. Reviewing the key policy alone is not a review of who can use the key: aws kms list-grants is the other half." },
+    { heading: "kms:ViaService is the most useful condition here", body: "It restricts use to requests arriving through a named service, such as s3.eu-west-1.amazonaws.com, so a principal cannot decrypt data outside the context it was meant for. Note the value includes the region." },
+    { heading: "Deletion is a waiting period, and that is the only undo", body: "Scheduling deletion starts between seven and thirty days during which the key is unusable and the deletion can be cancelled. Set the longest you can tolerate and alarm on ScheduleKeyDeletion." },
+  ],
+};
+---
+
+<Tool slug="kms-key-policy-analyzer">
+  <span slot="intro" set:html={"A KMS key policy is unlike almost everything else in AWS: it is the <em>root</em> of authority for its key, and an IAM policy alone cannot grant access to it."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A KMS key policy"
+      placeholder={"{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"AppOnly\",\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:role/App\" },\n      \"Action\": [\"kms:Decrypt\", \"kms:Encrypt\"],\n      \"Resource\": \"*\"\n    }\n  ]\n}"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Analyze"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKmsKeyPolicy } from "../lib/tools/aws-identity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS KMS Key Policy Analyzer",
+      exportName: "kms-key-policy-analyzer",
+      analyze: (input) => analyzeKmsKeyPolicy(input),
+    });
+  }
+</script>

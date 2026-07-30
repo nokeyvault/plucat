@@ -2,9 +2,11 @@
 import Base from "./Base.astro";
 import { SITE_NAME } from "../consts";
 import ToolExamples from "../components/ToolExamples.astro";
+import ToolScenarios from "../components/ToolScenarios.astro";
 import ToolMistakes from "../components/ToolMistakes.astro";
 import { TOOLS, getTool } from "../data/tools";
 import { TOOL_EXAMPLES } from "../data/tool-examples";
+import { TOOL_SCENARIOS } from "../data/tool-scenarios";
 import { TOOL_MISTAKES } from "../data/tool-mistakes";
 
 // There is deliberately no `faq` prop. The Questions accordion was removed from
@@ -26,6 +28,9 @@ const tool = getTool(slug);
 // Order is fixed by TOOL-PAGE-PATTERN.md: tool, examples, mistakes, explainer.
 const examples = TOOL_EXAMPLES[slug] ?? [];
 const mistakes = TOOL_MISTAKES[slug] ?? [];
+// Scenarios are the examples of a tool whose input is a set of fields rather
+// than one document. A slug has one kind or the other, never both.
+const scenarios = TOOL_SCENARIOS[slug] ?? [];
 const meta = description ?? tool.description;
 const siblings = TOOLS.filter(
   (t) => t.slug !== slug && t.status === "live" && t.category === tool.category,
@@ -105,6 +110,7 @@ const jsonLd: Record<string, unknown>[] = [
   </section>
 
   <ToolExamples examples={examples} />
+  <ToolScenarios scenarios={scenarios} />
   <ToolMistakes mistakes={mistakes} />
 
   <slot />

@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Every service on the default network reaches every other, on any port",
+  intro: "Compose puts them all on one network unless told otherwise, and there is no filtering on it. Publishing a port does not open it to other containers, and not publishing does not close it.",
+  sections: [
+    { heading: "expose restricts nothing and publishes nothing", body: "It is documentation inherited from the Dockerfile's EXPOSE. People assume it opens a port to the host, which it does not, and separately assume it limits what other containers can reach, which it also does not." },
+    { heading: "A published port with no host address binds every interface", body: "And Docker's forwarding rules sit in front of the host firewall, so it answers from the network even under a default-deny policy. Writing \"127.0.0.1:5432:5432\" publishes to the loopback only, which is the correct form for anything behind a reverse proxy on the same host." },
+    { heading: "Separate networks are the actual control", body: "A frontend network and a backend network, with the database only on the backend one, means the frontend genuinely cannot open a connection to the database. That is a property of the network layout rather than of the port configuration." },
+    { heading: "internal: true removes the outbound route", body: "A container on an internal network alone cannot reach the internet at all. That is a real control for a database, and it also breaks anything expecting to fetch updates or call an external API, usually at the least convenient moment." },
+    { heading: "Service names resolve on every shared network", body: "Docker's embedded DNS gives every service a name on each network it joins, which is why links is unnecessary and why two services on no common network cannot find each other at all." },
+    { heading: "What this cannot see", body: "Whether the applications actually listen where they say. It reads the compose file, in your browser, and reaches nothing." },
+  ],
+};
+---
+
+<Tool slug="compose-network-viewer">
+  <span slot="intro" set:html={"Work out who can reach whom. Publishing and exposing are about the host; what containers can reach each other on is decided entirely by which networks they share."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A compose file"
+      placeholder={"services:\n  web:\n    image: nginx\n    ports:\n      - \"8080:80\"\n  db:\n    image: postgres:16\n    expose:\n      - \"5432\""}
+      accept=".yml,.yaml,.txt,text/plain"
+      runLabel="View"
+      layout="split"
+      format="yaml"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { viewComposeNetworks } from "../lib/tools/docker-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Compose Network and Port Viewer",
+      exportName: "compose-network-viewer",
+      analyze: (input) => viewComposeNetworks(input),
+    });
+  }
+</script>

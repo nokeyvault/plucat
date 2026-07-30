@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Kubernetes cannot enforce runAsNonRoot against a name",
+  intro: "It has to see a number to know the user is not root, so a Dockerfile ending USER appuser is rejected by a pod with runAsNonRoot set, even though the user is not root.",
+  sections: [
+    { heading: "The numeric form works everywhere", body: "A name has to be resolved from /etc/passwd inside the image, which does not exist on a scratch or distroless base. A UID needs nothing. Keep the named user for the humans reading the file and write the number in the USER line." },
+    { heading: "Files copied before the USER line are owned by root", body: "COPY writes as root, so switching user afterwards leaves the application unable to write to a cache directory, a socket path or a lock file. Use COPY --chown, which costs nothing, rather than a RUN chown afterwards, which duplicates every copied file into a new layer." },
+    { heading: "The USER line goes near the end", body: "Everything below it runs as that user, including package installs, so a USER placed early makes the build fail on permissions. After the installs and the copies is almost always right." },
+    { heading: "A non-root process cannot bind a port below 1024", body: "So an image that listened on 80 as root fails to start. Publishing still works, because the host side is bound by the daemon: change the application to 8080 and publish it as -p 80:8080." },
+    { heading: "The UID has to match a bind-mounted directory's owner", body: "A bind mount keeps the host's ownership, so a container running as 10001 writing to a directory owned by 1000 gets permission denied. A named volume is different: Docker copies the image's ownership into it on first use, which is why the same setup works with a volume and not with a bind mount." },
+    { heading: "distroless already has one, and it is 65532", body: "There is no shell, no adduser and no /etc/passwd to edit, so creating a user is neither possible nor needed. The :nonroot tag sets it; on the plain tag, USER 65532:65532 does the same." },
+  ],
+};
+---
+
+<Tool slug="dockerfile-nonroot-user-generator">
+  <span slot="intro" set:html={"Add a non-root user properly. The two things that make it work are the numeric form and getting the ownership right at <code>COPY</code> time."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A Dockerfile, or a base image"
+      placeholder={"FROM node:20-alpine\nWORKDIR /app"}
+      accept=".dockerfile,Dockerfile,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateNonRootUser } from "../lib/tools/docker-config-gen";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Dockerfile Non-Root USER Generator",
+      exportName: "dockerfile-nonroot-user-generator",
+      analyze: (input) => generateNonRootUser(input),
+    });
+  }
+</script>

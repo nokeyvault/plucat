@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The anonymous limit belongs to your IP address, not to you",
+  intro: "Everything behind one address shares it: every CI runner, every developer on the office network, every container on the host. So somebody else's pipeline can exhaust your budget.",
+  sections: [
+    { heading: "A cached image still costs a pull", body: "The limit counts manifest requests, and a pull always fetches the manifest to check whether the local copy is current, even when every layer is already on disk. A multi-platform image costs more than one, because the index is fetched and then the platform manifest. So the pull count is higher than the number of times anything was transferred." },
+    { heading: "Kubernetes with imagePullPolicy: Always is the usual amplifier", body: "Every pod start fetches the manifest. A deployment that restarts often, or a job that runs on a schedule, generates far more pulls than the image count suggests, and a node pool behind one NAT gateway shares the budget." },
+    { heading: "Authenticating is the single biggest change", body: "It moves the counting from the address to the account and roughly doubles the number. It costs nothing and applies even to public images, which is the part people skip because pulling anonymously works right up until it does not." },
+    { heading: "A pull-through cache turns many pulls into one", body: "A local registry in proxy mode fetches from Hub once and serves everything after that, so a fleet of runners costs one pull rather than one each. It also survives a Hub outage, which the rate limit discussion tends to overshadow." },
+    { heading: "The failure looks intermittent", body: "Past the limit, pulls fail with a 429 and clear on their own after the window. In CI that is a build failure with no code change behind it that passes on a retry, which is why it gets attributed to flakiness rather than to a quota." },
+    { heading: "The numbers here are dated", body: "Docker has changed the tiers and the figures several times, and a page in your browser cannot ask Hub what your current limit is. Treat the arithmetic as the useful part and check the figures against Docker's pricing page." },
+  ],
+};
+---
+
+<Tool slug="docker-hub-rate-limit-calculator">
+  <span slot="intro" set:html={"Work out whether you will hit Docker Hub's limit. Two things make the number worse than expected: it is counted per address, and a cached image still costs a pull."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Pulls, tier, and how many runners share an address"
+      placeholder={"pulls: 400\ntier: anonymous\nrunners: 20"}
+      accept=".txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateHubRateLimit } from "../lib/tools/docker-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Hub Pull Rate Limit Calculator",
+      exportName: "docker-hub-rate-limit-calculator",
+      analyze: (input) => calculateHubRateLimit(input),
+    });
+  }
+</script>

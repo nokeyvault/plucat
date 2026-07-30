@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The whole context is transferred before the first instruction runs",
+  intro: "Not the files a COPY needs: everything you passed as the build context. It happens on every build whether or not any of it is used.",
+  sections: [
+    { heading: ".git is usually the largest single thing", body: "The whole repository history, uploaded every build, and never needed inside the image. On a repository with any age it dominates the pause before anything appears to happen, and a single .dockerignore line removes it." },
+    { heading: "node_modules is slow and wrong", body: "Slow to upload, and wrong to copy: a local install may hold binaries built for a different platform than the image, which then fail at run time with an architecture error rather than an obvious one. The install belongs inside the build, where it also caches properly." },
+    { heading: "BuildKit makes the second build cheaper, not the first", body: "It transfers incrementally and caches between builds, so the full cost is paid once per builder and then only for what changed. On an ephemeral CI runner that means every job pays it in full." },
+    { heading: "A remote daemon pays more", body: "Docker Desktop puts the daemon behind a VM boundary and a remote daemon puts it across a network, so the same context costs considerably more than it does with a local daemon on Linux." },
+    { heading: "Building from a subdirectory does not help", body: "The context is what you pass on the command line, not what the Dockerfile reads. docker build -f sub/Dockerfile . still sends the whole current directory." },
+    { heading: "A .dockerignore is read before anything is sent", body: "So the excluded files never leave your machine. It also stabilises the build cache, because a file that is not in the context cannot invalidate a COPY layer by changing." },
+  ],
+};
+---
+
+<Tool slug="docker-build-context-analyzer">
+  <span slot="intro" set:html={"Find out what the pause labelled <em>sending build context</em> is actually sending. Paste the output of <code>du -a .</code> or <code>find . -type f -printf '%s %p\\n'</code>."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A file list with sizes"
+      placeholder={"200M\t./.git\n50M\t./node_modules\n5M\t./src\n1M\t./package.json"}
+      accept=".txt,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeBuildContext } from "../lib/tools/docker-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Build Context Analyzer",
+      exportName: "docker-build-context-analyzer",
+      analyze: (input) => analyzeBuildContext(input),
+    });
+  }
+</script>

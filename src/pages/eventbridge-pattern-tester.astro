@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A leaf value that is not an array matches nothing",
+  intro: "Every value in an event pattern is a list of alternatives, so \"detail-type\": \"Object Created\" matches nothing while \"detail-type\": [\"Object Created\"] matches. The rule is created either way, and it simply never fires.",
+  sections: [
+    { heading: "Which is a hard failure to debug from the outside", body: "There is no error, no metric that distinguishes it from a quiet event bus, and the rule looks correct in the console. The only signal is that the target is never invoked." },
+    { heading: "Keys the event has and the pattern does not are ignored", body: "That is the model: a pattern is a subset the event has to satisfy, not a shape it has to equal. So a narrow pattern is narrow because of what it names, not because of what it leaves out." },
+    { heading: "Matching is exact and case sensitive", body: "There is no partial matching. A pattern that works today stops matching silently if a producer changes the case of a value or adds a prefix, which is what prefix, wildcard and equals-ignore-case exist for." },
+    { heading: "An array in the event matches if any element does", body: "So resources: [\"arn:aws:s3:::my-bucket\"] in a pattern matches an event whose resources array contains that value among others. The same applies to an object sub-pattern against an array of objects." },
+    { heading: "anything-but can wrap a prefix", body: "Which is how you exclude a whole namespace rather than a list of values. numeric takes pairs of an operator and a number, and every pair has to hold, so a range is written as one filter rather than two." },
+    { heading: "exists is the only operator that reads an absent field", body: "It works on leaf nodes, and exists: false is the way to match events that do not carry an optional attribute. Everything else requires the field to be there before it can compare anything." },
+  ],
+};
+---
+
+<Tool slug="eventbridge-pattern-tester">
+  <span slot="intro" set:html={"Match a pattern against an event without creating a rule and waiting to see whether anything arrives. The matching runs here, in your browser."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A pattern and an event"
+      placeholder={"pattern:\n{ \"source\": \"aws.s3\", \"detail-type\": [\"Object Created\"] }\nevent:\n{ \"source\": \"aws.s3\", \"detail-type\": \"Object Created\", \"detail\": { \"object\": { \"key\": \"uploads/report.pdf\" } } }"}
+      accept=".txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testEventBridgePattern } from "../lib/tools/aws-serverless";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS EventBridge Pattern Tester",
+      exportName: "eventbridge-pattern-tester",
+      analyze: (input) => testEventBridgePattern(input),
+    });
+  }
+</script>

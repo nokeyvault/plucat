@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A storage class has a minimum billable duration",
+  intro: "Glacier bills 90 days and Deep Archive bills 180, whether or not the object survives that long. Archiving at day 30 and expiring at day 60 pays for 90 days of storage and uses 30 of them.",
+  sections: [
+    { heading: "The transition itself is a charge too", body: "Every object moved is a request, and for a bucket of millions of small objects the transition can cost more than the storage it saves. Which is why S3 does not transition anything under 128 KB to Infrequent Access at all: the rule runs, and a bucket of small objects is untouched, exactly as documented." },
+    { heading: "Glacier adds 40 KB of billable overhead per object", body: "8 KB at Standard rates for the name and metadata, and 32 KB at the archive rate for the index. Archiving objects smaller than that costs more than leaving them where they are, which makes aggregation the first step rather than an optimisation." },
+    { heading: "On a versioned bucket, expiration deletes nothing", body: "It writes a delete marker. Every previous version stays at full price, the console shows the object as gone, and the bill does not move. NoncurrentVersionExpiration is the setting that actually removes data, and it is a separate line." },
+    { heading: "Incomplete multipart uploads are billed forever", body: "Parts of an upload that never finished do not appear in the console's object list or in a bucket's object count, and nothing expires them by default. Buckets have been found holding more in abandoned parts than in objects. One rule with AbortIncompleteMultipartUpload fixes it permanently." },
+    { heading: "Overlapping rules resolve toward the lower cost", body: "S3 does not pick one rule and ignore the other. Where two rules cover the same object, the shorter expiration and the cheaper transition win, which is rarely what somebody had in mind when they added the second rule." },
+    { heading: "Transitions only move one way", body: "Down the chain toward colder storage. Bringing archived data back is a restore and a copy, not a lifecycle rule, and S3 rejects a configuration that tries." },
+  ],
+};
+---
+
+<Tool slug="s3-lifecycle-policy-analyzer">
+  <span slot="intro" set:html={"Read a lifecycle configuration the way the bill does. Two of these rules cost money quietly, and neither of them is visible in the console."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A lifecycle configuration"
+      placeholder={"{\n  \"Rules\": [\n    {\n      \"ID\": \"archive\",\n      \"Status\": \"Enabled\",\n      \"Filter\": { \"Prefix\": \"logs/\" },\n      \"Transitions\": [{ \"Days\": 30, \"StorageClass\": \"GLACIER\" }],\n      \"Expiration\": { \"Days\": 60 }\n    }\n  ]\n}"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Analyze"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeLifecyclePolicy } from "../lib/tools/aws-s3-tools";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS S3 Lifecycle Policy Analyzer",
+      exportName: "s3-lifecycle-policy-analyzer",
+      analyze: (input) => analyzeLifecyclePolicy(input),
+    });
+  }
+</script>

@@ -1,0 +1,1 @@
+import{m as a}from"./workbench.j-SFeWiS.js";import{a as e}from"./aws-misc.zxnQGu3x.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&a({root:o,toolName:"AWS CLI Profile Analyzer",exportName:"aws-cli-profile-analyzer",analyze:r=>e(r)});

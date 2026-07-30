@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The reply does not go back out through the port it came in on",
+  intro: "It goes to the client's ephemeral source port. So an outbound rule for 443 does nothing for a connection that arrived on 443, and the connection establishes and then stalls.",
+  sections: [
+    { heading: "The range belongs to the client, not to you", body: "Linux uses 32768-60999, Windows Server uses 49152-65535, and load balancers and NAT gateways use the whole of 1024-65535. Since you do not control the client, allowing 1024-65535 is the practical answer and narrower rarely pays." },
+    { heading: "It happens in both directions", body: "An instance calling an external API on 443 receives the response on its own ephemeral port, so an inbound allow for 443 does not cover it. This is the one that breaks package installs and API calls from a private subnet." },
+    { heading: "A deny does not automatically win", body: "Rules are evaluated in ascending number order and stop at the first match, so a lower-numbered deny shadows a higher-numbered allow and a later deny after an allow is dead. That is the opposite of an IAM policy, where an explicit deny always wins." },
+    { heading: "Leave gaps in the numbering", body: "The convention is to number in hundreds so a rule can be inserted between two without renumbering everything. Renumbering an ACL in place is exactly the sort of change that takes a subnet offline for a moment." },
+    { heading: "The default ACL allows everything and a custom one denies everything", body: "A VPC's default network ACL is invisible until somebody edits it. One created by hand starts with only the implicit final deny, so attaching it to a subnet blocks all traffic until rules are added." },
+    { heading: "Security groups are the opposite in every respect", body: "Stateful, allow-only, and attached to interfaces rather than subnets. If both are in play, the ACL is the one that needs rules in both directions." },
+  ],
+};
+---
+
+<Tool slug="aws-nacl-return-traffic-checker">
+  <span slot="intro" set:html={"If a security group is open and the connection still hangs, this is almost always why. A network ACL is stateless, so the reply needs a rule of its own."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="ACL rules, one per line, both directions"
+      placeholder={"100 inbound allow tcp 443 0.0.0.0/0\n100 outbound allow tcp 443 0.0.0.0/0"}
+      accept=".txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkNaclReturnTraffic } from "../lib/tools/aws-network";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS Network ACL Return Traffic Checker",
+      exportName: "aws-nacl-return-traffic-checker",
+      analyze: (input) => checkNaclReturnTraffic(input),
+    });
+  }
+</script>

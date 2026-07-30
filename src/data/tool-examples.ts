@@ -793,11 +793,6 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     { label: "No namespace", shows: "A manifest that applies to whichever namespace happens to be current", input: "apiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80", expectFinding: "K8S_NO_NAMESPACE" },
   ],
 
-  "s3-bucket-policy-analyzer": [
-    { label: "A public bucket", shows: "Principal * on GetObject, which is how an S3 bucket becomes readable by the internet", input: "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::b/*\"}]}", expectFinding: "S3_PUBLIC_READ" },
-    { label: "No TLS enforcement", shows: "A policy that permits plaintext requests, because nothing denies aws:SecureTransport false", input: "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::b/*\"}]}", expectFinding: "S3_NO_TLS_ENFORCEMENT" },
-  ],
-
   "base64-encode-decode": [
     { label: "URL-safe base64", shows: "The - and _ variant with no padding, which a standard decoder rejects", input: "aGVsbG8_d29ybGQ", expectFinding: "B64_URL_SAFE" },
     { label: "Standard base64", shows: "Ordinary padded base64 decoded back to text", input: "aGVsbG8gd29ybGQ=" },
@@ -1906,6 +1901,481 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
       shows: "Not reversible by re-running apply, and prevent_destroy is the only guard",
       input: "{\n  \"resource_changes\": [\n    {\n      \"address\": \"aws_db_instance.main\",\n      \"change\": { \"actions\": [\"delete\"] }\n    }\n  ]\n}",
       expectFinding: "TF_PLAN_DESTROY",
+    },
+  ],
+
+  "ecs-task-definition-analyzer": [
+    {
+      label: "An illegal Fargate pairing",
+      shows: "Rejected with an error that names the memory, not the pairing",
+      input: "{\n  \"family\": \"app\",\n  \"requiresCompatibilities\": [\"FARGATE\"],\n  \"networkMode\": \"awsvpc\",\n  \"cpu\": \"256\",\n  \"memory\": \"4096\",\n  \"executionRoleArn\": \"arn:aws:iam::111122223333:role/ecsTaskExecutionRole\",\n  \"taskRoleArn\": \"arn:aws:iam::111122223333:role/appTaskRole\",\n  \"containerDefinitions\": [\n    {\n      \"name\": \"app\",\n      \"image\": \"app:1.4.2\",\n      \"essential\": true,\n      \"readonlyRootFilesystem\": true,\n      \"stopTimeout\": 60,\n      \"logConfiguration\": { \"logDriver\": \"awslogs\", \"options\": { \"mode\": \"non-blocking\" } }\n    }\n  ]\n}",
+      expectFinding: "AWS_ECS_FARGATE_MEMORY_NOT_ALLOWED",
+    },
+    {
+      label: "No execution role",
+      shows: "CannotPullContainerError, before any of your code runs",
+      input: "{\n  \"family\": \"app\",\n  \"requiresCompatibilities\": [\"FARGATE\"],\n  \"networkMode\": \"awsvpc\",\n  \"cpu\": \"512\",\n  \"memory\": \"1024\",\n  \"taskRoleArn\": \"arn:aws:iam::111122223333:role/appTaskRole\",\n  \"containerDefinitions\": [\n    {\n      \"name\": \"app\",\n      \"image\": \"app:1.4.2\",\n      \"essential\": true,\n      \"readonlyRootFilesystem\": true,\n      \"stopTimeout\": 60,\n      \"logConfiguration\": { \"logDriver\": \"awslogs\", \"options\": { \"mode\": \"non-blocking\" } }\n    }\n  ]\n}",
+      expectFinding: "AWS_ECS_NO_EXECUTION_ROLE",
+    },
+    {
+      label: "A password in the environment array",
+      shows: "In every revision of the definition, readable by every read-only role",
+      input: "{\n  \"family\": \"app\",\n  \"requiresCompatibilities\": [\"FARGATE\"],\n  \"networkMode\": \"awsvpc\",\n  \"cpu\": \"512\",\n  \"memory\": \"1024\",\n  \"executionRoleArn\": \"arn:aws:iam::111122223333:role/ecsTaskExecutionRole\",\n  \"taskRoleArn\": \"arn:aws:iam::111122223333:role/appTaskRole\",\n  \"containerDefinitions\": [\n    {\n      \"name\": \"app\",\n      \"image\": \"app:1.4.2\",\n      \"essential\": true,\n      \"readonlyRootFilesystem\": true,\n      \"stopTimeout\": 60,\n      \"environment\": [{ \"name\": \"DB_PASSWORD\", \"value\": \"hunter2\" }],\n      \"logConfiguration\": { \"logDriver\": \"awslogs\", \"options\": { \"mode\": \"non-blocking\" } }\n    }\n  ]\n}",
+      expectFinding: "AWS_ECS_SECRET_IN_ENVIRONMENT",
+    },
+  ],
+
+  // --- AWS storage, serverless and tooling ---------------------------------
+
+  "s3-lifecycle-policy-analyzer": [
+    {
+      label: "Archived at 30, expired at 60",
+      shows: "Pays for 90 days of Glacier and uses 30 of them",
+      input: "{\n  \"Rules\": [\n    {\n      \"ID\": \"archive\",\n      \"Status\": \"Enabled\",\n      \"Filter\": { \"Prefix\": \"logs/\" },\n      \"Transitions\": [{ \"Days\": 30, \"StorageClass\": \"GLACIER\" }],\n      \"Expiration\": { \"Days\": 60 },\n      \"NoncurrentVersionExpiration\": { \"NoncurrentDays\": 7 },\n      \"AbortIncompleteMultipartUpload\": { \"DaysAfterInitiation\": 7 }\n    }\n  ]\n}",
+      expectFinding: "AWS_S3_LIFECYCLE_EXPIRY_INSIDE_MINIMUM_DURATION",
+    },
+    {
+      label: "Nothing cleans up multipart uploads",
+      shows: "Abandoned parts billed forever and invisible in every listing",
+      input: "{\n  \"Rules\": [\n    {\n      \"ID\": \"expire\",\n      \"Status\": \"Enabled\",\n      \"Filter\": { \"Prefix\": \"tmp/\" },\n      \"Expiration\": { \"Days\": 30 },\n      \"NoncurrentVersionExpiration\": { \"NoncurrentDays\": 7 }\n    }\n  ]\n}",
+      expectFinding: "AWS_S3_LIFECYCLE_NO_ABORT_MULTIPART",
+    },
+    {
+      label: "Expiration on a versioned bucket",
+      shows: "Writes a delete marker and keeps every version at full price",
+      input: "{\n  \"Rules\": [\n    {\n      \"ID\": \"expire\",\n      \"Status\": \"Enabled\",\n      \"Filter\": { \"Prefix\": \"logs/\" },\n      \"Expiration\": { \"Days\": 30 },\n      \"AbortIncompleteMultipartUpload\": { \"DaysAfterInitiation\": 7 }\n    }\n  ]\n}",
+      expectFinding: "AWS_S3_LIFECYCLE_NO_NONCURRENT_EXPIRATION",
+    },
+  ],
+
+  "s3-presigned-url-decoder": [
+    {
+      label: "A day-long link from a role session",
+      shows: "The session expires long before the URL claims to",
+      input: "https://example-bucket.s3.eu-west-1.amazonaws.com/reports/q1.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAIOSFODNN7EXAMPLE%2F20260101%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20260101T120000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=example",
+      expectFinding: "AWS_PRESIGN_OUTLIVES_ITS_SESSION",
+    },
+    {
+      label: "Signed for eight days",
+      shows: "Over the SigV4 ceiling, and refused with an error about the parameter",
+      input: "https://example-bucket.s3.eu-west-1.amazonaws.com/reports/q1.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20260101%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20260101T120000Z&X-Amz-Expires=691200&X-Amz-SignedHeaders=host&X-Amz-Signature=example",
+      expectFinding: "AWS_PRESIGN_OVER_MAXIMUM",
+    },
+    {
+      label: "A week-long link from a user key",
+      shows: "A bearer credential in browser history for seven days",
+      input: "https://example-bucket.s3.eu-west-1.amazonaws.com/reports/q1.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20260101%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20260101T120000Z&X-Amz-Expires=604800&X-Amz-SignedHeaders=host&X-Amz-Signature=example",
+      expectFinding: "AWS_PRESIGN_LONG_LIVED",
+    },
+  ],
+
+  "s3-bucket-policy-analyzer": [
+    { label: "A public bucket", shows: "Principal * on GetObject, which is how an S3 bucket becomes readable by the internet", input: "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::b/*\"}]}", expectFinding: "S3_PUBLIC_READ" },
+    { label: "No TLS enforcement", shows: "A policy that permits plaintext requests, because nothing denies aws:SecureTransport false", input: "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::123456789012:root\"},\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::b/*\"}]}", expectFinding: "S3_NO_TLS_ENFORCEMENT" },
+  ],
+
+  "lambda-config-analyzer": [
+    {
+      label: "Reserved concurrency of zero",
+      shows: "Every invocation throttled, which is how you switch a function off",
+      input: "{\n  \"FunctionName\": \"api-handler\",\n  \"Runtime\": \"nodejs22.x\",\n  \"Timeout\": 10,\n  \"MemorySize\": 1024,\n  \"Architectures\": [\"arm64\"],\n  \"ReservedConcurrentExecutions\": 0,\n  \"TracingConfig\": { \"Mode\": \"Active\" },\n  \"DeadLetterConfig\": { \"TargetArn\": \"arn:aws:sqs:eu-west-1:111122223333:dlq\" }\n}",
+      expectFinding: "AWS_LAMBDA_RESERVED_CONCURRENCY_ZERO",
+    },
+    {
+      label: "A password in the environment",
+      shows: "Returned in full by every read-only role",
+      input: "{\n  \"FunctionName\": \"api-handler\",\n  \"Runtime\": \"nodejs22.x\",\n  \"Timeout\": 10,\n  \"MemorySize\": 1024,\n  \"Architectures\": [\"arm64\"],\n  \"Environment\": { \"Variables\": { \"DB_PASSWORD\": \"hunter2\" } },\n  \"TracingConfig\": { \"Mode\": \"Active\" },\n  \"DeadLetterConfig\": { \"TargetArn\": \"arn:aws:sqs:eu-west-1:111122223333:dlq\" }\n}",
+      expectFinding: "AWS_LAMBDA_SECRET_IN_ENVIRONMENT",
+    },
+    {
+      label: "Attached to a VPC",
+      shows: "No route to S3, Secrets Manager or anything else without help",
+      input: "{\n  \"FunctionName\": \"api-handler\",\n  \"Runtime\": \"nodejs22.x\",\n  \"Timeout\": 10,\n  \"MemorySize\": 1024,\n  \"Architectures\": [\"arm64\"],\n  \"VpcConfig\": { \"SubnetIds\": [\"subnet-a\", \"subnet-b\"], \"SecurityGroupIds\": [\"sg-1\"] },\n  \"TracingConfig\": { \"Mode\": \"Active\" },\n  \"DeadLetterConfig\": { \"TargetArn\": \"arn:aws:sqs:eu-west-1:111122223333:dlq\" }\n}",
+      expectFinding: "AWS_LAMBDA_IN_VPC_HAS_NO_INTERNET",
+    },
+  ],
+
+  "sqs-visibility-timeout-calculator": [
+    {
+      label: "Visibility under the function timeout",
+      shows: "Every message delivered twice, with no error anywhere",
+      input: "function timeout: 60\nvisibility timeout: 30\nmaxReceiveCount: 5\nwait time: 20",
+      expectFinding: "AWS_SQS_VISIBILITY_BELOW_FUNCTION_TIMEOUT",
+    },
+    {
+      label: "A dead letter queue with matching retention",
+      shows: "Deletes what it catches, because the clock started on the source queue",
+      input: "function timeout: 30\nvisibility timeout: 180\nmaxReceiveCount: 5\nwait time: 20\nretention: 345600\ndlq retention: 345600",
+      expectFinding: "AWS_SQS_DLQ_RETENTION_TOO_SHORT",
+    },
+    {
+      label: "A FIFO queue",
+      shows: "One poison message stops its whole message group",
+      input: "fifo\nfunction timeout: 30\nvisibility timeout: 180\nmaxReceiveCount: 5\nwait time: 20",
+      expectFinding: "AWS_SQS_FIFO_HEAD_OF_LINE_BLOCKING",
+    },
+  ],
+
+  "eventbridge-pattern-tester": [
+    {
+      label: "A bare string in the pattern",
+      shows: "The rule is created and never fires",
+      input: "pattern:\n{ \"source\": \"aws.s3\" }\nevent:\n{ \"source\": \"aws.s3\", \"detail-type\": \"Object Created\" }",
+      expectFinding: "AWS_EVENTBRIDGE_VALUE_NOT_AN_ARRAY",
+    },
+    {
+      label: "A pattern that matches",
+      shows: "Every named key found, and the rest of the event ignored",
+      input: "pattern:\n{ \"source\": [\"aws.s3\"], \"detail\": { \"object\": { \"key\": [{ \"suffix\": \".pdf\" }] } } }\nevent:\n{ \"source\": \"aws.s3\", \"detail-type\": \"Object Created\", \"detail\": { \"object\": { \"key\": \"uploads/report.pdf\", \"size\": 4096 } } }",
+      expectFinding: "AWS_EVENTBRIDGE_CASE_SENSITIVE",
+    },
+    {
+      label: "A pattern that does not",
+      shows: "The exact place they disagree, rather than a rule that stays silent",
+      input: "pattern:\n{ \"source\": [\"aws.s3\"], \"detail\": { \"object\": { \"size\": [{ \"numeric\": [\">\", 8192] }] } } }\nevent:\n{ \"source\": \"aws.s3\", \"detail\": { \"object\": { \"size\": 4096 } } }",
+      expectFinding: "AWS_EVENTBRIDGE_NO_MATCH_AT",
+    },
+  ],
+
+  "dynamodb-capacity-calculator": [
+    {
+      label: "Two global secondary indexes",
+      shows: "Each write is charged three times, not once",
+      input: "item size: 6\nreads per second: 100\nwrites per second: 50\nindexes: 2",
+      expectFinding: "AWS_DDB_GSI_MULTIPLIES_WRITES",
+    },
+    {
+      label: "More writes than a partition can take",
+      shows: "Throttles at 1,000 write units however much the table has",
+      input: "item size: 1\nwrites per second: 2000",
+      expectFinding: "AWS_DDB_PARTITION_WRITE_CEILING",
+    },
+    {
+      label: "A scan with a filter",
+      shows: "Charged for the whole table, however few items come back",
+      input: "item size: 2\nreads per second: 10\nscan with a filter expression",
+      expectFinding: "AWS_DDB_SCAN_READS_EVERYTHING",
+    },
+  ],
+
+  "aws-resource-name-validator": [
+    {
+      label: "A bucket name with dots",
+      shows: "Created without complaint, and TLS fails later",
+      input: "s3: my.bucket.name",
+      expectFinding: "AWS_NAME_S3_DOT_BREAKS_TLS",
+    },
+    {
+      label: "An uppercase bucket name",
+      shows: "Rejected at creation, because the name is part of a DNS name",
+      input: "s3: My-Bucket",
+      expectFinding: "AWS_NAME_S3_UPPERCASE",
+    },
+    {
+      label: "A path inside an IAM role name",
+      shows: "Path is a separate field, and the error names neither",
+      input: "iam: team/deployer",
+      expectFinding: "AWS_NAME_IAM_PATH_IN_NAME",
+    },
+  ],
+
+  "aws-cli-profile-analyzer": [
+    {
+      label: "A config section without the prefix",
+      shows: "Reported as a profile that does not exist",
+      input: "[dev]\nregion = eu-west-1\noutput = json",
+      expectFinding: "AWS_PROFILE_MISSING_PREFIX_IN_CONFIG",
+    },
+    {
+      label: "A role with nothing to assume it from",
+      shows: "No credential to sign the AssumeRole call with",
+      input: "[profile dev]\nregion = eu-west-1\nrole_arn = arn:aws:iam::111122223333:role/Deployer",
+      expectFinding: "AWS_PROFILE_ROLE_WITHOUT_SOURCE",
+    },
+    {
+      label: "A permanent key on disk",
+      shows: "Never expires, in a plain text file every backup tool copies",
+      input: "[default]\naws_access_key_id = AKIAIOSFODNN7EXAMPLE\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      expectFinding: "AWS_PROFILE_LONG_LIVED_KEY",
+    },
+  ],
+
+  // --- AWS identity and networking -----------------------------------------
+
+  "iam-trust-policy-analyzer": [
+    {
+      label: "An account root principal",
+      shows: "Delegates to the entire account, which is not what it looks like",
+      input: "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:root\" },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}",
+      expectFinding: "AWS_TRUST_ACCOUNT_ROOT_IS_THE_WHOLE_ACCOUNT",
+    },
+    {
+      label: "GitHub OIDC without a subject check",
+      shows: "Assumable from every repository on GitHub, not just yours",
+      input: "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"Federated\": \"arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com\" },\n      \"Action\": \"sts:AssumeRoleWithWebIdentity\",\n      \"Condition\": { \"StringEquals\": { \"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\" } }\n    }\n  ]\n}",
+      expectFinding: "AWS_TRUST_OIDC_NO_SUBJECT_CONDITION",
+    },
+    {
+      label: "A service principal with no source guard",
+      shows: "The confused deputy problem, for a principal every AWS customer shares",
+      input: "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"Service\": \"s3.amazonaws.com\" },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}",
+      expectFinding: "AWS_TRUST_CONFUSED_DEPUTY",
+    },
+  ],
+
+  "aws-access-key-identifier": [
+    {
+      label: "A long-lived user key",
+      shows: "Never expires, and is the credential type that leaks",
+      input: "AKIAIOSFODNN7EXAMPLE",
+      expectFinding: "AWS_KEY_AKIA",
+    },
+    {
+      label: "A temporary session key",
+      shows: "Expires, and is useless without the session token",
+      input: "ASIAIOSFODNN7EXAMPLE",
+      expectFinding: "AWS_KEY_ASIA",
+    },
+    {
+      label: "A role unique id",
+      shows: "Not a credential at all, and the thing aws:userid matches on",
+      input: "AROAIOSFODNN7EXAMPLE",
+      expectFinding: "AWS_KEY_AROA",
+    },
+  ],
+
+  "sts-assume-role-builder": [
+    {
+      label: "A twelve hour session",
+      shows: "Needs the role's MaxSessionDuration raised, and is capped at an hour if chained",
+      input: "arn:aws:iam::111122223333:role/Deployer\nsession: alice@example.com\nduration: 43200",
+      expectFinding: "AWS_STS_CHAINING_CAPS_AT_ONE_HOUR",
+    },
+    {
+      label: "A third-party role",
+      shows: "Almost always needs an external id, which their trust policy will require",
+      input: "arn:aws:iam::999988887777:role/Vendor\n# third party integration",
+      expectFinding: "AWS_STS_EXTERNAL_ID_MISSING",
+    },
+  ],
+
+  "kms-key-policy-analyzer": [
+    {
+      label: "A policy with no IAM delegation",
+      shows: "IAM policies cannot grant access to this key at all",
+      input: "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"AppOnly\",\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:role/App\" },\n      \"Action\": [\"kms:Decrypt\", \"kms:PutKeyPolicy\"],\n      \"Resource\": \"*\"\n    }\n  ]\n}",
+      expectFinding: "AWS_KMS_NO_IAM_ENABLEMENT",
+    },
+    {
+      label: "A policy nobody can edit",
+      shows: "Permanently unmanageable, and the data is unrecoverable if it is ever deleted",
+      input: "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:role/App\" },\n      \"Action\": [\"kms:Decrypt\", \"kms:Encrypt\"],\n      \"Resource\": \"*\"\n    }\n  ]\n}",
+      expectFinding: "AWS_KMS_NO_ADMINISTRATOR",
+    },
+  ],
+
+  "aws-security-group-analyzer": [
+    {
+      label: "SSH open to the internet",
+      shows: "Scanned continuously, and Session Manager removes the need entirely",
+      input: "inbound tcp 22 0.0.0.0/0",
+      expectFinding: "AWS_SG_SENSITIVE_PORT_TO_WORLD",
+    },
+    {
+      label: "The whole private range",
+      shows: "Wider than your VPC, and a future peering widens it further",
+      input: "inbound tcp 5432 10.0.0.0/8",
+      expectFinding: "AWS_SG_WHOLE_PRIVATE_RANGE",
+    },
+    {
+      label: "A group reference",
+      shows: "Follows membership rather than addresses, which is what you want",
+      input: "inbound tcp 5432 sg-0123abcd",
+      expectFinding: "AWS_SG_GROUP_REFERENCE",
+    },
+  ],
+
+  "aws-nacl-return-traffic-checker": [
+    {
+      label: "Inbound allowed, replies not",
+      shows: "Establishes and then hangs, with a security group that is plainly correct",
+      input: "100 inbound allow tcp 443 0.0.0.0/0\n100 outbound allow tcp 443 0.0.0.0/0",
+      expectFinding: "AWS_NACL_NO_OUTBOUND_EPHEMERAL",
+    },
+    {
+      label: "A deny numbered below an allow",
+      shows: "Evaluation stops at the first match, so the allow never runs",
+      input: "100 inbound deny tcp 443 0.0.0.0/0\n200 inbound allow tcp 443 0.0.0.0/0\n100 outbound allow tcp 1024-65535 0.0.0.0/0",
+      expectFinding: "AWS_NACL_FIRST_MATCH_WINS",
+    },
+  ],
+
+  // --- Docker config, capacity and conversion ------------------------------
+
+  "docker-logging-driver-generator": [
+    {
+      label: "The default with nothing set",
+      shows: "No rotation at all, and the disk it fills is the one the daemon needs",
+      input: "json-file",
+      expectFinding: "DOCKER_LOG_NO_ROTATION",
+    },
+    {
+      label: "A collector-shipping driver",
+      shows: "Blocks the application when the collector is unreachable, unless async is on",
+      input: "fluentd",
+      expectFinding: "DOCKER_LOG_DRIVER_FLUENTD",
+    },
+    {
+      label: "Rotation configured",
+      shows: "Capped, and the cap is per container rather than per host",
+      input: "json-file\nmax-size: 50m\nmax-file: 5",
+      expectFinding: "DOCKER_LOG_CAP_IS_PER_CONTAINER",
+    },
+  ],
+
+  "dockerfile-nonroot-user-generator": [
+    {
+      label: "An Alpine base",
+      shows: "adduser rather than useradd, and the USER line is numeric",
+      input: "FROM node:20-alpine\nWORKDIR /app",
+      expectFinding: "DOCKER_USER_NUMERIC_UID",
+    },
+    {
+      label: "A distroless base",
+      shows: "Already has a nonroot user, and there is no shell to create one with",
+      input: "FROM gcr.io/distroless/static",
+      expectFinding: "DOCKER_USER_DISTROLESS_NONROOT",
+    },
+    {
+      label: "A USER already present",
+      shows: "Worth checking it is the last one, and after everything that writes to system paths",
+      input: "FROM debian:12\nUSER app\nRUN apt-get install -y curl",
+      expectFinding: "DOCKER_USER_ALREADY_PRESENT",
+    },
+  ],
+
+  "oci-image-labels-generator": [
+    {
+      label: "No source given",
+      shows: "The one label that changes behaviour, and it is missing",
+      input: "title: myapp\ndescription: An app",
+      expectFinding: "DOCKER_OCI_NO_SOURCE",
+    },
+    {
+      label: "A free-text licence",
+      shows: "Silently ignored by every tool that reads the label",
+      input: "https://github.com/acme/widget\nlicenses: Apache 2.0 with exceptions",
+      expectFinding: "DOCKER_OCI_LICENSE_NOT_SPDX",
+    },
+  ],
+
+  "docker-hub-rate-limit-calculator": [
+    {
+      label: "Anonymous pulls from a runner pool",
+      shows: "The budget is shared across everything behind the gateway",
+      input: "pulls: 400\ntier: anonymous\nrunners: 20",
+      expectFinding: "DOCKER_HUB_ANONYMOUS_IS_PER_IP",
+    },
+    {
+      label: "Within the free tier",
+      shows: "Fits, and a cached image still costs a pull",
+      input: "pulls: 150\ntier: free",
+      expectFinding: "DOCKER_HUB_MANIFEST_REQUESTS_COUNT",
+    },
+  ],
+
+  "docker-registry-storage-calculator": [
+    {
+      label: "Fifty tags of one app",
+      shows: "Far less than fifty images, because the base is stored once",
+      input: "base: 120MB\napp: 15MB\ntags: 50",
+      expectFinding: "DOCKER_STORAGE_DELETE_DOES_NOT_FREE",
+    },
+    {
+      label: "A base that dwarfs the app layer",
+      shows: "Storage and pull time are both dominated by something identical in every tag",
+      input: "base: 500MB\napp: 5MB\ntags: 10",
+      expectFinding: "DOCKER_STORAGE_BASE_DOMINATES",
+    },
+  ],
+
+  "docker-build-context-analyzer": [
+    {
+      label: "A repository with history and dependencies",
+      shows: "Both uploaded on every build, and neither is needed in the image",
+      input: "200M\t./.git\n50M\t./node_modules\n5M\t./src\n1M\t./package.json",
+      expectFinding: "DOCKER_CONTEXT_GIT_DIRECTORY",
+    },
+    {
+      label: "A clean context",
+      shows: "Still uploaded in full before the first instruction runs",
+      input: "4M\t./src/app.js\n1M\t./src/vendor.js\n1M\t./package.json",
+      expectFinding: "DOCKER_CONTEXT_UPLOADED_BEFORE_ANYTHING_RUNS",
+    },
+  ],
+
+  "compose-to-docker-run": [
+    {
+      label: "Two services with a dependency",
+      shows: "The network is not automatic, and depends_on has no flag",
+      input: "services:\n  web:\n    image: nginx:alpine\n    ports:\n      - \"8080:80\"\n    depends_on:\n      db:\n        condition: service_healthy\n  db:\n    image: postgres:16",
+      expectFinding: "COMPOSE2RUN_NO_DEPENDS_ON",
+    },
+    {
+      label: "A relative bind mount",
+      shows: "Means a different directory once it is on a command line",
+      input: "services:\n  app:\n    image: myapp\n    volumes:\n      - \"./data:/data\"",
+      expectFinding: "COMPOSE2RUN_RELATIVE_PATHS_MOVE",
+    },
+  ],
+
+  "compose-version-migrator": [
+    {
+      label: "A 3.8 file with the usual legacy",
+      shows: "The version key, a fixed container name, and a depends_on that does not wait for readiness",
+      input: "version: \"3.8\"\nservices:\n  web:\n    image: nginx\n    container_name: my-web\n    depends_on:\n      - db\n  db:\n    image: postgres:16",
+      expectFinding: "COMPOSE_VERSION_KEY_OBSOLETE",
+    },
+    {
+      label: "Swarm keys outside Swarm",
+      shows: "replicas is silently ignored, and deploy.resources is not",
+      input: "services:\n  web:\n    image: nginx\n    deploy:\n      replicas: 3",
+      expectFinding: "COMPOSE_DEPLOY_IS_MOSTLY_SWARM",
+    },
+  ],
+
+  "compose-network-viewer": [
+    {
+      label: "A flat stack",
+      shows: "Both services share one network, and one port is bound to every interface",
+      input: "services:\n  web:\n    image: nginx\n    ports:\n      - \"8080:80\"\n  db:\n    image: postgres:16\n    expose:\n      - \"5432\"",
+      expectFinding: "COMPOSE_NET_PUBLISHED_ON_EVERY_INTERFACE",
+    },
+    {
+      label: "Separated networks",
+      shows: "The frontend genuinely cannot reach the database, and the database has no egress",
+      input: "services:\n  web:\n    image: nginx\n    networks: [front]\n  db:\n    image: postgres:16\n    networks: [back]\nnetworks:\n  front: {}\n  back:\n    internal: true",
+      expectFinding: "COMPOSE_NET_INTERNAL_BLOCKS_EGRESS",
+    },
+  ],
+
+  "docker-command-explainer": [
+    {
+      label: "A monitoring agent",
+      shows: "The socket mount and --privileged together are root on the host with extra steps",
+      input: "docker run -d --name agent -v /var/run/docker.sock:/var/run/docker.sock --privileged myagent:1",
+      expectFinding: "DOCKER_EXPLAIN_SOCKET_MOUNT",
+    },
+    {
+      label: "Host networking",
+      shows: "-p stops doing anything, and loopback-only services become reachable",
+      input: "docker run -d --network host --name proxy nginx",
+      expectFinding: "DOCKER_EXPLAIN_NETWORK_HOST",
+    },
+    {
+      label: "An ordinary command",
+      shows: "Every flag explained, and nothing that hands over the host",
+      input: "docker run -d --name web -p 8080:80 -v /srv:/data nginx:alpine",
     },
   ],
 

@@ -134,7 +134,14 @@ fires when MFA is absent OR the key is missing entirely, which is not the same a
 
 <script>
   import { mountPolicyEvaluator } from "../lib/tools/policy-evaluator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
 
   const root = document.querySelector<HTMLElement>("[data-eval]");
   if (root) mountPolicyEvaluator(root);
+
+  // Worked scenarios. Mounted here rather than from mountWorkbench, which is
+  // where the single-textarea example loader lives and which this page does not
+  // use. That gap is the reason this tool had no examples until now.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

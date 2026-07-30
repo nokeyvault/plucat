@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A URL signed with temporary credentials dies when the session does",
+  intro: "X-Amz-Expires is a request, not a guarantee. If the signer was a role, an EC2 instance profile or a Lambda, the link stops working when that session ends, which is often an hour and is written nowhere in the URL.",
+  sections: [
+    { heading: "The prefix on the credential says which case you are in", body: "ASIA is a temporary session and AKIA is a permanent IAM user key. That single distinction decides whether the seven day expiry you asked for is real." },
+    { heading: "Seven days is the SigV4 ceiling", body: "Anything longer is refused with AuthorizationQueryParametersError, which names the parameter rather than the limit, so it reads as a signing bug rather than a value that is too large." },
+    { heading: "Nothing revokes a presigned URL", body: "There is no API call for it. The only ways to stop one are to remove the signer's permission to the object, rotate or delete the credential that signed it, or delete the object. Short expiries are the only control you have once the link is out." },
+    { heading: "It carries the signer's permissions, not the recipient's", body: "Signing narrows nothing. A presigned PUT made by a role with s3:* is a write with that role's authority, and whoever holds the link never authenticates as themselves. Sign with a role scoped to the one object and the one action." },
+    { heading: "Only the headers in X-Amz-SignedHeaders are pinned", body: "For an upload URL with only host signed, the uploader chooses the Content-Type, so the stored object can claim to be text/html. A presigned POST policy can constrain the type and the size; a presigned PUT cannot." },
+    { heading: "An expired link answers AccessDenied", body: "With \"Request has expired\" in the body, which is easy to read as a permissions problem and send somebody looking at IAM. Nothing about the bucket or the object needs changing." },
+  ],
+};
+---
+
+<Tool slug="s3-presigned-url-decoder">
+  <span slot="intro" set:html={"Read what a presigned URL actually grants. The signature is never shown, never exported and never leaves this page."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A presigned S3 URL"
+      placeholder={"https://example-bucket.s3.eu-west-1.amazonaws.com/reports/q1.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAIOSFODNN7EXAMPLE%2F20260101%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20260101T120000Z&X-Amz-Expires=86400&X-Amz-SignedHeaders=host&X-Amz-Signature=example"}
+      accept=".txt,text/plain"
+      runLabel="Decode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodePresignedUrl } from "../lib/tools/aws-s3-tools";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS S3 Presigned URL Decoder",
+      exportName: "s3-presigned-url-decoder",
+      analyze: (input) => decodePresignedUrl(input),
+    });
+  }
+</script>

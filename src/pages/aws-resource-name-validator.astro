@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A dot in an S3 bucket name is legal and breaks TLS",
+  intro: "The wildcard certificate for *.s3.amazonaws.com covers one label, so bucket.name.s3.amazonaws.com fails validation. The bucket is created without complaint and the failure arrives later, in an SDK.",
+  sections: [
+    { heading: "Which affects more than the SDK", body: "Transfer Acceleration will not work with a dotted name, and static website hosting behind CloudFront needs extra care. Every SDK either falls back to the path style or errors, and which one it does depends on the SDK and its version." },
+    { heading: "S3 bucket names are global across every AWS account", body: "A perfectly valid name can still fail with BucketAlreadyExists because somebody else has it, in an account you will never see. Including the account id in the name avoids both the collision and the guessability." },
+    { heading: "The character rules differ more than they look", body: "Lambda allows underscores and rejects dots. DynamoDB allows both and is case sensitive. CloudFormation rejects underscores entirely and requires a leading letter. ECR follows the Docker rules, so uppercase is out and separators cannot repeat." },
+    { heading: "An IAM path is a separate field from the name", body: "The ARN is built from both, so a slash in the name is rejected and the error mentions neither field. Set Path to /team/ and the name to the last segment." },
+    { heading: "A 64 character Lambda limit is on the name alone", body: "Not the qualified ARN with an alias, which is longer and is not what is measured. The same applies to an IAM role, where the path does not count toward the 64." },
+    { heading: "An SQS FIFO queue name has to end in .fifo", body: "It is the only place a dot is allowed in an SQS name, and a FIFO queue without the suffix is rejected while a standard queue with it is too." },
+  ],
+};
+---
+
+<Tool slug="aws-resource-name-validator">
+  <span slot="intro" set:html={"Every service has its own naming rules, and most of them are only discoverable by being rejected. One of them is not a rejection at all."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One name per line, as type: name"
+      placeholder={"s3: my.bucket.name\nlambda: my-function\niam: team/deployer\ncloudformation: my_stack"}
+      accept=".txt,text/plain"
+      runLabel="Validate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateResourceName } from "../lib/tools/aws-misc";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS Resource Name Validator",
+      exportName: "aws-resource-name-validator",
+      analyze: (input) => validateResourceName(input),
+    });
+  }
+</script>

@@ -10,12 +10,17 @@
 // JavaScript switched off: the samples are readable and copyable, the button is
 // simply the convenience.
 //
+// The mount is in mountWorkbench (src/lib/tools/workbench.ts), which means a
+// page that does not use ToolWorkbench cannot load examples however much data
+// it has. See ToolScenarios.astro for the tools on the other side of that line.
+//
 // NO <script> HERE, deliberately. This component's whole template is a single
 // `{cond && (...)}` expression, and Astro did not hoist a script placed after
 // one: the bundle shipped with no loader at all and every "Load this" button
 // was dead, while the build reported success. The mount lives in Tool.astro
 // instead, which always renders. If you add a script back here, check the built
-// output for the chunk before believing it works.
+// output for the chunk before believing it works. The mount is in
+// mountWorkbench, not here and not in Tool.astro.
 
 import type { ToolExample } from "../data/tool-examples";
 

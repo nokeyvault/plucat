@@ -639,12 +639,6 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Using :latest in a Deployment", why: "The image is not pinned, so a rollout can pull something different and a rollback cannot reproduce the old one.", instead: "Pin a tag, and a digest where you can." },
   ],
 
-  "s3-bucket-policy-analyzer": [
-    { mistake: "Using Principal * to make a bucket public", why: "It grants to everyone on the internet, including unauthenticated requests. Almost every S3 leak is this line.", instead: "Use a specific principal, or CloudFront with origin access control for public content." },
-    { mistake: "Forgetting to deny plaintext requests", why: "Without a Deny on aws:SecureTransport false, the bucket accepts HTTP.", instead: "Add an explicit Deny with that condition." },
-    { mistake: "Confusing the bucket ARN with the object ARN", why: "arn:aws:s3:::bucket covers bucket-level actions and arn:aws:s3:::bucket/* covers objects. ListBucket needs the first, GetObject the second.", instead: "List both, with the right actions on each." },
-  ],
-
   "base64-encode-decode": [
     { mistake: "Using standard base64 in a URL", why: "+ and / are not URL-safe and get percent-encoded or mangled by proxies.", instead: "Use the URL-safe alphabet with - and _, which is what JWTs use." },
     { mistake: "Assuming base64 is encryption", why: "It is an encoding with no key. Anyone can decode it instantly.", instead: "Encrypt if the content is sensitive. Base64 only makes bytes transport-safe." },
@@ -2372,6 +2366,468 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
       mistake: "Ignoring the resource_drift section",
       why: "Drift is reported separately from planned changes, so a plan can show no changes and still be about to overwrite something changed outside Terraform.",
       instead: "Read drift as well as changes. Bring deliberate console changes into the configuration, and use ignore_changes where another controller owns the field.",
+    },
+  ],
+
+  "ecs-task-definition-analyzer": [
+    {
+      mistake: "Giving the task role permission to read the secrets in the definition",
+      why: "The ECS agent resolves those secrets before the container starts, using the execution role. The task role is not involved and the task fails to start with a ResourceInitializationError.",
+      instead: "Put secretsmanager:GetSecretValue and any KMS decrypt permission on the execution role.",
+    },
+    {
+      mistake: "Choosing a Fargate memory that is not in the table for that CPU",
+      why: "Only certain pairings exist. 256 CPU with 4096 MiB is rejected, and the error names the memory rather than the combination.",
+      instead: "Check the pairing before registering. Raising the CPU is usually cheaper than the outage.",
+    },
+    {
+      mistake: "Leaving the awslogs driver in its default blocking mode",
+      why: "A CloudWatch Logs problem becomes an application outage, because the container blocks on writing to stdout.",
+      instead: "Set \"mode\": \"non-blocking\" and a max-buffer-size in the log options.",
+    },
+  ],
+
+  // --- AWS storage, serverless and tooling ---------------------------------
+
+  "s3-lifecycle-policy-analyzer": [
+    {
+      mistake: "Expiring objects shortly after archiving them",
+      why: "Each storage class has a minimum billable duration charged whether or not the object lives that long, so a 30 day stay in Glacier is billed as 90.",
+      instead: "Either keep the object past the minimum, or skip the transition and expire straight from Standard.",
+    },
+    {
+      mistake: "Adding an expiration rule to a versioned bucket and expecting the bill to fall",
+      why: "Expiration writes a delete marker and keeps every previous version at full price.",
+      instead: "Add NoncurrentVersionExpiration, and ExpiredObjectDeleteMarker to clean up what is left.",
+    },
+    {
+      mistake: "Never adding a multipart cleanup rule",
+      why: "Abandoned parts are stored and billed indefinitely and are invisible in every object listing.",
+      instead: "Add one unfiltered rule with AbortIncompleteMultipartUpload set to 7 days, and run aws s3api list-multipart-uploads to see what is already there.",
+    },
+  ],
+
+  "s3-presigned-url-decoder": [
+    {
+      mistake: "Signing a seven day URL from a Lambda or an EC2 instance",
+      why: "Those credentials are temporary, so the URL stops working when the session behind it expires, typically within the hour, and X-Amz-Expires says nothing about it.",
+      instead: "Sign with a credential that outlives the link, or accept the shorter life and re-sign on demand.",
+    },
+    {
+      mistake: "Treating a presigned URL as a private link",
+      why: "It is a bearer credential. It works from anywhere, for anyone, until it expires, and it ends up in browser history and proxy logs.",
+      instead: "Sign for minutes, not days, and generate on demand rather than storing links.",
+    },
+    {
+      mistake: "Trying to revoke a link that leaked",
+      why: "There is no revoke call, so nothing you do to the URL matters.",
+      instead: "Remove the signing principal's permission to the object, or rotate the credential. Both affect more than the one link, which is the point.",
+    },
+  ],
+
+  "s3-bucket-policy-analyzer": [
+    { mistake: "Using Principal * to make a bucket public", why: "It grants to everyone on the internet, including unauthenticated requests. Almost every S3 leak is this line.", instead: "Use a specific principal, or CloudFront with origin access control for public content." },
+    { mistake: "Forgetting to deny plaintext requests", why: "Without a Deny on aws:SecureTransport false, the bucket accepts HTTP.", instead: "Add an explicit Deny with that condition." },
+    { mistake: "Confusing the bucket ARN with the object ARN", why: "arn:aws:s3:::bucket covers bucket-level actions and arn:aws:s3:::bucket/* covers objects. ListBucket needs the first, GetObject the second.", instead: "List both, with the right actions on each." },
+  ],
+
+  "lambda-config-analyzer": [
+    {
+      mistake: "Setting memory as low as it will go to save money",
+      why: "CPU scales with memory, so a CPU-bound function runs proportionally longer and can cost more at 128 MB than at 1024.",
+      instead: "Measure at several settings. Billing is memory multiplied by duration, so the two often cancel out and the latency does not.",
+    },
+    {
+      mistake: "Setting reserved concurrency to zero",
+      why: "It throttles every invocation. It is how you disable a function, and it looks like a default.",
+      instead: "Remove the setting entirely to use the shared pool.",
+    },
+    {
+      mistake: "Putting a function in a VPC to reach a database, and losing every AWS API call",
+      why: "A VPC-attached function has no route to the internet or to AWS endpoints without NAT or a VPC endpoint, and the symptom is a timeout rather than a network error.",
+      instead: "Use private subnets with a NAT gateway, or add VPC endpoints. Gateway endpoints for S3 and DynamoDB are free.",
+    },
+  ],
+
+  "sqs-visibility-timeout-calculator": [
+    {
+      mistake: "Setting the visibility timeout equal to the function timeout",
+      why: "It leaves no margin, so a slow invocation releases the message while it is still being handled and a second consumer starts on it.",
+      instead: "Use six times the function timeout, which is what AWS recommends for a Lambda event source mapping.",
+    },
+    {
+      mistake: "Giving the dead letter queue the same retention as the source queue",
+      why: "A message carries its original enqueue timestamp, so anything that failed for the full period is deleted on arrival.",
+      instead: "Set the dead letter queue to fourteen days, always.",
+    },
+    {
+      mistake: "Leaving ReceiveMessageWaitTimeSeconds at zero",
+      why: "Short polling samples a subset of servers, so a receive can come back empty while the queue is not, and every empty receive is billed.",
+      instead: "Set it to 20. It lowers both the cost and the latency.",
+    },
+  ],
+
+  "eventbridge-pattern-tester": [
+    {
+      mistake: "Writing a pattern value as a plain string",
+      why: "Every leaf in an event pattern is an array of alternatives, so a bare string matches nothing and the rule is created without complaint.",
+      instead: "Wrap it: \"source\": [\"aws.s3\"].",
+    },
+    {
+      mistake: "Expecting a pattern to match values that differ only in case",
+      why: "Matching is exact. There is no case folding and no partial matching.",
+      instead: "Use equals-ignore-case, or prefix and wildcard where the value is not under your control.",
+    },
+    {
+      mistake: "Using two numeric filters to express a range",
+      why: "Each leaf takes one list of alternatives, and two filters in the array are alternatives rather than requirements, so either one matching is enough.",
+      instead: "Write both bounds in one filter: { \"numeric\": [\">=\", 100, \"<\", 200] }.",
+    },
+  ],
+
+  "dynamodb-capacity-calculator": [
+    {
+      mistake: "Sizing capacity from the write rate alone",
+      why: "Each global secondary index is charged as an extra write, so three indexes make every write cost four times what the table alone suggests.",
+      instead: "Multiply by the number of indexes plus one, and project only the attributes each index needs.",
+    },
+    {
+      mistake: "Provisioning a large amount of capacity and still being throttled",
+      why: "Capacity is spread across partitions by partition key, and one partition serves at most 3,000 read units and 1,000 write units.",
+      instead: "Check that the partition key spreads the load. A sequential key such as a timestamp sends everything to one partition.",
+    },
+    {
+      mistake: "Using a Scan with a filter to find a few items",
+      why: "The filter runs after the read, so you are charged for every item in the table.",
+      instead: "Design a key or an index that supports a Query.",
+    },
+  ],
+
+  "aws-resource-name-validator": [
+    {
+      mistake: "Using dots in an S3 bucket name to mirror a domain",
+      why: "It is legal at creation and breaks TLS on the virtual-hosted URL, so the failure appears later and in a different tool.",
+      instead: "Use hyphens. If the bucket serves a domain, put CloudFront in front of it.",
+    },
+    {
+      mistake: "Putting a path in an IAM role name",
+      why: "Path is a separate field, and the API rejects a slash in the name with an error that names neither.",
+      instead: "Set Path and RoleName separately.",
+    },
+    {
+      mistake: "Naming a CloudFormation stack with underscores",
+      why: "Stack names take letters, numbers and hyphens only, and must start with a letter.",
+      instead: "Replace underscores with hyphens.",
+    },
+  ],
+
+  "aws-cli-profile-analyzer": [
+    {
+      mistake: "Copying a section between the config and credentials files",
+      why: "The prefix rule is opposite between them, so the section is either invisible or looked up under a name including the word profile.",
+      instead: "Use [profile name] in config and [name] in credentials.",
+    },
+    {
+      mistake: "Debugging a profile that is being ignored",
+      why: "AWS_PROFILE and AWS_ACCESS_KEY_ID in the environment override the files entirely and nothing reports it.",
+      instead: "Run env | grep AWS_ and aws sts get-caller-identity before changing anything in the files.",
+    },
+    {
+      mistake: "Setting role_arn without source_profile",
+      why: "Assuming a role needs a starting credential to sign the call with, and there is nothing to use.",
+      instead: "Add source_profile, or credential_source on an instance.",
+    },
+  ],
+
+  // --- AWS identity and networking -----------------------------------------
+
+  "iam-trust-policy-analyzer": [
+    {
+      mistake: "Trusting an account root to keep the grant narrow",
+      why: "It delegates to the whole account, so any principal there whose IAM policy allows the call can assume the role.",
+      instead: "Name the specific role or user ARN. It is still subject to that principal's own policy.",
+    },
+    {
+      mistake: "Adding an OIDC provider with only an aud condition",
+      why: "aud is the same value for every identity that provider serves, so the role is assumable by all of them, which for GitHub Actions means every repository on GitHub.",
+      instead: "Add a condition on the sub claim, and check the exact format for your provider.",
+    },
+    {
+      mistake: "Trusting an AWS service principal with no source condition",
+      why: "The principal is shared by every customer of that service, so it can be pointed at your role from another account's resource.",
+      instead: "Add aws:SourceAccount with your account id, and aws:SourceArn where you can be that specific.",
+    },
+  ],
+
+  "aws-access-key-identifier": [
+    {
+      mistake: "Treating a leaked AKIA key as low risk because the repository is private",
+      why: "Private repositories get cloned, forked and made public. A permanent key is compromised from the moment it is committed, and deleting the commit does not remove it from every clone.",
+      instead: "Deactivate the key, check CloudTrail, then delete it. Treat it as used until you know otherwise.",
+    },
+    {
+      mistake: "Deleting a leaked key immediately",
+      why: "It stops the access and also removes the ability to attribute what the key did while it was out.",
+      instead: "Deactivate first, which is instant and reversible, then investigate, then delete.",
+    },
+    {
+      mistake: "Creating IAM user keys for a service",
+      why: "They never expire, so somebody owns rotating them forever, and everything on EC2, ECS or Lambda already has a role that gives temporary credentials automatically.",
+      instead: "Use the instance or task role. For CI, use an OIDC trust policy.",
+    },
+  ],
+
+  "sts-assume-role-builder": [
+    {
+      mistake: "Raising DurationSeconds and finding it ignored",
+      why: "If the credentials you are using came from an assumed role, this is chaining, and STS caps it at one hour without erroring.",
+      instead: "Assume the second role from the original credentials rather than from the first role.",
+    },
+    {
+      mistake: "Assuming that deleting a role kills its sessions",
+      why: "Credentials already issued keep working until they expire. There is no revoke call.",
+      instead: "Add a deny with a condition on aws:TokenIssueTime, and keep durations short.",
+    },
+    {
+      mistake: "Using a generic session name",
+      why: "CloudTrail then shows a stream of identical assumed-role identities with nothing to distinguish who or what was behind each.",
+      instead: "Use an email address, a pipeline run id or a hostname.",
+    },
+  ],
+
+  "kms-key-policy-analyzer": [
+    {
+      mistake: "Removing the Enable IAM User Permissions statement to tighten the policy",
+      why: "It is what tells KMS to honour IAM policies for this key. Without it, IAM grants nothing and only the principals named here can use the key.",
+      instead: "Leave it. Tighten access with IAM policies and conditions instead.",
+    },
+    {
+      mistake: "Writing a key policy with no principal able to call kms:PutKeyPolicy",
+      why: "Nobody can edit it afterwards, including AWS Support. The key becomes unmanageable and the data under it is at the mercy of a deletion nobody can prevent.",
+      instead: "Always keep a durable administrator. The account root statement is the usual way.",
+    },
+    {
+      mistake: "Auditing key access from the key policy alone",
+      why: "Grants give principals use of the key without appearing there, and AWS services create them for you.",
+      instead: "Run aws kms list-grants as well.",
+    },
+  ],
+
+  "aws-security-group-analyzer": [
+    {
+      mistake: "Adding a security group to restrict access",
+      why: "Groups only allow, and the result is the union of all of them. Attaching another can only widen what is reachable.",
+      instead: "Remove or narrow the rule that is too broad, or use a network ACL for a deny.",
+    },
+    {
+      mistake: "Allowing the whole private range because it is not public",
+      why: "It covers every peered network and every VPN, present and future, so a peering added later silently widens the rule.",
+      instead: "Use the VPC's own CIDR, or reference the source security group.",
+    },
+    {
+      mistake: "Opening SSH to 0.0.0.0/0 temporarily",
+      why: "It is found by scanners within minutes, and temporary rules are the ones that stay.",
+      instead: "Use Session Manager, which needs no inbound rule at all.",
+    },
+  ],
+
+  "aws-nacl-return-traffic-checker": [
+    {
+      mistake: "Adding an outbound rule for the service port",
+      why: "The reply goes to the client's ephemeral port, not back out through 443, so the rule covers nothing and the connection still hangs.",
+      instead: "Add an outbound allow for 1024-65535.",
+    },
+    {
+      mistake: "Expecting an explicit deny to override an allow",
+      why: "Network ACL rules stop at the first match in number order, so a deny only wins if it is reached first.",
+      instead: "Renumber so the specific rules come first, and leave gaps of a hundred.",
+    },
+    {
+      mistake: "Attaching a hand-made network ACL to a live subnet",
+      why: "A custom ACL starts with nothing but the implicit deny, so every connection stops the moment it is attached.",
+      instead: "Add the rules first, then associate the subnet.",
+    },
+  ],
+
+  // --- Docker config, capacity and conversion ------------------------------
+
+  "docker-logging-driver-generator": [
+    {
+      mistake: "Leaving json-file at its defaults",
+      why: "There is no rotation. The logs grow until the Docker partition is full, at which point the daemon itself stops working rather than just that container.",
+      instead: "Set max-size and max-file in /etc/docker/daemon.json so it applies to everything, then recreate the containers.",
+    },
+    {
+      mistake: "Emptying a log file to reclaim disk",
+      why: "The container holds the file open, so the space is not released until the process closes it or the container is removed.",
+      instead: "Recreate the container, or restart the daemon after fixing the rotation settings.",
+    },
+    {
+      mistake: "Setting the driver in daemon.json and expecting running containers to change",
+      why: "The configuration is fixed when a container is created. Restarting changes nothing.",
+      instead: "docker compose up -d --force-recreate, and verify with docker inspect.",
+    },
+  ],
+
+  "dockerfile-nonroot-user-generator": [
+    {
+      mistake: "Writing USER appuser rather than USER 10001",
+      why: "Kubernetes needs a number to enforce runAsNonRoot and rejects the pod when it sees a name. The name also fails on a base with no /etc/passwd.",
+      instead: "Use the numeric form. Create the named user as well if it helps readability.",
+    },
+    {
+      mistake: "Copying files before switching user",
+      why: "They are owned by root, so the application cannot write where it needs to and fails at run time in a container that built cleanly.",
+      instead: "Use COPY --chown=UID:GID rather than a RUN chown, which duplicates every file into a new layer.",
+    },
+    {
+      mistake: "Putting the USER line near the top",
+      why: "Everything below it runs as that user, so the package installs fail on permissions.",
+      instead: "Put it after the installs and the copies, near the end.",
+    },
+  ],
+
+  "oci-image-labels-generator": [
+    {
+      mistake: "Omitting org.opencontainers.image.source when publishing to GHCR",
+      why: "The package is not linked to the repository, so it has no README, no source link, and does not follow the repository's visibility settings.",
+      instead: "Set it to the repository URL exactly.",
+    },
+    {
+      mistake: "Hard-coding the revision or the build date",
+      why: "They are wrong from the second build on, and a wrong revision sends whoever is debugging to the wrong commit.",
+      instead: "Pass them as build args and set the labels from those.",
+    },
+    {
+      mistake: "Putting the build-arg labels near the top of the Dockerfile",
+      why: "They change on every build, so every layer below them is rebuilt every time.",
+      instead: "Put them last, after everything that should stay cached.",
+    },
+  ],
+
+  "docker-hub-rate-limit-calculator": [
+    {
+      mistake: "Pulling anonymously from CI",
+      why: "The limit is per source address, so a runner pool behind one NAT gateway shares it and one busy pipeline exhausts it for everybody.",
+      instead: "Authenticate, even for public images. The limit then belongs to the account and roughly doubles.",
+    },
+    {
+      mistake: "Counting only the images you actually download",
+      why: "The limit counts manifest requests, so an image already on the node still costs a pull every time something checks it.",
+      instead: "Pin by digest where you can, and use imagePullPolicy: IfNotPresent rather than Always.",
+    },
+    {
+      mistake: "Treating 429s as flaky CI",
+      why: "They clear after the window and come back under load, which looks exactly like flakiness and is a quota.",
+      instead: "Check the rate limit headers on a pull before assuming the network is at fault.",
+    },
+  ],
+
+  "docker-registry-storage-calculator": [
+    {
+      mistake: "Estimating registry storage as tags times image size",
+      why: "Layers are shared by digest, so the shared base is stored once. The estimate can be an order of magnitude too high.",
+      instead: "Count the base once and the changing layer per tag.",
+    },
+    {
+      mistake: "Assuming deleted tags free space",
+      why: "The blobs stay until garbage collection runs, which on the distribution registry needs a read-only maintenance window.",
+      instead: "Schedule garbage collection, and check what a managed registry's lifecycle policy actually reclaims.",
+    },
+    {
+      mistake: "Putting the source COPY above the dependency install",
+      why: "Every source change invalidates the install layer, so every build stores a fresh copy of all the dependencies.",
+      instead: "Copy the manifest files, install, then copy the source.",
+    },
+  ],
+
+  "docker-build-context-analyzer": [
+    {
+      mistake: "Leaving .git out of .dockerignore",
+      why: "The entire repository history is uploaded on every build and is never used. It is usually the largest thing in the context.",
+      instead: "Add .git. It is the single highest-value line in that file.",
+    },
+    {
+      mistake: "Blaming a slow build on the network or the registry",
+      why: "The pause before the first instruction is the context upload, which happens locally and has nothing to do with either.",
+      instead: "Read what the context actually contains before optimising anything else.",
+    },
+    {
+      mistake: "Building from a subdirectory to shrink the context",
+      why: "The context is the path you pass, not the Dockerfile's location, so this changes nothing.",
+      instead: "Use .dockerignore, which is the only lever.",
+    },
+  ],
+
+  "compose-to-docker-run": [
+    {
+      mistake: "Running the containers without creating a network",
+      why: "The default bridge provides no DNS, so a service referring to another by name gets a resolution failure that looks like the other container is down.",
+      instead: "docker network create, then --network on every container.",
+    },
+    {
+      mistake: "Expecting depends_on ordering to carry across",
+      why: "There is no flag for it. Running the commands in order reproduces the short form, and nothing reproduces a health condition.",
+      instead: "Run them in order, and make the application retry its connections.",
+    },
+    {
+      mistake: "Copying relative volume paths straight across",
+      why: "Compose resolves them against the compose file; docker run resolves them against your shell's directory, and -v creates the missing path rather than failing.",
+      instead: "Make them absolute before running the commands.",
+    },
+  ],
+
+  "compose-version-migrator": [
+    {
+      mistake: "Keeping the version key to be safe",
+      why: "It selects nothing and produces a warning on every command, which is how teams learn to ignore Compose's warnings.",
+      instead: "Delete it. Nothing else changes.",
+    },
+    {
+      mistake: "Using the short depends_on and expecting readiness",
+      why: "It waits for the container to start, not for the service to accept connections, so the dependent starts too early and exits.",
+      instead: "Use the long form with condition: service_healthy, and give the dependency a healthcheck.",
+    },
+    {
+      mistake: "Setting replicas under deploy without Swarm",
+      why: "docker compose up ignores it silently, so the file says three and one runs.",
+      instead: "Use --scale on the command line, or accept one. deploy.resources is the only subkey Compose honours.",
+    },
+  ],
+
+  "compose-network-viewer": [
+    {
+      mistake: "Assuming a service is private because its port is not published",
+      why: "Publishing is about the host. Every other container on the same network reaches it on any port it listens on.",
+      instead: "Put it on a separate network that only its consumers join.",
+    },
+    {
+      mistake: "Using expose to restrict access",
+      why: "It is documentation. It neither opens a port on the host nor limits what containers can reach.",
+      instead: "Use networks for isolation and ports for host access.",
+    },
+    {
+      mistake: "Publishing a database port with no host address",
+      why: "It binds every interface and reaches past the host firewall, so on a public host it is a database on the internet.",
+      instead: "Write \"127.0.0.1:5432:5432\".",
+    },
+  ],
+
+  "docker-command-explainer": [
+    {
+      mistake: "Mounting the Docker socket read-only and calling it safe",
+      why: "It is a socket, not a file. Read-only does not stop a write, and a write is an API call that can start a privileged container.",
+      instead: "Use a socket proxy that allows only the specific API calls needed.",
+    },
+    {
+      mistake: "Using --privileged to fix a permissions error",
+      why: "It grants every capability and disables the security profiles, when the problem is usually one capability or one device.",
+      instead: "Find the specific need with --cap-add or --device, and start from --cap-drop=ALL.",
+    },
+    {
+      mistake: "Putting a docker flag after the image name",
+      why: "Everything after the image is passed to the container's process, so the flag never reaches Docker and appears to be ignored.",
+      instead: "Put every docker flag before the image name.",
     },
   ],
 

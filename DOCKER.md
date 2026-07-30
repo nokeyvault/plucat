@@ -22,7 +22,7 @@ notes on those rows before building anything near them.
 **/docker-run-to-kubernetes/ is live and is not a row here.** It belongs to
 the Kubernetes set by output format, so the count above excludes it.
 
-**25 done, 60 ready to build, 1 blocked on a decision, 0 declined, 86 total.**
+**35 done, 50 ready to build, 1 blocked on a decision, 0 declined, 86 total.**
 
 Status is measured, not typed: a tool counts as done only when
 `src/pages/<slug>.astro` exists AND the registry carries the slug as `live`.
@@ -41,7 +41,7 @@ node scripts/roadmap-status.mjs
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
 | done | docker run to Docker Compose | `/docker-run-to-compose/` | Built 2026-07-30 on the EXISTING docker-run.ts parser |
-| pending | Docker Compose to docker run | `/compose-to-docker-run/` |  |
+| done | Docker Compose to docker run | `/compose-to-docker-run/` | Built 2026-07-30. Emits the network Compose would have created |
 | **done** | Docker Compose to Kubernetes | `/docker-compose-to-kubernetes/` | already built. The brief listed this as planned; it shipped earlier and is live |
 | pending | Dockerfile to Docker Compose scaffold | `/dockerfile-to-compose/` |  |
 | pending | Compose to Buildx bake file | `/compose-to-buildx-bake/` | **Waiting on** the hcl2json WASM wrapper, which Terraform needs too. Build it once, in whichever set is built first, and reuse |
@@ -50,7 +50,7 @@ node scripts/roadmap-status.mjs
 | pending | .env to Compose environment: | `/env-to-compose-environment/` |  |
 | done | CPU limit converter (--cpus to quota/period/shares) | `/docker-cpu-limit-converter/` | Built 2026-07-30. --cpus=1.5 is sugar for --cpu-quota=150000 --cpu-period=100000. --cpu-shares is a relative weight, default 1024, meaningful only under contention. Say so on the page: a lot of people read it as a limit |
 | pending | Memory unit converter (b/k/m/g) | `/docker-memory-unit-converter/` |  |
-| pending | Compose version migrator (v2/v3 to compose-spec) | `/compose-version-migrator/` |  |
+| done | Compose version migrator (v2/v3 to compose-spec) | `/compose-version-migrator/` | Built 2026-07-30 |
 | done | Multi-stage build analyzer | `/dockerfile-multi-stage-analyzer/` | Built 2026-07-30 on the EXISTING `dockerfile.ts` parser. Stage graph, reachability, `--from` resolution |
 | done | .dockerignore validator | `/dockerignore-validator/` | Built 2026-07-30. Negation ordering, the no-op leading slash, context-size entries |
 | pending | Multi-stage build refactorer | `/dockerfile-multistage-converter/` |  |
@@ -76,12 +76,12 @@ node scripts/roadmap-status.mjs
 | pending | Multi-stage Dockerfile generator | `/multistage-dockerfile-generator/` |  |
 | pending | .dockerignore generator | `/dockerignore-generator/` |  |
 | done | HEALTHCHECK generator | `/docker-healthcheck-generator/` | Built 2026-07-30. Leads with Docker taking no action on unhealthy |
-| pending | Non-root user directive generator | `/dockerfile-nonroot-user-generator/` |  |
+| done | Non-root user directive generator | `/dockerfile-nonroot-user-generator/` | Built 2026-07-30. Numeric USER, per base family |
 | done | BuildKit cache mount generator | `/buildkit-cache-mount-generator/` | Built 2026-07-30. Emits the docker-clean prelude, without which an apt cache mount does nothing |
 | done | Build secret mount generator | `/buildkit-secret-mount-generator/` | Built 2026-07-30 |
-| pending | OCI label generator (org.opencontainers.image.*) | `/oci-image-labels-generator/` |  |
+| done | OCI label generator (org.opencontainers.image.*) | `/oci-image-labels-generator/` | Built 2026-07-30 |
 | pending | daemon.json generator | `/docker-daemon-json-generator/` |  |
-| pending | Logging driver config generator | `/docker-logging-driver-generator/` |  |
+| done | Logging driver config generator | `/docker-logging-driver-generator/` | Built 2026-07-30. Leads with json-file not rotating |
 | pending | Registry mirror / proxy config generator | `/docker-registry-mirror-generator/` |  |
 | pending | Compose healthcheck + depends_on generator | `/compose-depends-on-generator/` |  |
 | pending | Compose profiles generator | `/compose-profiles-generator/` |  |
@@ -112,8 +112,8 @@ node scripts/roadmap-status.mjs
 | done | Container memory limit planner | `/docker-memory-limit-calculator/` | Built 2026-07-30. Leads with --memory-swap defaulting to double |
 | pending | CPU shares to effective CPU calculator | `/docker-cpu-shares-calculator/` |  |
 | done | Docker network subnet calculator | `/docker-network-subnet-calculator/` | Built 2026-07-30. 31 networks by default, and the 172.17/16 collision |
-| pending | Registry storage cost estimator | `/docker-registry-storage-calculator/` |  |
-| pending | Pull rate limit planner (Hub anonymous vs authenticated) | `/docker-hub-rate-limit-calculator/` |  |
+| done | Registry storage cost estimator | `/docker-registry-storage-calculator/` | Built 2026-07-30. Counts shared layers once |
+| done | Pull rate limit planner (Hub anonymous vs authenticated) | `/docker-hub-rate-limit-calculator/` | Built 2026-07-30 with a DATED figures table |
 
 ### Viewers / Analyzers (0 of 9 done)
 
@@ -121,12 +121,12 @@ node scripts/roadmap-status.mjs
 |---|---|---|---|
 | pending | Dockerfile layer visualizer | `/dockerfile-layer-visualizer/` |  |
 | pending | Compose service dependency graph | `/compose-dependency-graph/` | uses the in-house DiagramGraph primitive built for Kafka |
-| pending | Compose network / port map viewer | `/compose-network-viewer/` |  |
+| done | Compose network / port map viewer | `/compose-network-viewer/` | Built 2026-07-30 |
 | pending | Dockerfile diff | `/dockerfile-diff/` | the ManifestDiff component again |
 | pending | Compose file diff | `/docker-compose-diff/` | the ManifestDiff component again |
 | done | Compose override merge previewer (-f a -f b) | `/compose-override-merge-previewer/` | Built 2026-07-30. the strongest row in the set. Merge semantics are per-key: scalars replace, mappings merge, sequences differ by field. Transcribe the spec's merge section into a table and drive the previewer off it rather than inferring. Real daily pain point with no good browser tool |
 | done | Image history analyzer (paste docker history) | `/docker-history-analyzer/` | Built 2026-07-30 |
-| pending | Build context size analyzer (paste file list) | `/docker-build-context-analyzer/` |  |
+| done | Build context size analyzer (paste file list) | `/docker-build-context-analyzer/` | Built 2026-07-30 |
 | pending | Volume and bind mount map viewer | `/docker-volume-map-viewer/` |  |
 
 ### Testers / Builders (0 of 10 done)
@@ -141,7 +141,7 @@ node scripts/roadmap-status.mjs
 | pending | docker run command builder | `/docker-run-command-builder/` | the CLI-builder template again |
 | pending | docker build / buildx command builder | `/docker-build-command-builder/` | the CLI-builder template again |
 | pending | docker compose command builder | `/docker-compose-command-builder/` | the CLI-builder template again |
-| pending | Docker CLI flag explainer (paste a command) | `/docker-command-explainer/` |  |
+| done | Docker CLI flag explainer (paste a command) | `/docker-command-explainer/` | Built 2026-07-30 on the EXISTING docker-run.ts parser |
 | pending | Registry path builder (ECR/GCR/GHCR/ACR) | `/container-registry-path-builder/` |  |
 
 ### Reference pages (0 of 13 done)

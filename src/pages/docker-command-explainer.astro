@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Some flags are equivalent to root on the host",
+  intro: "--privileged, --pid=host, --network host and a mount of the Docker socket all remove the boundary the container was supposed to provide.",
+  sections: [
+    { heading: "Mounting the Docker socket is the quietest one", body: "Anything that can talk to it can start a container with --privileged and the host's filesystem mounted, so the isolation is decorative. Adding :ro changes nothing, because the API is a socket rather than a file and read-only does not stop a write to it." },
+    { heading: "--privileged is every capability at once", body: "Plus device access and no seccomp or AppArmor profile. A process inside can load kernel modules and mount the host filesystem. It is almost always a blunt fix for one missing capability, and finding out which is worth an afternoon." },
+    { heading: "--pid=host exposes other processes' environments", body: "The container sees and can signal every process on the machine, and can read their /proc entries, which include environment variables and therefore other services' credentials." },
+    { heading: "--network host removes network isolation", body: "-p stops doing anything, every port the process opens is open on the host, and it can reach services bound to 127.0.0.1 that were meant to be local only." },
+    { heading: "SYS_ADMIN is close to privileged on its own", body: "It permits mount, and mount permits reaching the host filesystem. NET_ADMIN and SYS_PTRACE are also far broader than their names suggest. Dropping everything with --cap-drop=ALL and adding back what is needed is the shape to aim for." },
+    { heading: "Everything after the image is arguments to the container", body: "Not to Docker. A flag placed after the image name is passed straight through to the process, which is the commonest reason a flag appears to be ignored." },
+  ],
+};
+---
+
+<Tool slug="docker-command-explainer">
+  <span slot="intro" set:html={"Understand a command somebody handed you before you run it. Four things in particular give a container effective control of the host, and none of them looks alarming."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A docker run command"
+      placeholder={"docker run -d --name agent -v /var/run/docker.sock:/var/run/docker.sock --privileged myagent:1"}
+      accept=".txt,text/plain"
+      runLabel="Explain"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { explainDockerCommand } from "../lib/tools/docker-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Command Explainer",
+      exportName: "docker-command-explainer",
+      analyze: (input) => explainDockerCommand(input),
+    });
+  }
+</script>

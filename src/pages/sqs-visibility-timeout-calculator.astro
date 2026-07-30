@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A visibility timeout shorter than the consumer delivers every message twice",
+  intro: "The message becomes visible again while the first consumer is still working on it, so a second one picks it up. Nothing errors and nothing is throttled: the only symptom is duplicated side effects that look like an application bug.",
+  sections: [
+    { heading: "AWS recommends six times the function timeout", body: "The margin is for the retries Lambda performs inside a single visibility window before the message is released, and for the time between the message becoming available and the function starting." },
+    { heading: "A message keeps its original enqueue time in a dead letter queue", body: "So retention is measured from when it first arrived on the source queue, not from when it was moved. A message that failed for the source queue's whole retention is deleted from the dead letter queue the moment it lands, and the queue that exists to catch failures is empty." },
+    { heading: "Which is why a dead letter queue should always be set to fourteen days", body: "The maximum, regardless of what the source is set to. It is the one setting here with no downside." },
+    { heading: "Without a redrive policy a failure repeats until retention runs out", body: "Four days by default, at one attempt per visibility timeout, each billed and each invoking the consumer. A single poison message can keep a function busy for days." },
+    { heading: "A batch fails whole unless you opt out", body: "One bad message in a batch of ten retries all ten, so messages that already succeeded are processed again. ReportBatchItemFailures fixes it, but only if the handler actually returns the failed identifiers rather than just having the flag set." },
+    { heading: "On a FIFO queue a poison message blocks its whole group", body: "Ordering is the guarantee, so nothing behind a failing message in the same group is delivered. A message group keyed on a customer id therefore stops that customer entirely until the message clears." },
+  ],
+};
+---
+
+<Tool slug="sqs-visibility-timeout-calculator">
+  <span slot="intro" set:html={"Size a visibility timeout, and check the four settings around it that decide whether a failure is caught or repeated forever."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The queue and its consumer"
+      placeholder={"function timeout: 60\nvisibility timeout: 30\nbatch size: 10\nretention: 345600\ndlq retention: 345600\nmaxReceiveCount: 5"}
+      accept=".txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateVisibilityTimeout } from "../lib/tools/aws-serverless";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS SQS Visibility Timeout Calculator",
+      exportName: "sqs-visibility-timeout-calculator",
+      analyze: (input) => calculateVisibilityTimeout(input),
+    });
+  }
+</script>

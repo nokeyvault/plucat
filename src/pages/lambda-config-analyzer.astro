@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Memory is the only CPU dial Lambda has",
+  intro: "CPU is allocated in proportion to memory, with one full vCPU at 1,769 MB. A function at 128 MB gets about a fourteenth of a core, which is why raising memory often makes a CPU-bound function cheaper rather than dearer.",
+  sections: [
+    { heading: "Because billing is memory multiplied by duration", body: "Double the memory and halve the duration and the cost is identical, with half the latency. The answer is frequently not the smallest setting, and it is only findable by measuring: AWS Lambda Power Tuning runs the sweep as a state machine." },
+    { heading: "A reserved concurrency of zero switches the function off", body: "It is the documented way to disable one, and it is also what a script writes when a variable was empty. Every invocation is throttled. Removing the reservation is not the same as setting it to zero." },
+    { heading: "Reserved concurrency is taken out of the account pool", body: "It guarantees this function that much and caps it there, and it removes that much from the pool every other function in the region draws on. AWS requires at least 100 to remain unreserved. It is not provisioned concurrency, which is the separate setting that keeps environments warm." },
+    { heading: "A function in a VPC reaches nothing outside it", body: "That includes the AWS APIs. Calls to S3, Secrets Manager or Lambda itself hang until the timeout, with no error mentioning networking. A public subnet does not help, because a Lambda network interface has no public address. Private subnets with NAT, or VPC endpoints, are the two answers." },
+    { heading: "An asynchronous failure is retried twice and then discarded", body: "With no dead letter queue and no on-failure destination, the event is gone and the only trace is a metric. A destination carries the response as well as the event, which a dead letter queue does not." },
+    { heading: "Environment variables are readable by every read-only role", body: "lambda:GetFunctionConfiguration returns them in full, and the console shows them without a reveal step. A secret belongs in Secrets Manager with only its name in the environment, fetched outside the handler so it is cached." },
+  ],
+};
+---
+
+<Tool slug="lambda-config-analyzer">
+  <span slot="intro" set:html={"Read a function's configuration for the settings that decide its cost and whether it runs at all. Environment variable values are never shown or exported."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="get-function-configuration output"
+      placeholder={"{\n  \"FunctionName\": \"api-handler\",\n  \"Runtime\": \"nodejs18.x\",\n  \"Timeout\": 30,\n  \"MemorySize\": 128,\n  \"Architectures\": [\"x86_64\"],\n  \"Environment\": { \"Variables\": { \"DB_PASSWORD\": \"...\" } }\n}"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Analyze"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeLambdaConfig } from "../lib/tools/aws-serverless";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS Lambda Configuration Analyzer",
+      exportName: "lambda-config-analyzer",
+      analyze: (input) => analyzeLambdaConfig(input),
+    });
+  }
+</script>

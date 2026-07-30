@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "An account root principal is not the root user",
+  intro: "arn:aws:iam::123456789012:root in a trust policy means that account may decide for itself who assumes the role. Trust is delegated to its administrators, not restricted to its root user.",
+  sections: [
+    { heading: "Which makes it right for an account you control and wide for one you do not", body: "Any principal in that account whose own IAM policy allows sts:AssumeRole on this ARN can then do so, without anybody in your account being involved. Naming the specific role ARN instead is one more character of typing and a much narrower grant." },
+    { heading: "An OIDC provider without a subject condition trusts everybody it can issue for", body: "For GitHub Actions that is every repository on GitHub, not just yours. Checking only the aud claim is not enough, because aud is the same value for every repository. The sub condition is the whole control." },
+    { heading: "Service principals are shared by every AWS customer", body: "So a trust policy naming s3.amazonaws.com with no aws:SourceAccount or aws:SourceArn condition will let the service assume your role on behalf of a bucket in somebody else's account. That is the confused deputy problem, and AWS documents the guard for exactly this reason." },
+    { heading: "Both sides have to allow it", body: "The trust policy must permit the principal AND the principal's own IAM policy must allow sts:AssumeRole on the role ARN. An access denied says which, so a cross-account failure means checking a policy you may not be able to see." },
+    { heading: "The action has to match how the caller arrives", body: "OIDC uses sts:AssumeRoleWithWebIdentity and SAML uses sts:AssumeRoleWithSAML. A federated principal paired with plain sts:AssumeRole is refused with an error naming neither the action nor the mismatch." },
+    { heading: "A trust policy has no Resource element", body: "The resource is the role itself. Including one produces a MalformedPolicyDocument error that names the document rather than the element." },
+  ],
+};
+---
+
+<Tool slug="iam-trust-policy-analyzer">
+  <span slot="intro" set:html={"A trust policy answers one question: who may become this role. The commonest misreading turns a narrow-looking policy into a delegation to an entire AWS account."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A role's trust policy"
+      placeholder={"{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:root\" },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Analyze"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeTrustPolicy } from "../lib/tools/aws-identity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS IAM Trust Policy Analyzer",
+      exportName: "iam-trust-policy-analyzer",
+      analyze: (input) => analyzeTrustPolicy(input),
+    });
+  }
+</script>

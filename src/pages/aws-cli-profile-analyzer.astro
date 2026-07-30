@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The profile prefix is required in one file and forbidden in the other",
+  intro: "Every section in ~/.aws/config except [default] needs [profile name]. Every section in ~/.aws/credentials needs the bare [name]. Get it the wrong way round and the CLI reports the profile as not found.",
+  sections: [
+    { heading: "Which is the least helpful error it could give", body: "It suggests the profile does not exist rather than that its header is written for the other file, and the two files sit next to each other with the same syntax." },
+    { heading: "An environment variable beats both files silently", body: "The CLI checks command line options, then the environment, then these files. A stale AWS_ACCESS_KEY_ID exported in a shell profile years ago overrides every profile here and points every command at the wrong account, with no warning." },
+    { heading: "aws sts get-caller-identity is the answer to that", body: "It says which principal is actually in use, which is the only reliable way to find out. env | grep AWS_ says why." },
+    { heading: "role_arn needs somewhere to assume from", body: "Either source_profile, naming another profile, or credential_source, naming the environment or an instance role. Setting both is an error rather than a preference, because they answer the same question." },
+    { heading: "A region in the profile beats the environment for that profile", body: "Without one, the CLI falls back to AWS_REGION, then AWS_DEFAULT_REGION, then errors. A command that works in one shell and not another is usually this and nothing else." },
+    { heading: "A permanent key in ~/.aws/credentials is a plain text file", body: "Backup tools, editors, container mounts and screen shares all copy it, and an AKIA key never expires. aws sso login or a role profile writes nothing permanent to disk." },
+  ],
+};
+---
+
+<Tool slug="aws-cli-profile-analyzer">
+  <span slot="intro" set:html={"Read a CLI profile file for the reasons a profile is not found or points at the wrong account. Secret values are never shown or exported."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="~/.aws/config or ~/.aws/credentials"
+      placeholder={"[dev]\nregion = eu-west-1\nrole_arn = arn:aws:iam::111122223333:role/Deployer\n\n[profile prod]\nregion = us-east-1"}
+      accept=".txt,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeAwsProfiles } from "../lib/tools/aws-misc";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS CLI Profile Analyzer",
+      exportName: "aws-cli-profile-analyzer",
+      analyze: (input) => analyzeAwsProfiles(input),
+    });
+  }
+</script>

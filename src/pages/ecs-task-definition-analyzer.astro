@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The execution role and the task role are different things",
+  intro: "The execution role belongs to the ECS agent: pulling the image, writing logs, reading the secrets this definition references. The task role belongs to your application. Getting them confused is the commonest reason a task fails before any code runs.",
+  sections: [
+    { heading: "Because the error blames the wrong thing", body: "A missing execution role produces CannotPullContainerError, which reads like a registry outage or a networking problem, and the task never reaches the point of telling you otherwise. The application's own AWS calls fail differently and later, which is the task role's job." },
+    { heading: "Fargate accepts only certain CPU and memory pairings", body: "256 CPU units takes 512, 1024 or 2048 MiB and nothing else. 8192 units steps in whole 4 GiB. The API rejects everything outside the table with an error that names the memory value rather than the pairing, so it reads as though the number itself were wrong." },
+    { heading: "A secret in the environment array is in every revision, forever", body: "ecs:DescribeTaskDefinition returns it in full and every read-only role has that. The secrets array with a valueFrom is the alternative, and the permission to read the referenced secret goes on the EXECUTION role, not the task role, which is the second half of the same confusion." },
+    { heading: "awslogs blocks the application when CloudWatch is slow", body: "The driver is blocking by default, so a throttle or an outage stops the container writing to stdout, which for most frameworks stops the container. Setting mode to non-blocking with a max-buffer-size drops logs under pressure instead, which is the trade you want." },
+    { heading: "memory is a hard limit and memoryReservation is a soft one", body: "Crossing memory kills the container immediately, with an OOM that surfaces as an exit code rather than an ECS event. The sum of the container-level limits cannot exceed the task memory, and a registration that breaks that is rejected." },
+    { heading: "A container gets 30 seconds between SIGTERM and SIGKILL", body: "That is the default stopTimeout, and Fargate caps it at 120. A container that ignores SIGTERM is killed outright, dropping whatever it was serving, and a deployment does that to every task in turn." },
+  ],
+};
+---
+
+<Tool slug="ecs-task-definition-analyzer">
+  <span slot="intro" set:html={"Read a task definition for the reasons a task never starts. Environment variable values are never shown and never leave this page."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A task definition"
+      placeholder={"{\n  \"family\": \"app\",\n  \"requiresCompatibilities\": [\"FARGATE\"],\n  \"networkMode\": \"awsvpc\",\n  \"cpu\": \"256\",\n  \"memory\": \"4096\",\n  \"containerDefinitions\": [\n    { \"name\": \"app\", \"image\": \"app:latest\", \"essential\": true }\n  ]\n}"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Analyze"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeTaskDefinition } from "../lib/tools/aws-ecs";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS ECS Task Definition Analyzer",
+      exportName: "ecs-task-definition-analyzer",
+      analyze: (input) => analyzeTaskDefinition(input),
+    });
+  }
+</script>

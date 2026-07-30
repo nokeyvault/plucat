@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The failure is not lost logs, it is a dead host",
+  intro: "json-file writes under the Docker data root. When that partition fills, the daemon cannot write its own state either, so containers stop, new ones will not start, and docker commands begin failing.",
+  sections: [
+    { heading: "Truncating the file does not free the space", body: "The container holds it open, so the inode stays allocated until the process closes it or the container is removed. The classic recovery of emptying the log with a redirect frees nothing and looks like it worked." },
+    { heading: "The cap is per container", body: "max-size 10m with max-file 3 caps each container at about 30 MiB. Fifty containers is a gigabytes and a half, which is the number to compare against the partition, and the one people work out afterwards." },
+    { heading: "local is the better default on a standalone host", body: "It rotates by default at 20 MiB across five files and stores logs more compactly, and docker logs works identically. The only cost is that the on-disk format is not JSON, so anything reading the files directly has to change." },
+    { heading: "Some drivers block when the collector is down", body: "fluentd is the notable one: by default the daemon blocks when it cannot reach the collector, so writes to stdout block and the application stops. fluentd-async=true buffers instead. syslog is different again: the daemon keeps no local copy, so docker logs returns nothing and an unreachable endpoint means the logs are simply gone." },
+    { heading: "Changing daemon.json does not touch existing containers", body: "The logging configuration is fixed at creation, so restarting the daemon or the containers changes nothing. They have to be recreated, which is why the setting so often appears to have done nothing at all." },
+    { heading: "Only stdout and stderr are captured", body: "An application writing to a file inside the container is invisible to every driver, and that file grows in the writable layer where nothing rotates it. This is why the official nginx image symlinks its logs to /dev/stdout." },
+  ],
+};
+---
+
+<Tool slug="docker-logging-driver-generator">
+  <span slot="intro" set:html={"Set up container logging that does not fill the disk. The default driver has no rotation at all, which is the commonest way a Docker host stops working."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A driver, and optional sizes"
+      placeholder={"json-file\nmax-size: 10m\nmax-file: 3"}
+      accept=".txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateLoggingConfig } from "../lib/tools/docker-config-gen";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Logging Driver Generator",
+      exportName: "docker-logging-driver-generator",
+      analyze: (input) => generateLoggingConfig(input),
+    });
+  }
+</script>

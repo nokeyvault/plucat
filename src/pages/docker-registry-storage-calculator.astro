@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Layers are stored once per digest",
+  intro: "An identical base layer is stored once however many tags reference it. So fifty builds of one application cost the base plus fifty small layers, not fifty full images.",
+  sections: [
+    { heading: "Which is why Dockerfile order is a storage decision", body: "Put what changes least first. A dependency install above the source COPY keeps the expensive layer shared across every build; below it, every build produces a new copy of everything." },
+    { heading: "Deleting a tag frees nothing until garbage collection runs", body: "Deleting a manifest removes the reference and leaves every blob in place. For the CNCF distribution registry, garbage collection is a separate command that needs the registry read-only, because otherwise it can delete a blob an in-flight push is about to reference. So storage grows while the tag count falls." },
+    { heading: "Managed registries vary in what a lifecycle policy does", body: "Some reclaim storage and some only hide tags. Worth checking rather than assuming, because the billing follows the storage rather than the tag list." },
+    { heading: "Changing the base is the expensive change", body: "A new base is a completely new set of blobs, shared by nothing already stored, and every image built on it pulls it fresh. That is why an idle base image bump shows up as a spike in both storage and egress." },
+    { heading: "Every extra platform is another full set", body: "An arm64 layer has a different digest from the amd64 one even for identical source, so a two-platform image is close to twice the storage, plus the attestation blobs BuildKit adds. Multi-arch is worth having and is not free." },
+    { heading: "These are compressed sizes", body: "A registry stores the compressed blobs, which is smaller than what docker images reports, because that is the extracted size on disk. Use the compressed number for registry cost and the extracted one for node disk planning." },
+  ],
+};
+---
+
+<Tool slug="docker-registry-storage-calculator">
+  <span slot="intro" set:html={"Work out what a registry holds. The answer is much smaller than tags times image size, and much larger than the tag count suggests after a cleanup."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Layer sizes and a tag count"
+      placeholder={"base: 120MB\napp: 15MB\ntags: 50"}
+      accept=".txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateRegistryStorage } from "../lib/tools/docker-capacity";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Registry Storage Calculator",
+      exportName: "docker-registry-storage-calculator",
+      analyze: (input) => calculateRegistryStorage(input),
+    });
+  }
+</script>

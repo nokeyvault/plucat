@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "org.opencontainers.image.source is the load-bearing one",
+  intro: "On GitHub Container Registry it is what links a published package to its repository. Without it the package page has no README, no link back to the code, and it does not inherit the repository's visibility.",
+  sections: [
+    { heading: "The per-build labels have to come from build args", body: "revision, created and version change on every build, so hard-coding them means they are wrong from the second build onwards. A wrong revision label is worse than none, because it points an investigation at the wrong commit." },
+    { heading: "And they belong at the very end of the Dockerfile", body: "A label that changes every build invalidates the cache for every layer below it. Put the static ones early if you like and the build-arg ones last, so a new commit hash does not rebuild the dependency install." },
+    { heading: "One LABEL instruction, not ten", body: "Each one is a separate history entry and a separate cache boundary. Labels add no layer, so the size cost is nil and the cache cost is real: changing the first of ten invalidates the nine below." },
+    { heading: "licenses expects an SPDX identifier", body: "The specification says so, and scanners and compliance tooling parse it as one. A free-text value is silently ignored by everything that reads it, which defeats the point of a standard label." },
+    { heading: "Labels are published with the image", body: "They are in the image config, so docker inspect shows them without running anything. An internal ticket URL or an internal hostname in a label goes out with the image." },
+    { heading: "The Dockerfile is not the only place", body: "docker build --label sets them too, which is useful for values a pipeline knows and the Dockerfile does not. Where both set the same key, the command line wins." },
+  ],
+};
+---
+
+<Tool slug="oci-image-labels-generator">
+  <span slot="intro" set:html={"Generate the standard image labels. Most of them are documentation; one of them changes what a registry does with your image."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A repository URL, and anything else you know"
+      placeholder={"https://github.com/acme/widget\ndescription: The widget service\nlicenses: Apache-2.0"}
+      accept=".txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateOciLabels } from "../lib/tools/docker-config-gen";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker OCI Image Labels Generator",
+      exportName: "oci-image-labels-generator",
+      analyze: (input) => generateOciLabels(input),
+    });
+  }
+</script>

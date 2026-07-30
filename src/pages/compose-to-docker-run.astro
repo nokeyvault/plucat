@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Compose gives you a network and DNS; docker run gives you neither",
+  intro: "Every service in a project joins one network and reaches every other by service name. Run the same containers without that and a reference by name is a DNS failure.",
+  sections: [
+    { heading: "The default bridge has no name resolution at all", body: "So it is not enough to run the containers: they have to share a user-defined network, which you create yourself. That is the first line of the output here, and leaving it out is why a hand-converted stack cannot find its own database." },
+    { heading: "depends_on has no equivalent", body: "The short form waits for the container to start, which running the commands in order reproduces. The long form with condition: service_healthy waits for a healthcheck to pass, and there is no docker run flag for that at all: you would have to poll docker inspect yourself." },
+    { heading: "Which is a reminder that depends_on was never a readiness guarantee", body: "The short form is satisfied when the container starts, not when the database accepts connections. The real answer in both worlds is an application that retries its connections." },
+    { heading: "Relative volume paths change meaning", body: "Compose resolves them against the compose file's directory; docker run resolves them against wherever you are standing. And -v creates a missing host path as an empty root-owned directory rather than failing, so the mount silently points at nothing." },
+    { heading: "${ } is resolved by Compose, not by your shell", body: "Compose reads .env from the project directory and substitutes before parsing. Your shell knows nothing about that file, so the same expression expands differently, or to nothing." },
+    { heading: "This direction loses structure", body: "A compose file describes services and relationships. A list of commands describes a sequence, and the relationships end up in a shell script or in somebody's head. Worth doing to understand what Compose was doing, or for a host without it. Not worth doing as a migration." },
+  ],
+};
+---
+
+<Tool slug="compose-to-docker-run">
+  <span slot="intro" set:html={"Turn a Compose file into the equivalent <code>docker run</code> commands. Some of what Compose was doing for you has no flag, and the first one bites immediately."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A compose file"
+      placeholder={"services:\n  web:\n    image: nginx:alpine\n    ports:\n      - \"8080:80\"\n    depends_on:\n      - db\n  db:\n    image: postgres:16"}
+      accept=".yml,.yaml,.txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+      format="yaml"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertComposeToRun } from "../lib/tools/docker-convert";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Docker Compose to docker run Converter",
+      exportName: "compose-to-docker-run",
+      analyze: (input) => convertComposeToRun(input),
+    });
+  }
+</script>

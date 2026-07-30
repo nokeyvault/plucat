@@ -13,7 +13,7 @@ Last rewritten 2026-07-29.
 **CloudOps Toolkit**, at **https://www.cloudopstoolkit.com**. The canonical URL
 form is **www with NO trailing slash**; five things have to agree on that and
 `SEO-STANDARDS.md` rule 6 lists them. A static Astro site of free
-browser-based tools for cloud config. 325 built pages, **287 live tools**.
+browser-based tools for cloud config. 350 built pages, **312 live tools**.
 
 Renamed from Plucat on 2026-07-29, before the domain was pointed. There is no
 `plucat` string anywhere in the repo or the build. If one appears, something was
@@ -257,11 +257,11 @@ All detailed in `SEO-STANDARDS.md`.
 ## Verifying
 
 ```bash
-npm run build          # 325 pages
+npm run build          # 350 pages
 npm run check          # expect 0 problems
 node scripts/roadmap-status.mjs
 
-# every harness, 77 of them
+# every harness, 87 of them
 for f in src/lib/tools/__check*.ts; do
   n=$(basename "$f" .ts)
   npx esbuild "$f" --bundle --platform=node --format=esm \

@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Everything is an allow, and the result is the union",
+  intro: "There is no deny rule. Attaching another group can only widen access, never narrow it, and the effective permission is every rule in every attached group added together.",
+  sections: [
+    { heading: "Which means blocking one address needs a network ACL", body: "A security group cannot express \"everything except this\". If you need a deny, the ACL on the subnet is the only place to put it." },
+    { heading: "They are stateful, so return traffic is automatic", body: "An allowed inbound connection's replies go out regardless of the outbound rules. This is why a security group needs no ephemeral port rule, and it is exactly the assumption that makes network ACLs confusing, because those track nothing." },
+    { heading: "Reference a group rather than a CIDR", body: "Allowing sg-0123abcd lets in anything currently in that group, following membership rather than addresses. It keeps working when instances are replaced and needs no updating when subnets change, which a VPC CIDR does not." },
+    { heading: "The whole private range is wider than your VPC", body: "10.0.0.0/8 covers every peered VPC, every VPN and every Direct Connect network reachable from here, including ones added next year. A peering can widen the rule with nobody editing it." },
+    { heading: "SSH and RDP on 0.0.0.0/0 are found within minutes", body: "These ports are scanned continuously, whatever the instance is called and however temporary the change was meant to be. Session Manager needs no inbound rule at all, which is the answer rather than a narrower CIDR." },
+    { heading: "What this cannot see", body: "Which interfaces the group is attached to, or what the network ACL says. It reads the rules you paste, in your browser, and makes no API call." },
+  ],
+};
+---
+
+<Tool slug="aws-security-group-analyzer">
+  <span slot="intro" set:html={"Read a set of security group rules. Two properties explain most of what is confusing about them, and both are the opposite of how a network ACL behaves."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="describe-security-groups JSON, or one rule per line"
+      placeholder={"inbound tcp 22 0.0.0.0/0\ninbound tcp 5432 sg-0123abcd\noutbound all 0.0.0.0/0"}
+      accept=".json,.txt,application/json,text/plain"
+      runLabel="Analyze"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeSecurityGroups } from "../lib/tools/aws-network";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "AWS Security Group Analyzer",
+      exportName: "aws-security-group-analyzer",
+      analyze: (input) => analyzeSecurityGroups(input),
+    });
+  }
+</script>
