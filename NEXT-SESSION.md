@@ -13,7 +13,7 @@ Last rewritten 2026-07-29.
 **CloudOps Toolkit**, at **https://www.cloudopstoolkit.com**. The canonical URL
 form is **www with NO trailing slash**; five things have to agree on that and
 `SEO-STANDARDS.md` rule 6 lists them. A static Astro site of free
-browser-based tools for cloud config. 261 built pages, **223 live tools**.
+browser-based tools for cloud config. 305 built pages, **267 live tools**.
 
 Renamed from Plucat on 2026-07-29, before the domain was pointed. There is no
 `plucat` string anywhere in the repo or the build. If one appears, something was
@@ -65,10 +65,10 @@ as `live`. Every hand-kept status list in this repo has been wrong at least once
 | AWS | 5 |
 | Docker | 4 |
 | General | 4 |
+| Encode & decode | 9 |
 | Data formats | 3 |
-| Encode & decode | 3 |
 | Cost & compliance | 2 |
-| Cryptography | 2 |
+| Cryptography | 4 |
 | Terraform, Web security, Secrets | 1 each |
 
 Against the roadmaps: **Redis 53 of 82**, **Docker 3 of 84**, **Terraform 0 of
@@ -257,11 +257,11 @@ All detailed in `SEO-STANDARDS.md`.
 ## Verifying
 
 ```bash
-npm run build          # 261 pages
+npm run build          # 305 pages
 npm run check          # expect 0 problems
 node scripts/roadmap-status.mjs
 
-# every harness, 60 of them
+# every harness, 71 of them
 for f in src/lib/tools/__check*.ts; do
   n=$(basename "$f" .ts)
   npx esbuild "$f" --bundle --platform=node --format=esm \

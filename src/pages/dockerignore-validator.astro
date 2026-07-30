@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The difference from .gitignore is one rule, and it goes both ways",
+  intro: "git will not descend into an excluded directory. Docker evaluates every pattern against every path and takes the last one that matches. Habits carried from one produce surprises in the other.",
+  sections: [
+    { heading: "A negation can re-include a file under an excluded directory", body: "In .gitignore, secrets/ followed by !secrets/keep.txt does nothing, because git never looks inside secrets/ to find keep.txt. In .dockerignore the same pair works, because matching is per path and the negation is later. People who learned the git rule assume the file is excluded when it is being sent." },
+    { heading: "Order decides the result", body: "Last match wins, so !src above * excludes src and !src below * includes it. Two files with the same lines in a different order behave differently, which is not true of most configuration and is easy to lose in a merge." },
+    { heading: "A leading slash does nothing", body: "Every pattern is already relative to the context root, and the slash is stripped before matching, so /dist and dist are the same. In .gitignore the slash is an anchor that stops the pattern matching in subdirectories, and copying a .gitignore across brings the habit with it." },
+    { heading: ".git is usually the biggest thing in the context", body: "The whole history is uploaded to the daemon on every build and is never needed in the image. On any repository with age it dominates the time between running the command and the first instruction executing, which reads as Docker being slow." },
+    { heading: "Excluding the Dockerfile behaves differently per builder", body: "The classic builder reads the Dockerfile regardless of the ignore file, so excluding it looks harmless. BuildKit honours the exclusion for COPY, so an instruction that copies the Dockerfile in fails with a file-not-found naming a file you can see in the directory." },
+    { heading: "What this cannot see", body: "Which files your context actually holds, so it cannot tell you what is being sent. It reads the patterns, checks their ordering and semantics, and flags the entries most contexts want. Everything runs in your browser." },
+  ],
+};
+---
+
+<Tool slug="dockerignore-validator">
+  <span slot="intro" set:html={"Check a <code>.dockerignore</code> file. It looks exactly like <code>.gitignore</code> and behaves differently in the one place people rely on, which is re-including a path inside an excluded directory."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label=".dockerignore"
+      placeholder={".git\nnode_modules\n*.log\ndist"}
+      accept=".dockerignore,.txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeDockerignore } from "../lib/tools/docker-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Dockerignore Validator",
+      exportName: "dockerignore-validator",
+      analyze: (input) => analyzeDockerignore(input),
+    });
+  }
+</script>

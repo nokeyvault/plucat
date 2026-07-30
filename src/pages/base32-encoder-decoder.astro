@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Two alphabets, and a string can be valid in both",
+  intro: "Base32 is larger than base64 and exists anyway, because it survives things base64 does not. Which alphabet produced a string is not recoverable from the string.",
+  sections: [
+    { heading: "Why base32 exists at all", body: "It is about 60% larger than base64 for the same data, which sounds like a straight loss. What it buys is surviving case folding, hand transcription and DNS labels, none of which base64 does. That is why a TOTP secret is base32: a human types it, and an alphabet that is case-insensitive and free of visually confusable characters is the whole point." },
+    { heading: "RFC 4648 against Crockford", body: "RFC 4648 uses A to Z then 2 to 7. Crockford uses 0 to 9 then A to Z excluding I, L, O and U. A string using only letters A to H and digits 2 to 7 is legal in both and decodes to different bytes, with nothing in the string to say which. This tool shows both rather than picking, because picking would be wrong about half the time." },
+    { heading: "Crockford is deliberately forgiving", body: "I and L decode as 1, O decodes as 0, and U is excluded entirely to avoid accidental profanity. Decoding is case-insensitive. All of that exists so a human reading a code aloud cannot produce an invalid one by confusing similar glyphs, which is a different design goal from RFC 4648." },
+    { heading: "Padding is optional in practice and required in the spec", body: "RFC 4648 pads to a multiple of eight characters, so only zero, one, three, four or six equals signs can ever appear. Any other count means characters were lost. TOTP secrets and many identifier schemes drop padding entirely, which is legal where the specification using base32 says so, and is rejected by a strict decoder." },
+    { heading: "Direction is genuinely ambiguous for short input", body: "A short run of letters and digits is decodable as base32 and is also just a string. Lowercase input is almost always text, since base32 is conventionally uppercase, but that is a convention rather than a rule. Both directions are shown for exactly that reason." },
+    { heading: "What this cannot see", body: "Which alphabet your producer used, which is the question that decides the answer when a string is valid in both. Find it from the source: TOTP secrets and DNS records are RFC 4648, and Crockford turns up in identifiers designed to be read aloud." },
+  ],
+};
+---
+
+<Tool slug="base32-encoder-decoder">
+  <span slot="intro" set:html={"Encode or decode base32 in both the RFC 4648 and Crockford alphabets. They overlap enough that one string is often valid in both and decodes to different bytes, so both are shown rather than guessed at."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Text or base32"
+      placeholder={"JBSWY3DPEHPK3PXP"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertBase32 } from "../lib/tools/codec";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Base32 Encoder and Decoder",
+      exportName: "base32-encoder-decoder",
+      analyze: (input) => convertBase32(input),
+    });
+  }
+</script>

@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "This writes to state the moment it runs, with nothing to review",
+  intro: "There is no plan, no confirmation and no dry run. That is the difference between this and a moved block, and it is the reason to prefer the block wherever you can.",
+  sections: [
+    { heading: "Back up state yourself, because a remote backend will not", body: "For a local backend Terraform writes a .backup file. For S3, GCS or any remote backend it does not. terraform state pull > backup.tfstate takes a copy you control, and terraform state push backup.tfstate puts it back. That is the whole recovery plan, so it goes first." },
+    { heading: "moved blocks are better wherever they work", body: "state mv runs once, against one state, on one machine, and leaves nothing in the repository to show it happened. A moved block is reviewed in a pull request, applies in every workspace and every environment, and works in CI where nobody can type a state command. The two cases state mv still wins are a Terraform older than 1.1, and moving an object into a different state file, which moved blocks cannot do." },
+    { heading: "Commands run in sequence against the result of the last one", body: "There is no batch mode and no transaction. Moving A to B and then B to C moves the original A all the way to C, which is not what a list of independent renames meant. A failure halfway leaves the earlier moves applied and the rest not." },
+    { heading: "Brackets have to be quoted", body: "In zsh an unquoted address with brackets fails before Terraform starts. In bash the double quotes around a for_each key are stripped, so Terraform receives an address it cannot parse. Single quotes around the whole address handle both, and the commands here are already written that way." },
+    { heading: "It takes the state lock", body: "Which is correct: it stops two people rewriting state at once. It also means a lock left behind by a cancelled CI job blocks it, and force-unlock is how people get past that, which is how two writers end up happening anyway. Check what is running instead." },
+    { heading: "Crossing state files needs -state-out", body: "Pull both states locally, move with -state-out pointing at the second, then push both. Every step is manual and none of it is reviewed, which is why splitting a configuration is worth planning rather than improvising." },
+  ],
+};
+---
+
+<Tool slug="terraform-state-mv-builder">
+  <span slot="intro" set:html={"Build correctly quoted <code>terraform state mv</code> commands, with the backup step first. On Terraform 1.1 or later, read the second finding before running any of them."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One move per line"
+      placeholder={"aws_instance.web[0] -> aws_instance.web[\"primary\"]\naws_s3_bucket.old -> aws_s3_bucket.new"}
+      accept=".txt,text/plain"
+      runLabel="Build"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { buildStateMvCommands } from "../lib/tools/terraform-refactor";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform state mv Command Builder",
+      exportName: "terraform-state-mv-builder",
+      analyze: (input) => buildStateMvCommands(input),
+    });
+  }
+</script>

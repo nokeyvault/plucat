@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Characters are not bytes, and hex counts bytes",
+  intro: "A JavaScript string is UTF-16 and a hex dump is UTF-8. That mismatch is why a character count and a hex length disagree, and it is not an error.",
+  sections: [
+    { heading: "UTF-8 is variable width", body: "ASCII is one byte per character. Accented Latin is two. Most CJK is three. Emoji are four, and longer still once combining marks and skin-tone modifiers are involved. So a ten-character string can be anywhere from ten to forty-odd bytes, and a field with a byte limit rather than a character limit rejects input that looks comfortably within range." },
+    { heading: "An odd number of digits means one is missing", body: "Every byte is two hex digits. Some decoders pad the front, some pad the back, and the two produce entirely different bytes. Neither is safe to guess at, so this refuses rather than choosing. A dropped leading zero from a formatter that trimmed it is the usual cause." },
+    { heading: "Hex is not a text encoding", body: "If the bytes contain control characters this is binary: a key, a digest, a signature, a compiled structure. The text column is a rendering rather than a value, and copying it out will not round-trip. Use the hex or the dump, and use base64 if you need to move binary around as text." },
+    { heading: "The replacement character tells you the encoding is wrong", body: "U+FFFD in the output means a byte sequence could not be decoded as UTF-8. Either the data is not text, or it is text in another encoding, and latin-1 and windows-1252 both produce exactly this. That is the difference between corrupt data and correctly-read data in the wrong encoding, and it is worth knowing which you have before you go looking for the corruption." },
+    { heading: "The dump is the shape xxd prints", body: "Offset, two groups of eight bytes, then the printable rendering. Reading it is the fastest way to spot a magic number, a length prefix, or padding at the end of a block." },
+    { heading: "What this cannot see", body: "What the bytes mean. It will not identify a file format, parse a structure, or tell you which encoding non-UTF-8 text is in. It converts and displays, in your browser, with nothing uploaded." },
+  ],
+};
+---
+
+<Tool slug="hex-encoder-decoder">
+  <span slot="intro" set:html={"Convert text to hex or hex back to text, with a byte dump. Accepts spaced, <code>0x</code>-prefixed, colon-separated and backslash-escaped forms, because those are what actually get pasted."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Text or hex"
+      placeholder={"48656c6c6f2c20776f726c6421"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertHex } from "../lib/tools/codec";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Hex Encoder and Decoder",
+      exportName: "hex-encoder-decoder",
+      analyze: (input) => convertHex(input),
+    });
+  }
+</script>

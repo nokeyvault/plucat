@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "There is no way to expose only some outputs",
+  intro: "The data source downloads and parses the entire state file. Not the outputs, the whole thing.",
+  sections: [
+    { heading: "Reading remote state means reading every secret in it", body: "State holds the resolved value of every attribute in the producing configuration: generated passwords, private keys, tokens returned by APIs. A configuration that reads that state can read all of them, whether or not it touches them, and so can anybody who can run that configuration. The access is at the file, so it cannot be narrowed to the two outputs you wanted." },
+    { heading: "Publishing the values is usually better", body: "Write the handful of values a consumer needs to SSM Parameter Store, Secrets Manager or an equivalent, and read them with an ordinary data source. The consumer gets exactly what it needs, access is audited per parameter, and the state stays private. With HCP Terraform, the tfe_outputs data source reads only the outputs and avoids the problem entirely." },
+    { heading: "Only declared outputs are readable", body: "The data source exposes state.outputs and nothing else, so the producer must declare an output for every value a consumer needs. Referencing something that was never output gives an error about an unsupported attribute, which does not say that the other configuration is missing a declaration." },
+    { heading: "It is read at plan time, and nothing enforces the order", body: "A consumer planned before the producer's first apply reads a missing state and fails. A consumer planned after the producer removed an output fails too. The dependency is real and invisible to both configurations, so it has to be written down wherever the pipelines are." },
+    { heading: "Workspaces are a silent failure", body: "If the producer uses workspaces, its non-default state lives under a different key. A data source with no workspace argument reads the default one, succeeds, and returns another environment's values. Nothing reports a mismatch, so the wrong VPC id is simply used." },
+    { heading: "A local backend cannot be read from anywhere else", body: "The path is resolved relative to wherever the consumer runs, so it works on the one machine that has both directories. In CI the file is absent and the data source fails with a path error, which reads like a checkout problem." },
+  ],
+};
+---
+
+<Tool slug="terraform-remote-state-generator">
+  <span slot="intro" set:html={"Mirror a backend block into a <code>terraform_remote_state</code> data source. Read the first finding before you use it: this is one of the few Terraform features where the obvious approach has a security cost most people have not priced in."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The producer's terraform block"
+      placeholder={"terraform {\n  backend \"s3\" {\n    bucket = \"my-state\"\n    key    = \"network/terraform.tfstate\"\n    region = \"eu-west-1\"\n  }\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateRemoteStateSource } from "../lib/tools/terraform-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Remote State Data Source Generator",
+      exportName: "terraform-remote-state-generator",
+      analyze: (input) => generateRemoteStateSource(input),
+    });
+  }
+</script>

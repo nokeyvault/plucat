@@ -1825,6 +1825,812 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
 
   // --- MCP -----------------------------------------------------------------
 
+  // --- Encode & decode and Cryptography, released 2026-07-30 ---------------
+
+  // --- Terraform batch 5 ---------------------------------------------------
+
+  "terraform-dynamic-block-generator": [
+    {
+      mistake: "Writing each.value inside a dynamic block",
+      why: "The iterator is named after the block, so it is ingress.value. The error says each is not available, which sends people to look for a missing for_each on the resource.",
+      instead: "Use ingress.key and ingress.value, or set iterator = \"x\" and use x.value.",
+    },
+    {
+      mistake: "Converting a block that appears once",
+      why: "It adds a data structure and an indirection and removes nothing, so the resource gets harder to read for no benefit.",
+      instead: "Convert when the number of blocks varies with a variable. Leave literal repetition literal.",
+    },
+    {
+      mistake: "Building the list from entries that do not all set the same attributes",
+      why: "Every iteration produces the same shape, so an attribute missing from one entry is an error rather than an omission.",
+      instead: "Set the absent ones to null explicitly, and check the provider treats null as absent for that argument.",
+    },
+  ],
+
+  "terraform-check-block-generator": [
+    {
+      mistake: "Using a check block to stop a bad apply",
+      why: "A failed check is a warning. The apply proceeds, so the guard exists, reports the problem, and changes nothing about the outcome.",
+      instead: "Use a precondition or a postcondition when the run must stop. Keep check blocks for what you want reported.",
+    },
+    {
+      mistake: "Referring to self in a precondition",
+      why: "It runs before the object exists, so there is nothing for self to refer to, and using the resource's own address instead is a dependency cycle.",
+      instead: "Check inputs and other resources in a precondition; check the result in a postcondition through self.",
+    },
+    {
+      mistake: "Writing a generic error_message",
+      why: "Terraform prints the message and the address and nothing else, so a message without the offending value leaves the reader to work out what happened from the configuration.",
+      instead: "Interpolate the value: \"Expected at least two subnets, got ${length(var.subnets)}.\"",
+    },
+  ],
+
+  "terraform-variables-generator": [
+    {
+      mistake: "Declaring variables without types",
+      why: "Everything becomes any, and a wrong shape is caught wherever it is finally used rather than where it was set, often several modules away.",
+      instead: "Give every variable a type. Narrow it as far as the real values allow.",
+    },
+    {
+      mistake: "Trusting an inferred type",
+      why: "Inference from usage cannot tell list(string) from set(string) or from a list of objects. The wrong one fails later and further away.",
+      instead: "Check each against what callers actually pass before committing the file.",
+    },
+    {
+      mistake: "Adding a default to make a variable optional",
+      why: "A default that is not right for every caller becomes the value nobody meant to choose, silently, in whichever environment forgot to set it.",
+      instead: "Leave it required and pass -input=false in automation so a missing value fails immediately.",
+    },
+  ],
+
+  "terraform-linter": [
+    {
+      mistake: "Deleting an unused variable from a shared module",
+      why: "It is part of the module's published interface. Every caller setting it breaks on the next upgrade, with an error about an undeclared variable in a module they did not change.",
+      instead: "Deprecate it in the description, and remove it on a major version.",
+    },
+    {
+      mistake: "Leaving a data source in place after the thing using it went away",
+      why: "It is still read on every plan and apply, still counts against the provider's rate limit, and still fails the plan if it cannot be read.",
+      instead: "Delete it, or move it inside the check block that needs it if it is there to probe something.",
+    },
+    {
+      mistake: "Running a linter like this against one file of a module",
+      why: "Terraform treats every .tf file in the directory as one module, so a variable used elsewhere in the same module looks unused.",
+      instead: "Concatenate the module's files before checking, or verify each finding against the whole directory.",
+    },
+  ],
+
+  "atlantis-yaml-generator": [
+    {
+      mistake: "Leaving when_modified at its default with shared modules",
+      why: "The paths are relative to the project directory, so a change to a module outside it triggers no plan. The pull request shows nothing and looks safe.",
+      instead: "List the module paths explicitly, then test it by changing a module and confirming a plan appears.",
+    },
+    {
+      mistake: "Putting atlantis.yaml inside each project directory",
+      why: "Atlantis reads one repo-level file, from the repository root. Copies elsewhere are ignored without complaint.",
+      instead: "Keep one atlantis.yaml at the root.",
+    },
+    {
+      mistake: "Adding apply_requirements without checking the server config",
+      why: "The server decides what a repository may override, and an unpermitted key makes Atlantis reject the entire file rather than that setting.",
+      instead: "Confirm the server-side repos.yaml allows it, or set the requirement server-side instead.",
+    },
+  ],
+
+  // --- Terraform batch 4 ---------------------------------------------------
+
+  "terraform-function-tester": [
+    {
+      mistake: "Using + to join two strings",
+      why: "Terraform has no concatenation operator, so this is an error about types rather than about strings. Almost every other language does it the other way round.",
+      instead: "Use an interpolation: \"${a}${b}\". For several parts, join(\"\", [a, b]) reads better than a chain.",
+    },
+    {
+      mistake: "Assuming a map keeps the order you wrote it in",
+      why: "keys(), values() and a for expression over a map all use sorted key order. The output will not match the input order, which looks like a bug and is a deliberate choice for plan stability.",
+      instead: "If order matters, use a list. If you need both, keep the list and build the map from it.",
+    },
+    {
+      mistake: "Reaching for timestamp() or uuid() in configuration",
+      why: "Both return a different value on every evaluation, so every plan shows a change. Terraform's own documentation warns against them for this reason.",
+      instead: "Use a fixed value, or a resource whose provider generates one once and records it in state, such as random_id.",
+    },
+  ],
+
+  "terraform-for-expression-tester": [
+    {
+      mistake: "Keying a for_each map by something not guaranteed unique",
+      why: "Two elements produce the same key and Terraform stops, or with the grouping symbol they silently merge. Either way it appears the first time the data collides, long after the code was written.",
+      instead: "Key by something unique by construction, such as an id, or add ... and handle the list.",
+    },
+    {
+      mistake: "Using a list index as a for_each key",
+      why: "The key is part of the resource address, so a change in list order renames every resource after the change, which Terraform reads as destroy and create.",
+      instead: "Key by a stable attribute of the element itself.",
+    },
+    {
+      mistake: "Expecting a for expression over a map to keep insertion order",
+      why: "Map iteration is by sorted key, so a list built from a map comes out sorted rather than in the order you wrote it.",
+      instead: "Build the list directly if the order is meaningful.",
+    },
+  ],
+
+  "terraform-interpolation-tester": [
+    {
+      mistake: "Interpolating a value that can be null",
+      why: "It renders as an empty string, so the result is a valid-looking value that is quietly missing a piece. Nothing errors and nothing warns.",
+      instead: "Guard it: \"${x == null ? \"default\" : x}\", or use coalesce(x, \"default\").",
+    },
+    {
+      mistake: "Writing \"${var.thing}\" when the whole value is the expression",
+      why: "The quotes convert the result to a string, so a number or a list stops being one and the type error appears somewhere else entirely.",
+      instead: "Write var.thing bare.",
+    },
+    {
+      mistake: "Putting a shell script with ${ } into a Terraform string",
+      why: "Terraform tries to resolve every ${ } as an expression and fails on names that belong to the shell.",
+      instead: "Escape them as ${ }, or move the script to a file and use templatefile with an explicit map.",
+    },
+  ],
+
+  "terraform-templatefile-tester": [
+    {
+      mistake: "Referring to var.something inside a template",
+      why: "A template's scope is exactly the map passed to templatefile. Variables and locals from the configuration do not exist inside it.",
+      instead: "Pass what the template needs explicitly: templatefile(path, { name = var.name }).",
+    },
+    {
+      mistake: "Putting a shell script in a template without escaping",
+      why: "Every ${ } in the script is read as a template expression, so the render fails on names that belong to the shell.",
+      instead: "Write ${VAR} for anything the shell should expand, and pass only what Terraform should fill in.",
+    },
+    {
+      mistake: "Omitting the ~ on a for directive",
+      why: "The newline after the directive is emitted on every iteration, which puts a blank line between every entry and breaks any format that cares.",
+      instead: "Write %{ for x in xs ~} and %{ endfor ~}.",
+    },
+  ],
+
+  "terraform-resource-count-calculator": [
+    {
+      mistake: "Raising -parallelism to speed up a large apply",
+      why: "The bottleneck is usually the provider's API rate limit rather than Terraform. More concurrency produces throttling and retries, which is slower.",
+      instead: "Check the provider's limits first. If the apply is genuinely too big, split the state instead.",
+    },
+    {
+      mistake: "Passing a list to for_each",
+      why: "A list has positions, not keys, and for_each exists to avoid positions. Terraform refuses rather than converting.",
+      instead: "Wrap it in toset(), and check the count afterwards because toset drops duplicates.",
+    },
+    {
+      mistake: "Letting a variable arrive empty in CI",
+      why: "An empty collection means zero instances, which plans as a destroy of everything that exists. It looks identical to a deliberate removal.",
+      instead: "Add a validation block on the variable, and read the destroy count in every plan before approving it.",
+    },
+  ],
+
+  // --- Terraform batch 3 ---------------------------------------------------
+
+  "terraform-count-to-foreach": [
+    {
+      mistake: "Converting count to for_each and applying without moved blocks",
+      why: "Every instance address changes, so Terraform destroys all the existing instances and creates replacements. The plan shows it and it is easy to approve while thinking of the change as a refactor.",
+      instead: "Write one moved block per instance, then plan and confirm zero changes. If the plan shows destroys, stop: the moved blocks are wrong.",
+    },
+    {
+      mistake: "Converting a conditional count",
+      why: "count = condition ? 1 : 0 becomes a set that is empty or has one member, which is more code, less readable, and adds a key nobody uses.",
+      instead: "Leave it as a count. That is the case count is genuinely better at.",
+    },
+    {
+      mistake: "Wrapping a list of objects in toset",
+      why: "A set of objects cannot be keyed usefully, and duplicates collapse silently, so you get fewer resources than the count produced with nothing to say why.",
+      instead: "Build the map explicitly: for_each = { for item in var.items : item.name => item }.",
+    },
+  ],
+
+  "terraform-moved-block-generator": [
+    {
+      mistake: "Removing the moved blocks in the commit after the rename",
+      why: "Any environment that has not applied yet still has the old address. Its next apply sees an object with no matching configuration and destroys it.",
+      instead: "Keep them until every workspace and environment has applied once. Leaving them permanently costs nothing but reading.",
+    },
+    {
+      mistake: "Using a moved block to change a resource's type",
+      why: "The attributes in state belong to the old schema. Terraform rejects the move rather than attempting a conversion.",
+      instead: "Remove the old resource from state and import the object as the new type.",
+    },
+    {
+      mistake: "Writing one moved block per resource when renaming a module",
+      why: "The module-level move already covers everything inside it, so the extra blocks do nothing and hide the single line that matters in the diff.",
+      instead: "Write moved from module.old to module.new and delete the rest.",
+    },
+  ],
+
+  "terraform-state-mv-builder": [
+    {
+      mistake: "Running state mv against a remote backend without a copy",
+      why: "Terraform writes a local .backup file only for a local backend. With S3 or GCS there is nothing to go back to, and the command has already taken effect.",
+      instead: "Run terraform state pull > backup.tfstate first. It is the only recovery route.",
+    },
+    {
+      mistake: "Reaching for state mv on Terraform 1.1 or later",
+      why: "It runs once on one machine, against one state, with no plan and no record in version control. Everyone else's state has to be done by hand.",
+      instead: "Use a moved block unless you are on an older version or moving between two state files.",
+    },
+    {
+      mistake: "Treating a list of moves as independent",
+      why: "They run in order against the result of the previous one, so an address that is both a source and a destination moves twice.",
+      instead: "Check for that overlap and break it with a temporary name.",
+    },
+  ],
+
+  "terraform-target-flag-builder": [
+    {
+      mistake: "Using -target as part of a normal workflow",
+      why: "Every targeted apply leaves the unnamed resources unreconciled, so drift accumulates invisibly and surfaces later as a large, surprising plan.",
+      instead: "Use it to break a deadlock or recover from a failed apply, then run an untargeted plan and read it.",
+    },
+    {
+      mistake: "Using -target plus taint to recreate a resource",
+      why: "That marks state and hides the rest of the plan. -replace does the same job with a full plan you can review first.",
+      instead: "Use terraform apply -replace='ADDRESS'.",
+    },
+    {
+      mistake: "Targeting a module to narrow a plan",
+      why: "A module address includes every resource inside it and their dependencies, which for most modules is not narrow at all.",
+      instead: "Target the specific resource: module.vpc.aws_subnet.private.",
+    },
+  ],
+
+  "terraform-outputs-generator": [
+    {
+      mistake: "Outputting a password without marking it sensitive",
+      why: "Terraform prints every output at the end of the apply and terraform output shows it on request. The CI log then holds it permanently.",
+      instead: "Add sensitive = true, and consider not outputting it at all if the consumer can read it from a secret manager.",
+    },
+    {
+      mistake: "Outputting everything a module creates",
+      why: "Every output is part of the module's public interface, and removing one later is a breaking change for callers you cannot see.",
+      instead: "Output what callers actually need. Add more when somebody asks.",
+    },
+    {
+      mistake: "Referencing a for_each resource without a key",
+      why: "The resource is a map, so a bare .id does not exist and the error names the resource rather than the collection type.",
+      instead: "Use a for expression that preserves the keys: { for k, v in aws_subnet.private : k => v.id }.",
+    },
+  ],
+
+  "terraform-remote-state-generator": [
+    {
+      mistake: "Using remote state to pass two values between configurations",
+      why: "The consumer gets read access to the entire producing state, which includes every generated secret in it. The convenience is real and so is the exposure.",
+      instead: "Publish the values to a parameter store and read those instead. With HCP Terraform, use tfe_outputs.",
+    },
+    {
+      mistake: "Omitting the workspace argument when the producer uses workspaces",
+      why: "The data source reads the default workspace, succeeds, and returns another environment's values. Nothing warns you.",
+      instead: "Add workspace = terraform.workspace, or use an explicit key per environment.",
+    },
+    {
+      mistake: "Removing an output another configuration reads",
+      why: "The consumer's plan fails on an unsupported attribute, and the error does not name the configuration that changed.",
+      instead: "Treat any output another configuration reads as a public interface with a deprecation period.",
+    },
+  ],
+
+  "terraform-provider-block-generator": [
+    {
+      mistake: "Leaving source off a provider that is not HashiCorp's",
+      why: "Terraform looks for hashicorp/NAME, which for docker, kubectl, mysql and several others is either absent or an abandoned namesake. The error looks like a registry or network fault.",
+      instead: "Always write the source. docker is kreuzwerker/docker.",
+    },
+    {
+      mistake: "Expecting a module to inherit an aliased provider",
+      why: "Inheritance covers the default provider only. An alias has to be passed in, and the module validates fine on its own, so the failure appears at the call site.",
+      instead: "Pass it: providers = { aws = aws.eu_west } in the module block.",
+    },
+    {
+      mistake: "Putting a provider block inside a reusable module",
+      why: "The caller loses control of the region and the credentials, and the module cannot be used twice against different accounts.",
+      instead: "Declare required_providers in the module and configure the provider in the root module.",
+    },
+  ],
+
+  "terraform-gitignore-generator": [
+    {
+      mistake: "Writing .terraform* instead of .terraform/",
+      why: "The wildcard matches .terraform.lock.hcl as well as the directory, so the lock file is never committed and provider versions stop being pinned. Nothing reports it.",
+      instead: "Use .terraform/ with the trailing slash, and commit .terraform.lock.hcl.",
+    },
+    {
+      mistake: "Ignoring *.tfstate and not *.tfstate.*",
+      why: "Terraform writes terraform.tfstate.backup next to the state, and the first pattern does not match it. The backup holds the same secrets.",
+      instead: "Add both patterns, or use *.tfstate* to cover them together.",
+    },
+    {
+      mistake: "Ignoring every tfvars file with nothing left as a template",
+      why: "Safe, and it leaves each new contributor to reconstruct the variable list from variables.tf.",
+      instead: "Keep the blanket ignore and add !terraform.tfvars.example with placeholder values in it.",
+    },
+  ],
+
+  "terraform-to-opentofu-migration": [
+    {
+      mistake: "Migrating without copying state first",
+      why: "State written by Terraform 1.6 or later may not be readable by OpenTofu, and once OpenTofu writes it, Terraform may refuse it. There is no downgrade path.",
+      instead: "Run terraform state pull > before-tofu.tfstate and keep it. It is the only way back.",
+    },
+    {
+      mistake: "Keeping the old lock file",
+      why: "Its entries are keyed by registry.terraform.io, and OpenTofu resolves unqualified providers against its own registry, so the entries do not match what it installs.",
+      instead: "Delete it, run tofu init, then tofu providers lock with a -platform flag per platform, and commit the result.",
+    },
+    {
+      mistake: "Treating a cloud block as something to fix later",
+      why: "It is the HCP Terraform integration, so state and runs both live there. It is not a line to edit, it is where the whole migration is decided.",
+      instead: "Move to a standard backend first, as its own migration, then change tools.",
+    },
+  ],
+
+  "tfvars-to-json-converter": [
+    {
+      mistake: "Leaving both terraform.tfvars and terraform.tfvars.json in place",
+      why: "The JSON is loaded second, so it wins for every name it defines and the HCL still applies for the rest. Both files look right on their own.",
+      instead: "Delete the .tfvars file in the same commit that adds the .tfvars.json.",
+    },
+    {
+      mistake: "Converting and losing the comments",
+      why: "JSON has no comments, and a tfvars comment is usually the only record of why a value is what it is.",
+      instead: "Move the reasoning into the variable descriptions in variables.tf first, then convert.",
+    },
+    {
+      mistake: "Forgetting the new filename in .gitignore",
+      why: "A pattern for *.tfvars does not match *.tfvars.json, so a file that was ignored becomes committable.",
+      instead: "Add *.tfvars.json alongside *.tfvars.",
+    },
+  ],
+
+  // --- Terraform batch 2 ---------------------------------------------------
+
+  "terraform-version-constraint-parser": [
+    {
+      mistake: "Writing ~> 5.2.0 when you meant to allow minor releases",
+      why: "Three components pins the minor. 5.3.0 is excluded, so a minor release with a fix you want never arrives and the constraint looks like it should allow it.",
+      instead: "Write ~> 5.2 for minor freedom, and ~> 5.2.0 only when you genuinely want patches only.",
+    },
+    {
+      mistake: "Leaving a provider constraint open-ended",
+      why: "A major release can remove arguments, and with no upper bound the next init picks it up. Nothing in your repository changed, so the break is not attributable to any commit.",
+      instead: "Use ~> with two components. It allows everything useful and excludes the next major.",
+    },
+    {
+      mistake: "Pinning a provider to an exact patch version",
+      why: "The lock file already records the exact version, so the constraint adds nothing except blocking provider bug fixes.",
+      instead: "Constrain with ~> and let .terraform.lock.hcl hold the exact version. Commit the lock file.",
+    },
+  ],
+
+  "terraform-resource-address-parser": [
+    {
+      mistake: "Passing an address with an attribute on the end",
+      why: "terraform state show aws_instance.web.id reports that no such resource is in state. The address is fine up to the attribute, so the error points at the wrong thing.",
+      instead: "Drop everything after the resource name. Keep the attribute only inside expressions.",
+    },
+    {
+      mistake: "Not quoting an address that contains brackets",
+      why: "zsh fails on the glob before Terraform runs; bash silently strips the double quotes and hands Terraform a different address.",
+      instead: "Always single-quote the whole address: terraform state rm 'module.a[\"k\"]'.",
+    },
+    {
+      mistake: "Reading a count index as a stable identity",
+      why: "web[1] is the second element of a list, not a particular server. Removing web[0] renumbers everything, so the addresses now point at different objects.",
+      instead: "Use for_each keyed by something meaningful when the collection can change in the middle.",
+    },
+  ],
+
+  "terraform-cidrsubnet-calculator": [
+    {
+      mistake: "Passing the wanted prefix length as newbits",
+      why: "newbits is added to the prefix you gave. From a /16, newbits 24 asks for a /40 and the error is about the extension being too large rather than about the argument meaning.",
+      instead: "Subtract: for a /24 out of a /16, newbits is 8.",
+    },
+    {
+      mistake: "Using different newbits for subnets off the same prefix",
+      why: "netnum steps by a different size for each newbits value, so two calls that look unrelated produce overlapping ranges and the create fails.",
+      instead: "Pick one newbits for the whole prefix and give each subnet a distinct netnum.",
+    },
+    {
+      mistake: "Sizing subnets from the RFC address count",
+      why: "AWS reserves five addresses in every subnet regardless of size, so a /28 gives 11 usable rather than 16.",
+      instead: "Subtract five when planning, and remember /28 is the smallest subnet AWS will create.",
+    },
+  ],
+
+  "terraform-import-block-generator": [
+    {
+      mistake: "Using the resource name as the import id",
+      why: "The id is whatever the provider uses to identify the object. A security group takes sg-..., not the group name, and the failure comes back from the cloud API as not-found.",
+      instead: "Check the Import section at the bottom of the provider's documentation page for that resource type.",
+    },
+    {
+      mistake: "Writing one import block for a resource with for_each",
+      why: "An import block targets a single instance, so an unindexed address refers to a resource that does not exist and the error does not mention the missing key.",
+      instead: "Write one block per key, with to = aws_subnet.private[\"that-key\"].",
+    },
+    {
+      mistake: "Reaching for terraform import instead",
+      why: "It writes to state immediately with no plan to review, so a wrong id or a wrong address is discovered after the fact.",
+      instead: "Use import blocks on 1.5 or later. plan shows exactly what would be imported before anything changes.",
+    },
+  ],
+
+  "terraform-lock-file-viewer": [
+    {
+      mistake: "Gitignoring the lock file",
+      why: "It is the record of which provider versions were actually used. Without it two people applying the same configuration can get different providers, and nothing shows why the results differ.",
+      instead: "Commit it. Check that .gitignore says .terraform/ with a trailing slash rather than .terraform*.",
+    },
+    {
+      mistake: "Running init on one OS and expecting CI to work",
+      why: "init records h1 hashes only for the platform it ran on, so a Linux runner reading a Mac-written lock file fails the checksum. The error looks like a supply-chain warning.",
+      instead: "Run terraform providers lock with a -platform flag for every platform you use, and commit the result.",
+    },
+    {
+      mistake: "Deleting the lock file to fix a checksum error",
+      why: "It removes the evidence and the pinning at once, so the next init silently selects whatever is newest and the problem comes back on the next machine.",
+      instead: "Add the missing platform with terraform providers lock -platform=... instead.",
+    },
+  ],
+
+  "terraform-variables-checker": [
+    {
+      mistake: "Running Terraform in CI without -input=false",
+      why: "A missing required variable prompts on stdin instead of failing. The job produces the prompt and then hangs until the runner times out, with nothing in the log naming the variable.",
+      instead: "Add -input=false to every plan and apply in automation. The run then fails immediately and says which variable is missing.",
+    },
+    {
+      mistake: "Trusting an apply that warned about an undeclared variable",
+      why: "The warning means a tfvars key matched no variable, so the value was thrown away and the default was used. The apply succeeds with configuration nobody intended.",
+      instead: "Treat that warning as an error. It is almost always a typo in the key.",
+    },
+    {
+      mistake: "Putting a sensitive value in a committed tfvars file",
+      why: "sensitive = true only stops Terraform printing it. The file still holds the plaintext, and so does state.",
+      instead: "Pass it as TF_VAR_name from your CI secret store, or read it from a secret manager with a data source.",
+    },
+  ],
+
+  "tfvars-to-env-vars": [
+    {
+      mistake: "Exporting TF_VAR_ and finding it ignored",
+      why: "Environment variables are the lowest-precedence source. A terraform.tfvars or an *.auto.tfvars in the working directory silently wins.",
+      instead: "Check the directory for a tfvars file setting the same name. Use -var on the command line if you need to override everything.",
+    },
+    {
+      mistake: "Writing HCL syntax into an environment variable",
+      why: "A list or a map in an environment variable must be JSON. TF_VAR_tags='{env=\"prod\"}' fails as a type mismatch, which points at the declaration rather than the value.",
+      instead: "Use JSON: TF_VAR_tags='{\"env\":\"prod\"}'.",
+    },
+    {
+      mistake: "Uppercasing the variable name",
+      why: "TF_VAR_REGION does not set var.region. On Windows the shell hides the difference, so the same script behaves differently across platforms.",
+      instead: "Keep everything after TF_VAR_ identical to the variable name, character for character.",
+    },
+  ],
+
+  "terraform-deprecation-checker": [
+    {
+      mistake: "Treating an unknown function error as a provider problem",
+      why: "list() and map() were removed in 0.12, and the error names an unknown function. People go looking for a provider that supplies it.",
+      instead: "Use the literal syntax: [\"a\", \"b\"] and { a = \"b\" }.",
+    },
+    {
+      mistake: "Wrapping every expression in quotes and ${ }",
+      why: "It works and it converts the result to a string, so a number or a list becomes text and the type error appears far from the cause.",
+      instead: "Write the expression bare: region = var.region.",
+    },
+    {
+      mistake: "Keeping template_file because it still works",
+      why: "The template provider has no darwin_arm64 build, so the configuration cannot init at all on a recent Mac. The failure arrives with a new laptop, not with a change to the code.",
+      instead: "Use the built-in templatefile(path, vars) function. No provider needed.",
+    },
+  ],
+
+  "terraform-state-viewer": [
+    {
+      mistake: "Assuming sensitive keeps a value out of state",
+      why: "sensitive affects terminal output only. The plaintext value is written to state regardless, so anybody who can read the file can read every generated secret.",
+      instead: "Protect read access to state as tightly as the secrets themselves: encrypted backend, restricted bucket or workspace, and rotate anything that has been in a less protected copy.",
+    },
+    {
+      mistake: "Removing a deposed entry from state to stop the errors",
+      why: "The object still exists in the cloud. Removing it from state means Terraform stops trying to destroy it and stops knowing about it, so it is billed forever with nothing tracking it.",
+      instead: "Find out why the delete is being refused. Dependencies and deletion protection are the usual causes.",
+    },
+    {
+      mistake: "Splitting a large state by team",
+      why: "Plan time follows the number of instances, and team boundaries do not match dependency boundaries, so you get the same slow plans plus cross-state references.",
+      instead: "Split by lifecycle: things that change together stay together. Join them with data sources.",
+    },
+  ],
+
+  "terraform-plan-json-viewer": [
+    {
+      mistake: "Archiving plan JSON as a build artifact",
+      why: "The JSON is not redacted. Every sensitive value the plan touched is in it in plaintext, and build artifacts are usually readable by everyone with repository access.",
+      instead: "Archive the human-readable plan output, which is redacted, or nothing at all. Treat any plan JSON already stored as leaked and rotate what it contained.",
+    },
+    {
+      mistake: "Reading a replacement as an update",
+      why: "delete and create together is a replacement. The object is destroyed and a new one created with a new id, so dependents change and any data on it goes.",
+      instead: "Check replace_paths for the attribute forcing it, and decide whether that change is worth the replacement.",
+    },
+    {
+      mistake: "Ignoring the resource_drift section",
+      why: "Drift is reported separately from planned changes, so a plan can show no changes and still be about to overwrite something changed outside Terraform.",
+      instead: "Read drift as well as changes. Bring deliberate console changes into the configuration, and use ignore_changes where another controller owns the field.",
+    },
+  ],
+
+  // --- Docker structure ----------------------------------------------------
+
+  "dockerfile-multi-stage-analyzer": [
+    {
+      mistake: "Debugging a misspelled stage name as a registry problem",
+      why: "Docker reads an unrecognised --from target as an image reference, so the error is a failed pull. The credentials are fine and the stage name is wrong.",
+      instead: "Check the --from target against the AS aliases in the file before touching anything to do with the registry.",
+    },
+    {
+      mistake: "Assuming a discarded stage makes a build secret safe",
+      why: "The value is genuinely absent from the final image and genuinely present in the build cache layer, and --target on that stage produces a runnable image containing it.",
+      instead: "Use RUN --mount=type=secret. It keeps the value out of every layer rather than relying on the layer being thrown away.",
+    },
+    {
+      mistake: "Deleting an unused stage without checking CI",
+      why: "A stage nothing copies from may still be the --target of a test or lint job, which no part of the Dockerfile records.",
+      instead: "Grep the pipeline for --target before deleting, and leave a comment on any stage that exists only for CI.",
+    },
+  ],
+
+  "dockerignore-validator": [
+    {
+      mistake: "Carrying a .gitignore across unchanged",
+      why: "The leading-slash anchor stops meaning anything, and negations start working where git ignored them, so the file quietly sends or withholds different things than it reads like.",
+      instead: "Write .dockerignore for the build context. Keep it short, since a build needs far less than a checkout.",
+    },
+    {
+      mistake: "Putting a negation above the exclusion it undoes",
+      why: "Last match wins, so a negation only does work when an exclusion above it matched the same path. Above it, the line does nothing at all.",
+      instead: "Order it exclusion first, negation second, and read the file top to bottom as a sequence rather than a set.",
+    },
+    {
+      mistake: "Leaving .git out of the file",
+      why: "The whole history uploads to the daemon on every build, before the first instruction runs, which reads as a slow build rather than a large context.",
+      instead: "Add .git as the first line.",
+    },
+  ],
+
+  // --- Terraform -----------------------------------------------------------
+
+  "hcl-to-json-converter": [
+    {
+      mistake: "Converting a hand-written module to JSON to make it machine-editable",
+      why: "Every expression becomes a string, so the file gets harder to read and no easier to edit correctly. The information about which strings are expressions is gone.",
+      instead: "Keep HCL for anything a human maintains. Use JSON syntax only for files a program generates from scratch.",
+    },
+    {
+      mistake: "Naming the output .tf",
+      why: "Terraform picks the parser from the extension, so JSON in a .tf file is a syntax error rather than an alternative syntax.",
+      instead: "Name it .tf.json.",
+    },
+    {
+      mistake: "Assuming a round trip is safe",
+      why: "HCL to JSON and back cannot recover which strings were expressions, so a bare reference and a literal string containing the same text collapse into one representation.",
+      instead: "Treat the conversion as one-way. Keep the HCL as the source of truth.",
+    },
+  ],
+
+  "terraform-module-source-validator": [
+    {
+      mistake: "Writing version alongside a git source",
+      why: "version is registry-only. Terraform errors, and the reflex fix is deleting the version line, which leaves the module tracking a branch with no pin at all.",
+      instead: "Pin in the source: append ?ref=v1.2.3 for a tag, or a full commit sha for something that cannot move.",
+    },
+    {
+      mistake: "Assuming the lock file pins modules",
+      why: ".terraform.lock.hcl records providers only. Two inits weeks apart can fetch different module code with nothing in version control to show it.",
+      instead: "Add a version constraint on every registry module and a ref on every git module. There is no lock file to fall back on.",
+    },
+    {
+      mistake: "Interpolating the source address",
+      why: "source is resolved before variables exist, so it must be a literal. The error Terraform gives names variables rather than the source line, which sends people looking in the wrong place.",
+      instead: "Use separate module blocks with count or for_each rather than one dynamic source.",
+    },
+  ],
+
+  "terraform-backend-config-decoder": [
+    {
+      mistake: "Interpolating a value in the backend block",
+      why: "The backend is initialised before variables, locals and data sources exist. This is not an ordering problem with a fix, the expression language is simply unavailable at that point.",
+      instead: "Use partial configuration: omit the value and pass -backend-config at init, or a per-environment backend config file.",
+    },
+    {
+      mistake: "Configuring S3 state with no lock",
+      why: "Two concurrent applies both read the same state and the second overwrites the first, leaving state that does not describe reality. Nothing reports it at the time.",
+      instead: "Set use_lockfile = true, or dynamodb_table on older setups. Not optional once more than one person or pipeline runs apply.",
+    },
+    {
+      mistake: "Assuming sensitive keeps a value out of state",
+      why: "sensitive controls terminal output only. The plaintext value is written to state regardless, so anyone who can read state can read every secret.",
+      instead: "Restrict read access to state as tightly as you would to the secrets themselves, and enable encryption at rest.",
+    },
+  ],
+
+  "terraform-naming-convention-validator": [
+    {
+      mistake: "Using a hyphen in a resource name",
+      why: "The label accepts it and a reference cannot: aws_instance.my-server.id parses as a subtraction. The resource can be declared and never used, and the error appears in a different file from the cause.",
+      instead: "Use lower_snake_case. This is a correctness rule, not a style one.",
+    },
+    {
+      mistake: "Naming a resource after its own type",
+      why: "aws_s3_bucket.bucket puts the word twice in every reference, plan line and error message, and carries no information about which bucket this is.",
+      instead: "Name what distinguishes the instance, or main if there is only one.",
+    },
+    {
+      mistake: "Hand-numbering copies of a resource",
+      why: "web_1 through web_3 is the shape that becomes for_each later, and that refactor moves every resource in state. It gets more expensive the longer it is left.",
+      instead: "Use for_each with a map keyed by something meaningful. Keys survive additions and removals; count indices renumber.",
+    },
+  ],
+
+  "url-encoder-decoder": [
+    {
+      mistake: "Using encodeURI on a query parameter value",
+      why: "encodeURI preserves & and / so the URL keeps its structure. A value containing either therefore ADDS structure: one parameter becomes two, or a path segment appears. Nothing errors and the request succeeds meaning something else.",
+      instead: "encodeURIComponent for any single value. encodeURI only for a whole URL you assembled yourself.",
+    },
+    {
+      mistake: "Assuming encodeURIComponent is RFC 3986 compliant",
+      why: "It leaves ! ' ( ) * unescaped. That is fine until a receiver canonicalises the URL or a signature is computed over it, and AWS SigV4 and OAuth 1.0 both do. The failure reports a credentials error, not an encoding one.",
+      instead: "Escape those five yourself when signing. The strict form on this page shows the result.",
+    },
+    {
+      mistake: "Expecting decodeURIComponent to turn + into a space",
+      why: "It does not. Plus means space only in form-encoded bodies; in a path or fragment it is a literal plus. So the same string decodes differently depending on where it came from.",
+      instead: "Encode space as %20 and a literal plus as %2B. Both are unambiguous everywhere.",
+    },
+  ],
+
+  "html-entity-encoder-decoder": [
+    {
+      mistake: "Replacing the ampersand last",
+      why: "Escaping < to &lt; and then escaping & turns it into &amp;lt;. Any input without an ampersand looks correct, which is most test input, so this ships.",
+      instead: "Replace & first, then the other four.",
+    },
+    {
+      mistake: "Converting every non-ASCII character to a named entity",
+      why: "That was a workaround for legacy document encodings. In UTF-8 it makes the markup larger, harder to read and harder to search, and buys nothing.",
+      instead: "Escape the five that matter, declare UTF-8, and write everything else as itself.",
+    },
+    {
+      mistake: "Treating HTML escaping as universal",
+      why: "The five escapes are safe for element content and quoted attributes only. Inside a script block, inside CSS, or in an href where a javascript: scheme is the risk, they do nothing. This is the classic XSS.",
+      instead: "Escape for the context. Use a template engine that tracks context rather than escaping by hand.",
+    },
+  ],
+
+  "hex-encoder-decoder": [
+    {
+      mistake: "Assuming the hex length matches the character count",
+      why: "UTF-8 is variable width: accented Latin is two bytes, most CJK three, emoji four or more. A field with a byte limit rejects input that looks well within a character limit.",
+      instead: "Count bytes when the limit is in bytes. This page shows both.",
+    },
+    {
+      mistake: "Padding an odd number of hex digits",
+      why: "Some decoders pad the front and some the back, and the two produce completely different bytes. Neither is a safe guess.",
+      instead: "Find the missing digit. A dropped leading zero from a formatter is the usual cause.",
+    },
+    {
+      mistake: "Copying the text column of a binary dump",
+      why: "If the bytes contain control characters the text is a rendering, not a value, and it will not round-trip.",
+      instead: "Use the hex, or base64 if you need to move the bytes around as text.",
+    },
+  ],
+
+  "base32-encoder-decoder": [
+    {
+      mistake: "Assuming there is one base32 alphabet",
+      why: "RFC 4648 and Crockford overlap enough that a string can be valid in both and decode to different bytes, with nothing in the string to say which produced it.",
+      instead: "Find out from the source. TOTP secrets and DNS records are RFC 4648; Crockford appears in identifiers meant to be read aloud.",
+    },
+    {
+      mistake: "Rejecting an unpadded string as invalid",
+      why: "RFC 4648 requires padding unless the specification using base32 says otherwise, and TOTP secrets and many identifier schemes drop it. A strict decoder refuses input that is perfectly correct for its format.",
+      instead: "Accept unpadded input and pad it yourself before decoding, or use a decoder that tolerates it.",
+    },
+    {
+      mistake: "Choosing base32 over base64 without a reason",
+      why: "It is about 60% larger for the same data. The size is the cost of surviving case folding, hand transcription and DNS labels.",
+      instead: "If the value never leaves a machine, use base64. If a human types it or DNS carries it, base32 earns the extra bytes.",
+    },
+  ],
+
+  "string-escape-converter": [
+    {
+      mistake: "Escaping a shell single quote with a backslash",
+      why: "Inside single quotes the shell protects everything including backslashes, so there is no escape sequence for a quote. The naive form produces a command that runs something other than intended, which is command injection.",
+      instead: "End the quoted run, emit an escaped quote, start a new one. Better, pass an argument array and use no shell at all.",
+    },
+    {
+      mistake: "Treating quote doubling as SQL injection defence",
+      why: "It is correct string syntax and not a defence. It depends on the connection character set, the server mode, and being right everywhere rather than almost everywhere.",
+      instead: "Use a parameterised query. The value then never becomes part of the statement.",
+    },
+    {
+      mistake: "Splitting CSV on newlines before parsing quotes",
+      why: "A quoted field may contain a literal line break, which is legal. Line-first parsers cut the record in half.",
+      instead: "Use a real CSV parser, or avoid embedded newlines when producing CSV for an unknown consumer.",
+    },
+  ],
+
+  "punycode-converter": [
+    {
+      mistake: "Checking the length of the Unicode form",
+      why: "The 63-byte label limit and the 253-byte name limit apply to the punycode form, and punycode often more than doubles non-ASCII text. A name that looks short can be too long.",
+      instead: "Measure the encoded form. This page shows both lengths against their limits.",
+    },
+    {
+      mistake: "Flagging every internationalised domain as suspicious",
+      why: "A name entirely in one script is exactly what IDN is for. A check that warns on all of them is noise and gets switched off, taking the real signal with it.",
+      instead: "Flag MIXED scripts within a single label. That is the homograph pattern and it has no legitimate use.",
+    },
+    {
+      mistake: "Assuming a working IDN domain means a working IDN mailbox",
+      why: "IDNA covers the domain part. A non-ASCII local part needs SMTPUTF8 at every hop, and a server without it rejects the address rather than encoding it.",
+      instead: "Test the mailbox separately from the domain.",
+    },
+  ],
+
+  "hash-identifier": [
+    {
+      mistake: "Treating a digest length as an identification",
+      why: "Four common algorithms produce 32 bytes and are not interchangeable. Naming one is picking the most popular and hoping.",
+      instead: "Get the algorithm from the source: a published checksum states it, and a database column has it in the code that wrote it.",
+    },
+    {
+      mistake: "Looking for a way to decode a hash",
+      why: "A digest is a fixed size regardless of input, so information is destroyed by construction. Decoder sites run a precomputed table of common inputs, which works for weak passwords and never for a long random string.",
+      instead: "If a leaked digest is unsalted and the input was low-entropy, treat it as disclosed. Otherwise the lookup approach does not apply.",
+    },
+    {
+      mistake: "Treating MD5 as urgent everywhere it appears",
+      why: "Broken means collision resistance: an attacker can produce two inputs with one digest. That destroys signatures and does not affect detecting accidental file corruption.",
+      instead: "Migrate signatures and integrity claims. A non-adversarial checksum is not worth a migration on its own.",
+    },
+  ],
+
+  "password-hash-inspector": [
+    {
+      mistake: "Reading bcrypt cost as a linear number",
+      why: "It is a power of two. Cost 10 is 1,024 iterations and cost 12 is 4,096, so the gap is four times the attacker cost rather than twenty percent.",
+      instead: "Measure on your own hardware and target roughly 250ms per verification. Twelve is a reasonable floor.",
+    },
+    {
+      mistake: "Pre-hashing to hex before bcrypt",
+      why: "bcrypt truncates at 72 BYTES with no error. A SHA-512 hex digest is 128 characters, so half the entropy is silently discarded and two different passwords can verify identically.",
+      instead: "Pre-hash to base64, which fits, or use Argon2id, which has no cap.",
+    },
+    {
+      mistake: "Raising Argon2 iterations instead of memory",
+      why: "Iterations scale the attacker cost linearly. Memory scales the hardware they need to parallelise, which is the expensive constraint. High t with low m costs you latency and them very little.",
+      instead: "Raise memory first. Use Argon2id rather than Argon2i for password storage.",
+    },
+  ],
+
   "mcp-server-config-generator": [
     {
       mistake: "Using a relative path because it works in your shell",

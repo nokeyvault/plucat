@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Import blocks are planned before they are applied, unlike the old command",
+  intro: "The difference is the whole reason to use them. terraform import mutates state immediately with nothing to review; an import block shows up in plan and changes nothing until apply.",
+  sections: [
+    { heading: "The id is the provider's identifier, not the Terraform name", body: "An S3 bucket imports by bucket name, an EC2 instance by i-0123..., a security group by sg-... rather than by group name, an IAM role by role name while an IAM policy takes an ARN, and an SQS queue by queue URL rather than by name or ARN. Getting it wrong produces a not-found from the cloud API rather than a Terraform error, so it reads like a permissions problem." },
+    { heading: "A resource with count or for_each needs one block per instance", body: "An import block targets one object. to = aws_subnet.private with a for_each on the resource refers to something that does not exist, and the error names the address rather than the missing key. Write one block per key or index." },
+    { heading: "plan -generate-config-out writes the configuration for you", body: "Point it at a file and Terraform emits resource blocks matching what it found, which saves transcribing forty arguments by hand. The output needs reconciling: it is exhaustive rather than idiomatic, and it includes computed values you do not want to declare." },
+    { heading: "Leaving the blocks in afterwards is harmless", body: "A second apply sees the resource already in state and does nothing. Some teams remove them so the configuration describes only desired state; others keep them as a record. Both are fine, and drifting between the two is what causes arguments." },
+    { heading: "The to address includes the module path", body: "A resource inside a module imports to module.network.aws_subnet.private, not to aws_subnet.private. Import blocks live in the root module and the address is absolute." },
+    { heading: "Terraform 1.5 is the floor", body: "Before that, the only option is terraform import, one resource at a time, with no plan and no dry run. If you are importing more than a handful of resources, the upgrade pays for itself immediately." },
+  ],
+};
+---
+
+<Tool slug="terraform-import-block-generator">
+  <span slot="intro" set:html={"Generate <code>import</code> blocks from resource blocks. The id cannot be derived from your configuration, because it identifies the object in your cloud account, so this names the format instead of guessing the value."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Resource blocks"
+      placeholder={"resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"my-logs\"\n}\n\nresource \"aws_sqs_queue\" \"jobs\" {\n  name = \"jobs\"\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateImportBlocks } from "../lib/tools/terraform-refs";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Import Block Generator",
+      exportName: "terraform-import-block-generator",
+      analyze: (input) => generateImportBlocks(input),
+    });
+  }
+</script>

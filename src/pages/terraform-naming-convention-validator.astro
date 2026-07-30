@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "One of these is a correctness rule and the rest are conventions",
+  intro: "Terraform accepts almost any label. The constraints that matter come from how a name is used in a reference, and from what happens when the configuration grows.",
+  sections: [
+    { heading: "A hyphen cannot be referenced", body: "aws_instance.my-server.id parses as a subtraction, so a resource with a hyphen in its name can be declared and never referred to. The error appears in whichever file tries to reference it, not in the file that declared it, which is why this survives review. This is the one rule on this page that breaks a configuration rather than making it inconsistent." },
+    { heading: "An identifier must start with a letter or underscore", body: "A leading digit is a parse error rather than a convention violation. Renaming to fix it is not free: Terraform sees a rename as a destroy and a create unless you add a moved block, so the fix has a state consequence." },
+    { heading: "Names that repeat their own type read badly everywhere", body: "aws_s3_bucket.bucket appears in every reference, every plan line and every error message with the word twice. The type is already in the address, so the name should carry what distinguishes this instance. main is a better default than the resource kind." },
+    { heading: "A numbered name is a for_each refactor waiting to happen", body: "web_1, web_2 and web_3 are the shape that becomes count or for_each later, and that refactor moves every resource in state. Doing it at three is a small change; doing it at thirty is a migration with a maintenance window. for_each keyed by something meaningful also survives additions and removals in a way count indices do not, because removing the second of three count items renumbers the third." },
+    { heading: "Duplicates are rejected and look fine individually", body: "Two blocks with the same type and name are an error, and when they are in different files neither looks wrong on its own. Terraform names both locations, which helps, and only after you have run it." },
+    { heading: "What this cannot see", body: "Whether the names are good, only whether they will work and whether they follow the common conventions. It also cannot see files you did not paste, so a duplicate split across two files is only found if both are here. Everything runs in your browser." },
+  ],
+};
+---
+
+<Tool slug="terraform-naming-convention-validator">
+  <span slot="intro" set:html={"Check resource, data, module, variable and output names. One of these rules is a correctness problem rather than a style preference: a hyphen in a name makes the resource impossible to reference."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Terraform configuration"
+      placeholder={"resource \"aws_s3_bucket\" \"logs\" {}\nvariable \"region\" {}\noutput \"bucket_arn\" {}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateNaming } from "../lib/tools/terraform-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Naming Convention Validator",
+      exportName: "terraform-naming-convention-validator",
+      analyze: (input) => validateNaming(input),
+    });
+  }
+</script>

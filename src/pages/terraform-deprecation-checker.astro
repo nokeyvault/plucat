@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The errors for old syntax rarely mention what replaced it",
+  intro: "That is what makes this category expensive: the message describes the symptom accurately and says nothing about the version the syntax came from.",
+  sections: [
+    { heading: "A quoted primitive type is an error now", body: "type = \"string\" was correct in 0.11. From 0.12 the type is a keyword, and the quoted form has been rejected for several majors. It survives in modules nobody has needed to touch, and the fix is to remove the quotes and, for a collection, say what it holds: list(string)." },
+    { heading: "list() and map() were removed in 0.12", body: "They are still all over copied snippets. The error names an unknown function, which reads like a missing provider rather than a removed builtin. The literal forms are [\"a\", \"b\"] and { a = \"b\" }." },
+    { heading: "An interpolation-only string converts its result", body: "region = \"${var.region}\" still works, and it turns whatever the expression produced into a string. A number or a list silently becomes text and the type error appears somewhere else entirely. Write the expression bare." },
+    { heading: "template_file cannot init on Apple Silicon", body: "The template provider is deprecated and has no darwin_arm64 build, so a configuration using it fails at init on any recent Mac. That is usually how a team discovers the deprecation. The built-in templatefile(path, vars) function needs no provider at all." },
+    { heading: "version inside a provider block is ignored when required_providers exists", body: "Deprecated since 0.13, and still accepted. When both are present the required_providers entry wins, so the line you are reading is not necessarily the one in force, and the two can disagree indefinitely." },
+    { heading: "null_resource has a built-in replacement", body: "terraform_data arrived in 1.4 and does the same job with no provider to download, lock or hash. null_resource still works; it is one more thing in your lock file for no benefit." },
+  ],
+};
+---
+
+<Tool slug="terraform-deprecation-checker">
+  <span slot="intro" set:html={"Find the syntax that changed in 0.12, 0.13 and since. Some of it still works and will not forever; some of it a current Terraform refuses outright, with an error that does not mention the rename."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Terraform configuration"
+      placeholder={"variable \"region\" {\n  type = \"string\"\n}\n\ndata \"template_file\" \"init\" {\n  template = file(\"init.sh\")\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkTerraformDeprecations } from "../lib/tools/terraform-files";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Deprecated Syntax Checker",
+      exportName: "terraform-deprecation-checker",
+      analyze: (input) => checkTerraformDeprecations(input),
+    });
+  }
+</script>

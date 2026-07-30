@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "encodeURI and encodeURIComponent differ on exactly the characters that matter",
+  intro: "Both escape a string for a URL. They disagree about the delimiters that give a URL its structure, and that disagreement is the entire reason there are two of them.",
+  sections: [
+    { heading: "Which one you want", body: "encodeURI is for a COMPLETE URL and deliberately preserves : / ? # & = so the URL keeps working. encodeURIComponent is for ONE value and escapes them, because a value must not be able to add structure. If you are encoding a query parameter, a path segment, or anything a user supplied, it is encodeURIComponent, and that is the answer far more often than not." },
+    { heading: "The failure this causes", body: "Encode a value containing an ampersand with encodeURI and it stays an ampersand, so a=x&y arrives as two parameters instead of one. A value containing a slash stays a slash, so it adds a path segment. Neither errors. The request succeeds and means something different from what you sent, which is why this survives testing." },
+    { heading: "Neither is strictly RFC 3986 compliant", body: "Both leave the five characters ! ' ( ) * unescaped, and RFC 3986 reserves them. The gap is small and it matters in exactly two places: a receiver that canonicalises the URL, and a signature computed over it. AWS SigV4 and OAuth 1.0 both care, and a signature that fails for this reason reports a credentials error rather than an encoding one. The strict form is shown for that case." },
+    { heading: "Plus is a space in a form body and a plus everywhere else", body: "Form encoding writes space as +. RFC 3986 does not: in a path or a fragment, + is a literal plus. So the same string decodes differently depending on where it appears, and decodeURIComponent does NOT turn + into a space, which surprises people who have only seen it in query strings. Use %20 for space and %2B for a literal plus and the ambiguity is gone." },
+    { heading: "Double encoding", body: "A value encoded by application code and then again by an HTTP client arrives with visible percent signs after one decode. The receiver then fails a format check, so the error names the field rather than the encoding. This tool reports it when one decode leaves escapes behind." },
+    { heading: "What this cannot see", body: "Where the value is going, which is what decides which form is correct. It shows all three and names the trade-off. It also cannot know your receiver's strictness: some accept a bare percent sign, some reject the whole URL. Everything runs in your browser and nothing is uploaded, which matters when the URL carries a token." },
+  ],
+};
+---
+
+<Tool slug="url-encoder-decoder">
+  <span slot="intro" set:html={"Encode or decode a URL, with <code>encodeURI</code>, <code>encodeURIComponent</code> and the strict RFC 3986 form side by side. Which one you want depends on whether you are encoding a whole URL or a single value, and the wrong choice turns one query parameter into two."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="URL or value"
+      placeholder={"https://example.com/search?q=hello world&tag=a/b"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertUrlEncoding } from "../lib/tools/codec";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "URL Encoder and Decoder",
+      exportName: "url-encoder-decoder",
+      analyze: (input) => convertUrlEncoding(input),
+    });
+  }
+</script>

@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A duplicate key is not a crash, unless it is",
+  intro: "It depends on which form you wrote, and the two forms look almost identical.",
+  sections: [
+    { heading: "Square brackets give a list, braces with => give a map", body: "[for x in c : e] produces a list or set. { for k, v in c : k => v } produces a map. Only the map form can key a for_each meaningfully, and only the map form can produce a key collision." },
+    { heading: "A collision in a map form is an error you might never see", body: "Terraform reports that two elements produced the same key, and stops. That is the good outcome, and it only happens when the data actually collides, so an expression that works for months breaks when somebody adds a user whose first name matches another's." },
+    { heading: "The ... grouping symbol turns collisions into lists", body: "{ for u in users : dept(u) => u... } collects everything sharing a key into a list rather than erroring. That changes the value type, so anything consuming it has to handle a list, which is the trade being made rather than a free fix." },
+    { heading: "These keys become resource addresses", body: "If the result feeds a for_each, every key appears in state as resource[\"key\"], in every plan line, and in every state command anyone types. A key derived from an index or from anything that changes destroys and recreates the resource when it changes." },
+    { heading: "An if filter goes at the end, after the value", body: "[for x in c : x if cond]. It is easy to read as filtering the input; it filters the output, which matters when the value expression itself would fail on the elements being filtered out, because it still runs on them first." },
+    { heading: "Iterating a map gives sorted keys", body: "Which means the output order of a list built from a map is sorted by key rather than by the order the map was written. For a list this is visible; for a map result it does not matter." },
+  ],
+};
+---
+
+<Tool slug="terraform-for-expression-tester">
+  <span slot="intro" set:html={"Try a <code>for</code> expression against real data. The failure worth finding here is the one that only appears when two elements produce the same key, which small test data never does."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="The collection, then the for expression"
+      placeholder={"users = [\"alice.smith\", \"bob.jones\", \"alice.chen\"]\n\n{ for u in users : split(\".\", u)[0] => u }"}
+      accept=".tf,.hcl,.tfvars,.tftpl,.txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testForExpression } from "../lib/tools/terraform-expr";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform for Expression Tester",
+      exportName: "terraform-for-expression-tester",
+      analyze: (input) => testForExpression(input),
+    });
+  }
+</script>

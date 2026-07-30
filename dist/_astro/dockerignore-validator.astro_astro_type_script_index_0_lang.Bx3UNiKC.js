@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.j-SFeWiS.js";import{b as e}from"./docker-inspect.RKWVvuZx.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";import"./dockerfile.C6sbO5rZ.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"Dockerignore Validator",exportName:"dockerignore-validator",analyze:r=>e(r)});

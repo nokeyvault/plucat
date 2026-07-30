@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The iterator is named after the block, not each",
+  intro: "Inside dynamic \"ingress\" the variable is ingress.value. Writing each.value gives an error saying each is not available, which reads like the resource is missing a for_each rather than like the wrong name.",
+  sections: [
+    { heading: "for_each and content, and nothing else", body: "A dynamic block has exactly two parts: for_each, and a content block holding what one iteration produces. Attributes written directly inside the dynamic block rather than inside content are reported as unsupported arguments, which does not point at the missing wrapper." },
+    { heading: "Set iterator when the default name is awkward", body: "iterator = \"rule\" makes it rule.key and rule.value. Worth doing when the block name is long, and necessary when one dynamic block is nested inside another, because two levels both named after their block cannot both be reached." },
+    { heading: "Every iteration produces the same shape", body: "So an attribute only some of the original blocks set has to appear in all of them, usually as null. A missing key in the map is an error rather than an omission, and it is the thing that breaks a conversion done by hand." },
+    { heading: "Some blocks can never be dynamic", body: "lifecycle, provider, provisioner and connection, along with count, for_each and depends_on. Terraform builds the resource's own structure before any expression is evaluated, so those have to be literal. A lifecycle block in particular has to be written out, ignore_changes list included." },
+    { heading: "Use them sparingly, which is HashiCorp's own guidance", body: "A dynamic block hides the resource's shape behind a data structure, so what a plan produces is no longer readable from the resource. That is a fair trade when the number of blocks genuinely varies with a variable, and a bad one for three fixed rules somebody found repetitive." },
+    { heading: "What this cannot see", body: "Whether the provider accepts null for the attributes that are uneven, or whether the resulting resource is the one you meant. It converts the structure, in your browser, and runs nothing." },
+  ],
+};
+---
+
+<Tool slug="terraform-dynamic-block-generator">
+  <span slot="intro" set:html={"Turn repeated nested blocks into a <code>dynamic</code> block and the <code>locals</code> that feeds it. One detail catches everybody exactly once, and it is the iterator name."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A resource with repeated nested blocks"
+      placeholder={"resource \"aws_security_group\" \"web\" {\n  name = \"web\"\n\n  ingress {\n    from_port = 80\n    to_port   = 80\n    protocol  = \"tcp\"\n  }\n\n  ingress {\n    from_port = 443\n    to_port   = 443\n    protocol  = \"tcp\"\n  }\n}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateDynamicBlocks } from "../lib/tools/terraform-blocks";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform dynamic Block Generator",
+      exportName: "terraform-dynamic-block-generator",
+      analyze: (input) => generateDynamicBlocks(input),
+    });
+  }
+</script>

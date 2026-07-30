@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "An omitted source means hashicorp/, and that is often wrong",
+  intro: "Terraform resolves an unqualified provider name to registry.terraform.io/hashicorp/NAME. For a good number of common providers that address is not where the provider lives.",
+  sections: [
+    { heading: "The providers that are not HashiCorp's", body: "docker is kreuzwerker/docker. kubectl is gavinbunney/kubectl. mysql is petoju/mysql, postgresql is cyrilgdn/postgresql, github is integrations/github, datadog is DataDog/datadog, cloudflare is cloudflare/cloudflare. Without an explicit source, init either fails with a registry 404 that looks like a network problem, or finds an abandoned provider of the same name and then fails on arguments the real one supports." },
+    { heading: "Spell out every source, including the HashiCorp ones", body: "It costs one line and it removes a class of question. A reader can see where each provider comes from without knowing the default, and moving to a mirror or to OpenTofu later becomes a search-and-replace rather than an investigation." },
+    { heading: "An aliased provider is not implicit", body: "Referencing aws.eu_west with no matching provider block that has that alias fails at validate, and the message names the alias without saying that the missing thing is a block. Every alias needs its own provider block." },
+    { heading: "A module using an aliased provider needs it passed explicitly", body: "providers = { aws = aws.eu_west } in the module call. Provider inheritance works for the default provider and not for aliases, which is the part that surprises people: the module validates on its own and fails when called." },
+    { heading: "A provider block inside a reusable module is an anti-pattern", body: "It takes the region and the credentials away from the caller, and it means the module cannot be used twice against two accounts. A module should declare required_providers and let the caller configure them. Keep provider blocks in root modules." },
+    { heading: "Version constraints belong in required_providers, not the provider block", body: "version inside a provider block has been deprecated since 0.13. It still works, and it is ignored when the same provider appears in required_providers, so two places can disagree and the one you are reading is not necessarily in force." },
+  ],
+};
+---
+
+<Tool slug="terraform-provider-block-generator">
+  <span slot="intro" set:html={"Work out which providers a configuration needs from its resource types, and get a <code>required_providers</code> block with every source spelled out. The reason to spell them out is below."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Terraform configuration"
+      placeholder={"resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"my-logs\"\n}\n\nresource \"docker_container\" \"app\" {\n  name = \"app\"\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateProviderBlocks } from "../lib/tools/terraform-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Provider Block Generator",
+      exportName: "terraform-provider-block-generator",
+      analyze: (input) => generateProviderBlocks(input),
+    });
+  }
+</script>

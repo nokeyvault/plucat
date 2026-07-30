@@ -2604,6 +2604,562 @@ export const TOOLS: Tool[] = [
     keyword: "redis cluster compatibility checker crossslot",
   },
 
+  // --- Docker structure, released 2026-07-30 -------------------------------
+  // Both read the EXISTING dockerfile.ts parser. These answer structural
+  // questions; dockerfile-linter answers per-rule ones.
+  {
+    slug: "dockerfile-multi-stage-analyzer",
+    name: "Dockerfile Multi-Stage Build Analyzer",
+    short: "Multi-stage analyzer",
+    tagline: "Which stages reach the image",
+    description:
+      "Graph the stages in a multi-stage Dockerfile: what reaches the final image, what is dead, and which COPY --from targets do not resolve.",
+    icon: "M4 4h6v6H4z M14 14h6v6h-6z M10 7h4a2 2 0 0 1 2 2v5",
+    status: "live",
+    category: "docker",
+    keyword: "dockerfile multi stage analyzer",
+  },
+  {
+    slug: "dockerignore-validator",
+    name: "Dockerignore Validator",
+    short: "Dockerignore validator",
+    tagline: "It is not .gitignore",
+    description:
+      "Check a .dockerignore file: negation ordering, the leading slash that does nothing, and the entries that keep your build context small.",
+    icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M9 15l6-6 M9 9l6 6",
+    status: "live",
+    category: "docker",
+    keyword: "dockerignore validator",
+  },
+
+  // --- Terraform batch 5, released 2026-07-30 ------------------------------
+  // Block-level generators and an unused-declaration linter. All on hcl.ts.
+  {
+    slug: "terraform-dynamic-block-generator",
+    name: "Terraform dynamic Block Generator",
+    short: "dynamic blocks",
+    tagline: "It is ingress.value, not each.value",
+    description:
+      "Convert repeated nested Terraform blocks into a dynamic block, with the iterator named correctly and the meta-argument blocks that cannot be dynamic flagged.",
+    icon: "M4 6h16 M4 12h16 M4 18h16 M9 3v18",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform dynamic block generator",
+  },
+  {
+    slug: "terraform-check-block-generator",
+    name: "Terraform check and precondition Generator",
+    short: "check blocks",
+    tagline: "A failed check does not stop the apply",
+    description:
+      "Generate Terraform precondition, postcondition and check blocks, and see which of them actually stops a run and which only warns.",
+    icon: "M9 12l2 2 4-4 M12 3l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8V7l7-4Z",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform check block generator",
+  },
+  {
+    slug: "terraform-variables-generator",
+    name: "Terraform variables.tf Generator",
+    short: "variables generator",
+    tagline: "From the var. references you already wrote",
+    description:
+      "Generate variables.tf from the var. references in a Terraform file, with the type inferred from usage and labelled as the guess it is.",
+    icon: "M4 7V5h16v2 M12 5v14 M9 19h6",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform variables generator",
+  },
+  {
+    slug: "terraform-linter",
+    name: "Terraform Unused Declaration Linter",
+    short: "Unused declarations",
+    tagline: "Dead variables, locals and data sources",
+    description:
+      "Find Terraform variables, locals and data sources that are declared and never used, plus references with no declaration behind them.",
+    icon: "M3 6h18 M8 6V4h8v2 M6 6l1 14h10l1-14 M10 11v5 M14 11v5",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform linter",
+  },
+  {
+    slug: "atlantis-yaml-generator",
+    name: "Terraform Atlantis YAML Generator",
+    short: "atlantis.yaml",
+    tagline: "when_modified misses your modules",
+    description:
+      "Generate an atlantis.yaml for Terraform projects, with the when_modified paths that shared modules need or a module change plans nothing.",
+    icon: "M12 2 2 7l10 5 10-5-10-5Z M2 17l10 5 10-5 M2 12l10 5 10-5",
+    status: "live",
+    category: "terraform",
+    keyword: "atlantis yaml generator",
+  },
+
+  // --- Terraform batch 4, released 2026-07-30 ------------------------------
+  // Five pages over hcl-expr.ts, a real HCL expression evaluator. No browser
+  // has had one, which is why terraform console needs a working directory.
+  {
+    slug: "terraform-function-tester",
+    name: "Terraform Function Tester and HCL Console",
+    short: "Function tester",
+    tagline: "terraform console, in a tab",
+    description:
+      "Evaluate Terraform expressions and built-in functions in your browser. No init, no state, no provider, and nothing leaves the page.",
+    icon: "M4 17l6-5-6-5 M12 19h8",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform function tester",
+  },
+  {
+    slug: "terraform-for-expression-tester",
+    name: "Terraform for Expression Tester",
+    short: "for expression tester",
+    tagline: "Where do the keys collide?",
+    description:
+      "Test a Terraform for expression against real data and find the duplicate keys that silently drop elements when it feeds a for_each.",
+    icon: "M3 12h4l3-8 4 16 3-8h4",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform for expression tester",
+  },
+  {
+    slug: "terraform-interpolation-tester",
+    name: "Terraform Interpolation Tester",
+    short: "Interpolation tester",
+    tagline: "null becomes an empty string",
+    description:
+      "Test Terraform string interpolation and see what each part converts to, including the null that silently renders as nothing.",
+    icon: "M7 8h10 M7 12h6 M4 4h16v16H4z",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform interpolation tester",
+  },
+  {
+    slug: "terraform-templatefile-tester",
+    name: "Terraform templatefile Tester",
+    short: "templatefile tester",
+    tagline: "Render it before you apply it",
+    description:
+      "Render a Terraform template with its variables, including the if and for directives, and find the shell syntax that collides with interpolation.",
+    icon: "M4 6h16 M4 10h16 M4 14h10 M4 18h7",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform templatefile tester",
+  },
+  {
+    slug: "terraform-resource-count-calculator",
+    name: "Terraform Resource Count Calculator",
+    short: "Expansion calculator",
+    tagline: "How many objects, not how many blocks",
+    description:
+      "Work out how many instances Terraform count and for_each expressions actually create, and catch the ones that expand to zero.",
+    icon: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform resource count calculator",
+  },
+
+  // --- Terraform batch 3, released 2026-07-30 ------------------------------
+  // Refactoring and state moves, generators, and the OpenTofu path. Three new
+  // modules, no new dependencies.
+  {
+    slug: "terraform-count-to-foreach",
+    name: "Terraform count to for_each Converter",
+    short: "count to for_each",
+    tagline: "With the moved blocks it needs",
+    description:
+      "Convert Terraform count to for_each and get the moved blocks the change needs, so the refactor does not destroy every existing instance.",
+    icon: "M4 6h16 M4 12h10 M4 18h6 M18 14l3 3-3 3",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform count to foreach",
+  },
+  {
+    slug: "terraform-moved-block-generator",
+    name: "Terraform moved Block Generator",
+    short: "moved blocks",
+    tagline: "Rename without destroying",
+    description:
+      "Generate Terraform moved blocks from old and new addresses, with the cycles, type changes and redundant module moves that Terraform rejects flagged first.",
+    icon: "M5 12h14 M13 6l6 6-6 6",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform moved block generator",
+  },
+  {
+    slug: "terraform-state-mv-builder",
+    name: "Terraform state mv Command Builder",
+    short: "state mv builder",
+    tagline: "No plan, no undo",
+    description:
+      "Build terraform state mv commands with correct shell quoting, plus the backup command to run first, because state mv takes effect immediately.",
+    icon: "M4 7h16 M4 12h16 M4 17h9 M17 15l3 2-3 2",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform state mv builder",
+  },
+  {
+    slug: "terraform-target-flag-builder",
+    name: "Terraform target Flag Builder",
+    short: "target flags",
+    tagline: "And why to stop using it",
+    description:
+      "Build quoted terraform -target and -replace flags from a list of addresses, with the reason Terraform calls targeting an escape hatch.",
+    icon: "M12 2v4 M12 18v4 M2 12h4 M18 12h4 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform target flag builder",
+  },
+  {
+    slug: "terraform-outputs-generator",
+    name: "Terraform outputs.tf Generator",
+    short: "outputs generator",
+    tagline: "Outputs are not sensitive by default",
+    description:
+      "Generate outputs.tf from Terraform resource blocks, with the resources whose outputs need sensitive = true called out first.",
+    icon: "M12 21V9 M8 13l4-4 4 4 M4 3h16",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform outputs generator",
+  },
+  {
+    slug: "terraform-remote-state-generator",
+    name: "Terraform Remote State Data Source Generator",
+    short: "remote state",
+    tagline: "It grants read of the whole state",
+    description:
+      "Generate a terraform_remote_state data source from a backend block, and see why passing values through a parameter store is usually better.",
+    icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 6v6c0 1.7 3.6 3 8 3 M20 6v6 M14 18h7 M18 15l3 3-3 3",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform remote state generator",
+  },
+  {
+    slug: "terraform-provider-block-generator",
+    name: "Terraform Provider Block Generator",
+    short: "provider blocks",
+    tagline: "docker is not hashicorp/docker",
+    description:
+      "Generate required_providers and provider blocks from the resource types in your Terraform, with the providers that are not published by HashiCorp named.",
+    icon: "M21 16V8l-9-5-9 5v8l9 5 9-5Z M3.3 7 12 12l8.7-5 M12 22V12",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform provider block generator",
+  },
+  {
+    slug: "terraform-gitignore-generator",
+    name: "Terraform .gitignore Generator and Checker",
+    short: "gitignore checker",
+    tagline: ".terraform* eats the lock file",
+    description:
+      "Check a Terraform .gitignore for the pattern that excludes .terraform.lock.hcl, plus the state, plan and tfvars files that must not be committed.",
+    icon: "M3 3h18v18H3z M8 8l8 8 M16 8l-8 8",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform gitignore generator",
+  },
+  {
+    slug: "terraform-to-opentofu-migration",
+    name: "Terraform to OpenTofu Migration Checker",
+    short: "OpenTofu migration",
+    tagline: "The state is the part to watch",
+    description:
+      "Check what a Terraform configuration needs before moving to OpenTofu: the state format at the 1.5 fork point, the lock file, and the cloud block.",
+    icon: "M8 3v4 M16 3v4 M4 11h16 M6 7h12v13H6z M10 15l4 2-4 2",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform to opentofu migration",
+  },
+  {
+    slug: "tfvars-to-json-converter",
+    name: "Terraform tfvars to JSON Converter",
+    short: "tfvars to JSON",
+    tagline: "The JSON file wins",
+    description:
+      "Convert a .tfvars file to terraform.tfvars.json. The JSON form is loaded after the HCL form, so leaving both in place changes which values apply.",
+    icon: "M8 3H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2 M16 3h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2",
+    status: "live",
+    category: "terraform",
+    keyword: "tfvars to json converter",
+  },
+
+  // --- Terraform batch 2, released 2026-07-30 ------------------------------
+  // Ten tools over three new modules, all built on the EXISTING hcl.ts parser
+  // or on plain JSON. Nothing new was installed for any of them.
+  {
+    slug: "terraform-version-constraint-parser",
+    name: "Terraform Version Constraint Parser",
+    short: "Version constraints",
+    tagline: "What ~> actually allows",
+    description:
+      "Spell out what a Terraform version constraint allows. ~> 1.2 and ~> 1.2.0 permit different things, and this shows the range for each.",
+    icon: "M4 12h4l3-8 3 16 3-8h4",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform version constraint parser",
+  },
+  {
+    slug: "terraform-resource-address-parser",
+    name: "Terraform Resource Address Parser",
+    short: "Address parser",
+    tagline: "Quote it before the shell eats it",
+    description:
+      "Break a Terraform resource address into its parts, and find the two things that break CLI commands: an attribute on the end and unquoted brackets.",
+    icon: "M3 12h6m6 0h6 M9 8v8 M15 8v8",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform resource address parser",
+  },
+  {
+    slug: "terraform-cidrsubnet-calculator",
+    name: "Terraform cidrsubnet Calculator",
+    short: "cidrsubnet calculator",
+    tagline: "newbits is added, not the target",
+    description:
+      "Resolve cidrsubnet, cidrhost and cidrnetmask exactly, and catch the mistake that breaks every plan: newbits is added to the prefix, not the prefix you want.",
+    icon: "M3 5h18 M3 12h18 M3 19h18 M8 5v14 M16 5v14",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform cidrsubnet calculator",
+  },
+  {
+    slug: "terraform-import-block-generator",
+    name: "Terraform Import Block Generator",
+    short: "Import blocks",
+    tagline: "The id is not the name",
+    description:
+      "Turn resource blocks into Terraform import blocks, with the id format named for each type. An SQS queue imports by URL, an IAM role by name.",
+    icon: "M12 3v12 M8 11l4 4 4-4 M4 21h16",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform import block generator",
+  },
+  {
+    slug: "terraform-lock-file-viewer",
+    name: "Terraform Lock File Viewer",
+    short: "Lock file viewer",
+    tagline: "Why CI fails and your laptop does not",
+    description:
+      "Read .terraform.lock.hcl and find the missing platform hashes that make init fail on Linux after working on a Mac.",
+    icon: "M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform lock file viewer",
+  },
+  {
+    slug: "terraform-variables-checker",
+    name: "Terraform Variables Checker",
+    short: "Variables checker",
+    tagline: "A missing value hangs CI",
+    description:
+      "Compare variables.tf against your tfvars: find the required variable that will make Terraform prompt, and the typo'd key Terraform only warns about.",
+    icon: "M9 7h6 M9 12h6 M9 17h3 M5 3h14v18H5z",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform variables checker",
+  },
+  {
+    slug: "tfvars-to-env-vars",
+    name: "Terraform tfvars to Env Vars Converter",
+    short: "tfvars to TF_VAR_",
+    tagline: "Lists and maps have to be JSON",
+    description:
+      "Convert a .tfvars file to TF_VAR_ exports. Lists and maps must be JSON, and env vars lose to any tfvars file in the directory.",
+    icon: "M4 17l6-5-6-5 M12 19h8",
+    status: "live",
+    category: "terraform",
+    keyword: "tfvars to env vars",
+  },
+  {
+    slug: "terraform-deprecation-checker",
+    name: "Terraform Deprecated Syntax Checker",
+    short: "Deprecation checker",
+    tagline: "What a current Terraform rejects",
+    description:
+      "Find Terraform syntax that a current version rejects or warns on: quoted types, list() and map(), template_file, and interpolation-only strings.",
+    icon: "M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform deprecation checker",
+  },
+  {
+    slug: "terraform-state-viewer",
+    name: "Terraform State File Viewer",
+    short: "State viewer",
+    tagline: "Read it without uploading it",
+    description:
+      "Read a terraform.tfstate in your browser: resources, tainted and deposed instances, and which attributes hold credentials in plaintext.",
+    icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform state viewer",
+  },
+  {
+    slug: "terraform-plan-json-viewer",
+    name: "Terraform Plan JSON Viewer",
+    short: "Plan JSON viewer",
+    tagline: "It is not redacted",
+    description:
+      "Read terraform show -json output: what is destroyed, which attribute forces each replacement, and the sensitive values the JSON does not redact.",
+    icon: "M9 11l3 3 8-8 M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform plan json viewer",
+  },
+
+  // --- Terraform, released 2026-07-30 --------------------------------------
+  // Four views over the EXISTING hcl.ts parser. No new parser was needed.
+  {
+    slug: "hcl-to-json-converter",
+    name: "Terraform HCL to JSON Converter",
+    short: "HCL to JSON",
+    tagline: "And what the conversion loses",
+    description:
+      "Convert Terraform HCL to its JSON syntax, with the expressions that become strings named rather than silently changed.",
+    icon: "M4 8h13l-3-3 M20 16H7l3 3",
+    status: "live",
+    category: "terraform",
+    keyword: "hcl to json converter",
+  },
+  {
+    slug: "terraform-module-source-validator",
+    name: "Terraform Module Source Validator",
+    short: "Module source validator",
+    tagline: "version only works for the registry",
+    description:
+      "Check Terraform module sources for the pinning mistakes that let a module change under you: version on a git source, a branch ref, or no constraint at all.",
+    icon: "M12 2 2 7l10 5 10-5-10-5Z M2 17l10 5 10-5 M2 12l10 5 10-5",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform module source validator",
+  },
+  {
+    slug: "terraform-backend-config-decoder",
+    name: "Terraform Backend Config Decoder",
+    short: "Backend decoder",
+    tagline: "Is state actually locked?",
+    description:
+      "Read a Terraform backend block and find the missing state lock, the absent encryption, and the interpolation that can never work.",
+    icon: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform backend config decoder",
+  },
+  {
+    slug: "terraform-naming-convention-validator",
+    name: "Terraform Naming Convention Validator",
+    short: "Naming validator",
+    tagline: "A hyphen makes a resource unreferenceable",
+    description:
+      "Check Terraform resource, variable and output names for the hyphen that breaks every reference, duplicates across files, and names that repeat their own type.",
+    icon: "M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2 M9 20h6 M12 4v16",
+    status: "live",
+    category: "terraform",
+    keyword: "terraform naming convention validator",
+  },
+
+  // --- Encode & decode -----------------------------------------------------
+  // Six tools over one `codec.ts`. Each one exists because it has a trap worth
+  // naming, which is the test in TOOL-PAGE-PATTERN.md section 2c.
+  {
+    slug: "url-encoder-decoder",
+    name: "URL Encoder and Decoder",
+    short: "URL encoder",
+    tagline: "Which of the two functions you actually want",
+    description:
+      "Encode or decode a URL, and see the difference between encodeURI and encodeURIComponent that turns one query parameter into two.",
+    icon: "M9.5 14.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2 M14.5 9.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2",
+    status: "live",
+    category: "encoding",
+    keyword: "url encoder decoder",
+  },
+  {
+    slug: "html-entity-encoder-decoder",
+    name: "HTML Entity Encoder and Decoder",
+    short: "HTML entities",
+    tagline: "Five characters, not four hundred",
+    description:
+      "Encode or decode HTML entities, with the escaping context that decides whether five characters are enough or nowhere near.",
+    icon: "M8 6 3 12l5 6 M16 6l5 6-5 6 M13 4l-2 16",
+    status: "live",
+    category: "encoding",
+    keyword: "html entity encoder decoder",
+  },
+  {
+    slug: "hex-encoder-decoder",
+    name: "Hex Encoder and Decoder",
+    short: "Hex converter",
+    tagline: "Bytes, with a hex dump",
+    description:
+      "Convert text to hex or hex to text, with a byte dump, and the UTF-8 byte count that is not the character count.",
+    icon: "M4 6h16 M4 12h16 M4 18h10 M7 3v18 M14 3v18",
+    status: "live",
+    category: "encoding",
+    keyword: "hex to text converter",
+  },
+  {
+    slug: "base32-encoder-decoder",
+    name: "Base32 Encoder and Decoder",
+    short: "Base32 converter",
+    tagline: "Two alphabets that decode differently",
+    description:
+      "Encode or decode base32 in both the RFC 4648 and Crockford alphabets, which overlap enough that one string is valid in both.",
+    icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7 M9 12h6",
+    status: "live",
+    category: "encoding",
+    keyword: "base32 encoder decoder",
+  },
+  {
+    slug: "string-escape-converter",
+    name: "String Escape Converter",
+    short: "String escaper",
+    tagline: "Six targets, one of them injection",
+    description:
+      "Escape a string for JSON, JavaScript, shell, SQL, regex and CSV at once, including the shell quote that is command injection when written the obvious way.",
+    icon: "M10 4 7 20 M17 4l-3 16 M4 9h16 M3 15h16",
+    status: "live",
+    category: "encoding",
+    keyword: "string escape converter",
+  },
+  {
+    slug: "punycode-converter",
+    name: "Punycode and IDN Converter",
+    short: "Punycode converter",
+    tagline: "The domain that is not what it looks like",
+    description:
+      "Convert a domain between Unicode and punycode, and detect the mixed scripts that make one name render identically to another.",
+    icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z M3 12h18 M12 3c2.5 2.4 4 5.6 4 9s-1.5 6.6-4 9 M12 3c-2.5 2.4-4 5.6-4 9s1.5 6.6 4 9",
+    status: "live",
+    category: "encoding",
+    keyword: "punycode converter idn",
+  },
+
+  // --- Cryptography --------------------------------------------------------
+  {
+    slug: "hash-identifier",
+    name: "Hash Identifier",
+    short: "Hash identifier",
+    tagline: "Length narrows it. Nothing identifies it",
+    description:
+      "Identify a hash from its length, with every algorithm that shares it, because SHA-256, SHA3-256 and BLAKE2s-256 are all 32 bytes.",
+    icon: "M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h4",
+    status: "live",
+    category: "cryptography",
+    keyword: "hash identifier",
+  },
+  {
+    slug: "password-hash-inspector",
+    name: "Password Hash Inspector",
+    short: "Password hash inspector",
+    tagline: "Is the cost actually adequate?",
+    description:
+      "Read a bcrypt, Argon2, PBKDF2 or shadow hash and get its real cost parameters, plus the bcrypt limit that silently truncates at 72 bytes.",
+    icon: "M12 2 4 6v6c0 5 3.4 9.1 8 10 4.6-.9 8-5 8-10V6l-8-4Z M9 12h6 M12 12v4",
+    status: "live",
+    category: "cryptography",
+    keyword: "bcrypt argon2 hash inspector",
+  },
+
   // --- MCP -----------------------------------------------------------------
   // Model Context Protocol. Config files, JSON-RPC frames and tool schemas:
   // all static, all checkable in the browser, and all failing silently today.

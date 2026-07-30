@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "An address is not an expression, and your shell has opinions about brackets",
+  intro: "Addresses look like the references you write in configuration and are a narrower thing. The two differences below are where the time goes.",
+  sections: [
+    { heading: "An attribute is not part of the address", body: "aws_instance.web.id is a valid expression and not a valid address. terraform state show and -target want the resource, so the trailing .id makes them report a resource that does not exist, which reads like a state problem rather than one extra component." },
+    { heading: "Brackets are shell metacharacters", body: "terraform state rm module.a[\"k\"] unquoted: zsh fails on the glob before Terraform starts, and bash strips the double quotes so Terraform receives an address that is not what you typed. Wrap the whole address in single quotes, every time, and the problem disappears." },
+    { heading: "A numeric key means count and is positional", body: "aws_instance.web[0] is the first element of a count. Remove an earlier element and every later index shifts, so this address now names a different object and Terraform destroys and recreates the tail of the list. That is the reason to prefer for_each." },
+    { heading: "A string key means for_each and is stable", body: "aws_subnet.private[\"eu-west-1a\"] keeps its identity when other keys are added or removed. The key is part of the address, so choosing keys that mean something makes state readable years later." },
+    { heading: "A module address is valid for some commands and not others", body: "-target and state list accept module.vpc and act on everything inside it. state show needs a single object and rejects it. Targeting a module is a bigger hammer than people expect, since it pulls in every resource the module declares." },
+    { heading: "A data source is in state and is not managed", body: "data.aws_ami.ubuntu appears in state list, which inflates the count and confuses cleanup. It is re-read every plan, so removing it from state changes nothing, and destroy ignores it entirely." },
+  ],
+};
+---
+
+<Tool slug="terraform-resource-address-parser">
+  <span slot="intro" set:html={"Break an address into its steps: the module path first, the resource last. Two things here are what actually break <code>terraform state</code> and <code>-target</code> commands, and neither produces a helpful error."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One address per line"
+      placeholder={"module.vpc.aws_subnet.private[\"eu-west-1a\"]\naws_instance.web[0]\ndata.aws_ami.ubuntu"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Parse"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { parseResourceAddresses } from "../lib/tools/terraform-refs";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Resource Address Parser",
+      exportName: "terraform-resource-address-parser",
+      analyze: (input) => parseResourceAddresses(input),
+    });
+  }
+</script>

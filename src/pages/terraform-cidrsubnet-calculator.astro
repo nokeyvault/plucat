@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The second argument is how many bits to add, not the prefix you want",
+  intro: "cidrsubnet(prefix, newbits, netnum). Almost every problem with this function comes from reading newbits as the target prefix length, and the resulting error does not say so.",
+  sections: [
+    { heading: "newbits is relative", body: "Asking for a /24 out of a /16 means newbits 8, because 16 + 8 is 24. Writing newbits 24 asks for a /40, and Terraform errors about a prefix extension being too large, which is accurate and does not mention that the argument means something else." },
+    { heading: "netnum is bounded by newbits", body: "newbits 8 gives 256 subnets, numbered 0 to 255. This fails when a list of availability zones or a count grows past what the newbits allow, so a configuration that worked for months breaks when somebody adds a region, and the error is about the netnum rather than about the list." },
+    { heading: "Mixing newbits against one prefix produces overlaps", body: "cidrsubnet(prefix, 8, 1) and cidrsubnet(prefix, 4, 0) both come off the same /16 and both cover 10.0.1.0. Because netnum means a differently sized step for each, two calls that look independent collide, and AWS rejects the second subnet at create time." },
+    { heading: "AWS reserves five addresses in every subnet", body: "The network address, the VPC router, the DNS server, one reserved for future use, and the broadcast address. So a /24 has 251 usable, not 254, and a /28, which is the smallest AWS accepts, has 11. Capacity planning that assumes the RFC numbers comes out short." },
+    { heading: "Host bits below the prefix are ignored", body: "10.0.5.0/16 is treated as 10.0.0.0/16, so the calculation is correct on a network that is not the one written down. Nothing errors, and the subnets come out where the /16 says rather than where the typed address suggests." },
+    { heading: "cidrhost takes an index, and a negative one counts back", body: "cidrhost(\"10.0.1.0/24\", 5) is 10.0.1.5. Minus one is 10.0.1.255, which is how the broadcast address gets written. Either way it is bounded by the size of the prefix and errors rather than wrapping." },
+  ],
+};
+---
+
+<Tool slug="terraform-cidrsubnet-calculator">
+  <span slot="intro" set:html={"Resolve <code>cidrsubnet</code>, <code>cidrhost</code> and <code>cidrnetmask</code> to exact addresses, with the overlaps and the out-of-range arguments named before <code>plan</code> finds them."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Calls, or the locals block they live in"
+      placeholder={"cidrsubnet(\"10.0.0.0/16\", 8, 0)\ncidrsubnet(\"10.0.0.0/16\", 8, 1)\ncidrhost(\"10.0.1.0/24\", 5)"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateCidrFunctions } from "../lib/tools/terraform-refs";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform cidrsubnet Calculator",
+      exportName: "terraform-cidrsubnet-calculator",
+      analyze: (input) => calculateCidrFunctions(input),
+    });
+  }
+</script>

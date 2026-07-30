@@ -1338,6 +1338,803 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
   // --- MCP -----------------------------------------------------------------
 
 
+  // --- Encode & decode and Cryptography ------------------------------------
+
+  // --- Terraform batch 5 ---------------------------------------------------
+
+  "terraform-dynamic-block-generator": [
+    {
+      label: "Two ingress rules",
+      shows: "Converts, and the iterator is named after the block rather than being each",
+      input: "resource \"aws_security_group\" \"web\" {\n  ingress {\n    from_port = 80\n    to_port   = 80\n  }\n\n  ingress {\n    from_port = 443\n    to_port   = 443\n  }\n}",
+      expectFinding: "TF_DYN_ITERATOR_NAME",
+    },
+    {
+      label: "Rules that set different attributes",
+      shows: "Every iteration produces the same shape, so the odd one out needs a null",
+      input: "resource \"aws_security_group\" \"web\" {\n  ingress {\n    from_port   = 80\n    description = \"http\"\n  }\n\n  ingress {\n    from_port = 443\n  }\n}",
+      expectFinding: "TF_DYN_UNEVEN_ATTRIBUTES",
+    },
+    {
+      label: "A repeated lifecycle block",
+      shows: "Meta-argument blocks are built before any expression is evaluated, so they cannot be dynamic",
+      input: "resource \"aws_instance\" \"web\" {\n  lifecycle {\n    ignore_changes = [tags]\n  }\n\n  lifecycle {\n    ignore_changes = [ami]\n  }\n}",
+      expectFinding: "TF_DYN_NOT_ALLOWED",
+    },
+  ],
+
+  "terraform-check-block-generator": [
+    {
+      label: "Assertions for a resource",
+      shows: "The generated skeleton marks which condition can use self and which cannot",
+      input: "resource \"aws_instance\" \"web\" {\n  ami           = var.ami_id\n  instance_type = var.instance_type\n}",
+      expectFinding: "TF_CHECK_IS_A_WARNING",
+    },
+    {
+      label: "A data source",
+      shows: "Data sources take conditions too, and one inside a check block fails softly",
+      input: "data \"aws_ami\" \"ubuntu\" {\n  most_recent = true\n}",
+      expectFinding: "TF_CHECK_WHEN_EACH_RUNS",
+    },
+  ],
+
+  "terraform-variables-generator": [
+    {
+      label: "References with mixed usage",
+      shows: "The count reference guesses a number and the rest guess string, each labelled as a guess",
+      input: "resource \"aws_instance\" \"web\" {\n  ami           = var.ami_id\n  instance_type = var.instance_type\n  count         = var.instance_count\n}",
+      expectFinding: "TF_VARGEN_TYPE_GUESSED",
+    },
+    {
+      label: "A credential reference",
+      shows: "Marked sensitive, with the reminder that sensitive does nothing about state",
+      input: "resource \"aws_db_instance\" \"main\" {\n  password = var.db_password\n}",
+      expectFinding: "TF_VARGEN_SENSITIVE",
+    },
+  ],
+
+  "terraform-linter": [
+    {
+      label: "An unused variable and an unused data source",
+      shows: "The data source is the expensive one: an API call on every plan for nothing",
+      input: "variable \"unused\" {\n  type = string\n}\n\ndata \"aws_ami\" \"ubuntu\" {\n  most_recent = true\n}\n\nresource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"my-logs\"\n}",
+      expectFinding: "TF_LINT_UNUSED_DATA",
+    },
+    {
+      label: "A reference with no declaration",
+      shows: "Fails at plan, and in a real module the declaration may just be in another file",
+      input: "variable \"declared\" {\n  type = string\n}\n\nresource \"aws_s3_bucket\" \"a\" {\n  bucket = var.declared\n  tags   = var.missing\n}",
+      expectFinding: "TF_LINT_UNDECLARED_VARIABLE",
+    },
+    {
+      label: "A local left behind by a refactor",
+      shows: "Nothing consumes it, and unlike a variable there is no interface to preserve",
+      input: "locals {\n  used   = \"a\"\n  unused = \"b\"\n}\n\noutput \"o\" {\n  value = local.used\n}",
+      expectFinding: "TF_LINT_UNUSED_LOCAL",
+    },
+  ],
+
+  "atlantis-yaml-generator": [
+    {
+      label: "Two environments",
+      shows: "The generated file names the module paths, because the default would not plan them",
+      input: "environments/prod\nenvironments/staging",
+      expectFinding: "TF_ATLANTIS_WHEN_MODIFIED_RELATIVE",
+    },
+    {
+      label: "One directory, two workspaces",
+      shows: "A project is a directory and a workspace together, and the workspace has to exist",
+      input: "infra prod\ninfra staging",
+      expectFinding: "TF_ATLANTIS_WORKSPACE_STATE",
+    },
+    {
+      label: "The same project twice",
+      shows: "Two plans against one state, serialised behind the same lock",
+      input: "environments/prod\nenvironments/prod",
+      expectFinding: "TF_ATLANTIS_DUPLICATE_PROJECT",
+    },
+  ],
+
+  // --- Terraform batch 4 ---------------------------------------------------
+
+  "terraform-function-tester": [
+    {
+      label: "Building names from a list",
+      shows: "The bindings above are used below, exactly like a locals block",
+      input: "zones = [\"eu-west-1a\", \"eu-west-1b\"]\nprefix = \"app\"\n\n[for z in zones : \"${prefix}-${z}\"]",
+    },
+    {
+      label: "Concatenating with +",
+      shows: "The commonest expression mistake, and Terraform's own error does not mention strings",
+      input: "a = \"hello\"\nb = \"world\"\n\na + b",
+      expectFinding: "TF_EXPR_FAILED",
+    },
+    {
+      label: "A function that reads the clock",
+      shows: "Refused by name rather than approximated, because a wrong answer would be believed",
+      input: "timestamp()",
+      expectFinding: "TF_EXPR_REFUSED_FUNCTION",
+    },
+  ],
+
+  "terraform-for-expression-tester": [
+    {
+      label: "A key collision",
+      shows: "Two users share a first name, and the expression only fails once the data contains one",
+      input: "users = [\"alice.smith\", \"bob.jones\", \"alice.chen\"]\n\n{ for u in users : split(\".\", u)[0] => u }",
+      expectFinding: "TF_FOR_DUPLICATE_KEY",
+    },
+    {
+      label: "The same expression with grouping",
+      shows: "Collisions become lists, which changes the value type for whatever consumes it",
+      input: "users = [\"alice.smith\", \"bob.jones\", \"alice.chen\"]\n\n{ for u in users : split(\".\", u)[0] => u... }",
+      expectFinding: "TF_FOR_SHRANK",
+    },
+    {
+      label: "A map result",
+      shows: "Every key here becomes part of a resource address if this feeds a for_each",
+      input: "items = [\"a\", \"b\"]\n\n{ for i in items : i => upper(i) }",
+      expectFinding: "TF_FOR_MAP_KEYS_ARE_ADDRESSES",
+    },
+  ],
+
+  "terraform-interpolation-tester": [
+    {
+      label: "A null in the middle",
+      shows: "Renders as nothing, so the result looks valid and is missing a piece",
+      input: "name = \"web\"\nsuffix = null\n\n\"${name}-${suffix}\"",
+      expectFinding: "TF_INTERP_NULL_IS_EMPTY",
+    },
+    {
+      label: "A whole-string interpolation",
+      shows: "The quotes are doing nothing but converting the result to a string",
+      input: "count = 3\n\n\"${count}\"",
+      expectFinding: "TF_INTERP_REDUNDANT",
+    },
+    {
+      label: "Joining with +",
+      shows: "Arithmetic only, and the error message does not mention strings",
+      input: "a = \"hello\"\nb = \"world\"\n\na + b",
+      expectFinding: "TF_INTERP_NO_CONCAT",
+    },
+  ],
+
+  "terraform-templatefile-tester": [
+    {
+      label: "A server list",
+      shows: "The ~ markers keep the output tight, which is what makes it a usable config file",
+      input: "ips = [\"10.0.0.1\", \"10.0.0.2\"]\nport = 8080\n---\n%{ for ip in ips ~}\nserver ${ip}:${port}\n%{ endfor ~}",
+    },
+    {
+      label: "A shell variable in a script",
+      shows: "Terraform tries to resolve it and fails before the file is ever written",
+      input: "user = \"app\"\n---\n#!/bin/sh\nexport HOME=${HOME}\nuseradd ${user}",
+      expectFinding: "TF_TPL_SHELL_COLLISION",
+    },
+    {
+      label: "A for with no trim markers",
+      shows: "Every iteration emits the directive's own newline as a blank line",
+      input: "names = [\"a\", \"b\"]\n---\n%{ for n in names }\n- ${n}\n%{ endfor }",
+      expectFinding: "TF_TPL_NO_TRIM",
+    },
+  ],
+
+  "terraform-resource-count-calculator": [
+    {
+      label: "Two blocks, five objects",
+      shows: "The count that matters is the instances, not the blocks in the file",
+      input: "zones = [\"a\", \"b\", \"c\"]\n\nresource \"aws_subnet\" \"private\" {\n  for_each = toset(zones)\n}\n\nresource \"aws_instance\" \"web\" {\n  count = 2\n}",
+    },
+    {
+      label: "A variable that came through false",
+      shows: "Plans as a destroy of everything that exists, and looks like a deliberate removal",
+      input: "enabled = false\n\nresource \"aws_instance\" \"bastion\" {\n  count = enabled ? 1 : 0\n}",
+      expectFinding: "TF_EXPANSION_ZERO",
+    },
+    {
+      label: "for_each on a string",
+      shows: "Terraform needs a map or a set: a list has positions, which is what for_each avoids",
+      input: "resource \"aws_subnet\" \"private\" {\n  for_each = \"a-string\"\n}",
+      expectFinding: "TF_EXPANSION_FOREACH_TYPE",
+    },
+  ],
+
+  // --- Terraform batch 3 ---------------------------------------------------
+
+  "terraform-count-to-foreach": [
+    {
+      label: "A count over a list of zones",
+      shows: "Converts, and every instance address changes, so moved blocks are required",
+      input: "resource \"aws_subnet\" \"private\" {\n  count             = length(var.availability_zones)\n  availability_zone = var.availability_zones[count.index]\n}",
+      expectFinding: "TF_REFACTOR_STATE_MOVES",
+    },
+    {
+      label: "A conditional count",
+      shows: "Deliberately not converted: this is the one count that beats for_each",
+      input: "resource \"aws_instance\" \"bastion\" {\n  count         = var.enable_bastion ? 1 : 0\n  instance_type = \"t3.micro\"\n}",
+      expectFinding: "TF_REFACTOR_CONDITIONAL_COUNT",
+    },
+    {
+      label: "A bare number",
+      shows: "Nothing to key by, so converting would mean inventing keys that carry no information",
+      input: "resource \"aws_instance\" \"web\" {\n  count = 3\n}",
+      expectFinding: "TF_REFACTOR_NO_COLLECTION",
+    },
+  ],
+
+  "terraform-moved-block-generator": [
+    {
+      label: "A rename between two types",
+      shows: "Terraform rejects it: the stored attributes belong to the old schema",
+      input: "aws_instance.a -> aws_db_instance.a",
+      expectFinding: "TF_MOVED_TYPE_CHANGE",
+    },
+    {
+      label: "Two resources swapping names",
+      shows: "A cycle has no end state, so it needs a temporary name and two applies",
+      input: "aws_instance.a -> aws_instance.b\naws_instance.b -> aws_instance.a",
+      expectFinding: "TF_MOVED_CYCLE",
+    },
+    {
+      label: "A module rename with the resources listed too",
+      shows: "The module move already covers them, so the extra lines only hide it",
+      input: "module.old -> module.new\nmodule.old.aws_instance.web -> module.new.aws_instance.web",
+      expectFinding: "TF_MOVED_REDUNDANT_INSIDE_MODULE",
+    },
+  ],
+
+  "terraform-state-mv-builder": [
+    {
+      label: "A move with a for_each key",
+      shows: "Brackets and quotes both need shell quoting, or Terraform receives a different address",
+      input: "aws_instance.web[0] -> aws_instance.web[\"primary\"]",
+      expectFinding: "TF_STATEMV_QUOTING",
+    },
+    {
+      label: "Two moves at once",
+      shows: "They run in sequence against the result of the last one, so ordering matters",
+      input: "aws_instance.a -> aws_instance.b\naws_instance.c -> aws_instance.d",
+      expectFinding: "TF_STATEMV_ORDER_MATTERS",
+    },
+  ],
+
+  "terraform-target-flag-builder": [
+    {
+      label: "A single resource",
+      shows: "The commands come out quoted, and the untargeted plan afterwards is part of the output",
+      input: "aws_instance.web",
+      expectFinding: "TF_TARGET_ESCAPE_HATCH",
+    },
+    {
+      label: "A whole module",
+      shows: "Targets everything the module declares, which is rarely what narrowing meant",
+      input: "module.vpc",
+      expectFinding: "TF_TARGET_WHOLE_MODULE",
+    },
+    {
+      label: "Six addresses",
+      shows: "A sign the root module holds things with unrelated lifecycles",
+      input: "aws_instance.a\naws_instance.b\naws_instance.c\naws_instance.d\naws_instance.e\naws_instance.f",
+      expectFinding: "TF_TARGET_TOO_MANY",
+    },
+  ],
+
+  "terraform-outputs-generator": [
+    {
+      label: "A database taking a password",
+      shows: "Any output derived from this needs sensitive = true, because outputs print by default",
+      input: "resource \"aws_db_instance\" \"main\" {\n  identifier = \"main\"\n  password   = var.db_password\n}",
+      expectFinding: "TF_OUT_SENSITIVE_SOURCE",
+    },
+    {
+      label: "A resource with for_each",
+      shows: "A map, not a single value, so the output has to preserve the keys",
+      input: "resource \"aws_subnet\" \"private\" {\n  for_each = var.subnets\n  vpc_id   = var.vpc_id\n}",
+      expectFinding: "TF_OUT_EXPANDED_RESOURCE",
+    },
+  ],
+
+  "terraform-remote-state-generator": [
+    {
+      label: "An S3 backend",
+      shows: "Mirrored into a data source, with the whole-state access cost stated first",
+      input: "terraform {\n  backend \"s3\" {\n    bucket = \"my-state\"\n    key    = \"network/terraform.tfstate\"\n    region = \"eu-west-1\"\n  }\n}",
+      expectFinding: "TF_REMOTE_STATE_READS_EVERYTHING",
+    },
+    {
+      label: "A local backend",
+      shows: "Works on the machine that has both directories, and nowhere else",
+      input: "terraform {\n  backend \"local\" {\n    path = \"terraform.tfstate\"\n  }\n}",
+      expectFinding: "TF_REMOTE_STATE_LOCAL",
+    },
+  ],
+
+  "terraform-provider-block-generator": [
+    {
+      label: "A configuration using the Docker provider",
+      shows: "docker is kreuzwerker/docker, so omitting source makes init fail confusingly",
+      input: "resource \"docker_container\" \"app\" {\n  name = \"app\"\n}",
+      expectFinding: "TF_PROVIDER_NOT_HASHICORP",
+    },
+    {
+      label: "A resource pinned to an aliased provider",
+      shows: "The alias needs its own provider block, and a module needs it passed explicitly",
+      input: "resource \"aws_s3_bucket\" \"eu\" {\n  provider = aws.eu_west\n  bucket   = \"eu\"\n}",
+      expectFinding: "TF_PROVIDER_ALIAS_REQUIRED",
+    },
+  ],
+
+  "terraform-gitignore-generator": [
+    {
+      label: "The wildcard that eats the lock file",
+      shows: "Matches .terraform.lock.hcl as well as the directory, so provider versions stop being pinned",
+      input: ".terraform*\n*.tfstate\n*.tfstate.*\n*.tfvars\n!terraform.tfvars.example",
+      expectFinding: "TF_GITIGNORE_LOCK_EXCLUDED",
+    },
+    {
+      label: "State ignored, backups not",
+      shows: "terraform.tfstate.backup holds the same secrets and *.tfstate does not match it",
+      input: ".terraform/\n*.tfstate\n*.tfplan\n*.tfvars",
+      expectFinding: "TF_GITIGNORE_NO_TFSTATE_BACKUP",
+    },
+  ],
+
+  "terraform-to-opentofu-migration": [
+    {
+      label: "A constraint allowing Terraform 1.6",
+      shows: "Past the fork point, so state may not come back",
+      input: "terraform {\n  required_version = \">= 1.6.0\"\n}",
+      expectFinding: "TOFU_STATE_MAY_NOT_RETURN",
+    },
+    {
+      label: "An HCP Terraform workspace",
+      shows: "The one thing that does not port, and it decides the shape of the whole migration",
+      input: "terraform {\n  cloud {\n    organization = \"acme\"\n    workspaces {\n      name = \"prod\"\n    }\n  }\n}",
+      expectFinding: "TOFU_CLOUD_BLOCK",
+    },
+    {
+      label: "A configuration pinned at 1.5",
+      shows: "At the fork point, so state moves both ways while you decide",
+      input: "terraform {\n  required_version = \"~> 1.5.0\"\n\n  backend \"s3\" {\n    bucket = \"my-state\"\n  }\n}",
+      expectFinding: "TOFU_STATE_COMPATIBLE",
+    },
+  ],
+
+  "tfvars-to-json-converter": [
+    {
+      label: "A file with a comment",
+      shows: "The values convert and the comment cannot, so it is quoted back before it is lost",
+      input: "# Raised for TICKET-4821, do not lower without asking.\ninstance_count = 12\nregion = \"eu-west-1\"",
+      expectFinding: "TFVARS_JSON_COMMENTS_LOST",
+    },
+    {
+      label: "A reference in a tfvars file",
+      shows: "Already invalid: there is no expression language while a tfvars file is read",
+      input: "region = var.region",
+      expectFinding: "TFVARS_JSON_EXPRESSION",
+    },
+    {
+      label: "A credential",
+      shows: "Converting changes the filename, and a .gitignore rule for *.tfvars will not match the new one",
+      input: "db_password = \"REPLACE_ME\"\nregion = \"eu-west-1\"",
+      expectFinding: "TFVARS_JSON_SECRET",
+    },
+  ],
+
+  // --- Terraform batch 2 ---------------------------------------------------
+
+  "terraform-version-constraint-parser": [
+    {
+      label: "A minor-freedom constraint",
+      shows: "Two components, so the minor may move and the next major cannot arrive",
+      input: "\"~> 5.0\"",
+      expectFinding: "TF_VER_PESSIMISTIC_MINOR",
+    },
+    {
+      label: "No upper bound",
+      shows: "Satisfied by any future major, so a breaking release can land with no change from you",
+      input: "\">= 1.5.0\"",
+      expectFinding: "TF_VER_NO_UPPER",
+    },
+    {
+      label: "A set nothing satisfies",
+      shows: "Init fails every run, and the message sounds like a missing version in the registry",
+      input: "\">= 2.0.0, < 1.0.0\"",
+      expectFinding: "TF_VER_IMPOSSIBLE",
+    },
+  ],
+
+  "terraform-resource-address-parser": [
+    {
+      label: "A for_each key inside a module",
+      shows: "Two steps, a stable key, and brackets that need quoting on the command line",
+      input: "module.vpc.aws_subnet.private[\"eu-west-1a\"]",
+      expectFinding: "TF_ADDR_SHELL_QUOTING",
+    },
+    {
+      label: "An attribute on the end",
+      shows: "Valid as an expression and rejected as an address, and the error names the resource",
+      input: "aws_instance.web.id",
+      expectFinding: "TF_ADDR_ATTRIBUTE_SUFFIX",
+    },
+    {
+      label: "A count index",
+      shows: "Positional, so removing an earlier element makes this address point somewhere else",
+      input: "aws_instance.web[0]",
+      expectFinding: "TF_ADDR_COUNT_INDEX",
+    },
+  ],
+
+  "terraform-cidrsubnet-calculator": [
+    {
+      label: "newbits read as the target prefix",
+      shows: "16 plus 24 is 40, so the plan fails and the error is about the extension rather than the argument",
+      input: "cidrsubnet(\"10.0.0.0/16\", 24, 1)",
+      expectFinding: "TF_CIDR_NEWBITS_RELATIVE",
+    },
+    {
+      label: "A netnum past the end",
+      shows: "Two newbits gives four subnets, so netnum 4 does not exist",
+      input: "cidrsubnet(\"10.0.0.0/16\", 2, 4)",
+      expectFinding: "TF_CIDR_NETNUM_RANGE",
+    },
+    {
+      label: "Two calls that overlap",
+      shows: "Different newbits off one prefix, so netnum means a different step in each",
+      input: "cidrsubnet(\"10.0.0.0/16\", 8, 1)\ncidrsubnet(\"10.0.0.0/16\", 4, 0)",
+      expectFinding: "TF_CIDR_OVERLAP",
+    },
+  ],
+
+  "terraform-import-block-generator": [
+    {
+      label: "A bucket and a queue",
+      shows: "The queue is the interesting one: it imports by URL, not by name and not by ARN",
+      input: "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"my-logs\"\n}\n\nresource \"aws_sqs_queue\" \"jobs\" {\n  name = \"jobs\"\n}",
+      expectFinding: "TF_IMPORT_ID_KNOWN",
+    },
+    {
+      label: "A resource with for_each",
+      shows: "One import block is not enough, and the error will not mention the missing key",
+      input: "resource \"aws_subnet\" \"private\" {\n  for_each = var.subnets\n  vpc_id   = var.vpc_id\n}",
+      expectFinding: "TF_IMPORT_EXPANDED",
+    },
+  ],
+
+  "terraform-lock-file-viewer": [
+    {
+      label: "Locally computed hashes only",
+      shows: "Tied to the machine that ran init, so another platform fails the checksum",
+      input: "provider \"registry.terraform.io/hashicorp/aws\" {\n  version     = \"5.31.0\"\n  constraints = \"~> 5.0\"\n  hashes      = [\"h1:abc\"]\n}",
+      expectFinding: "TF_LOCK_NO_ZH",
+    },
+    {
+      label: "A version its own constraint excludes",
+      shows: "The constraint was tightened without re-running init, so the two disagree",
+      input: "provider \"registry.terraform.io/hashicorp/aws\" {\n  version     = \"4.67.0\"\n  constraints = \"~> 5.0\"\n  hashes      = [\"zh:abc\", \"h1:def\"]\n}",
+      expectFinding: "TF_LOCK_OUTSIDE_CONSTRAINT",
+    },
+  ],
+
+  "terraform-variables-checker": [
+    {
+      label: "A required variable with no value",
+      shows: "Terraform prompts on stdin rather than failing, which is how a pipeline hangs silently",
+      input: "variable \"region\" {\n  type        = string\n  description = \"Where to deploy.\"\n}",
+      expectFinding: "TF_VAR_REQUIRED_MISSING",
+    },
+    {
+      label: "A typo in a tfvars key",
+      shows: "Only a warning, so the apply succeeds and the variable keeps its default",
+      input: "variable \"instance_count\" {\n  type    = number\n  default = 1\n}\n\ninstance_cout = 3",
+      expectFinding: "TF_VAR_UNDECLARED",
+    },
+    {
+      label: "A string where a list is declared",
+      shows: "Terraform converts what it can, and this is not one of those cases",
+      input: "variable \"zones\" {\n  type = list(string)\n}\n\nzones = \"eu-west-1a\"",
+      expectFinding: "TF_VAR_TYPE_MISMATCH",
+    },
+  ],
+
+  "tfvars-to-env-vars": [
+    {
+      label: "A map value",
+      shows: "The export has to hold JSON, because Terraform only parses primitives from an environment variable",
+      input: "region = \"eu-west-1\"\ntags = {\n  env = \"prod\"\n}",
+      expectFinding: "TF_ENV_COMPLEX_JSON",
+    },
+    {
+      label: "A reference in a tfvars file",
+      shows: "There is no expression language while a tfvars file is read, so this cannot work at all",
+      input: "region = var.region",
+      expectFinding: "TF_ENV_EXPRESSION",
+    },
+  ],
+
+  "terraform-deprecation-checker": [
+    {
+      label: "A quoted type name",
+      shows: "Correct in 0.11 and an error since 0.12",
+      input: "variable \"region\" {\n  type = \"string\"\n}",
+      expectFinding: "TF_DEP_QUOTED_TYPE",
+    },
+    {
+      label: "The template_file data source",
+      shows: "The provider has no Apple Silicon build, so init fails on a recent Mac",
+      input: "data \"template_file\" \"init\" {\n  template = file(\"init.sh\")\n}",
+      expectFinding: "TF_DEP_TEMPLATE_FILE",
+    },
+    {
+      label: "An interpolation-only string",
+      shows: "Still works, and converts the result to a string on the way through",
+      input: "bucket = \"${var.bucket_name}\"",
+      expectFinding: "TF_DEP_INTERPOLATION_ONLY",
+    },
+  ],
+
+  "terraform-state-viewer": [
+    {
+      label: "A database password in state",
+      shows: "Reported by attribute path only, and the value is never shown",
+      input: "{\n  \"version\": 4,\n  \"serial\": 1,\n  \"resources\": [\n    {\n      \"mode\": \"managed\",\n      \"type\": \"aws_db_instance\",\n      \"name\": \"main\",\n      \"instances\": [\n        { \"attributes\": { \"identifier\": \"main\", \"password\": \"REPLACE_ME\" } }\n      ]\n    }\n  ]\n}",
+      expectFinding: "TF_STATE_PLAINTEXT_SECRETS",
+    },
+    {
+      label: "A tainted instance",
+      shows: "Destroyed and recreated on the next apply, with nothing in the configuration to explain it",
+      input: "{\n  \"version\": 4,\n  \"serial\": 1,\n  \"resources\": [\n    {\n      \"mode\": \"managed\",\n      \"type\": \"aws_instance\",\n      \"name\": \"web\",\n      \"instances\": [{ \"tainted\": true, \"attributes\": { \"id\": \"i-1\" } }]\n    }\n  ]\n}",
+      expectFinding: "TF_STATE_TAINTED",
+    },
+  ],
+
+  "terraform-plan-json-viewer": [
+    {
+      label: "A forced replacement",
+      shows: "replace_paths names the attribute the provider cannot change in place",
+      input: "{\n  \"resource_changes\": [\n    {\n      \"address\": \"aws_instance.web\",\n      \"change\": {\n        \"actions\": [\"delete\", \"create\"],\n        \"replace_paths\": [[\"instance_type\"]]\n      }\n    }\n  ]\n}",
+      expectFinding: "TF_PLAN_REPLACE_BECAUSE",
+    },
+    {
+      label: "A sensitive value in the JSON",
+      shows: "The readable plan would print (sensitive value); this document carries it",
+      input: "{\n  \"resource_changes\": [\n    {\n      \"address\": \"aws_db_instance.main\",\n      \"change\": {\n        \"actions\": [\"update\"],\n        \"after\": { \"password\": \"REPLACE_ME\" },\n        \"after_sensitive\": { \"password\": true }\n      }\n    }\n  ]\n}",
+      expectFinding: "TF_PLAN_SENSITIVE_NOT_REDACTED",
+    },
+    {
+      label: "A destroy",
+      shows: "Not reversible by re-running apply, and prevent_destroy is the only guard",
+      input: "{\n  \"resource_changes\": [\n    {\n      \"address\": \"aws_db_instance.main\",\n      \"change\": { \"actions\": [\"delete\"] }\n    }\n  ]\n}",
+      expectFinding: "TF_PLAN_DESTROY",
+    },
+  ],
+
+  // --- Docker structure ----------------------------------------------------
+
+  "dockerfile-multi-stage-analyzer": [
+    {
+      label: "A misspelled stage name",
+      shows: "Docker reads the target as an image and fails at the pull, so the error mentions the registry rather than the typo",
+      input: "FROM golang:1.22 AS builder\nRUN go build -o /app .\n\nFROM alpine\nCOPY --from=bulider /app /app",
+      expectFinding: "DOCKER_COPY_FROM_UNKNOWN",
+    },
+    {
+      label: "A stage nothing uses",
+      shows: "BuildKit skips it, so it is dead weight in the file rather than wasted build time",
+      input: "FROM alpine AS used\nRUN touch /a\n\nFROM alpine AS orphan\nRUN touch /b\n\nFROM alpine\nCOPY --from=used /a /a",
+      expectFinding: "DOCKER_STAGE_UNREACHABLE",
+    },
+    {
+      label: "A build token in the builder stage",
+      shows: "It is not in the final image and it is in the build cache, and --target on that stage hands it over",
+      input: "FROM alpine AS builder\nENV NPM_TOKEN=REPLACE_ME\nRUN npm ci\n\nFROM alpine\nCOPY --from=builder /app /app",
+      expectFinding: "DOCKER_SECRET_IN_BUILDER",
+    },
+  ],
+
+  "dockerignore-validator": [
+    {
+      label: "A negation above its exclusion",
+      shows: "Order decides the result, so this line does nothing where it is",
+      input: ".git\nnode_modules\n!secrets/public.pem\nsecrets/",
+      expectFinding: "DOCKERIGNORE_NEGATION_NO_MATCH",
+    },
+    {
+      label: "A leading slash copied from .gitignore",
+      shows: "It is stripped before matching, so it is not the anchor it looks like",
+      input: ".git\nnode_modules\n/dist",
+      expectFinding: "DOCKERIGNORE_LEADING_SLASH",
+    },
+    {
+      label: "A catch-all with re-includes",
+      shows: "Valid and deliberate, and it excludes the Dockerfile too, which BuildKit honours",
+      input: ".git\n*\n!src\n!package.json\n!package-lock.json",
+      expectFinding: "DOCKERIGNORE_EXCLUDES_DOCKERFILE",
+    },
+  ],
+
+  // --- Terraform -----------------------------------------------------------
+
+  "hcl-to-json-converter": [
+    {
+      label: "An expression becomes a string",
+      shows: "JSON has no expression type, so a bare reference has to be wrapped and is then indistinguishable from literal text",
+      input: "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = var.bucket_name\n}",
+      expectFinding: "TF-JSON-EXPRESSIONS",
+    },
+    {
+      label: "A literal-only block",
+      shows: "With no expressions the conversion is lossless, which is the case JSON syntax is good for",
+      input: "resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"my-logs\"\n  versioning = true\n}",
+      expectFinding: "TF-JSON-EQUIVALENT",
+    },
+  ],
+
+  "terraform-module-source-validator": [
+    {
+      label: "version on a git source",
+      shows: "version is registry-only, and deleting it to fix the error leaves the module completely unpinned",
+      input: "module \"vpc\" {\n  source  = \"git::https://github.com/org/tf-vpc.git\"\n  version = \"1.2.3\"\n}",
+      expectFinding: "TF-MOD-VERSION-IGNORED",
+    },
+    {
+      label: "A git source with no ref",
+      shows: "Terraform clones the default branch, so the module changes whenever somebody merges",
+      input: "module \"vpc\" {\n  source = \"git::https://github.com/org/tf-vpc.git\"\n}",
+      expectFinding: "TF-MOD-GIT-UNPINNED",
+    },
+  ],
+
+  "terraform-backend-config-decoder": [
+    {
+      label: "No state locking",
+      shows: "Two concurrent applies overwrite each other, and nothing reports it until resources go missing",
+      input: "terraform {\n  backend \"s3\" {\n    bucket  = \"my-state\"\n    key     = \"prod/terraform.tfstate\"\n    region  = \"eu-west-1\"\n    encrypt = true\n  }\n}",
+      expectFinding: "TF-BACKEND-S3-NO-LOCK",
+    },
+    {
+      label: "A variable in the backend",
+      shows: "The backend is initialised before variables exist, so this can never work and the error names the variable",
+      input: "terraform {\n  backend \"s3\" {\n    bucket = var.state_bucket\n    key    = \"prod/terraform.tfstate\"\n  }\n}",
+      expectFinding: "TF-BACKEND-INTERPOLATION",
+    },
+  ],
+
+  "terraform-naming-convention-validator": [
+    {
+      label: "A hyphen in the name",
+      shows: "The label is legal and the reference is not, so the resource can never be used",
+      input: "resource \"aws_s3_bucket\" \"my-logs\" {}",
+      expectFinding: "TF-NAME-HYPHEN",
+    },
+    {
+      label: "The same address twice",
+      shows: "Terraform rejects it, and neither block looks wrong on its own when they are in different files",
+      input: "resource \"aws_s3_bucket\" \"logs\" {}\nresource \"aws_s3_bucket\" \"logs\" {}",
+      expectFinding: "TF-NAME-DUPLICATE",
+    },
+  ],
+
+  "url-encoder-decoder": [
+    {
+      label: "A value with a slash",
+      shows: "encodeURI leaves the slash, so the value adds a path segment; encodeURIComponent escapes it",
+      input: "a/b?c=d&e",
+      expectFinding: "URL-WHICH-FUNCTION",
+    },
+    {
+      label: "Encoded twice",
+      shows: "Escapes survive one decode, which means a value was encoded by the app and again by the client",
+      input: "a%2520b",
+      expectFinding: "URL-DOUBLE-ENCODED",
+    },
+  ],
+
+  "html-entity-encoder-decoder": [
+    {
+      label: "An entity missing its semicolon",
+      shows: "Browsers accept it and strict XML parsers do not, which is a sanitiser bypass",
+      input: "a &amp b",
+      expectFinding: "HTML-UNTERMINATED-ENTITY",
+    },
+    {
+      label: "Escaped twice",
+      shows: "&amp;amp; shows as a literal ampersand on the page, from a template escaping an already-escaped value",
+      input: "&amp;lt;script&amp;gt;",
+      expectFinding: "HTML-DOUBLE-ESCAPED",
+    },
+  ],
+
+  "hex-encoder-decoder": [
+    {
+      label: "An odd digit count",
+      shows: "One digit is missing, and front-padding and back-padding give different bytes",
+      input: "68656c6c6",
+      expectFinding: "HEX-ODD-LENGTH",
+    },
+    {
+      label: "Bytes that are not text",
+      shows: "Control bytes mean this is binary, so the text column is a rendering rather than a value",
+      input: "00010203ff",
+      expectFinding: "HEX-NOT-TEXT",
+    },
+  ],
+
+  "base32-encoder-decoder": [
+    {
+      label: "Valid in both alphabets",
+      shows: "RFC 4648 and Crockford share these symbols and decode them to different bytes",
+      input: "MZXW6",
+      expectFinding: "B32-AMBIGUOUS-ALPHABET",
+    },
+    {
+      label: "Unpadded, as a TOTP secret arrives",
+      shows: "Legal for its format and rejected by a strict RFC 4648 decoder, which pads to a multiple of eight",
+      input: "MZXW6YTBOI",
+      expectFinding: "B32-NO-PADDING",
+    },
+  ],
+
+  "string-escape-converter": [
+    {
+      label: "A single quote",
+      shows: "The shell form is the one to read: a backslash does not escape a quote inside single quotes",
+      input: "O'Brien",
+      expectFinding: "ESC-SHELL-QUOTE",
+    },
+    {
+      label: "A control character",
+      shows: "Invisible, and it truncates the value in any C-based consumer",
+      input: "a\u0000b",
+      expectFinding: "ESC-CONTROL-CHARS",
+    },
+  ],
+
+  "punycode-converter": [
+    {
+      label: "A label mixing two scripts",
+      shows: "The homograph pattern: it renders like a name you trust and resolves elsewhere",
+      input: "аpple.com",
+      expectFinding: "IDN-MIXED-SCRIPT",
+    },
+    {
+      label: "Already encoded",
+      shows: "Decoding shows what a user would have seen in the address bar",
+      input: "xn--mnchen-3ya.de",
+      expectFinding: "IDN-ALREADY-PUNYCODE",
+    },
+  ],
+
+  "hash-identifier": [
+    {
+      label: "A 32-byte digest",
+      shows: "Four algorithms produce this length and the digest carries nothing to say which",
+      input: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      expectFinding: "HASH-LENGTH-AMBIGUOUS",
+    },
+    {
+      label: "A 16-byte digest",
+      shows: "MD5, MD4 and NTLM share this length, and all three are broken",
+      input: "d41d8cd98f00b204e9800998ecf8427e",
+      expectFinding: "HASH-WEAK-ALGORITHM",
+    },
+  ],
+
+  "password-hash-inspector": [
+    {
+      label: "Argon2 with too little memory",
+      shows: "Memory is what resists GPUs, and raising iterations instead does not compensate",
+      input: "$argon2id$v=19$m=4096,t=3,p=1$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG",
+      expectFinding: "PWHASH-ARGON2-MEMORY-LOW",
+    },
+    {
+      label: "A bare SHA-256 as a password hash",
+      shows: "No salt and no work factor, so one table covers every account",
+      input: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      expectFinding: "PWHASH-BARE-DIGEST",
+    },
+  ],
+
   "mcp-server-config-validator": [
     {
       label: "Servers under no recognised key",

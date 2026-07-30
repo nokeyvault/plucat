@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "There are two kinds of hash in here and only one of them travels",
+  intro: "This one distinction explains the checksum errors that appear when a different machine runs init on a configuration that has worked for months.",
+  sections: [
+    { heading: "zh comes from the registry and covers every platform", body: "A zh entry is the SHA256 of an official release archive, taken from the registry's signed checksum list. Terraform records all of them when it can verify the signature, so a lock file with zh hashes works on any platform." },
+    { heading: "h1 is computed locally and covers only what was installed", body: "An h1 entry is a hash of the extracted package, computed on the machine that ran init. It exists only for the platforms that machine downloaded. A lock file with h1 entries and no zh entries is tied to the operating system that wrote it, and init elsewhere fails with a checksum mismatch that reads like tampering." },
+    { heading: "The fix is providers lock with explicit platforms", body: "terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64 records hashes for each, and the result is committed. Run it whenever a provider is added or upgraded, listing whatever your CI runners and your laptops actually are." },
+    { heading: "This file must be committed", body: "It is the only record of which provider versions were used, and the only thing that stops two people getting different providers from identical configuration. The usual reason it is missing is a .gitignore with .terraform* rather than .terraform/, which catches this file as collateral." },
+    { heading: "An entry with no constraints line was inferred", body: "Terraform worked the provider out from resource type names rather than being told. It works, and nothing in the configuration states which versions are acceptable, so the next init can select anything." },
+    { heading: "A locked version outside its own constraint blocks planning", body: "Somebody tightened the constraint without re-running init, so the two disagree. terraform init -upgrade selects a version inside the new constraint and rewrites the entry." },
+  ],
+};
+---
+
+<Tool slug="terraform-lock-file-viewer">
+  <span slot="intro" set:html={"Read the lock file and get the answer to the question it usually raises: why does <code>init</code> work here and fail in CI? It is almost always which <em>kind</em> of hash is recorded."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label=".terraform.lock.hcl"
+      placeholder={"provider \"registry.terraform.io/hashicorp/aws\" {\n  version     = \"5.31.0\"\n  constraints = \"~> 5.0\"\n  hashes = [\n    \"h1:abc\",\n    \"zh:def\",\n  ]\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Read"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { viewLockFile } from "../lib/tools/terraform-files";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Lock File Viewer",
+      exportName: "terraform-lock-file-viewer",
+      analyze: (input) => viewLockFile(input),
+    });
+  }
+</script>

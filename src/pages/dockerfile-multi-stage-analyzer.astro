@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A bad stage name produces a registry error, not a typo report",
+  intro: "That one behaviour is why a graph is more useful here than a rule list. Docker cannot tell a misspelled stage from an image it has not heard of, so it tries to pull it.",
+  sections: [
+    { heading: "An unrecognised --from is treated as an image", body: "There is no separate namespace for stage names. COPY --from=bulider is a valid instruction referring to an image called bulider, so the build fails at the pull with an authentication or not-found error. People then check their registry credentials, which are fine. The fix is a spelling correction three lines up." },
+    { heading: "A stage can only copy from one above it", body: "File order is the order, and it is not inferred from the dependency graph. Referring to a stage defined lower down fails, and so does a stage copying from itself, which happens when two aliases get transposed during a refactor." },
+    { heading: "An unused stage costs nothing with BuildKit and is not free without it", body: "BuildKit builds only what the target needs, so a dead stage is skipped. The classic builder walks the file and builds all of them. Since BuildKit has been the default for a while this is mostly a readability problem now, with one exception: if CI builds with --target set past the dead stage, it does get built, so deleting it breaks a pipeline nobody reading this file can see." },
+    { heading: "A secret in a discarded stage is not in the image, and is not safe either", body: "This is worth being precise about, because the loose version of the advice is wrong. A credential set in a builder stage genuinely does not ship in the final image, so docker history on the pushed image will not show it. It is written into the build cache layer, and anybody who runs the build with --target pointed at that stage gets a runnable image containing it. RUN --mount=type=secret keeps it out of any layer at all, which is the difference that matters." },
+    { heading: "Two stages with the same alias is accepted", body: "Docker does not reject it. A COPY --from naming that alias resolves to one of them, the build succeeds, and the wrong artefact is in the image. This is the failure mode with no error message attached, which is why it is worth checking for rather than waiting to notice." },
+    { heading: "What this cannot see", body: "Whether the build works, whether the copied paths exist, or how large the result is. It reads the text you paste, in your browser, and never runs Docker. Anything that looks like a credential is reported by key name with the value redacted." },
+  ],
+};
+---
+
+<Tool slug="dockerfile-multi-stage-analyzer">
+  <span slot="intro" set:html={"Get the stage graph for a multi-stage Dockerfile: which stages reach the final image, which are dead, and whether every <code>COPY --from</code> resolves to a stage that exists above it."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Dockerfile"
+      placeholder={"FROM golang:1.22 AS builder\nWORKDIR /src\nCOPY . .\nRUN go build -o /out/app ./cmd/app\n\nFROM gcr.io/distroless/static:nonroot\nCOPY --from=builder /out/app /app\nENTRYPOINT [\"/app\"]"}
+      accept=".dockerfile,Dockerfile,.txt,text/plain"
+      runLabel="Analyze"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeMultiStage } from "../lib/tools/docker-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Dockerfile Multi-Stage Build Analyzer",
+      exportName: "dockerfile-multi-stage-analyzer",
+      analyze: (input) => analyzeMultiStage(input),
+    });
+  }
+</script>

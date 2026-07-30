@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "~> 1.2 and ~> 1.2.0 are not the same constraint",
+  intro: "The pessimistic operator lets the rightmost component you wrote increment. How much freedom that gives depends entirely on how many components you wrote, which is why two constraints that look alike behave differently.",
+  sections: [
+    { heading: "Two components lets the minor move", body: "~> 5.0 means at least 5.0.0 and less than 6.0.0. The minor is the rightmost component, so 5.1, 5.31 and 5.99 are all allowed and 6.0.0 is not. This is what most people want from a provider: bug fixes and new resources arrive, and a major cannot land without an edit." },
+    { heading: "Three components lets only the patch move", body: "~> 5.2.0 means at least 5.2.0 and less than 5.3.0. Now the patch is the rightmost component, so 5.3.0 is excluded. That is a much tighter pin than it looks, and a minor release carrying a fix you need will not be picked up until somebody changes this line." },
+    { heading: "No upper bound means a major can arrive on its own", body: ">= 1.5.0 is satisfied by 2.0.0 and by 9.0.0. A provider major is allowed to remove arguments, and a core major has removed syntax before. Because nothing changed in your repository, the failure lands on whoever runs init next and looks like their problem." },
+    { heading: "An exact pin is right for core and usually wrong for a provider", body: "For a provider, .terraform.lock.hcl already records the exact version, so pinning the constraint too just stops patch fixes. For required_version an exact pin means every person and every pipeline must match, which is defensible when a container image or a .terraform-version file guarantees it and a support burden otherwise." },
+    { heading: "A contradiction reads like a registry problem", body: ">= 2.0.0, < 1.0.0 admits nothing. Terraform reports that it could not find a matching version, which sounds like the registry is missing something rather than like the constraint being impossible. Bounds that merely touch, such as >= 2.0.0, < 2.0.0, fail the same way." },
+    { heading: "A prerelease is never matched by a range", body: "1.0.0-beta1 is only selected by an exact constraint. So >= 1.0.0-beta1 will not pick up beta2, and once the final release exists it is not what you get either. Pin exactly while you need a prerelease, and move off it when there is a release." },
+  ],
+};
+---
+
+<Tool slug="terraform-version-constraint-parser">
+  <span slot="intro" set:html={"Get the actual range a constraint allows. The one worth checking is <code>~&gt;</code>, where two components and three components mean different things and both look equally deliberate."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Constraints or a terraform block"
+      placeholder={"terraform {\n  required_version = \">= 1.5.0\"\n\n  required_providers {\n    aws = {\n      source  = \"hashicorp/aws\"\n      version = \"~> 5.0\"\n    }\n  }\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Parse"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { parseVersionConstraints } from "../lib/tools/terraform-refs";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Version Constraint Parser",
+      exportName: "terraform-version-constraint-parser",
+      analyze: (input) => parseVersionConstraints(input),
+    });
+  }
+</script>

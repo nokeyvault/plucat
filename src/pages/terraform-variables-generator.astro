@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A type is the cheapest validation Terraform has",
+  intro: "It costs one line and it catches the wrong shape where the value is set, rather than several modules deeper where it is finally used.",
+  sections: [
+    { heading: "The inferred type is a guess, not an analysis", body: "list(string) is inferred from indexing or iteration, and the real type could be a set, a list of objects, or list(any). The wrong guess fails at the point the value is used rather than at the declaration, so each one is worth checking against what callers actually pass." },
+    { heading: "Without a type, everything is any", body: "And a wrong value is not caught anywhere near where it was set. It surfaces wherever the value finally lands, often several modules down, as an error about a type that appears nowhere in the file the person is reading." },
+    { heading: "None of these gets a default, deliberately", body: "A default is a decision about what happens when nobody chooses, and for most module inputs the honest answer is that there is no sensible default. Remember that a required variable with no value PROMPTS rather than failing, so automation needs -input=false or it hangs." },
+    { heading: "A validation block catches what a type cannot", body: "A region is a string and only some strings are regions. Without a validation block, a typo surfaces as a provider error naming an endpoint nobody recognises. With one, it fails at the variable with a message you wrote." },
+    { heading: "A description is published whether or not you write one", body: "terraform-docs renders the table from these, so an empty description produces a blank column in the module's documentation. Say what the value is for rather than restating the name." },
+    { heading: "sensitive does less than it appears to", body: "It stops Terraform printing the value in plan and apply output. It does nothing about state, where the resolved value is written in plaintext, and nothing about the tfvars file it might be set in. Reading a credential from a secret manager with a data source keeps it out of the variable entirely." },
+  ],
+};
+---
+
+<Tool slug="terraform-variables-generator">
+  <span slot="intro" set:html={"Write the <code>variable</code> blocks for everything a file refers to and does not declare. The types come from how each one is used, which is a guess, and the page says so on every one."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Configuration using var."
+      placeholder={"resource \"aws_instance\" \"web\" {\n  ami           = var.ami_id\n  instance_type = var.instance_type\n  count         = var.instance_count\n}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateVariablesFile } from "../lib/tools/terraform-blocks";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform variables.tf Generator",
+      exportName: "terraform-variables-generator",
+      analyze: (input) => generateVariablesFile(input),
+    });
+  }
+</script>

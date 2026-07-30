@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "An output is not sensitive unless you mark it",
+  intro: "Terraform prints every output at the end of an apply, terraform output shows them on demand, and CI keeps the log. None of that changes because the value happens to be a password.",
+  sections: [
+    { heading: "sensitive = true is opt-in, on every output", body: "Where the value came from something already marked sensitive, Terraform refuses the output rather than printing it, which is the good outcome and the one people rely on without realising. Where the value came from an attribute the provider does not mark, such as a connection string you assembled, it just prints. Mark it yourself." },
+    { heading: "The best answer is often not to output it at all", body: "An output is a public interface. If a consumer can read the value from a secret manager instead, that is fewer copies in fewer logs, and the consumer gets access audited by something built for it." },
+    { heading: "Every output is part of the module's contract", body: "Removing one is a breaking change for whoever reads it, and you cannot see who that is from inside the module. A short, deliberate output list is a feature, not laziness, which is why this page generates candidates rather than a finished file." },
+    { heading: "An expanded resource is not a single value", body: "With for_each the resource is a map, so a bare .id does not exist; a for expression over it keeps the keys, which is almost always what a consumer wants. With count it is a list and needs a splat, and the list order follows the count index, so it shifts when the collection changes in the middle." },
+    { heading: "Module outputs do not travel upwards", body: "A module's output is visible to its caller and no further. Three levels of nesting means declaring the same value three times, which is tedious and is the design: a module boundary is meant to be deliberate rather than transparent." },
+    { heading: "The description is the module's documentation", body: "It is what terraform-docs publishes, whether or not anybody wrote it, so an empty one produces a table with a blank column. Say what the value is for rather than what it is: \"pass to the app's DATABASE_URL\" beats \"the endpoint\"." },
+  ],
+};
+---
+
+<Tool slug="terraform-outputs-generator">
+  <span slot="intro" set:html={"Generate <code>outputs.tf</code> from what a module creates. The finding to read first is about sensitivity: an output prints its value at the end of every apply unless you say otherwise."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Resource or module blocks"
+      placeholder={"resource \"aws_db_instance\" \"main\" {\n  identifier = \"main\"\n  password   = var.db_password\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateTerraformOutputs } from "../lib/tools/terraform-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform outputs.tf Generator",
+      exportName: "terraform-outputs-generator",
+      analyze: (input) => generateTerraformOutputs(input),
+    });
+  }
+</script>

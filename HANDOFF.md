@@ -32,13 +32,13 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Two hundred and twenty-three live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **261 built pages**: 223 tool
+**Two hundred and sixty-seven live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **305 built pages**: 231 tool
 pages, the hub, about, the blog index, thirteen blog posts, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **223 entries, all `live`**, and `src/lib/tools/` holds **150 analysis modules** plus
-**sixty harnesses**, of which thirty-two are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **267 entries, all `live`**, and `src/lib/tools/` holds **161 analysis modules** plus
+**seventy-one harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -61,7 +61,9 @@ before the names:
 | AWS | 5 | Including the IAM Policy Evaluator, the strongest tool here |
 | Networking & scheduling | 4 | CIDR calculator, subnet planner, cron explainer, cron generator |
 | Docker | 4 | Dockerfile linter, docker run converter, image reference parser, Compose converter |
-| Data formats | 3 | JSON validator, YAML validator, YAML/JSON converter |
+| Data formats | 3 |
+| Encode & decode | 9 | Six added 2026-07-30 over one `codec.ts`, each because it has a trap worth naming rather than to reach a number |
+| Cryptography | 4 | Hash identifier and password hash inspector added 2026-07-30. Both PURE and synchronous: they read a string and say what it is, and compute no digest | JSON validator, YAML validator, YAML/JSON converter |
 | Encode & decode | 3 | Base64, timestamp converter, JWT decoder |
 | Cryptography | 2 | Hash generator, algorithm chooser |
 | Terraform | 1 | Validator and `terraform fmt` formatter |
@@ -89,7 +91,7 @@ footer, the category pages and the sitemap, so adding a tool is one entry plus
 one page file.
 
 **The nav dropdown lists categories, not tools.** At twenty-five entries it had
-become a wall rather than a menu; a flat list would be two hundred and twenty-three entries now,
+become a wall rather than a menu; a flat list would be two hundred and thirty-one entries now,
 so the decision has only got more right. Each category links to
 `/category/<key>/`, which is generated from the registry and also targets the
 "kubernetes tools" kind of search that the hub, covering everything, was never
@@ -119,7 +121,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 223 live, 261 HTML files, 150 modules, fifty-eight harnesses, and
+measured state is 267 live, 305 HTML files, 161 modules, fifty-eight harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -199,8 +201,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-07-30 there are **sixty** `__check*.ts` harnesses in
-`src/lib/tools/`, against 150 modules. The table below is the reason to keep
+of 2026-07-30 there are **seventy-one** `__check*.ts` harnesses in
+`src/lib/tools/`, against 161 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -263,6 +265,17 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-redis-inspect.ts` | `redis-inspect.ts`, `redis-command-build.ts` | 104 | redis-cli decoration, the swap-versus-fragmentation boundary, REV argument order, cluster slot discrimination |
 | `__check-text-format.ts` | The Format button: a BOM must not make correct input invalid, broken input is rejected without being rewritten, multi-document YAML keeps its separators | 41, 5 of 5 mutations caught |
 | `__check-crypto-inspect.ts` | `crypto-inspect.ts`. Length names the whole candidate set, never one guess. Real bcrypt and Argon2 strings, and every cost threshold with a negative control | 68 |
+| `__check-hcl-expr.ts` | `hcl-expr.ts`. Hand-worked values for ~60 functions, the places Terraform differs from JavaScript, every refused function refusing by name, the template directives and their `~` markers | 374 |
+| `__check-terraform-expr.ts` | `terraform-expr.ts`. The statement reader, the explanations layered over evaluator errors, instances-not-blocks | 129 |
+| `__check-terraform-blocks.ts` | `terraform-blocks.ts`. The `dynamic` iterator name, `check` warns vs `precondition` stops, type inference per rule, unused vs undeclared, Atlantis `when_modified` | 132 |
+| `__check-terraform-refactor.ts` | `terraform-refactor.ts`. Conditional `count` refused, `moved` blocks always emitted, type changes and cycles rejected, every generated command quoted | 128 |
+| `__check-terraform-generate.ts` | `terraform-generate.ts`. Provider source table both ways, outputs not sensitive by default, `.terraform*` vs `.terraform/` | 128 |
+| `__check-terraform-migrate.ts` | `terraform-migrate.ts`. The 1.6 fork point from both sides, `parseLiteral` refusing rather than guessing | 102 |
+| `__check-terraform-refs.ts` | `terraform-refs.ts`. `~>` window arithmetic, address parsing and shell quoting, cidr math against hand-worked values, import id table | 152 |
+| `__check-terraform-files.ts` | `terraform-files.ts`. `zh` vs `h1` both ways, required-variable prompting, block bodies excluded from tfvars, no credential echoed | 144 |
+| `__check-terraform-json.ts` | `terraform-json.ts`. Paths-not-values in both documents, `after_unknown` vs `*_sensitive`, fragment-level leak check | 107 |
+| `__check-docker-inspect.ts` | `docker-inspect.ts`. `--from` an image vs a typo, forward and self references, transitive reachability, `.dockerignore` negation ordering, value redaction | 95 |
+| `__check-terraform-inspect.ts` | `terraform-inspect.ts`. version-is-registry-only, backend interpolation in both forms, hyphens breaking references, duplicate addresses | 69 |
 | `__check-codec.ts` | `codec.ts`. RFC 4648 vectors both ways, UTF-8 round trips, and the almost-identical variants compared against each other | 82, 7 of 7 mutations caught |
 | `__check-mcp.ts` | All three MCP modules. RFC 6570 expansion against the specification's own example table, the rules where MCP is stricter than JSON-RPC, and that no pasted credential reaches a finding | 176, 11 of 11 mutations caught |
 | `__check-llm.ts` | `llm-wire.ts`, `llm-budget.ts`, `cloud-cost.ts`. Cache break-even read out of the library rather than recomputed, the non-monotonic cache minimum, hand-computed cost totals, and SSE tool-argument reassembly | 119, 12 of 12 mutations caught |
@@ -396,7 +409,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 150, with all sixty harnesses. Something does enforce it now:
+  covers all 161, with all sixty harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script
@@ -425,40 +438,36 @@ Two things were missing and now exist:
   `<IfModule>` so a host missing a module serves the site rather than a 500.
 - **`src/pages/404.astro`**, `noindex` and excluded from the sitemap.
 
-### Deploying only what changed
+### Deploying
 
-`dist/` is 583 files and about 31 MB, and a typical change touches a handful.
-Re-uploading the lot over FTP is slow enough that people start skipping
-deploys, so there is a second folder holding only the difference:
+Upload the contents of `dist/` to the site root. There is no delta folder and
+no upload manifest, by the owner's decision on 2026-07-30.
 
 ```bash
-npm run deploy          # build, check, then write the diff into deploy/
-                        # upload the CONTENTS of deploy/ to the site root
-npm run deploy:confirm   # record that it went out
+npm run deploy          # astro build, then the consistency check
+                        # then upload the CONTENTS of dist/ to the site root
 ```
 
-`deploy/` mirrors the directory structure, so it drags onto the server root
-as-is. `deploy/DEPLOY-NOTES.txt` carries the file list and, importantly, the
-**deletions**, which a copy-only folder cannot express: a page removed from the
-build keeps being served and keeps being indexed until somebody removes it from
-the server by hand. That is not hypothetical here, since eleven reference pages
-were deleted on 2026-07-29.
+A `deploy/` folder holding only the changed files existed until 2026-07-30 and
+was removed because it did not save anything. The reason is worth recording so
+nobody rebuilds it expecting a different result: adding a single tool changes
+the search index, whose content hash is baked into the `Nav` chunk's filename,
+which every page references by that hashed name. So one new tool rewrites all
+275 pages. On the last release the diff was 517 of 619 files, and the only
+releases where it was ever small were pure content edits that touched no
+module. Removing it costs nothing and stops the manifest from going stale.
 
-Three things about it worth not undoing:
+If the delta ever becomes worth having again, the fix is upstream of the diff:
+make `Nav` fetch the search index from a **stable** filename rather than
+importing it by hashed name, so adding a tool stops invalidating every page.
+The diff script is in git history at `e00fc01` if it is wanted back.
 
-- **The manifest only advances on `--confirm`.** A build you never uploaded must
-  not count as deployed, or the next diff silently omits those files and the
-  server keeps serving the old ones with nothing to show for it.
-- **Comparison is by SHA-256, not mtime.** Every build rewrites every HTML file
-  whether or not its content changed, so an mtime comparison reports all 260
-  pages as changed on every run and the folder is no smaller than `dist/`.
-- **`.htaccess` is called out loudly when it is in the set**, for the dotfile
-  reason below.
-
-`deploy/` and `.deploy-manifest.json` are gitignored. `deploy/` is derived and
-`.deploy-manifest.json` describes one machine's upload history, so neither
-belongs in the repo. Note this does not change what is already tracked: the
-`dist/` decision below is untouched and still the owner's call.
+**The one thing a whole-`dist` upload does not do is delete.** A page removed
+from the build keeps being served, and keeps being indexed, until it is removed
+from the server by hand. That is not hypothetical here: eleven reference pages
+were deleted on 2026-07-29. After any release that removes or renames a page,
+delete the old path on the server yourself. Nothing in the build will remind
+you.
 
 Two traps worth keeping written down:
 

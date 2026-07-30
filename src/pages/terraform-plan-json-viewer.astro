@@ -1,0 +1,55 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The readable plan hides sensitive values and the JSON does not",
+  intro: "This catches people out because the human-readable plan is so careful about it. The JSON carries the real value and records the fact that it was meant to be hidden as a separate boolean alongside.",
+  sections: [
+    { heading: "A plan JSON is a credential", body: "Where the terminal prints (sensitive value), the JSON has the value under before or after and a matching entry under before_sensitive or after_sensitive saying it is sensitive. So a plan JSON attached to a ticket, pasted into a chat, or archived as a CI artifact leaks everything the plan touched. Archiving plan JSON for auditing is a common and expensive habit." },
+    { heading: "replace_paths names the attribute forcing a replacement", body: "This is the question people actually have. A replacement shows as delete and create together, and replace_paths lists the attributes the provider cannot change in place. When it is absent, the replacement came from outside the diff: a -replace flag, or a tainted instance in state." },
+    { heading: "A replacement is a destroy, whatever the ordering says", body: "create,delete is create-before-destroy and delete,create is the other way round. Either way the object goes and a new one arrives with a new id, so anything referring to that id changes too, and any data on it is gone unless it was on a separate volume." },
+    { heading: "resource_drift is a separate section people miss", body: "It records what refresh found different from state, and it is not part of the planned changes. A plan can say no changes and still list drift, which is then quietly corrected on the next apply. If a controller owns a field, ignore_changes stops it appearing forever." },
+    { heading: "after_unknown is why a plan can be wrong about what happens next", body: "Anything listed there is decided by the provider at apply time. Where such a value feeds another resource's argument, that argument cannot be planned either, which is how a plan promising an in-place update ends up replacing something downstream." },
+    { heading: "What this cannot see", body: "Whether the plan is correct, or what the values are: it reports paths and actions only, and attribute values are deliberately never shown. Everything runs in your browser and nothing is uploaded." },
+  ],
+};
+---
+
+<Tool slug="terraform-plan-json-viewer">
+  <span slot="intro" set:html={"Read a plan in JSON: what is destroyed, what is replaced and which attribute forces it. Read it here rather than pasting it anywhere else, because this document does not redact sensitive values."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="terraform show -json output"
+      placeholder={"{\n  \"resource_changes\": [\n    {\n      \"address\": \"aws_instance.web\",\n      \"change\": {\n        \"actions\": [\"delete\", \"create\"],\n        \"replace_paths\": [[\"instance_type\"]]\n      }\n    }\n  ]\n}"}
+      accept=".json,.tfstate,.txt,application/json,text/plain"
+      runLabel="Read"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { viewPlanJson } from "../lib/tools/terraform-json";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Plan JSON Viewer",
+      exportName: "terraform-plan-json-viewer",
+      analyze: (input) => viewPlanJson(input),
+    });
+  }
+</script>

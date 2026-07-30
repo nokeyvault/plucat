@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A template sees only the map you pass it",
+  intro: "Not your variables, not your locals, not your resources. That boundary is the first thing people hit when moving an inline string into a template file.",
+  sections: [
+    { heading: "The scope is exactly the second argument", body: "templatefile(path, vars) gives the template vars and nothing else. A template referring to var.something or local.something fails, because neither exists in there. Everything the template needs has to be listed in the map, which is tedious and is what makes a template reusable." },
+    { heading: "Shell syntax collides with interpolation", body: "${HOME} means one thing to a shell and another to Terraform, which tries to resolve it as a template variable and fails before the file is written. This is the commonest failure in a user_data script or a Docker Compose file. Escape it as $${HOME} to pass the literal through." },
+    { heading: "The ~ markers decide whether the output has blank lines", body: "%{ for x in xs } leaves the newline after the directive in the output, so a generated config gets a blank line between every entry, and a JSON document gets a syntax error. %{ for x in xs ~} removes the directive's own line. This is the difference between a template that works and one that nearly does." },
+    { heading: "The directives are a short list", body: "if, else, else if, endif, for and endfor. There is no while, no include and no nesting of templates. A misspelling is reported as an unknown directive, which is at least clear." },
+    { heading: "A template file has no required extension", body: "The convention is .tftpl, and Terraform does not care. Naming it .tpl or .sh.tftpl is fine; what matters is that the path resolves from the module, which is why ${path.module}/ is almost always in front of it." },
+    { heading: "What this cannot see", body: "The file on disk, because there is no disk here. Paste the template text instead. Everything renders in your browser and nothing is uploaded, so a template holding real values is safe to test." },
+  ],
+};
+---
+
+<Tool slug="terraform-templatefile-tester">
+  <span slot="intro" set:html={"Render a template exactly as <code>templatefile</code> would. Put the variables above a line of three dashes and the template below it."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Variables, --- , then the template"
+      placeholder={"ips = [\"10.0.0.1\", \"10.0.0.2\"]\nport = 8080\n---\n%{ for ip in ips ~}\nserver ${ip}:${port}\n%{ endfor ~}"}
+      accept=".tf,.hcl,.tfvars,.tftpl,.txt,text/plain"
+      runLabel="Render"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testTemplateFile } from "../lib/tools/terraform-expr";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform templatefile Tester",
+      exportName: "terraform-templatefile-tester",
+      analyze: (input) => testTemplateFile(input),
+    });
+  }
+</script>

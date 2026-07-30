@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "An unused data source is not free",
+  intro: "It is an API call on every plan and every apply, it counts against the provider's rate limit, and if it cannot be read the plan fails. Dead weight with a running cost.",
+  sections: [
+    { heading: "Deleting an unused variable is not always safe", body: "In a root module it is dead configuration that everybody setting values still has to reason about, so delete it. In a module other people call, that variable is part of the published interface: removing it breaks every caller that sets it, which makes it a major version rather than a tidy-up." },
+    { heading: "An unused local is simply dead", body: "There is no interface to preserve. They accumulate when an expression is factored out of one place and the original is left behind, and they are the cheapest thing on this page to delete." },
+    { heading: "An unused data source has a real cost", body: "Terraform reads it on every plan whether or not anything uses it. On an account near a rate limit that is a plan that fails intermittently, for a value nobody consumes. If it is there to probe something, a check block is where it belongs, because a failure there is a warning rather than a failed plan." },
+    { heading: "A reference with no declaration fails at plan", body: "Terraform's message is clear enough on its own. It appears here because in a module split across files the declaration may be in a file you did not paste, which is the same reason this page cannot be trusted on a partial module." },
+    { heading: "Outputs are not checked, on purpose", body: "An output exists to be consumed by something outside the module, so nothing inside it refers to one. \"Unused\" is not a thing that can be determined from the module, and reporting them all would be noise." },
+    { heading: "This only sees what you pasted", body: "A module is every .tf file in its directory and Terraform does not care which file anything is in. So a variable used in a file you did not include looks unused here. Concatenate the directory before trusting a finding that looks wrong." },
+  ],
+};
+---
+
+<Tool slug="terraform-linter">
+  <span slot="intro" set:html={"Find what is declared and never used, and what is used and never declared. One of these costs money on every plan, and one of them is a breaking change to delete."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="A module, or as much of it as you have"
+      placeholder={"variable \"unused\" {\n  type = string\n}\n\ndata \"aws_ami\" \"ubuntu\" {\n  most_recent = true\n}\n\nresource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"my-logs\"\n}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { lintUnusedDeclarations } from "../lib/tools/terraform-blocks";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Unused Declaration Linter",
+      exportName: "terraform-linter",
+      analyze: (input) => lintUnusedDeclarations(input),
+    });
+  }
+</script>

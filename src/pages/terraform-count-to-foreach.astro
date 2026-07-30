@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The rewrite is easy and the state consequence is the whole job",
+  intro: "count instances live at [0] and [1]. for_each instances live at their key. Terraform sees one set of addresses disappear and another appear, and its default response is destroy and create.",
+  sections: [
+    { heading: "Every instance address changes", body: "That is the entire risk. A configuration that converts cleanly and applies without moved blocks will destroy and recreate every instance the resource manages. On a subnet that is disruptive; on a database or a volume it is data loss. The plan says so plainly, which is why the rule is to read it and stop if it shows a destroy." },
+    { heading: "for_each keys are stable and count indices are not", body: "This is the reason to convert at all. Remove the second element of a three-element count and Terraform renumbers the third, so it destroys and recreates something you did not touch. A for_each keyed by a region name or an environment leaves the others alone, because identity comes from the key rather than from position." },
+    { heading: "The conditional count is the one to keep", body: "count = var.enabled ? 1 : 0 is create-or-do-not, and for_each expresses it as a set that is empty or has one member. That is longer, harder to read, and gives the instance a key nobody needs. This page deliberately refuses to convert it." },
+    { heading: "toset discards order and collapses duplicates", body: "A set has neither. A list with a repeated element produces fewer instances than the count did, silently, and nothing reports the difference. For a list of objects, toset will not do at all: build the map yourself with a for expression and choose a key that means something." },
+    { heading: "Indexed references elsewhere break too", body: "aws_subnet.private[0].id has no meaning once the resource is keyed, and the error appears in whichever file holds the reference rather than in the file that changed. Terraform says the resource has no index, which does not mention that the collection type changed." },
+    { heading: "moved blocks need Terraform 1.1", body: "Before that, the only route is terraform state mv: one person, one state, no plan, and nothing recorded in the repository. Everyone else's state has to be moved by hand the same way. A moved block is reviewed in a pull request and applies everywhere, including in CI." },
+  ],
+};
+---
+
+<Tool slug="terraform-count-to-foreach">
+  <span slot="intro" set:html={"Rewrite <code>count</code> as <code>for_each</code> and get the <code>moved</code> blocks the change requires. Without them the refactor destroys every existing instance and creates replacements."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Blocks using count"
+      placeholder={"resource \"aws_subnet\" \"private\" {\n  count             = length(var.availability_zones)\n  availability_zone = var.availability_zones[count.index]\n  cidr_block        = cidrsubnet(var.vpc_cidr, 8, count.index)\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertCountToForEach } from "../lib/tools/terraform-refactor";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform count to for_each Converter",
+      exportName: "terraform-count-to-foreach",
+      analyze: (input) => convertCountToForEach(input),
+    });
+  }
+</script>

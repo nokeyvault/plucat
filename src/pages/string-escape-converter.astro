@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Six targets, and the shell one is a security boundary",
+  intro: "Every target below escapes different characters for different reasons. Two of them fail in ways that are not formatting problems.",
+  sections: [
+    { heading: "The shell single quote has no escape sequence", body: "Inside single quotes a shell protects everything, including backslashes, so there is no way to write a single quote. The only route is to end the quoted run, emit an escaped quote, and start a new one. The obvious approach of putting a backslash before it does not work and produces a command that runs something other than what you intended. That is command injection, not a formatting bug." },
+    { heading: "Better still, do not build shell commands by concatenation", body: "Every language has a way to pass an argument array to a process without a shell in between. Use it. The escaping above is for when you genuinely have no choice, and it is a last resort rather than a recommendation." },
+    { heading: "The SQL form is not a substitute for a parameterised query", body: "Doubling a quote is correct SQL string syntax and it is not a defence. Escaping depends on the connection character set, on the server mode, and on getting it right everywhere rather than almost everywhere. A parameterised query has none of those failure modes, because the value never becomes part of the statement." },
+    { heading: "CSV keeps a literal newline inside a quoted field", body: "That is legal, and it breaks any parser that splits on lines before parsing quotes, which is most hand-written ones. A field containing a comma, a quote or a line break must be quoted, and an internal quote is doubled. If you are producing CSV for an unknown consumer, that combination is worth avoiding entirely." },
+    { heading: "Control characters are invisible and significant", body: "JSON escapes them and stays valid. Most other targets pass them through, where they can terminate a value early, corrupt a log line, or make a file appear binary to grep. A NUL byte truncates the value in any C-based consumer. They are almost never intentional in user input, so strip them at the boundary." },
+    { heading: "What this cannot see", body: "Where the string is going and whether the consumer is strict. It also cannot make an unsafe pattern safe: the shell and SQL forms are correct escapings of a design you should probably not be using. Everything happens in your browser." },
+  ],
+};
+---
+
+<Tool slug="string-escape-converter">
+  <span slot="intro" set:html={"Escape one string for JSON, shell, SQL, regex and CSV at once. The shell form is the one to read twice: the obvious way to escape a quote does not work, and getting it wrong is command injection rather than bad formatting."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Raw string"
+      placeholder={"O'Brien said \"hello\", then left"}
+      accept=".txt,text/plain"
+      runLabel="Escape"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertStringEscape } from "../lib/tools/codec";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "String Escape Converter",
+      exportName: "string-escape-converter",
+      analyze: (input) => convertStringEscape(input),
+    });
+  }
+</script>

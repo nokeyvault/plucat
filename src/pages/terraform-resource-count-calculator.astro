@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Apply time and blast radius both follow the instance count",
+  intro: "A file with four resource blocks can create four objects or four hundred. The number that matters is never visible in the file.",
+  sections: [
+    { heading: "Terraform applies ten at a time by default", body: "So three hundred instances is thirty rounds, plus whatever the provider's rate limiter does to them. Raising -parallelism is the obvious move and usually the wrong one: the common result is throttling and retries, which is slower than the limit you were trying to beat." },
+    { heading: "An expansion to zero destroys what exists", body: "count = 0 or an empty for_each is legal and means the resource is not created. If instances already exist, that plan destroys all of them. It is the shape of an accidental teardown when a variable arrives empty from CI, and the plan looks exactly like a deliberate removal." },
+    { heading: "for_each rejects a list", body: "It needs a map or a set of strings. A list has positions rather than keys, and positions are the thing for_each exists to avoid, so Terraform refuses rather than converting. toset() is the usual fix, and it also collapses duplicates, which silently reduces the count." },
+    { heading: "count needs a whole number and does not convert a bool", body: "count = var.enabled is an error even though the intent is obvious. The conditional form count = var.enabled ? 1 : 0 is what Terraform wants, and it is the one case where count beats for_each." },
+    { heading: "An expression that cannot be resolved is what \"known after apply\" means", body: "If the count depends on something Terraform cannot know until it applies, it cannot tell you the number either. That is why a plan sometimes cannot say what it will do: it does not know how many of a thing there will be." },
+    { heading: "Nested modules multiply", body: "A module with count = 3 containing a resource with for_each over five items creates fifteen objects. This page counts the blocks you paste, so a module call counts as its own expansion rather than as everything inside it." },
+  ],
+};
+---
+
+<Tool slug="terraform-resource-count-calculator">
+  <span slot="intro" set:html={"Count the objects a configuration creates, rather than the blocks it contains. Bind any variables above the blocks and the <code>count</code> and <code>for_each</code> expressions are evaluated for real."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Bindings, then the blocks"
+      placeholder={"zones = [\"a\", \"b\", \"c\"]\n\nresource \"aws_subnet\" \"private\" {\n  for_each = toset(zones)\n}\n\nresource \"aws_instance\" \"web\" {\n  count = 2\n}"}
+      accept=".tf,.hcl,.tfvars,.tftpl,.txt,text/plain"
+      runLabel="Calculate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { calculateExpansion } from "../lib/tools/terraform-expr";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Resource Count Calculator",
+      exportName: "terraform-resource-count-calculator",
+      analyze: (input) => calculateExpansion(input),
+    });
+  }
+</script>

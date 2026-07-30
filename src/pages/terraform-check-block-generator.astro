@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A check block warns. A precondition stops.",
+  intro: "Almost everybody adding their first check block expects it to be a gate. It is a monitor: the assertion fails, a warning appears, and the apply succeeds.",
+  sections: [
+    { heading: "check is a monitor, not a gate", body: "Its assert produces a warning in the output and stops nothing. That is useful for something you want reported and are willing to proceed past, such as an endpoint that should be healthy. Used as a guard, the guard is there and does nothing, which is worse than no guard because everybody believes it." },
+    { heading: "precondition and postcondition fail the operation", body: "These live inside a resource's lifecycle block and they do stop the run. A precondition is evaluated before Terraform creates or changes the object, so it can prevent the work. A postcondition runs after and checks the result." },
+    { heading: "self exists in a postcondition and not in a precondition", body: "The precondition runs before the object exists, so there is nothing to look at, and referring to the resource by its own address is a dependency cycle. In a postcondition, self.attribute is how you check what was actually created." },
+    { heading: "A data source inside a check block is scoped to it", body: "And its failure produces a warning rather than failing the plan. That is the reason to put a probe there rather than at the top level: an ordinary data source that cannot be read fails the plan, which is exactly what you do not want from something reaching out to the network." },
+    { heading: "error_message is the only thing the reader gets", body: "Terraform prints the message and the address and nothing about the values, unless you interpolate them yourself. \"Invalid configuration\" tells somebody at three in the morning nothing at all; \"Expected at least two subnets, got 1\" tells them everything." },
+    { heading: "Preconditions arrived in 1.2 and check blocks in 1.5", body: "On an older version each is reported as an unsupported block, naming the block rather than the version. Setting required_version turns that into a message about the version instead." },
+  ],
+};
+---
+
+<Tool slug="terraform-check-block-generator">
+  <span slot="intro" set:html={"Generate the three kinds of assertion Terraform has. Choosing between them comes down to one question, and most people get the answer backwards."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Resource or data blocks"
+      placeholder={"resource \"aws_instance\" \"web\" {\n  ami           = var.ami_id\n  instance_type = var.instance_type\n}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateCheckBlocks } from "../lib/tools/terraform-blocks";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform check and precondition Generator",
+      exportName: "terraform-check-block-generator",
+      analyze: (input) => generateCheckBlocks(input),
+    });
+  }
+</script>

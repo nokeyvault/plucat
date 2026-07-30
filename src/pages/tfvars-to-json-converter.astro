@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "terraform.tfvars.json is loaded after terraform.tfvars, so the JSON wins",
+  intro: "Leaving both in place during a conversion means half the values come from each file, silently, with nothing to say which is which.",
+  sections: [
+    { heading: "Delete the old file in the same commit", body: "The JSON overrides the HCL for every name it defines and leaves the HCL in force for every name it does not. So a partially converted file produces a configuration nobody wrote, and both files look correct on their own." },
+    { heading: "Comments cannot come across, and they are usually the only record of why", body: "JSON has no comment syntax. A comment in a tfvars file is nearly always the note explaining which ticket raised a limit, which account an id belongs to, or what breaks if it changes. Move that reasoning into the variable descriptions in variables.tf before converting, which is a better home for it anyway." },
+    { heading: "Only two filenames are loaded without being asked for", body: "terraform.tfvars.json, and anything matching *.auto.tfvars.json. Any other name, prod.tfvars.json included, needs -var-file on every command. That is useful for per-environment files and a surprise for anybody who renamed the default file to something tidier." },
+    { heading: "A tfvars file of either kind holds literals only", body: "There are no variables, no locals and no functions available while it is read. A reference in a tfvars file is already invalid rather than something the conversion loses, so this page refuses those lines rather than guessing at them." },
+    { heading: "A heredoc becomes one escaped string", body: "Correct and unreadable: every newline becomes an escape on a single line, which ends any hope of reviewing an IAM policy or a startup script in a diff. An indented heredoc also had its indentation stripped during parsing, and that is not recoverable. Consider moving the document to its own file and reading it with file() instead." },
+    { heading: "Check .gitignore, because the filename changed", body: "A rule for *.tfvars does not match *.tfvars.json. A file that was safely ignored becomes a file that is not, and the values in it did not get less sensitive by changing format." },
+  ],
+};
+---
+
+<Tool slug="tfvars-to-json-converter">
+  <span slot="intro" set:html={"Convert <code>.tfvars</code> to <code>terraform.tfvars.json</code>. Two things go wrong in a migration like this: the comments cannot come across, and both files are loaded if you leave both."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label=".tfvars"
+      placeholder={"# Raised for TICKET-4821.\ninstance_count = 12\nregion = \"eu-west-1\"\ntags = {\n  env = \"prod\"\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertTfvarsToJson } from "../lib/tools/terraform-migrate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform tfvars to JSON Converter",
+      exportName: "tfvars-to-json-converter",
+      analyze: (input) => convertTfvarsToJson(input),
+    });
+  }
+</script>

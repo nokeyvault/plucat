@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The module lock file does not exist, so pinning is entirely on you",
+  intro: "Terraform locks providers. It does not lock modules. Whatever your source address resolves to at init time is what you get, and that is the whole problem.",
+  sections: [
+    { heading: "version applies to registry sources only", body: "This is the mistake that looks most like a fix. The version argument is meaningful only when source is a registry address; on a git or http source Terraform rejects it. The dangerous part is the correction: people delete the version line, the configuration is then valid, and the module is completely unpinned. For git the pin belongs in the source address as ?ref=" },
+    { heading: "A branch ref is not a pin", body: "?ref=main is in the ref position and looks like a version, and it gives you whatever was merged most recently. A tag is better and can still be moved by whoever owns the repository. A full commit sha is the only genuinely immutable option, and it is the right choice when reproducibility matters more than readability." },
+    { heading: "The lock file covers providers, not modules", body: "This is the detail that makes unpinned modules bite. .terraform.lock.hcl records provider versions and hashes, so people reasonably assume modules are covered too. They are not. Two inits weeks apart can fetch different module code with no change to your configuration and nothing in version control to show it." },
+    { heading: "source is read before anything is evaluated", body: "It has to be a literal string. Variables, locals and data sources do not exist at the point Terraform resolves module sources, so an interpolated source cannot work and the error names variables rather than the source line. If you need different modules per environment, use separate module blocks with count or for_each on each rather than one dynamic source." },
+    { heading: "A local path must begin ./ or ../", body: "Anything else is read as a registry address. So source = \"modules/vpc\" is not the local directory you meant, it is an attempt to fetch a registry module with a malformed address, and the error is about the registry rather than the path." },
+    { heading: "What this cannot see", body: "Whether the module exists, whether the version constraint resolves to anything, or what the module does. It reads the source addresses in the text you paste, in your browser, and contacts no registry. Run terraform init to confirm the addresses actually resolve." },
+  ],
+};
+---
+
+<Tool slug="terraform-module-source-validator">
+  <span slot="intro" set:html={"Check every <code>module</code> block for the pinning mistakes that let module code change without a change to your configuration. The commonest is <code>version</code> on a git source, where it does not apply."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Terraform with module blocks"
+      placeholder={"module \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"~> 5.0\"\n}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Validate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateModuleSources } from "../lib/tools/terraform-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Module Source Validator",
+      exportName: "terraform-module-source-validator",
+      analyze: (input) => validateModuleSources(input),
+    });
+  }
+</script>

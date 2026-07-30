@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "OpenTofu forked from Terraform 1.5.x, and that is what decides reversibility",
+  intro: "Moving is generally straightforward. Coming back is the part with no guarantee, and the fork point is why.",
+  sections: [
+    { heading: "State from Terraform 1.6 or later may not come back", body: "Both projects understand state at the 1.5 format. State written by Terraform 1.6 or later can use format details OpenTofu does not know, and once OpenTofu has written the state, Terraform may refuse it in turn. Take a copy before the first apply with either tool: that file is the only route back." },
+    { heading: "The version numbers overlap and mean different things", body: "OpenTofu 1.6, 1.7 and 1.8 are not Terraform 1.6, 1.7 and 1.8, and each has features the other does not. So required_version = \">= 1.6.0\" is satisfied by both and no longer tells a reader which tool the configuration needs. Say which one the repository targets in its README and enforce it in CI, because the constraint cannot." },
+    { heading: "The lock file has to be regenerated", body: "Every entry is keyed by a full address such as registry.terraform.io/hashicorp/aws, and OpenTofu resolves unqualified providers against registry.opentofu.org instead. Delete the file, run tofu init, then run tofu providers lock with a -platform flag for every platform you use, because a fresh init records only the one it ran on." },
+    { heading: "A cloud block is the decision, not a detail", body: "The cloud block is the HCP Terraform integration: state, runs and policy all live there, and OpenTofu is not that. If you have one, work out where state and runs will live before anything else, and treat moving to an S3 or GCS backend as its own migration to do first." },
+    { heading: "Standard backends port unchanged, and OpenTofu-only features do not port back", body: "S3, GCS, azurerm and the rest are the same in both projects with the same arguments. State encryption and for_each on a provider block are OpenTofu features with no Terraform equivalent, so adopting them closes the door: fine once the decision is made, worth avoiding while it is still a trial." },
+    { heading: "The binary changes and the environment variables do not", body: "The command is tofu, .terraformrc becomes .tofurc and terraform.d becomes tofu.d, with the old names still read as a fallback. TF_VAR_, TF_LOG and the rest are unchanged, which is why a half-migrated pipeline can look like it is working. Search for the terraform command rather than the word, and check every wrapper script and Makefile target." },
+  ],
+};
+---
+
+<Tool slug="terraform-to-opentofu-migration">
+  <span slot="intro" set:html={"Find out what actually has to change to run OpenTofu. Usually the configuration needs no edits at all, and the lock file, the state and where runs happen are the whole job."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Your terraform block"
+      placeholder={"terraform {\n  required_version = \">= 1.6.0\"\n\n  backend \"s3\" {\n    bucket = \"my-state\"\n    key    = \"prod/terraform.tfstate\"\n  }\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkOpenTofuMigration } from "../lib/tools/terraform-migrate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform to OpenTofu Migration Checker",
+      exportName: "terraform-to-opentofu-migration",
+      analyze: (input) => checkOpenTofuMigration(input),
+    });
+  }
+</script>

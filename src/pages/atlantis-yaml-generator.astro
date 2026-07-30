@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "when_modified is relative to the project directory",
+  intro: "The default is everything ending .tf beneath dir. A repository with environments/prod and a shared modules/ directory gets nothing when the module changes.",
+  sections: [
+    { heading: "The silent case is the dangerous one", body: "The pull request that alters a shared module produces no Terraform output, so it looks like a change with no infrastructure impact and gets approved on that basis. The change then applies on whatever runs next, in whichever environment happens to plan first. Add the module paths explicitly and confirm it works by changing a module and watching for a plan." },
+    { heading: "This file goes at the repository root", body: "Atlantis reads exactly one repo-level configuration, from the root of the default branch. A copy inside a project directory is ignored silently, which reads as Atlantis not picking the configuration up at all rather than as it being in the wrong place." },
+    { heading: "The server decides what a repository may set", body: "apply_requirements needs allowed_overrides to include it, and a custom workflow needs allow_custom_workflows: true. Without them Atlantis rejects the whole file rather than that one key, so one unpermitted setting stops every project in the repository." },
+    { heading: "A project is a directory and a workspace together", body: "Which is how two projects can share a directory, and why two entries with both the same means two plans against one state, serialised behind the same lock. The workspace also has to exist: Atlantis runs terraform workspace select with it." },
+    { heading: "Pin terraform_version per project", body: "Otherwise Atlantis uses whatever its own default is, and that changes when the server is upgraded. Since state written by a newer Terraform cannot be read by an older one, an unpinned project can be silently upgraded by somebody else's server maintenance and then refuse to run on a laptop." },
+    { heading: "What this cannot see", body: "Your repository layout, so the number of ../ in the module path is a guess. Count the levels yourself. Everything is generated in your browser." },
+  ],
+};
+---
+
+<Tool slug="atlantis-yaml-generator">
+  <span slot="intro" set:html={"Generate <code>atlantis.yaml</code> from a list of project directories. One default in this file means the pull request that changes a shared module shows no plan at all."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One project directory per line"
+      placeholder={"environments/prod\nenvironments/staging"}
+      accept=".txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateAtlantisConfig } from "../lib/tools/terraform-blocks";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Atlantis YAML Generator",
+      exportName: "atlantis-yaml-generator",
+      analyze: (input) => generateAtlantisConfig(input),
+    });
+  }
+</script>

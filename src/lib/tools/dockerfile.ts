@@ -12,7 +12,7 @@
 
 import { buildExcerpt, type AnalysisResult, type Finding } from "./findings";
 
-interface Instruction {
+export interface Instruction {
   /** Upper-cased keyword: FROM, RUN, COPY... */
   name: string;
   /** Everything after the keyword, with continuations joined. */
@@ -23,7 +23,7 @@ interface Instruction {
   raw: string;
 }
 
-interface Stage {
+export interface Stage {
   /** Stage alias from `AS name`, or the index as a string. */
   name: string;
   from: string;
@@ -42,7 +42,7 @@ const KNOWN = new Set([
  * is one instruction. Comments and parser directives are dropped, but the line
  * numbers stay physical so findings point where the author is looking.
  */
-const parse = (src: string): { instructions: Instruction[]; error?: string } => {
+export const parseDockerfile = (src: string): { instructions: Instruction[]; error?: string } => {
   const lines = src.split("\n");
   const instructions: Instruction[] = [];
 
@@ -99,7 +99,7 @@ const parse = (src: string): { instructions: Instruction[]; error?: string } => 
 };
 
 /** Group into build stages so a rule can tell the final image from an earlier one. */
-const toStages = (instructions: Instruction[]): Stage[] => {
+export const toStages = (instructions: Instruction[]): Stage[] => {
   const stages: Stage[] = [];
 
   for (const instruction of instructions) {
@@ -141,7 +141,7 @@ export const analyzeDockerfile = (src: string): AnalysisResult => {
     };
   }
 
-  const { instructions, error } = parse(src);
+  const { instructions, error } = parseDockerfile(src);
 
   if (error) {
     return {

@@ -39,6 +39,61 @@ import {
   analyzeTtl,
   analyzeStreamId,
 } from "./redis-analyze";
+import {
+  generateDynamicBlocks,
+  generateCheckBlocks,
+  generateVariablesFile,
+  lintUnusedDeclarations,
+  generateAtlantisConfig,
+} from "./terraform-blocks";
+import {
+  evaluateHclExpression,
+  testForExpression,
+  testInterpolation,
+  testTemplateFile,
+  calculateExpansion,
+} from "./terraform-expr";
+import {
+  convertCountToForEach,
+  generateMovedBlocks,
+  buildStateMvCommands,
+  buildTargetFlags,
+} from "./terraform-refactor";
+import {
+  generateTerraformOutputs,
+  generateRemoteStateSource,
+  generateProviderBlocks,
+  checkTerraformGitignore,
+} from "./terraform-generate";
+import {
+  checkOpenTofuMigration,
+  convertTfvarsToJson,
+} from "./terraform-migrate";
+import {
+  parseVersionConstraints,
+  parseResourceAddresses,
+  calculateCidrFunctions,
+  generateImportBlocks,
+} from "./terraform-refs";
+import {
+  viewLockFile,
+  checkVariables,
+  convertTfvarsToEnv,
+  checkTerraformDeprecations,
+} from "./terraform-files";
+import {
+  viewState,
+  viewPlanJson,
+} from "./terraform-json";
+import { analyzeMultiStage, analyzeDockerignore } from "./docker-inspect";
+import {
+  convertHclToJson, validateModuleSources, decodeBackendConfig, validateNaming,
+} from "./terraform-inspect";
+import {
+  convertUrlEncoding, convertHtmlEntities, convertHex,
+  convertBase32, convertStringEscape, convertPunycode,
+} from "./codec";
+import { identifyHash, inspectPasswordHash } from "./crypto-inspect";
 import { generateServerConfig, validateServerConfig } from "./mcp-config";
 import {
   validateJsonRpcMessage, debugStdioSession, checkCapabilityNegotiation,
@@ -174,6 +229,50 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "redis-conf-validator": analyzeConfValidate,
   "redis-conf-generator": generateRedisConf,
   "redis-memory-stats-analyzer": analyzeMemoryStats,
+  "terraform-dynamic-block-generator": generateDynamicBlocks,
+  "terraform-check-block-generator": generateCheckBlocks,
+  "terraform-variables-generator": generateVariablesFile,
+  "terraform-linter": lintUnusedDeclarations,
+  "atlantis-yaml-generator": generateAtlantisConfig,
+  "terraform-function-tester": evaluateHclExpression,
+  "terraform-for-expression-tester": testForExpression,
+  "terraform-interpolation-tester": testInterpolation,
+  "terraform-templatefile-tester": testTemplateFile,
+  "terraform-resource-count-calculator": calculateExpansion,
+  "terraform-count-to-foreach": convertCountToForEach,
+  "terraform-moved-block-generator": generateMovedBlocks,
+  "terraform-state-mv-builder": buildStateMvCommands,
+  "terraform-target-flag-builder": buildTargetFlags,
+  "terraform-outputs-generator": generateTerraformOutputs,
+  "terraform-remote-state-generator": generateRemoteStateSource,
+  "terraform-provider-block-generator": generateProviderBlocks,
+  "terraform-gitignore-generator": checkTerraformGitignore,
+  "terraform-to-opentofu-migration": checkOpenTofuMigration,
+  "tfvars-to-json-converter": convertTfvarsToJson,
+  "terraform-version-constraint-parser": parseVersionConstraints,
+  "terraform-resource-address-parser": parseResourceAddresses,
+  "terraform-cidrsubnet-calculator": calculateCidrFunctions,
+  "terraform-import-block-generator": generateImportBlocks,
+  "terraform-lock-file-viewer": viewLockFile,
+  "terraform-variables-checker": checkVariables,
+  "tfvars-to-env-vars": convertTfvarsToEnv,
+  "terraform-deprecation-checker": checkTerraformDeprecations,
+  "terraform-state-viewer": viewState,
+  "terraform-plan-json-viewer": viewPlanJson,
+  "dockerfile-multi-stage-analyzer": analyzeMultiStage,
+  "dockerignore-validator": analyzeDockerignore,
+  "hcl-to-json-converter": convertHclToJson,
+  "terraform-module-source-validator": validateModuleSources,
+  "terraform-backend-config-decoder": decodeBackendConfig,
+  "terraform-naming-convention-validator": validateNaming,
+  "url-encoder-decoder": convertUrlEncoding,
+  "html-entity-encoder-decoder": convertHtmlEntities,
+  "hex-encoder-decoder": convertHex,
+  "base32-encoder-decoder": convertBase32,
+  "string-escape-converter": convertStringEscape,
+  "punycode-converter": convertPunycode,
+  "hash-identifier": identifyHash,
+  "password-hash-inspector": inspectPasswordHash,
   "mcp-server-config-validator": validateServerConfig,
   "mcp-jsonrpc-message-validator": validateJsonRpcMessage,
   "mcp-stdio-session-debugger": debugStdioSession,

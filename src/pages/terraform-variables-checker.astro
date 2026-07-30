@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A missing required variable does not fail, it prompts",
+  intro: "That single behaviour is why a pipeline can hang with no error and no output. Terraform is waiting on stdin for a value nobody is there to type.",
+  sections: [
+    { heading: "A variable with no default and no value asks on stdin", body: "Interactively this is convenient. In CI the job produces the prompt text and then nothing, until the runner's timeout kills it, and the log gives no indication that a value is what was wanted. Adding -input=false to every automated command turns this into an immediate, readable failure." },
+    { heading: "An undeclared tfvars key is only a warning", body: "Terraform reports a value for an undeclared variable and carries on. So a typo in a tfvars key is discarded, the variable it was meant to set keeps its default, and the apply succeeds with the wrong configuration. This is the failure with no failure attached." },
+    { heading: "No type means the variable accepts anything", body: "Without a type the variable is any, and a wrong shape is not caught where it is set. It surfaces wherever the value is finally used, often several modules down, as an error about a type that appears nowhere in the file you are reading." },
+    { heading: "sensitive controls printing and nothing else", body: "It stops Terraform echoing the value. It does not affect the tfvars file the value is written in, and it does not affect state, where the value is stored in plaintext. A sensitive variable with a literal value in a committed tfvars file is a committed secret." },
+    { heading: "The description is what somebody reads at the worst moment", body: "It is what terraform-docs publishes, and it is the text shown by the interactive prompt when the value is missing. So the one place a description definitely gets read is when somebody is confused and blocked." },
+    { heading: "Type conversion is helpful right up to the point it is not", body: "A number written as a string converts. A string where a list is declared does not, and the error arrives at plan time naming the variable and the expected type. list(string) wants [\"a\"], not \"a\"." },
+  ],
+};
+---
+
+<Tool slug="terraform-variables-checker">
+  <span slot="intro" set:html={"Paste your <code>variables.tf</code> and your <code>.tfvars</code> together. The two problems this finds both fail quietly: one hangs a pipeline, the other applies the wrong configuration."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="variables.tf and .tfvars together"
+      placeholder={"variable \"region\" {\n  type        = string\n  description = \"Where to deploy.\"\n}\n\nvariable \"instance_count\" {\n  type    = number\n  default = 1\n}\n\ninstance_cout = 3"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkVariables } from "../lib/tools/terraform-files";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Variables Checker",
+      exportName: "terraform-variables-checker",
+      analyze: (input) => checkVariables(input),
+    });
+  }
+</script>

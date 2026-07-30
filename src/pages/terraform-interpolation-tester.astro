@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Interpolation converts, and one of the conversions produces nothing at all",
+  intro: "A number and a bool become their text. A list or an object is an error. null becomes an empty string, silently, and that is the one that reaches production.",
+  sections: [
+    { heading: "null renders as nothing", body: "Terraform does not print the word null and does not fail. \"${a}-${b}\" with b null gives \"value-\", so a resource ends up named with a trailing dash, a URL loses a path segment, or a tag is set to a prefix. Nothing in the plan looks wrong, because the value is a perfectly valid string." },
+    { heading: "Wrapping a whole expression in quotes is a conversion", body: "Since 0.12 the expression can be written bare. \"${var.count}\" is not var.count: it is the string form of it, so a number becomes text and the type error appears wherever the value is used rather than where it was written. If the whole value is one expression, drop the quotes." },
+    { heading: "A list or an object cannot go in a string", body: "There is no default rendering, so this is an error rather than a surprise. jsonencode() is the answer when you mean to embed the structure, and join() when you mean to flatten a list of strings." },
+    { heading: "$${ } passes a literal through", body: "Which is how a shell script, a Docker Compose file or anything else using ${ } survives being put in a Terraform string. This is the same escape templates use, and forgetting it is the commonest reason a user_data script fails to render." },
+    { heading: "Terraform has no + for strings", body: "The operator is arithmetic only, so \"a\" + \"b\" is an error whose message talks about types. Almost every other language does the opposite, which is why this is the mistake people make once and remember." },
+    { heading: "What this cannot see", body: "Whether the value is what you meant, only what the interpolation does to it. Everything runs in your browser and nothing is uploaded, so real values are safe to paste in as bindings." },
+  ],
+};
+---
+
+<Tool slug="terraform-interpolation-tester">
+  <span slot="intro" set:html={"See what a string with <code>${ }</code> in it actually produces, and what each piece converts to on the way in. Type conversion is where interpolation goes wrong, and it goes wrong quietly."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Bindings, then the string"
+      placeholder={"name = \"web\"\nsuffix = null\n\n\"${name}-${suffix}\""}
+      accept=".tf,.hcl,.tfvars,.tftpl,.txt,text/plain"
+      runLabel="Test"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { testInterpolation } from "../lib/tools/terraform-expr";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Interpolation Tester",
+      exportName: "terraform-interpolation-tester",
+      analyze: (input) => testInterpolation(input),
+    });
+  }
+</script>

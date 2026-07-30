@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The two syntaxes are equivalent, and the conversion is not lossless",
+  intro: "Terraform parses HCL and JSON into the same structure. Going from HCL to JSON loses information that cannot be recovered coming back.",
+  sections: [
+    { heading: "JSON has no expression type", body: "Every value in JSON is a string, a number, a boolean, a list or an object. An HCL expression like var.name is none of those, so in JSON syntax it has to be written as a string and Terraform evaluates any string for interpolation. That means \"${var.name}\" and a literal string containing that text are indistinguishable in the document, and a round trip back to HCL cannot tell you which was meant." },
+    { heading: "The file extension picks the parser", body: "JSON syntax goes in a file ending .tf.json, not .tf. Terraform decides which parser to use from the extension alone, so JSON in a .tf file is a syntax error and HCL in a .tf.json file is one too. Both may be used in the same module." },
+    { heading: "Heredocs do not survive readably", body: "A heredoc is HCL syntax. The same value in JSON is one string with escaped newlines, which is correct and unreadable. An indented heredoc using the dash or tilde form also had its indentation stripped during parsing, and that stripping is not reversible, so a policy document or a user_data script is worth checking by hand after conversion." },
+    { heading: "Repeated blocks become arrays", body: "Two resource blocks of the same type and name are an error, but two provider blocks or two ingress blocks are not. In JSON those become an array under the same key, which is the correct representation and looks nothing like the HCL that produced it." },
+    { heading: "When JSON syntax is the right choice", body: "For files a program writes. A generator emitting JSON does not have to get HCL quoting right, and the result is machine-parseable without an HCL library. For files a human maintains, HCL is better in every respect, which is why the expression caveat above matters more than it sounds." },
+    { heading: "What this cannot see", body: "Whether the converted configuration behaves identically, because that depends on how Terraform evaluates the expressions it now sees as strings. It converts the structure, in your browser, and runs nothing. Validate the output with terraform validate before relying on it." },
+  ],
+};
+---
+
+<Tool slug="hcl-to-json-converter">
+  <span slot="intro" set:html={"Convert Terraform HCL to the equivalent <code>.tf.json</code> syntax. Terraform reads both, and the conversion is lossy in one specific way that the output names rather than hides."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Terraform HCL"
+      placeholder={"resource \"aws_s3_bucket\" \"logs\" {\n  bucket = \"my-logs\"\n  versioning = true\n}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertHclToJson } from "../lib/tools/terraform-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform HCL to JSON Converter",
+      exportName: "hcl-to-json-converter",
+      analyze: (input) => convertHclToJson(input),
+    });
+  }
+</script>

@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Environment variables lose to every tfvars file in the directory",
+  intro: "The precedence order explains the commonest complaint about TF_VAR_, which is that setting it appears to do nothing at all.",
+  sections: [
+    { heading: "The order, lowest to highest", body: "Environment variables, then terraform.tfvars, then terraform.tfvars.json, then every *.auto.tfvars in alphabetical order, then -var-file and -var on the command line, with later winning. So exporting TF_VAR_region while a terraform.tfvars in the working directory also sets region has no effect, and nothing warns you." },
+    { heading: "Lists and maps must be JSON, not HCL", body: "Terraform parses a primitive from an environment variable directly. A collection has to be valid JSON, so TF_VAR_tags='{\"env\":\"prod\"}' works and the HCL form with = between key and value does not. The error is a type mismatch rather than a syntax complaint, which sends people looking at the variable declaration." },
+    { heading: "The name after the prefix is case-sensitive", body: "TF_VAR_REGION does not set var.region. This bites hardest on Windows, where the shell treats environment variable names as case-insensitive and Terraform does not, so a script that works in one shell fails in another with no visible difference." },
+    { heading: "An exported secret is visible more widely than a file", body: "Every process the shell starts inherits it, it is readable from /proc for the process lifetime on Linux, and typing the export puts it in shell history. A tfvars file with restrictive permissions is often the safer option, and reading from a secret manager at the point of use is better than either." },
+    { heading: "Single quotes keep the shell out of the value", body: "Anything with a space, a dollar sign, a backtick or a bracket needs quoting, and single quotes are the form that does not interpret. A value containing a single quote needs the '\\'' dance, which the output here already does." },
+    { heading: "A tfvars file holds literals only", body: "There is no expression language available while it is read: no variables, no locals, no functions. So a reference in a tfvars file is a parse error rather than something to convert, and the logic belongs in a local in the configuration." },
+  ],
+};
+---
+
+<Tool slug="tfvars-to-env-vars">
+  <span slot="intro" set:html={"Convert <code>.tfvars</code> assignments into <code>TF_VAR_</code> exports for a shell or a pipeline. Two things catch people: complex values must be JSON, and these are the lowest-precedence source there is."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label=".tfvars"
+      placeholder={"region = \"eu-west-1\"\ninstance_count = 3\ntags = {\n  env = \"prod\"\n}"}
+      accept=".tf,.hcl,.tfvars,.txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertTfvarsToEnv } from "../lib/tools/terraform-files";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform tfvars to Env Vars Converter",
+      exportName: "tfvars-to-env-vars",
+      analyze: (input) => convertTfvarsToEnv(input),
+    });
+  }
+</script>

@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A backend is initialised before Terraform can evaluate anything",
+  intro: "That single fact explains the two hardest things about backend configuration: why variables do not work, and why the partial-config pattern exists.",
+  sections: [
+    { heading: "No variables, no locals, no data sources", body: "The backend is set up before the expression language is available. So bucket = var.state_bucket does not fail because the variable is undefined, it fails because there is nothing to evaluate it with. There is no ordering fix and no workaround at the expression level, which is why people spend so long on it." },
+    { heading: "Partial configuration is the intended answer", body: "Leave the environment-specific values out of the block entirely and supply them at init: -backend-config=key=value repeated, or -backend-config=prod.hcl pointing at a file. An empty backend block is legal and deliberate. The cost is that reading the file tells you nothing about where state lives, so the backend config files need to be as carefully managed as the configuration." },
+    { heading: "Missing state locking is the most damaging misconfiguration", body: "Without a lock, two concurrent applies both read the same state and the second overwrites the first. The result is state that no longer describes reality, with resources Terraform has forgotten. It is silent until somebody notices resources nobody can destroy. On S3 that means use_lockfile for the current native locking, or dynamodb_table for the older approach; on a shared configuration one of them is not optional." },
+    { heading: "State contains every secret in the configuration", body: "Marking a variable or output sensitive controls whether Terraform PRINTS it. It has no effect on state, where the plaintext value is written. Anybody who can read the state file can read every generated password, private key and token the configuration touches, so read access to state is equivalent to read access to all of them." },
+    { heading: "cloud replaces backend rather than configuring one", body: "The cloud block is the HCP Terraform integration and it is a different execution model: state lives there and the plan and apply can run there too. Declaring both a cloud block and a backend block is an error rather than a precedence question." },
+    { heading: "What this cannot see", body: "Whether the bucket exists, whether the credentials work, or what is actually in state. It reads the block you paste, in your browser, and makes no API call. Any value whose name suggests a credential is shown as hidden rather than echoed back." },
+  ],
+};
+---
+
+<Tool slug="terraform-backend-config-decoder">
+  <span slot="intro" set:html={"Read a backend block and get what it actually configures: whether state is locked, whether it is encrypted, and whether any value uses interpolation, which a backend can never do."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="terraform block"
+      placeholder={"terraform {\n  backend \"s3\" {\n    bucket       = \"my-state\"\n    key          = \"prod/terraform.tfstate\"\n    region       = \"eu-west-1\"\n    encrypt      = true\n    use_lockfile = true\n  }\n}"}
+      accept=".tf,.hcl,.txt,text/plain"
+      runLabel="Decode"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodeBackendConfig } from "../lib/tools/terraform-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Backend Config Decoder",
+      exportName: "terraform-backend-config-decoder",
+      analyze: (input) => decodeBackendConfig(input),
+    });
+  }
+</script>

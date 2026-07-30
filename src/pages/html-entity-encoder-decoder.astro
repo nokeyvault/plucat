@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Five characters need escaping, and the context decides whether that is enough",
+  intro: "Escaping for HTML is not a general character-encoding problem. It is about the characters that can end an attribute or open a tag, and there are five of them.",
+  sections: [
+    { heading: "The five, and the order they must be replaced in", body: "Ampersand, less than, greater than, double quote and apostrophe. The ampersand has to be replaced FIRST, or the entities produced by the other four get escaped again and you emit &amp;lt; where you meant &lt;. An implementation that replaces in the wrong order looks correct on any input without an ampersand, which is most test input." },
+    { heading: "Everything else is a legacy workaround", body: "Named entities for accented and symbol characters existed because documents were in a legacy encoding. In a UTF-8 document an accented character is just itself. Converting it to a named entity makes the markup larger, harder to read and harder to search, for no benefit at all. Declare UTF-8 and write characters as themselves." },
+    { heading: "The missing semicolon is a real parser disagreement", body: "Browsers accept many named entities without the closing semicolon for backwards compatibility. Strict XML parsers do not. So the same markup means different things to a browser and to an XML toolchain, and a sanitiser that disagrees with the browser about where an entity ends is a filter bypass rather than a formatting nit. Always write the semicolon." },
+    { heading: "Escaping is context-dependent, and this is where XSS lives", body: "These five escapes make text safe as element content and as a quoted attribute value. They do NOT make it safe inside a script block, inside CSS, or in an href where a javascript: scheme is the risk. Each needs its own escaping, and applying HTML escaping to a JavaScript string literal is the classic mistake. Prefer a template engine that knows the context over escaping by hand." },
+    { heading: "Double escaping", body: "A visible &amp; on the page means a value was escaped twice: usually once by a template that does it automatically and once by hand. Store the raw value and escape exactly once, at the point of output." },
+    { heading: "What this cannot see", body: "The context you are inserting into, which is what decides whether escaping is sufficient, and whether the input is trusted. It converts the text you paste, in your browser, and uploads nothing." },
+  ],
+};
+---
+
+<Tool slug="html-entity-encoder-decoder">
+  <span slot="intro" set:html={"Escape text for HTML, or decode entities back. Only five characters need escaping in a UTF-8 document, and the context you are inserting into decides whether those five are anywhere near enough."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Text or HTML"
+      placeholder={"<a href=\"/x?a=1&b=2\">Smith & Sons</a>"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertHtmlEntities } from "../lib/tools/codec";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "HTML Entity Encoder and Decoder",
+      exportName: "html-entity-encoder-decoder",
+      analyze: (input) => convertHtmlEntities(input),
+    });
+  }
+</script>

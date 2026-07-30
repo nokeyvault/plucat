@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A targeted plan has never been checked against the whole configuration",
+  intro: "Terraform prints a warning saying so. The reason it matters is not the run in front of you but the ones after it.",
+  sections: [
+    { heading: "Targeting excludes everything except the target and its dependencies", body: "So the apply succeeds and the resources you did not name keep diverging from the configuration, with nothing looking at them. Used once to break a deadlock that is fine. Used every day, it hides drift indefinitely, and the drift is discovered by the first person who runs an untargeted plan." },
+    { heading: "-replace is the right flag for recreating one thing", body: "-replace=ADDRESS plans a destroy and a create for that resource and leaves the rest of the plan intact, so you still see everything else. It replaced terraform taint, which marked state directly and gave you nothing to review first. If the goal is to recreate rather than to narrow, this is the flag." },
+    { heading: "Targeting a module pulls in everything inside it", body: "A module address means every resource the module declares, plus their dependencies. For a module of any size that is most of the configuration, which defeats the point. Name the resource inside the module instead." },
+    { heading: "Needing many targets is a structural signal", body: "If a manageable plan requires naming six resources, the state holds things with unrelated lifecycles, and every person has to repeat the same flags. That is a root module that wants splitting, and the targeting is treating the symptom." },
+    { heading: "Quote the address", body: "Brackets are glob characters, so zsh fails before Terraform runs and bash strips the quotes around a for_each key. Single quotes around the whole address are the fix, and the commands here already have them." },
+    { heading: "Always run an untargeted plan afterwards", body: "It is the only thing that tells you what the targeted run left behind. Reading it is the step that turns targeting from a habit into a tool." },
+  ],
+};
+---
+
+<Tool slug="terraform-target-flag-builder">
+  <span slot="intro" set:html={"Build correctly quoted <code>-target</code> and <code>-replace</code> flags. Both narrow what Terraform does, and only one of them is meant for routine use."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One address per line"
+      placeholder={"aws_instance.web\nmodule.vpc.aws_subnet.private[\"eu-west-1a\"]"}
+      accept=".txt,text/plain"
+      runLabel="Build"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { buildTargetFlags } from "../lib/tools/terraform-refactor";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform target Flag Builder",
+      exportName: "terraform-target-flag-builder",
+      analyze: (input) => buildTargetFlags(input),
+    });
+  }
+</script>

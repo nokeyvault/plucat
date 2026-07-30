@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Length narrows the field. It never identifies the algorithm",
+  intro: "The output of a good hash is indistinguishable from random, which is exactly why it carries no metadata about how it was produced.",
+  sections: [
+    { heading: "Why a single answer would be a lie", body: "Four common algorithms produce 32 bytes and are not interchangeable. Two produce 20. Four produce 64. A tool that names one is picking the most popular and hoping. The useful answer is the whole candidate set plus where to look to narrow it: a published checksum states its algorithm, and a database column has its algorithm in the code that wrote it." },
+    { heading: "A hash cannot be decoded", body: "A digest is a fixed size regardless of input size, so information is destroyed by construction and there are infinitely many inputs for any output. What a hash decoder site does is look the digest up in a precomputed table of common inputs. That works for a weak password and never for a long random string, and the difference is what tells you whether a leaked digest is a problem or a non-event." },
+    { heading: "Which lengths are broken, and what broken means", body: "MD5 has had practical collisions since 2004 and chosen-prefix collisions since 2019. SHA-1 had a chosen-prefix collision demonstrated in 2017. Broken here means collision resistance: an attacker can produce two inputs with the same digest. That destroys signatures and integrity claims against an adversary, and it does not affect using MD5 to detect accidental file corruption, which is why it is still everywhere and why a migration is not automatically urgent." },
+    { heading: "Base64 digests look nothing like hex ones", body: "The same 32 bytes is 64 hex characters or 44 base64 ones. Storing digests base64 is common because it is shorter, and it is why a familiar digest can arrive looking like an unfamiliar string. The byte count is the thing to compare." },
+    { heading: "A structured password hash is a different question", body: "Anything starting with a dollar sign carries its own algorithm identifier, cost parameters and salt, so there is nothing to infer. That is the entire point of modular crypt format, and the password hash inspector reads it properly." },
+    { heading: "What this cannot see", body: "The algorithm, because it is not in the digest. It computes nothing: it reads the string you paste, in your browser, and never sends it anywhere. If you need to confirm a candidate, hash a known input with each and compare." },
+  ],
+};
+---
+
+<Tool slug="hash-identifier">
+  <span slot="intro" set:html={"Paste a digest and get every algorithm that produces that length, rather than a guess at one. SHA-256, SHA3-256 and BLAKE2s-256 are all 32 bytes, and nothing inside a digest says which produced it."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Hash or digest"
+      placeholder={"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+      accept=".txt,text/plain"
+      runLabel="Identify"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { identifyHash } from "../lib/tools/crypto-inspect";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Hash Identifier",
+      exportName: "hash-identifier",
+      analyze: (input) => identifyHash(input),
+    });
+  }
+</script>

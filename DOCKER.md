@@ -22,7 +22,7 @@ notes on those rows before building anything near them.
 **/docker-run-to-kubernetes/ is live and is not a row here.** It belongs to
 the Kubernetes set by output format, so the count above excludes it.
 
-**3 done, 80 ready to build, 1 blocked on a decision, 0 declined, 84 total.**
+**5 done, 80 ready to build, 1 blocked on a decision, 0 declined, 86 total.**
 
 Status is measured, not typed: a tool counts as done only when
 `src/pages/<slug>.astro` exists AND the registry carries the slug as `live`.
@@ -51,6 +51,8 @@ node scripts/roadmap-status.mjs
 | pending | CPU limit converter (--cpus to quota/period/shares) | `/docker-cpu-limit-converter/` | --cpus=1.5 is sugar for --cpu-quota=150000 --cpu-period=100000. --cpu-shares is a relative weight, default 1024, meaningful only under contention. Say so on the page: a lot of people read it as a limit |
 | pending | Memory unit converter (b/k/m/g) | `/docker-memory-unit-converter/` |  |
 | pending | Compose version migrator (v2/v3 to compose-spec) | `/compose-version-migrator/` |  |
+| done | Multi-stage build analyzer | `/dockerfile-multi-stage-analyzer/` | Built 2026-07-30 on the EXISTING `dockerfile.ts` parser. Stage graph, reachability, `--from` resolution |
+| done | .dockerignore validator | `/dockerignore-validator/` | Built 2026-07-30. Negation ordering, the no-op leading slash, context-size entries |
 | pending | Multi-stage build refactorer | `/dockerfile-multistage-converter/` |  |
 
 ### Encoders / Decoders (1 of 7 done)

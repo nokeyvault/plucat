@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: ".terraform* and .terraform/ are one character apart and opposite",
+  intro: "Somebody means the working directory, writes the wildcard, and takes the lock file with it. Nothing warns you, because a missing lock file just means the next init picks whatever is newest.",
+  sections: [
+    { heading: "The lock file must be committed", body: ".terraform.lock.hcl records which provider versions were selected and their checksums. It is the only thing that stops two people getting different providers from identical configuration, and the only record of what was actually used. Ignoring it is the commonest mistake in a Terraform repository, and .terraform* is nearly always how it happens." },
+    { heading: "State and its backup are both secrets", body: "A state file holds the resolved value of every attribute, so committing one commits every generated password and private key, permanently, in the history. *.tfstate does not match terraform.tfstate.backup, which Terraform writes alongside it and which contains the same values. Both patterns are needed." },
+    { heading: "A saved plan is as sensitive as state", body: "A .tfplan carries the values it is about to write, unredacted, and so does the JSON produced from it. Plan files get committed most often when somebody converts one to JSON in the working directory to read it." },
+    { heading: "Blanket-ignore tfvars and keep an example back", body: "*.tfvars stops a credential being committed by accident, and it also hides the file a new contributor would have copied. The pattern that works is the blanket ignore plus !terraform.tfvars.example, so there is a committed template with no real values in it." },
+    { heading: "override.tf changes the configuration silently", body: "Terraform merges override.tf and *_override.tf over everything else, which makes them a local experimentation mechanism. Committed, they change behaviour for everybody and are easy to miss when reading a diff. HashiCorp's own recommended ignore file lists them." },
+    { heading: "Crash logs contain fragments of what was running", body: "When Terraform panics it writes a crash log with a stack trace and pieces of the state or plan it was working on, which can include attribute values." },
+  ],
+};
+---
+
+<Tool slug="terraform-gitignore-generator">
+  <span slot="intro" set:html={"Check a Terraform <code>.gitignore</code>. One very common pattern in these files does real damage, and it looks more careful than the correct version."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label=".gitignore"
+      placeholder={".terraform*\n*.tfstate\n*.tfvars"}
+      accept=".gitignore,.txt,text/plain"
+      runLabel="Check"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkTerraformGitignore } from "../lib/tools/terraform-generate";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform .gitignore Generator and Checker",
+      exportName: "terraform-gitignore-generator",
+      analyze: (input) => checkTerraformGitignore(input),
+    });
+  }
+</script>

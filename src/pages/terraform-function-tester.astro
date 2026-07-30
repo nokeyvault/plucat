@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Everything here is exact, and the things that cannot be are refused",
+  intro: "A calculator gets believed, so this one draws a hard line: it either computes the real answer or says why it will not.",
+  sections: [
+    { heading: "How the input works", body: "Any line of the form name = expression becomes a binding, and each can use the ones above it, exactly like a locals block. The last line that is not an assignment is the thing evaluated. So var = { name = \"web\" } then upper(var.name) works, and so does zones = [\"a\"] then zones[0]." },
+    { heading: "What is refused, and why", body: "Anything that reads the world or the clock: file, fileexists, templatefile, timestamp, uuid, bcrypt, and the hash functions. A browser has no filesystem, and a value that changes every call is not something you can test. Each one is refused by name with the reason, rather than approximated, because a plausible wrong answer from a calculator is worse than no answer at all." },
+    { heading: "The one thing that cannot be exact", body: "regex and regexall. Terraform uses Go's RE2, and a browser has JavaScript's engine. They agree on ordinary patterns and disagree on lookahead and backreferences, which RE2 does not support at all. A pattern using either is flagged, because Terraform will reject it even though it evaluates here." },
+    { heading: "+ is arithmetic and nothing else", body: "Terraform has no string concatenation operator. \"a\" + \"b\" is an error, not \"ab\", and the message talks about types rather than about concatenation, which is why this catches people who write every other language. Use an interpolation or join()." },
+    { heading: "Maps iterate in sorted key order", body: "keys(), values() and a for expression over a map all go by sorted key, not by the order you wrote. That is deliberate in Terraform: it makes plans stable. It also means the output order will not match your input, which reads like a bug the first time." },
+    { heading: "Nothing is uploaded", body: "Every evaluation happens in this tab. That is why it is safe to paste real values into the bindings, including ones out of a state file, to work out what an expression will produce before running a plan." },
+  ],
+};
+---
+
+<Tool slug="terraform-function-tester">
+  <span slot="intro" set:html={"Evaluate an HCL expression the way <code>terraform console</code> would, without a working directory, an <code>init</code>, or a provider. Assign values on the lines above and use them below."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Bindings, then the expression"
+      placeholder={"zones = [\"eu-west-1a\", \"eu-west-1b\"]\nprefix = \"app\"\n\n[for z in zones : \"${prefix}-${z}\"]"}
+      accept=".tf,.hcl,.tfvars,.tftpl,.txt,text/plain"
+      runLabel="Evaluate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { evaluateHclExpression } from "../lib/tools/terraform-expr";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform Function Tester and HCL Console",
+      exportName: "terraform-function-tester",
+      analyze: (input) => evaluateHclExpression(input),
+    });
+  }
+</script>

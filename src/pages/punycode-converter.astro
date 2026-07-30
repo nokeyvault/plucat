@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The homograph attack, and a length limit that applies to the wrong form",
+  intro: "An internationalised domain is stored as ASCII and displayed as Unicode. Both the security problem and the length problem come out of that gap.",
+  sections: [
+    { heading: "Mixed scripts in one label is the attack", body: "A Cyrillic and a Latin letter can render identically in most fonts, so a name can look exactly like one you trust and resolve somewhere else entirely. Browsers defend by displaying the punycode form instead of the Unicode form when a label mixes scripts, which is why a legitimate site almost never does it. If you did not construct the name yourself, treat a mixed-script label as hostile." },
+    { heading: "A wholly non-Latin name is not suspicious", body: "This matters, because a check that flags every internationalised domain is useless noise that gets switched off. A name entirely in one script is exactly what IDN exists for. It is the MIXING that has no legitimate purpose, and that is what gets flagged here." },
+    { heading: "The 63-byte limit applies to the punycode form", body: "DNS limits a label to 63 bytes and a whole name to 253, and both are measured on the encoded form rather than on what you typed. Punycode expands non-ASCII text considerably, often more than doubling it, so a name that looks comfortably short can be too long. There is no way around the limit." },
+    { heading: "The xn-- prefix marks an encoded label", body: "Seeing it in a log, a certificate or a header means you are looking at the wire form. Decoding it shows what a user would have seen in the address bar, which is the comparison worth making when you are working out whether a request came from where it claims to have." },
+    { heading: "Email is a separate problem", body: "IDNA covers the domain part only. A non-ASCII local part before the at sign needs SMTPUTF8 support at every hop, and a server without it rejects the address rather than encoding it. So a working internationalised domain does not imply a working internationalised mailbox, and the two have to be tested separately." },
+    { heading: "What this cannot see", body: "Whether the domain is registered, who owns it, or whether a visually similar name exists. It converts and inspects the string you paste, in your browser, and makes no DNS query. For a real homograph check against a brand you own you need a registry search, which is a different kind of tool." },
+  ],
+};
+---
+
+<Tool slug="punycode-converter">
+  <span slot="intro" set:html={"Convert a domain between its Unicode and punycode forms, check the 63-byte label limit against the <em>encoded</em> length, and detect the mixed scripts that make one name render identically to another."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="Domain name"
+      placeholder={"muenchen.de"}
+      accept=".txt,text/plain"
+      runLabel="Convert"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { convertPunycode } from "../lib/tools/codec";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Punycode and IDN Converter",
+      exportName: "punycode-converter",
+      analyze: (input) => convertPunycode(input),
+    });
+  }
+</script>

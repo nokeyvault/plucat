@@ -1,0 +1,54 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A moved block is instructions for a state that has not caught up",
+  intro: "That framing explains every rule below, including the one that catches people out: when it is safe to delete the block again.",
+  sections: [
+    { heading: "Deleting a moved block too early undoes it", body: "The block exists to tell a state with the old address about the new one. Delete it before some workspace or some environment has applied it, and that state still holds the old address, which the configuration no longer contains, so the next apply destroys the object and creates a fresh one. Leave them in for a full pass through every environment." },
+    { heading: "A rename with no moved block is a destroy and a create", body: "Terraform matches state to configuration by address, and it has no way to tell a rename from a deletion plus an addition. This is why renaming a resource for tidiness is not a cosmetic change." },
+    { heading: "Moving between resource types is rejected", body: "aws_instance.a to aws_db_instance.a cannot work. The stored attributes belong to the old type's schema and mean nothing to the new one, so Terraform refuses rather than trying and failing halfway. That case needs a state removal and an import, not a move." },
+    { heading: "A chain is fine and a cycle is not", body: "a to b and b to c resolves in one apply, and that is exactly what accumulates when something is renamed twice over two releases. Two resources swapping names is a cycle, which has no end state and is rejected: it needs a temporary third name and two applies." },
+    { heading: "Renaming a module is one block, not one per resource", body: "moved from module.old to module.new moves everything inside it. Writing a block per resource as well is harmless and buries the one line that matters, which makes the change harder to review than it needs to be." },
+    { heading: "moved cannot cross state files", body: "Both addresses are in the same state. Moving an object into another configuration's state is terraform state mv with -state-out, or a removed block plus an import. A moved block pointing at an address in a different state does nothing useful." },
+  ],
+};
+---
+
+<Tool slug="terraform-moved-block-generator">
+  <span slot="intro" set:html={"Turn a list of renames into <code>moved</code> blocks. Write one old and one new address per line, separated by an arrow, a comma or a space."} />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="One move per line"
+      placeholder={"aws_instance.old -> aws_instance.new\nmodule.networking -> module.network\naws_s3_bucket.logs -> module.storage.aws_s3_bucket.logs"}
+      accept=".txt,text/plain"
+      runLabel="Generate"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { generateMovedBlocks } from "../lib/tools/terraform-refactor";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Terraform moved Block Generator",
+      exportName: "terraform-moved-block-generator",
+      analyze: (input) => generateMovedBlocks(input),
+    });
+  }
+</script>
