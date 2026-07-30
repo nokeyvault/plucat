@@ -1,0 +1,1 @@
+import{m as e}from"./workbench.C3ZcgYlO.js";import{v as t}from"./terraform-json.CqCW_RS-.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&e({root:o,toolName:"Terraform Plan JSON Viewer",exportName:"terraform-plan-json-viewer",analyze:r=>t(r)});

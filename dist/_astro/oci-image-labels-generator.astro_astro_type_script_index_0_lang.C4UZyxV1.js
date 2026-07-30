@@ -1,1 +1,0 @@
-import{m as r}from"./workbench.j-SFeWiS.js";import{b as t}from"./docker-config-gen.D_H2M-mf.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Docker OCI Image Labels Generator",exportName:"oci-image-labels-generator",analyze:e=>t(e)});

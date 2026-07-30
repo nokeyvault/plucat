@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.C3ZcgYlO.js";import{a}from"./terraform-refactor.sWj5Xbul.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";import"./hcl.LkiM-V0e.js";const r=document.querySelector("[data-tool-root]");r&&t({root:r,toolName:"Terraform target Flag Builder",exportName:"terraform-target-flag-builder",analyze:o=>a(o)});

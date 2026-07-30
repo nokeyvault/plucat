@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.C3ZcgYlO.js";import{a}from"./aws-network.BnWtWpM1.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"AWS Security Group Analyzer",exportName:"aws-security-group-analyzer",analyze:r=>a(r)});

@@ -43,6 +43,36 @@ const structured = [websiteSchema, ...perPage];
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    {/*
+      Theme, replayed before first paint.
+
+      This has to be inline and blocking. A module script is deferred, so it
+      would run after the first paint and a reader who chose dark would see a
+      white flash on every one of the 350 pages. `is:inline` keeps Astro from
+      hoisting it into a bundle.
+
+      With no stored choice this does nothing at all, and the CSS follows the
+      operating system through `color-scheme: light dark`. So the common case
+      needs no JavaScript, and the attribute is only ever written to OVERRIDE
+      the system setting.
+
+      `cot-theme` is the single localStorage key on this site and the one
+      documented exception to the storage rule in src/lib/tools/README.md.
+      Nothing derived from anything you paste into a tool is ever stored, and
+      scripts/check-consistency.mjs fails the build if another key appears.
+    */}
+    <script is:inline>
+      try {
+        var t = localStorage.getItem("cot-theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {
+        /* Storage can throw in private mode or with cookies blocked. The
+           system preference is a perfectly good answer, so fall through. */
+      }
+    </script>
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/og.png" />

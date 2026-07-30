@@ -12,47 +12,164 @@
  *   - Inter for headings, JetBrains Mono confined to code and small labels
  *   - generous radii and soft tinted shadows rather than hairline rules
  *
- * Contrast is checked, not assumed. Body text is gray-600 on white (7.5:1),
- * muted text never goes below gray-500 (5.0:1), and the accent used for text
- * is orange-600 on white (4.6:1). The lighter oranges are fills only. */
+ * Contrast is checked, not assumed. Body text is ink-600 on white (7.56:1) and
+ * muted text is ink-500 (4.83:1), both measured from the built stylesheet
+ * rather than estimated.
+ *
+ * KNOWN AND UNFIXED, measured 2026-07-30: this comment used to claim that
+ * `text-brand-600` on white is 4.6:1. It is 3.56:1, which is under the 4.5
+ * floor for normal text. brand-600 is fine as a FILL and fine in dark mode
+ * (7.61:1 there), and `text-brand-700` is 5.5:1 and safe in both. The cheap fix
+ * is to use brand-700 wherever brand-600 is text, but that changes the accent
+ * colour on every page and is a design decision rather than a theming one, so
+ * it is recorded here instead of being made quietly. Roughly a dozen real text
+ * usages are affected; the other 40-odd are hover states and checkbox accents,
+ * where the floor is 3:1 and it passes.
+ *
+ * ---------------------------------------------------------------------------
+ * DARK MODE, added 2026-07-30.
+ *
+ * Every colour utility in Tailwind 4 compiles to `var(--color-*)`, including
+ * `bg-white`. So the whole site themes from this one block: there is not a
+ * single `dark:` variant anywhere in the 350 pages, and there should never be
+ * one. If you find yourself reaching for `dark:`, the token is wrong instead.
+ *
+ * The mechanism is `light-dark()`, which picks its first or second argument
+ * according to the element's `color-scheme`. That is why each token below is
+ * written once carrying both values, rather than duplicated into a second
+ * block that could drift out of step. `color-scheme` is set three ways further
+ * down: follow the operating system by default, or be pinned by the
+ * `data-theme` attribute the toggle writes.
+ *
+ * A consequence worth knowing: because the neutral ramp INVERTS, a pairing
+ * like `bg-ink-900 text-white` stays correct without being touched. It is a
+ * near-black button with white text in light mode and a near-white button with
+ * dark text in dark mode. Anything that must NOT flip has its own fixed token:
+ * `--color-code` for code blocks and `--color-onfill` for text sitting on a
+ * saturated fill. Use those rather than inventing an exception. */
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Roboto, Helvetica, Arial, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
+  /* The page and card surface. `bg-white` is used 237 times and is the single
+     most important token here: flipping it is what turns every card dark. */
+  --color-white: light-dark(#ffffff, #161b26);
+
+  /* Text that sits on a saturated coloured fill, such as the wordmark on the
+     orange gradient or a label inside a diagram segment. Those fills are the
+     same in both themes, so this must be too. Never override it. */
+  --color-onfill: #ffffff;
+
+  /* Code blocks stay dark in both themes, the way an editor does. Without
+     these, `bg-ink-900` would invert and a code sample would turn into a pale
+     panel on a dark page. */
+  --color-code: #0f1523;
+  --color-codefg: #e7ecf4;
+
   /* Orange. Warm enough to be nothing like Nuvozy's indigo, saturated enough
-     not to read as brown the way the amber scale did. */
-  --color-brand-50: #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-200: #fed7aa;
-  --color-brand-300: #fdba74;
+     not to read as brown the way the amber scale did.
+
+     400 and 500 are fills and are identical in both themes: a saturated orange
+     reads correctly on white and on near-black. 600 and 700 are the TEXT
+     shades, and they lift in dark mode because orange-600 on #161b26 is only
+     4.2:1, under the floor this file holds everywhere else. */
+  --color-brand-50: light-dark(#fff7ed, #2b1a0d);
+  --color-brand-100: light-dark(#ffedd5, #3b2413);
+  --color-brand-200: light-dark(#fed7aa, #4f3019);
+  --color-brand-300: light-dark(#fdba74, #6d4222);
   --color-brand-400: #fb923c;
   --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
-  --color-brand-800: #9a3412;
-  --color-brand-900: #7c2d12;
+  --color-brand-600: light-dark(#ea580c, #fb923c);
+  --color-brand-700: light-dark(#c2410c, #fdba74);
+  --color-brand-800: light-dark(#9a3412, #fed7aa);
+  --color-brand-900: light-dark(#7c2d12, #ffedd5);
 
-  --color-ink-50: #f9fafb;
-  --color-ink-100: #f3f4f6;
-  --color-ink-200: #e5e7eb;
-  --color-ink-300: #d1d5db;
-  --color-ink-400: #9ca3af;
-  --color-ink-500: #6b7280;
-  --color-ink-600: #4b5563;
-  --color-ink-700: #374151;
-  --color-ink-800: #1f2937;
-  --color-ink-900: #111827;
-  --color-ink-950: #0a0d14;
+  /* The neutral ramp, inverted. Measured against the dark card surface
+     (#161b26): ink-600 body text is 8.3:1, ink-500 muted is 5.8:1, ink-900
+     headings are 15:1. ink-400 is 3.8:1 and stays decorative, which is the
+     same role it has in light mode. */
+  --color-ink-50: light-dark(#f9fafb, #0f131b);
+  --color-ink-100: light-dark(#f3f4f6, #171d29);
+  --color-ink-200: light-dark(#e5e7eb, #242c3b);
+  --color-ink-300: light-dark(#d1d5db, #333c4e);
+  --color-ink-400: light-dark(#9ca3af, #6e798b);
+  --color-ink-500: light-dark(#6b7280, #8d98a8);
+  --color-ink-600: light-dark(#4b5563, #acb5c3);
+  --color-ink-700: light-dark(#374151, #c6cdda);
+  --color-ink-800: light-dark(#1f2937, #dee3eb);
+  --color-ink-900: light-dark(#111827, #f2f5f9);
+  --color-ink-950: light-dark(#0a0d14, #ffffff);
+
+  /* The semantic palettes, used for severity chips and callouts. Each follows
+     one rule: the -50 tint becomes the -950, borders step down, the -500 and
+     -600 fills do not move because a saturated mid-tone works on both, and the
+     text shades move to the light end of their own ramp.
+
+     The values are Tailwind's own, lifted from node_modules/tailwindcss/
+     theme.css rather than invented, so a chip in dark mode is exactly the
+     colour Tailwind would give you had you written the other shade. */
+  --color-red-50: light-dark(oklch(97.1% 0.013 17.38), oklch(25.8% 0.092 26.042));
+  --color-red-200: light-dark(oklch(88.5% 0.062 18.334), oklch(44.4% 0.177 26.899));
+  --color-red-700: light-dark(oklch(50.5% 0.213 27.518), oklch(70.4% 0.191 22.216));
+  --color-red-800: light-dark(oklch(44.4% 0.177 26.899), oklch(80.8% 0.114 19.571));
+  --color-red-900: light-dark(oklch(39.6% 0.141 25.723), oklch(88.5% 0.062 18.334));
+
+  --color-orange-50: light-dark(oklch(98% 0.016 73.684), oklch(26.6% 0.079 36.259));
+  --color-orange-200: light-dark(oklch(90.1% 0.076 70.697), oklch(47% 0.157 37.304));
+  --color-orange-300: light-dark(oklch(83.7% 0.128 66.29), oklch(55.3% 0.195 38.402));
+  --color-orange-900: light-dark(oklch(40.8% 0.123 38.172), oklch(90.1% 0.076 70.697));
+
+  --color-amber-50: light-dark(oklch(98.7% 0.022 95.277), oklch(27.9% 0.077 45.635));
+  --color-amber-200: light-dark(oklch(92.4% 0.12 95.746), oklch(47.3% 0.137 46.201));
+  --color-amber-300: light-dark(oklch(87.9% 0.169 91.605), oklch(55.5% 0.163 48.998));
+  --color-amber-800: light-dark(oklch(47.3% 0.137 46.201), oklch(87.9% 0.169 91.605));
+  --color-amber-900: light-dark(oklch(41.4% 0.112 45.904), oklch(92.4% 0.12 95.746));
+
+  --color-emerald-50: light-dark(oklch(97.9% 0.021 166.113), oklch(26.2% 0.051 172.552));
+  --color-emerald-200: light-dark(oklch(90.5% 0.093 164.15), oklch(43.2% 0.095 166.913));
+  --color-emerald-300: light-dark(oklch(84.5% 0.143 164.978), oklch(50.8% 0.118 165.612));
+  --color-emerald-700: light-dark(oklch(50.8% 0.118 165.612), oklch(76.5% 0.177 163.223));
+  --color-emerald-800: light-dark(oklch(43.2% 0.095 166.913), oklch(84.5% 0.143 164.978));
+  --color-emerald-900: light-dark(oklch(37.8% 0.077 168.94), oklch(90.5% 0.093 164.15));
+
+  --color-sky-50: light-dark(oklch(97.7% 0.013 236.62), oklch(29.3% 0.066 243.157));
+  --color-sky-200: light-dark(oklch(90.1% 0.058 230.902), oklch(44.3% 0.11 240.79));
+  --color-sky-300: light-dark(oklch(82.8% 0.111 230.318), oklch(50% 0.134 242.749));
+  --color-sky-900: light-dark(oklch(39.1% 0.09 240.876), oklch(90.1% 0.058 230.902));
+
+  --color-violet-50: light-dark(oklch(96.9% 0.016 293.756), oklch(28.3% 0.141 291.089));
+  --color-violet-800: light-dark(oklch(43.2% 0.232 292.759), oklch(81.1% 0.111 293.571));
+
+  --color-rose-50: light-dark(oklch(96.9% 0.015 12.422), oklch(27.1% 0.105 12.094));
+  --color-rose-300: light-dark(oklch(81% 0.117 11.638), oklch(51.4% 0.222 16.935));
+  --color-rose-800: light-dark(oklch(45.5% 0.188 13.697), oklch(81% 0.117 11.638));
 }
 
+/* How a theme gets chosen.
+ *
+ * Default: follow the operating system. That is pure CSS, so it is right
+ * before a byte of JavaScript runs and it is still right with JavaScript
+ * switched off entirely.
+ *
+ * Override: the toggle writes data-theme on <html>, and an inline script in
+ * Base.astro replays the stored choice before first paint so there is no flash
+ * of the wrong theme. */
 html {
   scroll-behavior: smooth;
+  color-scheme: light dark;
+}
+
+html[data-theme="light"] {
   color-scheme: light;
 }
 
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 body {
-  background-color: #ffffff;
+  background-color: var(--color-white);
   color: var(--color-ink-600);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -69,15 +186,17 @@ h4 {
 }
 
 /* One warm wash behind the hero. Pure CSS, no image request, so it costs
-   nothing in the performance audit. */
+   nothing in the performance audit. The blue in the second stop is a literal
+   rather than a token, so it carries both values here: the light one glares on
+   a dark page. */
 .hero-wash {
   background:
     radial-gradient(60rem 32rem at 15% -10%, color-mix(in oklab, var(--color-brand-200) 55%, transparent), transparent 60%),
-    radial-gradient(48rem 28rem at 85% -20%, color-mix(in oklab, #bfdbfe 45%, transparent), transparent 62%);
+    radial-gradient(48rem 28rem at 85% -20%, color-mix(in oklab, light-dark(#bfdbfe, #1e3a5f) 45%, transparent), transparent 62%);
 }
 
 .gradient-text {
-  background: linear-gradient(100deg, var(--color-brand-600), #f43f5e 60%, var(--color-brand-500));
+  background: linear-gradient(100deg, var(--color-brand-600), light-dark(#f43f5e, #fb7185) 60%, var(--color-brand-500));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -111,4 +230,38 @@ h4 {
 
 * {
   scrollbar-color: var(--color-ink-300) transparent;
+}
+
+/* Which theme icon shows.
+ *
+ * The button offers the theme you would switch TO, so a light page shows a
+ * moon. This is done in CSS rather than in the toggle's script for the same
+ * reason the palette is: the default state follows the operating system and
+ * must be painted correctly without JavaScript running at all.
+ *
+ * Four cases, and the order below matters. The base rule covers a light
+ * system with no override. The media query covers a dark system that has not
+ * been overridden to light. The last pair covers an explicit dark override on
+ * a light system, and wins by coming last. */
+.theme-icon-sun {
+  display: none;
+}
+.theme-icon-moon {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme-icon-sun {
+    display: block;
+  }
+  html:not([data-theme="light"]) .theme-icon-moon {
+    display: none;
+  }
+}
+
+html[data-theme="dark"] .theme-icon-sun {
+  display: block;
+}
+html[data-theme="dark"] .theme-icon-moon {
+  display: none;
 }

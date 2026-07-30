@@ -1,0 +1,1 @@
+import{m as i}from"./manifest-diff.B-Ty7_h_.js";import{b as r}from"./avro-analyze.ClFUodta.js";import"./findings.CUtssuxi.js";import"./js-yaml.DaUVbmdk.js";import"./json-lint.CD9fXFjK.js";import"./confluent-wire.Dz7UH5AU.js";import"./avro-schema.CTaUU9Fg.js";import"./avro-binary.B0yL2PWR.js";const o=document.querySelector("[data-diff]");o&&i(o,(t,m)=>r({before:t,after:m}));

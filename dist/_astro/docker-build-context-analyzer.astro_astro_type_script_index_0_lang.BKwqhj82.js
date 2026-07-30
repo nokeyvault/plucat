@@ -1,0 +1,1 @@
+import{m as e}from"./workbench.C3ZcgYlO.js";import{a as r}from"./docker-capacity.BVyS4Bjf.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&e({root:o,toolName:"Docker Build Context Analyzer",exportName:"docker-build-context-analyzer",analyze:t=>r(t)});

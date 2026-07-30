@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C3ZcgYlO.js";import{t as e}from"./docker-build.DZpCwmF4.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Docker .dockerignore Pattern Tester",exportName:"dockerignore-pattern-tester",analyze:t=>e(t)});

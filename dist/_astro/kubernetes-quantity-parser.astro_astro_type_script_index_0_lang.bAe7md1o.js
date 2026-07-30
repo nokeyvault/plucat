@@ -1,1 +1,0 @@
-import{m as o}from"./workbench.j-SFeWiS.js";import{a as e}from"./k8s-quantity.B9ff13iy.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const t=document.querySelector("[data-tool-root]");t&&o({root:t,toolName:"Kubernetes Quantity Parser",analyze:e,exportName:"quantities"});

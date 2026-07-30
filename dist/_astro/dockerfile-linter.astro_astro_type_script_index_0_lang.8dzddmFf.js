@@ -1,1 +1,0 @@
-import{m as r}from"./workbench.j-SFeWiS.js";import{a as e}from"./dockerfile.C6sbO5rZ.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Dockerfile Linter",analyze:e,exportName:"dockerfile-report"});

@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C3ZcgYlO.js";import{a as m}from"./docker-limits.CRuJDfmr.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Docker Memory Limit Calculator",exportName:"docker-memory-limit-calculator",analyze:t=>m(t)});

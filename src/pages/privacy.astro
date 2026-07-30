@@ -32,8 +32,17 @@ const updated = "29 July 2026";
       </h2>
       <p>
         Nothing. There are no accounts, no sign-in, no analytics, no tracking
-        pixels, no advertising, no cookies and no local storage. We do not know
-        who you are, how many of you there are, or which tools you use.
+        pixels, no advertising and no cookies. We do not know who you are, how
+        many of you there are, or which tools you use.
+      </p>
+      <p>
+        The one thing this site stores is your choice of light or dark theme,
+        under a single key named <code class="font-mono text-[0.95em]">cot-theme</code>,
+        holding the word <code class="font-mono text-[0.95em]">light</code> or
+        <code class="font-mono text-[0.95em]">dark</code> and nothing else. It
+        stays in your browser, it is never sent anywhere, and clearing your site
+        data removes it. Until 2026-07-30 this page said there was no local
+        storage at all, and adding the theme toggle is what changed that.
       </p>
 
       <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">
@@ -58,8 +67,15 @@ const updated = "29 July 2026";
       <p>
         There are none, which is why there is no cookie banner. Nothing is
         written to <code class="font-mono text-[0.95em]">document.cookie</code>,
-        to localStorage, to sessionStorage or to IndexedDB. Anything you type is
-        gone when you close the tab.
+        to sessionStorage or to IndexedDB.
+      </p>
+      <p>
+        localStorage holds one key, and only one: the theme preference described
+        above. Nothing you type into a tool is written to it, or to anywhere
+        else, and anything you paste is gone when you close the tab. That
+        distinction is checked rather than asserted: the build scans every
+        shipped file, including the HTML, and fails if any storage key other
+        than <code class="font-mono text-[0.95em]">cot-theme</code> appears.
       </p>
 
       <h2 class="pt-4 text-xl font-semibold tracking-tight text-ink-900">

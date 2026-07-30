@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C3ZcgYlO.js";import{v as a}from"./aws-misc.zxnQGu3x.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"AWS Resource Name Validator",exportName:"aws-resource-name-validator",analyze:e=>a(e)});

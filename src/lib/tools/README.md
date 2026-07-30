@@ -42,8 +42,27 @@ retires the promise.
 
 Also required, in anything that ships to a page:
 
-- **No storage.** No `localStorage`, no `sessionStorage`, no `indexedDB`, no
-  cookies. Nothing to leak later and nothing to have to delete.
+- **No storage of anything you put in.** No `localStorage`, no
+  `sessionStorage`, no `indexedDB`, no cookies for anything a visitor types,
+  pastes, uploads or generates. Nothing to leak later and nothing to have to
+  delete.
+
+  There is exactly **one** exception, added on 2026-07-30 with the theme
+  toggle: the key `cot-theme`, holding the string `light` or `dark`. It is a UI
+  preference, it is not derived from anything anyone pasted, and it never
+  leaves the browser. It is written in one place, the toggle's script in
+  `Nav.astro`, and read in one place, the inline replay script in `Base.astro`.
+
+  The reason to write the rule this way rather than keeping it absolute: the
+  promise that has value is that *your input is never stored*, and that one is
+  still whole. "We store nothing at all" was a simpler sentence and it was
+  costing a setting people reasonably expect. If a second key is ever proposed,
+  the question to ask is whether it could be reconstructed from tool input. If
+  it could, the answer is no.
+
+  `npm run check` enforces this: it scans the built `dist/` for every storage
+  API in both the chunks **and** the inlined HTML, and fails on any key other
+  than `cot-theme`.
 - **No third-party subresource.** No CDN script, no external stylesheet, no
   remote font, no analytics, no embedded iframe. Fonts are self-hosted and
   bundled. A third party that *loads on the page* sees the visitor's IP and the
@@ -106,8 +125,18 @@ Verify it rather than trusting it. This is the whole check, and it should be run
 against `dist/` before a deploy:
 
 ```bash
-# 1. no storage API in any shipped chunk. Expect no output, always.
-grep -rlE "localStorage|sessionStorage|indexedDB|document\.cookie" dist/_astro/*.js
+# 1. no storage API except the theme key.
+#
+# NOTE the HTML. The original version of this check looked only at
+# dist/_astro/*.js and would have missed the theme toggle entirely, because
+# Astro INLINES a small component script into the page rather than emitting a
+# chunk for it. A sweep that greps only the chunks is not a sweep of the site.
+# `npm run check` now does this automatically; this is the manual form.
+grep -rhoE "(localStorage|sessionStorage)\.[a-zA-Z]+\([\"'][^\"']*" dist/ \
+  --include=*.js --include=*.html | sort -u
+# Expect exactly two lines, both naming cot-theme. Anything else is a failure.
+
+grep -rlE "indexedDB|document\.cookie" dist/_astro/*.js dist/**/*.html
 
 # 1b. any network API at all. Today this is empty. If it is ever not, every hit
 # must be a tool that took the third-party exception above and documented it,

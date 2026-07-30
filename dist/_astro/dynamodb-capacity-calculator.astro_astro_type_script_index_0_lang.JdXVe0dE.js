@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.C3ZcgYlO.js";import{c as m}from"./aws-misc.zxnQGu3x.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"AWS DynamoDB Capacity Calculator",exportName:"dynamodb-capacity-calculator",analyze:a=>m(a)});

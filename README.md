@@ -60,23 +60,31 @@ table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
 |---|---|
-| Kubernetes (48) | YAML generator, YAML validator, Rollout timing, Service checker, Network policy viewer, Manifest diff, Resource calculator, RBAC viewer, Deployment generator, Service generator, StatefulSet generator, Pod status, QoS calculator, Node capacity, Max pods, Selector tester, Taint tester, Name validator, Label validator, CrashLoopBackOff, Exit codes, TLS decoder, SA token decoder, imagePullSecret, cert-manager generator, Flux generator, Helm scaffold, Argo CD generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deprecation checker, Kubeconfig viewer, Quantity parser, YAML splitter, .env converter, Secret decoder, Ingress to Gateway API, Manifest visualizer, Patch tester, JSONPath tester |
-| Kafka (67) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Message decoder, Connect source generator, Connect sink generator, SMT builder, MirrorMaker 2, Reassignment generator, Strimzi resources, mTLS generator, Schema Registry, Exactly-once generator, Broker config generator, Quota generator, Streams config generator, Connect worker generator, Unit converter, Timestamp converter, .properties to YAML, Streams topic predictor, ACL generator, Topic config generator, client.properties generator, Producer config generator, Consumer config generator, Disk and retention, Partition count, Cluster sizing, Consumer lag, Batching, Segments, Rebalance time, Cost, Config explorer, Defaults, OAuth token, Record headers, Topic regex, ACL matrix, Error codes, Exceptions, Version compatibility, Connect validator, Group id, Partition layout, Group assignment, ZK to KRaft, To Strimzi, Docker Compose, JAAS config decoder, CRC32C calculator, Config upgrade checker, Config diff, Consumer config linter, Avro validator, Schema compatibility, Schema diff, Avro decoder, Avro JSON, Sample data, Infer a schema, JSON Schema to Avro, JAAS generator, CLI builder |
-| Terraform (1) | Terraform validator |
-| Docker (4) | Image parser, Dockerfile linter, docker run converter, Compose converter |
+| Kubernetes (55) | YAML generator, YAML validator, Rollout timing, Service checker, Network policy viewer, Manifest diff, Resource calculator, RBAC viewer, Deployment generator, Service generator, StatefulSet generator, QoS calculator, Node capacity, Max pods, Selector tester, Taint tester, Name validator, Label validator, CrashLoopBackOff, TLS decoder, SA token decoder, imagePullSecret, cert-manager generator, Flux generator, Helm scaffold, Argo CD generator, Ingress generator, HPA generator, SecurityContext generator, Probe generator, PVC generator, ResourceQuota generator, CronJob generator, NetworkPolicy generator, RBAC generator, PDB generator, Deprecation checker, Kubeconfig viewer, Quantity parser, YAML splitter, .env converter, Secret decoder, Ingress to Gateway API, Manifest visualizer, Patch tester, JSONPath tester, Node affinity, Values diff, Cluster CIDRs, Secret encoder, Version checker, Go templates, Cluster cost, Kustomize, Chart validator |
+| Kafka (73) | Wire format decoder, Partitioner calculator, Topic name validator, Replication safety, Producer config linter, Message decoder, Connect source generator, Connect sink generator, SMT builder, MirrorMaker 2, Reassignment generator, Strimzi resources, mTLS generator, Schema Registry, Exactly-once generator, Broker config generator, Quota generator, Streams config generator, Connect worker generator, Unit converter, Timestamp converter, .properties to YAML, Streams topic predictor, ACL generator, Topic config generator, client.properties generator, Producer config generator, Consumer config generator, Disk and retention, Partition count, Cluster sizing, Consumer lag, Batching, Segments, Rebalance time, Cost, Config explorer, Defaults, OAuth token, Record headers, Topic regex, ACL matrix, Connect validator, Group id, Partition layout, Group assignment, ZK to KRaft, To Strimzi, Docker Compose, JAAS config decoder, CRC32C calculator, Config upgrade checker, Config diff, Consumer config linter, Avro validator, Schema compatibility, Schema diff, Compression, Delivery semantics, ksqlDB builder, SMT predicates, Streams topology, Connect pipeline, Protobuf decoder, Protobuf JSON, Protobuf to Avro, Avro decoder, Avro JSON, Sample data, Infer a schema, JSON Schema to Avro, JAAS generator, CLI builder |
+| Terraform (35) | Terraform validator, dynamic blocks, check blocks, variables generator, Unused declarations, atlantis.yaml, Function tester, for expression tester, Interpolation tester, templatefile tester, Expansion calculator, count to for_each, moved blocks, state mv builder, target flags, outputs generator, remote state, provider blocks, gitignore checker, OpenTofu migration, tfvars to JSON, Version constraints, Address parser, cidrsubnet calculator, Import blocks, Lock file viewer, Variables checker, tfvars to TF_VAR_, Deprecation checker, State viewer, Plan JSON viewer, HCL to JSON, Module source validator, Backend decoder, Naming validator |
+| Docker (36) | Image parser, Dockerfile linter, docker run converter, Compose converter, Logging driver, Non-root user, OCI labels, Hub rate limits, Registry storage, Build context, compose to run, Version migrator, Compose networks, Command explainer, Cache mounts, Secret mounts, Pattern tester, Manifest viewer, Image config, Registry token, HEALTHCHECK, Network subnets, History analyzer, run to compose, CMD vs ENTRYPOINT, Port mapping, -v to --mount, Restart policy, Exit codes, CPU limits, Memory limits, Compose interpolation, Env precedence, Override merge, Multi-stage analyzer, Dockerignore validator |
+| Redis (53) | Hash slot, Hash tags, RESP decoder, RESP3, Command to RESP, Glob tester, URL parser, Memory units, TTL converter, Stream IDs, conf validator, config linter, conf to CONFIG SET, ACL decoder, ACL validator, INFO analyzer, SLOWLOG, CLUSTER NODES, Slot distribution, Notification flags, Memory, Key memory, Encoding cliff, Bitmap, HyperLogLog, Cluster sizing, Persistence size, Replication, Pool sizing, Pipelining, Hit rate, Eviction, Cost, conf generator, ACL generator, maxmemory config, persistence config, Lua generator, TLS config, Sentinel config, cluster config, Compose generator, client config, MEMORY STATS, bigkeys, CLIENT LIST, LATENCY, keyspace, SET builder, ZRANGE builder, SCAN planner, key names, cluster check |
+| MCP (8) | MCP config generator, MCP config validator, MCP schema validator, MCP tool linter, MCP message validator, MCP stdio debugger, MCP handshake checker, MCP URI validator |
+| AI infrastructure (8) | SSE stream decoder, Tool format converter, Strict schema checker, Context window planner, Prompt caching planner, API cost calculator, Model cost comparison, Rate limit planner |
 | Web security (1) | CSP evaluator |
-| AWS (5) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder |
+| AWS (20) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder, ECS task definitions, S3 lifecycle, Presigned URLs, Lambda config, SQS visibility, EventBridge patterns, DynamoDB capacity, Resource names, CLI profiles, Trust policy, Access key ids, Assume role, KMS key policy, Security groups, NACL return traffic |
 | Data formats (3) | JSON validator, YAML validator, YAML/JSON converter |
-| Encode & decode (3) | Base64, Timestamp, JWT decoder |
-| Cryptography (2) | Hash generator, Algorithm chooser |
+| Encode & decode (9) | Base64, Timestamp, JWT decoder, URL encoder, HTML entities, Hex converter, Base32 converter, String escaper, Punycode converter |
+| Cryptography (4) | Hash generator, Algorithm chooser, Hash identifier, Password hash inspector |
 | Identifiers (1) | UUID generator |
 | Networking & scheduling (4) | CIDR calculator, Cron explainer, Subnet planner, Cron generator |
-| Cost & compliance (0 live) | Cloud Waste Calculator and CIS Benchmark Explorer, the two `soon` entries, rendered unlinked |
+| Cost & compliance (2) | Waste calculator, Tag policy validator |
 
-Bold-marking the newest arrivals was dropped from this table. It was useful
-when a handful had been added since the split and it is noise at forty-eight in
-one row, which is also the point at which "what is new" stopped being a
-question this file can answer.
+This table is GENERATED. Run `node scripts/readme-categories.mjs` after adding
+tools, and `npm run check` fails if it has drifted from the registry.
+
+It used to be hand-maintained, and by 2026-07-30 it listed Terraform as 1 tool
+when there were 35 and AWS as 5 when there were 20, and had no row at all for
+Redis, MCP, AI infrastructure or Secrets. A reader of this file would have
+concluded the site was missing whole categories and that its catalogue was
+thin. Neither was true of the site. Both were true of this table, which is the
+reason it is no longer written by hand.
 
 The rows above are generated from `src/data/tools.ts`, not typed. This table had
 drifted seventeen tools short once already, and a name list rots invisibly
@@ -216,7 +224,13 @@ is in **[TOOLS-ROADMAP.md](TOOLS-ROADMAP.md)**. Short version:
   there is a specific thing we get right that the existing options get wrong;
   if not, the page dilutes the site rather than adding to it. The roadmap has
   the full reasoning.
-- **In progress on the site**: Cloud Waste Calculator, CIS Benchmark Explorer.
+- **Nothing is in progress on the site.** Every entry in the registry is live
+  and has a page; there has been no `soon` card since 2026-07-30. The Cloud
+  Waste Calculator shipped, and the CIS Benchmark Explorer was CUT rather than
+  built, because CIS control text is licensed by the Center for Internet
+  Security with redistribution terms and the page would have been a lookup
+  table of the kind removed the day before. The Cloud Tagging Policy Validator
+  took its slot. HANDOFF.md has the same account.
 - **Not buildable here**: SSL Labs, VirusTotal, Shodan, Trivy and the vendor
   pricing calculators are hosted services, not tools. The roadmap says why.
 - **No analytics yet.** Nothing tracks whether visitors run a tool, so the

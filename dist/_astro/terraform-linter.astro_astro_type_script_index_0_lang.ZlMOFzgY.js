@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.C3ZcgYlO.js";import{l as e}from"./terraform-blocks.c_QLK9JI.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";import"./hcl.LkiM-V0e.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"Terraform Unused Declaration Linter",exportName:"terraform-linter",analyze:r=>e(r)});

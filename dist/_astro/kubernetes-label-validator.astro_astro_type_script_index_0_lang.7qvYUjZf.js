@@ -1,1 +1,0 @@
-import{m as t}from"./workbench.j-SFeWiS.js";import{v as e}from"./k8s-names.oQayytIH.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";import"./js-yaml.DaUVbmdk.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"Kubernetes Label & Annotation Validator",analyze:e,exportName:"label-check"});

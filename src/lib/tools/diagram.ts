@@ -125,14 +125,14 @@ const buildBar = (segments: DiagramSegment[]): HTMLElement => {
     for (let i = 0; i < divisions; i++) {
       const cell = document.createElement("div");
       cell.className =
-        i === divisions - 1 ? "flex-1" : "flex-1 border-r border-white/50";
+        i === divisions - 1 ? "flex-1" : "flex-1 border-r border-onfill/50";
       block.append(cell);
     }
 
     if (share >= LABEL_THRESHOLD) {
       const label = document.createElement("span");
       label.className = `pointer-events-none absolute inset-0 flex items-center justify-center truncate px-1 text-[10px] font-bold ${
-        segment.tone === "free" ? "text-ink-700" : "text-white"
+        segment.tone === "free" ? "text-ink-700" : "text-onfill"
       }`;
       label.textContent = segment.label;
       block.append(label);

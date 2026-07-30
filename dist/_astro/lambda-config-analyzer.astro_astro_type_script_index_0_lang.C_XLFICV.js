@@ -1,1 +1,0 @@
-import{m as r}from"./workbench.j-SFeWiS.js";import{a as t}from"./aws-serverless.57qXusEd.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"AWS Lambda Configuration Analyzer",exportName:"lambda-config-analyzer",analyze:a=>t(a)});

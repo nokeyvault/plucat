@@ -128,10 +128,10 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
 // Tailwind class sets, kept as literals so the JIT compiler sees them. These
 // strings are also referenced from the .astro markup for the summary tiles.
 const SEVERITY_CHIP: Record<Severity, string> = {
-  critical: "bg-red-500/15 text-red-800 ring-red-500/30",
-  high: "bg-orange-500/15 text-orange-300 ring-orange-500/30",
-  medium: "bg-amber-500/15 text-amber-300 ring-amber-500/30",
-  low: "bg-sky-500/15 text-sky-300 ring-sky-500/30",
+  critical: "bg-red-500/15 text-red-900 ring-red-500/30",
+  high: "bg-orange-500/15 text-orange-900 ring-orange-500/30",
+  medium: "bg-amber-500/15 text-amber-900 ring-amber-500/30",
+  low: "bg-sky-500/15 text-sky-900 ring-sky-500/30",
   info: "bg-ink-50 text-ink-700 ring-ink-500/20",
 };
 

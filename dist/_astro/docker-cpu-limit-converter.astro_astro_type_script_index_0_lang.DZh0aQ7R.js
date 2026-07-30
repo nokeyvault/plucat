@@ -1,1 +1,0 @@
-import{m as r}from"./workbench.j-SFeWiS.js";import{c as e}from"./docker-limits.CRuJDfmr.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Docker CPU Limit Converter",exportName:"docker-cpu-limit-converter",analyze:t=>e(t)});

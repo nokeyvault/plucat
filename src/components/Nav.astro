@@ -22,7 +22,7 @@ const MENU_COLUMNS = [
   <nav class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6">
     <a href="/" class="group flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900">
       <span
-        class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-white shadow-sm shadow-brand-600/25"
+        class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-onfill shadow-sm shadow-brand-600/25"
         aria-hidden="true"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -157,6 +157,37 @@ const MENU_COLUMNS = [
           <p data-search-empty class="mt-2 text-sm leading-relaxed text-ink-600"></p>
         </div>
       </div>
+
+      <!-- Theme toggle. Visible at every width, including mobile, because it
+           sits outside the hamburger: a setting you want is a setting you
+           should not have to open a menu to reach.
+
+           Both icons are in the markup and CSS decides which shows, keyed off
+           the resolved colour scheme. That means the right icon is painted
+           immediately with no JavaScript, which matters because the default
+           state follows the operating system and never touches a script. -->
+      <button
+        type="button"
+        data-theme-toggle
+        class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 text-ink-600 transition hover:border-brand-400 hover:text-brand-600"
+        aria-label="Switch theme"
+      >
+        <svg
+          class="h-[18px] w-[18px] theme-icon-sun" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg
+          class="h-[18px] w-[18px] theme-icon-moon" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true"
+        >
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+        </svg>
+      </button>
 
     </div>
 
@@ -313,4 +344,65 @@ const MENU_COLUMNS = [
     input.addEventListener("focus", load, { once: false });
     input.addEventListener("pointerdown", load, { once: false });
   }
+</script>
+<script>
+  // The theme toggle.
+  //
+  // Storage note: `cot-theme` is the ONLY localStorage key on this site and the
+  // one documented exception to the "no storage" rule in
+  // src/lib/tools/README.md. It holds the string "light" or "dark" and nothing
+  // else. Nothing a visitor pastes into a tool is ever stored, and
+  // scripts/check-consistency.mjs fails the build if a second key or any other
+  // storage API appears in a shipped chunk.
+  //
+  // With no stored choice, nothing here has run and the palette is following
+  // the operating system through `color-scheme: light dark`. The attribute is
+  // only ever written to override that.
+  const KEY = "cot-theme";
+
+  const resolved = (): "light" | "dark" => {
+    const pinned = document.documentElement.getAttribute("data-theme");
+    if (pinned === "light" || pinned === "dark") return pinned;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  };
+
+  const describe = (button: HTMLButtonElement, current: "light" | "dark") => {
+    // The label names the destination, which is what a screen reader user needs
+    // to decide whether to press it. The icon says the same thing visually.
+    button.setAttribute(
+      "aria-label",
+      current === "dark" ? "Switch to the light theme" : "Switch to the dark theme",
+    );
+  };
+
+  for (const button of Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]"),
+  )) {
+    describe(button, resolved());
+
+    button.addEventListener("click", () => {
+      const next = resolved() === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      describe(button, next);
+      try {
+        localStorage.setItem(KEY, next);
+      } catch (e) {
+        // Private mode, or storage blocked. The theme still applies for this
+        // page; it simply will not survive the next navigation. Failing the
+        // click over it would be worse than a setting that does not persist.
+      }
+    });
+  }
+
+  // If the reader has NOT pinned a theme, follow the operating system live
+  // rather than only at load. Someone on an automatic day/night schedule sees
+  // the site change with everything else on their machine.
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (document.documentElement.hasAttribute("data-theme")) return;
+    for (const button of Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]"),
+    )) {
+      describe(button, resolved());
+    }
+  });
 </script>

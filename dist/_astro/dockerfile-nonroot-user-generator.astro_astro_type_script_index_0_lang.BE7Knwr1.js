@@ -1,1 +1,0 @@
-import{m as e}from"./workbench.j-SFeWiS.js";import{a as t}from"./docker-config-gen.D_H2M-mf.js";import"./preload-helper.BlTxHScW.js";import"./findings.DZ3VR9CI.js";import"./diagram.CgGmbGCr.js";const o=document.querySelector("[data-tool-root]");o&&e({root:o,toolName:"Dockerfile Non-Root USER Generator",exportName:"dockerfile-nonroot-user-generator",analyze:r=>t(r)});

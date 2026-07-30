@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C3ZcgYlO.js";import{c as a}from"./redis-inspect.B4of4twm.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const e=document.querySelector("[data-tool-root]");e&&r({root:e,toolName:"Redis Keyspace Prefix Analyzer",exportName:"redis-keyspace-analyzer",analyze:o=>a(o)});
