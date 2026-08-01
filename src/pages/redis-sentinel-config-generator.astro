@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { REDIS_SENTINEL_SECTIONS } from "../lib/tools/redis-generate";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -21,17 +22,7 @@ const explainer = {
     Generate sentinel.conf for a monitored primary. Two things decide whether failover works, and only one of them is the quorum: performing a failover also needs a majority of all sentinels to be reachable, which is why two sentinels can never fail over.
   </span>
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="The primary and the sentinel count"
-      placeholder={`master-name: mymaster
-master-host: 10.0.0.1
-sentinels: 3`}
-      accept=".txt,.conf,.yml,.yaml,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_SENTINEL_SECTIONS} filename="sentinel.conf" />
 
   <ToolExplainer
     title={explainer.title}
@@ -41,17 +32,24 @@ sentinels: 3`}
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generateSentinel } from "../lib/tools/redis-generate";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisSentinelForm } from "../lib/tools/redis-generate";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis Sentinel Config Generator",
-      exportName: "redis-sentinel-config-generator",
-      analyze: (input) => generateSentinel(input),
+      ...redisSentinelForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "sentinel.conf",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

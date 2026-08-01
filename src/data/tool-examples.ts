@@ -560,7 +560,7 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
-  "kafka-partitioner-calculator": [
+  "kafka-key-partition-mapper": [
     {
       label: "Adding partitions",
       shows: "Why increasing the partition count breaks per-key ordering for existing keys",
@@ -915,7 +915,7 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     { label: "Preferred affinity", shows: "A preference that does not block scheduling, only influences it", input: "affinity:\n  nodeAffinity:\n    preferredDuringSchedulingIgnoredDuringExecution:\n      - weight: 100\n        preference:\n          matchExpressions:\n            - key: type\n              operator: In\n              values: [on-demand]" },
   ],
 
-  "kubernetes-schema-validator": [
+  "kubernetes-api-version-checker": [
     { label: "A removed API", shows: "PodSecurityPolicy, gone in 1.25, checked against the target version", input: "apiVersion: policy/v1beta1\nkind: PodSecurityPolicy\nmetadata:\n  name: restricted", expectFinding: "AV001" },
     { label: "A current manifest", shows: "A manifest already on a supported version for the chosen target", input: "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api" },
   ],
@@ -1031,158 +1031,6 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     { label: "A six node cluster", shows: "With realistic egress, which is often a large share of the bill", input: "nodes: 6\nnode-hourly: 0.25\negress-gib-month: 2000\negress-per-gib: 0.09", expectFinding: "REDIS-COST-EGRESS" },
     { label: "Compute only", shows: "The same cluster with no cross-zone traffic, for comparison", input: "nodes: 6\nnode-hourly: 0.25\negress-gib-month: 0", expectFinding: "REDIS-COST-RATES" },
   ],
-  "redis-conf-generator": [
-    {
-      label: "Bound to every interface",
-      shows: "The one that turns a data leak into remote code execution",
-      input: "role: cache\nbind: 0.0.0.0\nmaxmemory: 4gb",
-      expectFinding: "REDIS-GEN-BIND",
-    },
-    {
-      label: "A cache that refuses writes",
-      shows: "noeviction on a cache, which is the default and is wrong",
-      input: "role: cache\nmaxmemory-policy: noeviction\nmaxmemory: 2gb",
-      expectFinding: "REDIS-GEN-NOEVICT",
-    },
-    {
-      label: "A datastore with no AOF",
-      shows: "Snapshots alone lose every write since the last one",
-      input: "role: datastore\nappendonly: no\nmaxmemory: 8gb",
-      expectFinding: "REDIS-GEN-NOAOF",
-    },
-    {
-      label: "A policy that does not exist",
-      shows: "A typo that stops the server starting, named exactly",
-      input: "role: cache\nmaxmemory-policy: allkeys-mru",
-      expectFinding: "REDIS-GEN-POLICY",
-    },
-  ],
-  "redis-acl-generator": [
-    {
-      label: "A read-only reporting user",
-      shows: "Grants come before revocations, which is what makes it restrictive",
-      input: "username: reporting\nkey-pattern: metrics:*\naccess: read",
-      expectFinding: "REDIS-GEN-ACL-ORDER",
-    },
-    {
-      label: "An admin that is not a superuser",
-      shows: "+@all then -@dangerous, in that order and not the other",
-      input: "username: ops\nkey-pattern: *\naccess: admin",
-      expectFinding: "REDIS-GEN-ACL-HASH",
-    },
-  ],
-  "redis-maxmemory-config-generator": [
-    {
-      label: "A policy that may evict nothing",
-      shows: "volatile-lru with no TTLs behaves exactly like noeviction",
-      input: "machine-memory: 16gb\nmaxmemory-policy: volatile-lru",
-      expectFinding: "REDIS-GEN-VOLATILE",
-    },
-    {
-      label: "A small machine",
-      shows: "The headroom matters more, not less, as the machine gets smaller",
-      input: "machine-memory: 2gb\nrole: cache",
-      expectFinding: "REDIS-GEN-HEADROOM",
-    },
-  ],
-  "redis-persistence-config-generator": [
-    {
-      label: "Nothing written to disk",
-      shows: "The right answer for a pure cache, and data loss for anything else",
-      input: "durability: none\nrole: cache",
-      expectFinding: "REDIS-GEN-NONE",
-    },
-    {
-      label: "Every write waits for an fsync",
-      shows: "The strongest durability, and roughly an order of magnitude slower",
-      input: "durability: strict\nrole: datastore",
-      expectFinding: "REDIS-GEN-FSYNC-ALWAYS",
-    },
-  ],
-  "redis-lua-script-generator": [
-    {
-      label: "A counter with a ceiling",
-      shows: "The TTL is set on the first write only, so the window does not slide",
-      input: "operation: atomic-counter",
-      expectFinding: "REDIS-GEN-LUA-TTL",
-    },
-    {
-      label: "Delete only if unchanged",
-      shows: "The comparison and the delete happen with nothing in between",
-      input: "operation: compare-and-delete",
-      expectFinding: "REDIS-GEN-LUA-KEYS",
-    },
-  ],
-  "redis-tls-config-generator": [
-    {
-      label: "Both ports open during a migration",
-      shows: "Unmigrated clients keep using plaintext, silently",
-      input: "tls-port: 6379\nallow-plaintext: yes",
-      expectFinding: "REDIS-GEN-TLS-BOTH",
-    },
-    {
-      label: "TLS without client certificates",
-      shows: "Encrypted, but the client is still not identified",
-      input: "tls-port: 6379\nclient-certificates: no",
-      expectFinding: "REDIS-GEN-TLS-NOAUTH",
-    },
-  ],
-  "redis-sentinel-config-generator": [
-    {
-      label: "Two sentinels",
-      shows: "Losing one leaves no majority, so failover can never be authorised",
-      input: "master-name: mymaster\nsentinels: 2",
-      expectFinding: "REDIS-GEN-SENTINEL-TOOFEW",
-    },
-    {
-      label: "An even number",
-      shows: "Four buys nothing over three and makes a split vote possible",
-      input: "master-name: mymaster\nsentinels: 4",
-      expectFinding: "REDIS-GEN-SENTINEL-EVEN",
-    },
-  ],
-  "redis-cluster-config-generator": [
-    {
-      label: "Two primaries",
-      shows: "Below three, no majority exists, so failover cannot happen",
-      input: "primaries: 2\nreplicas-per-primary: 1",
-      expectFinding: "REDIS-GEN-CLUSTER-MIN",
-    },
-    {
-      label: "No replicas",
-      shows: "Losing one primary stops the whole cluster under the default setting",
-      input: "primaries: 3\nreplicas-per-primary: 0",
-      expectFinding: "REDIS-GEN-CLUSTER-NOREPLICA",
-    },
-  ],
-  "redis-docker-compose-generator": [
-    {
-      label: "Cluster mode locally",
-      shows: "Nodes advertise an address a client outside Compose cannot reach",
-      input: "topology: cluster\nversion: 7.4",
-      expectFinding: "REDIS-GEN-COMPOSE-CLUSTER",
-    },
-    {
-      label: "A standalone instance",
-      shows: "Bound to localhost, with a named volume so down is not destructive",
-      input: "topology: standalone\npersistence: yes",
-      expectFinding: "REDIS-GEN-COMPOSE-EXPOSED",
-    },
-  ],
-  "redis-client-config-generator": [
-    {
-      label: "Without TLS",
-      shows: "The password crosses the network in the clear, because AUTH is an ordinary command",
-      input: "library: redis-py\ntls: no",
-      expectFinding: "REDIS-GEN-CLIENT-PLAINTEXT",
-    },
-    {
-      label: "A large pool",
-      shows: "More connections share the same single-threaded executor",
-      input: "library: go-redis\npool-size: 200",
-      expectFinding: "REDIS-GEN-CLIENT-POOL",
-    },
-  ],
   "redis-memory-stats-analyzer": [
     {
       label: "Swapping, not fragmentation",
@@ -1257,34 +1105,6 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
       shows: "Keys that cannot be counted, found or expired as a group",
       input: "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\neta\ntheta\niota\nkappa\nsession:1",
       expectFinding: "REDIS-KEYSPACE-FLAT",
-    },
-  ],
-  "redis-set-command-builder": [
-    {
-      label: "The default that clears a TTL",
-      shows: "No expiry and no KEEPTTL, so an existing expiry is discarded",
-      input: "key: session:abc\nvalue: hello",
-      expectFinding: "REDIS-SET-TTL-LOST",
-    },
-    {
-      label: "A lock",
-      shows: "SET NX with an expiry, and why releasing it needs more than DEL",
-      input: "key: lock:orders\nvalue: token-123\nmode: only-if-new\nexpiry: seconds\nttl-seconds: 30",
-      expectFinding: "REDIS-SET-NX-LOCK",
-    },
-  ],
-  "redis-zrange-builder": [
-    {
-      label: "A reversed range",
-      shows: "The higher bound comes first, which is what REV requires",
-      input: "key: leaderboard\nby: score\nmin: 100\nmax: 500\nreverse: yes",
-      expectFinding: "REDIS-ZRANGE-REV",
-    },
-    {
-      label: "LIMIT on an index range",
-      shows: "A combination Redis rejects, because index ranges already take start and stop",
-      input: "key: leaderboard\nby: index\nmin: 0\nmax: -1\nlimit: 0 10",
-      expectFinding: "REDIS-ZRANGE-LIMIT",
     },
   ],
   "redis-scan-planner": [
@@ -2144,20 +1964,6 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
-  "sts-assume-role-builder": [
-    {
-      label: "A twelve hour session",
-      shows: "Needs the role's MaxSessionDuration raised, and is capped at an hour if chained",
-      input: "arn:aws:iam::111122223333:role/Deployer\nsession: alice@example.com\nduration: 43200",
-      expectFinding: "AWS_STS_CHAINING_CAPS_AT_ONE_HOUR",
-    },
-    {
-      label: "A third-party role",
-      shows: "Almost always needs an external id, which their trust policy will require",
-      input: "arn:aws:iam::999988887777:role/Vendor\n# third party integration",
-      expectFinding: "AWS_STS_EXTERNAL_ID_MISSING",
-    },
-  ],
 
   "kms-key-policy-analyzer": [
     {
@@ -2254,20 +2060,6 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
-  "oci-image-labels-generator": [
-    {
-      label: "No source given",
-      shows: "The one label that changes behaviour, and it is missing",
-      input: "title: myapp\ndescription: An app",
-      expectFinding: "DOCKER_OCI_NO_SOURCE",
-    },
-    {
-      label: "A free-text licence",
-      shows: "Silently ignored by every tool that reads the label",
-      input: "https://github.com/acme/widget\nlicenses: Apache 2.0 with exceptions",
-      expectFinding: "DOCKER_OCI_LICENSE_NOT_SPDX",
-    },
-  ],
 
   "docker-hub-rate-limit-calculator": [
     {

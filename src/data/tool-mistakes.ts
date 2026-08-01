@@ -446,7 +446,7 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Setting min.insync.replicas without acks=all", why: "min.isr is only consulted for acks=all writes. With acks=1 it does nothing at all, which is why the setting appears not to work.", instead: "The two settings are a pair. Neither works alone." },
   ],
 
-  "kafka-partitioner-calculator": [
+  "kafka-key-partition-mapper": [
     { mistake: "Adding partitions to a keyed topic", why: "Partition assignment is hash(key) mod partitions, so changing the count remaps existing keys and breaks per-key ordering permanently for records already written.", instead: "Size partitions ahead of growth, or create a new topic and migrate if ordering matters." },
     { mistake: "Expecting ordering from null-keyed records", why: "Records with no key are distributed round-robin, so there is no ordering guarantee between them at all.", instead: "Supply a key for anything whose order matters relative to other records." },
     { mistake: "Assuming every client hashes keys the same way", why: "The Java client uses murmur2. librdkafka defaults to a CRC32 based partitioner, so the same key can land on a different partition from a different language.", instead: "Set the partitioner explicitly where producers in different languages write to one topic." },
@@ -785,7 +785,7 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     { mistake: "Confusing nodeSelector with nodeAffinity", why: "nodeSelector is exact-match only and cannot express In, NotIn or Exists.", instead: "Use nodeAffinity for anything beyond equality." },
   ],
 
-  "kubernetes-schema-validator": [
+  "kubernetes-api-version-checker": [
     { mistake: "Validating against the running version instead of the target", why: "The point is to catch what breaks on upgrade. Checking against today's version finds nothing.", instead: "Set the target to the version you are moving to." },
     { mistake: "Assuming a deprecated API still works", why: "Deprecated and removed are different. A removed API is a hard error at apply time.", instead: "Check the removal version, not the deprecation notice." },
     { mistake: "Only checking your own manifests", why: "Charts, operators and vendored YAML carry old apiVersions too.", instead: "Render everything that gets applied, then check the output." },

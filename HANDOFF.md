@@ -33,7 +33,7 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 ## What is built
 
 **Three hundred and twelve live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **350 built pages**: 231 tool
+`/tools/`, because here the tools are the site. **351 built pages**: 231 tool
 pages, the hub, about, the blog index, thirteen blog posts, 12 category pages under
 `/category/<key>/`, and a 404 page. The sitemap carries 125 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
@@ -121,7 +121,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 312 live, 350 HTML files, 177 modules, fifty-eight harnesses, and
+measured state is 312 live, 351 HTML files, 177 modules, fifty-eight harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 

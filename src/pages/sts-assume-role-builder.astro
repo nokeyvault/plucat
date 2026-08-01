@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { STS_ASSUME_ROLE_SECTIONS } from "../lib/tools/aws-identity";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -20,15 +21,7 @@ const explainer = {
 <Tool slug="sts-assume-role-builder">
   <span slot="intro" set:html={"Build the call, and see the two duration rules that catch people: the role's own maximum, and the separate cap that applies when you chain."} />
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="A role ARN, and any options"
-      placeholder={"arn:aws:iam::111122223333:role/Deployer\nsession: alice@example.com\nduration: 3600"}
-      accept=".txt,text/plain"
-      runLabel="Build"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={STS_ASSUME_ROLE_SECTIONS} filename="assume-role.sh" />
 
   <ToolExplainer
     title={explainer.title}
@@ -38,17 +31,24 @@ const explainer = {
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { buildAssumeRole } from "../lib/tools/aws-identity";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { stsAssumeRoleForm } from "../lib/tools/aws-identity";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "AWS STS Assume Role Command Builder",
-      exportName: "sts-assume-role-builder",
-      analyze: (input) => buildAssumeRole(input),
+      ...stsAssumeRoleForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "assume-role.sh",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

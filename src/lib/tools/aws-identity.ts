@@ -17,6 +17,8 @@
 
 import { type AnalysisResult, type Finding } from "./findings";
 import { asArray, strings } from "./iam";
+import type { SpecSection } from "./spec-form";
+import { formGeneratorFor } from "./spec-form";
 
 const empty = (what: string, hint: string): AnalysisResult => ({
   verdict: { ok: false, title: `Nothing to ${what}`, detail: hint },
@@ -460,7 +462,19 @@ export const buildAssumeRole = (src: string): AnalysisResult => {
   const durationText = kv(src, "duration") ?? /(\d+)\s*(?:seconds|s)\b/i.exec(src)?.[1];
   const duration = durationText === undefined ? 3600 : Number(durationText.replace(/[^\d]/g, ""));
   const externalId = kv(src, "external-id") ?? kv(src, "externalid");
-  const chained = /chain|chaining/i.test(src);
+
+  // An explicit `chained:` wins, and the free-text sniff is only the fallback.
+  //
+  // The sniff alone was fine while this tool took a textarea and became wrong the
+  // moment it took a form, on 2026-08-01: a checkbox serialises as `chained: no`,
+  // and /chain/i matches that line's own KEY, so the flag would have been true
+  // however the box was set. The finding it gates would then have fired on every
+  // render, which is a warning that is always on and therefore says nothing.
+  const chainedValue = kv(src, "chained");
+  const chained =
+    chainedValue === undefined
+      ? /chain|chaining/i.test(src)
+      : /^(yes|true|1|on)$/i.test(chainedValue.trim());
 
   if (roleArn === undefined) {
     return {
@@ -724,3 +738,66 @@ export const analyzeKmsKeyPolicy = (src: string): AnalysisResult => {
     formattedApply: false,
   };
 };
+
+// --- form schema ------------------------------------------------------------
+//
+// Converted from a textarea on 2026-08-01. See the note in redis-generate.ts for
+// the shared reasoning; the engine below is unchanged apart from `chained`, which
+// had to stop being sniffed out of free text once a form was serialising into it.
+
+export const STS_ASSUME_ROLE_SECTIONS: SpecSection[] = [
+  {
+    legend: "The role",
+    fields: [
+      {
+        name: "role",
+        label: "Role ARN",
+        value: "arn:aws:iam::111122223333:role/Deployer",
+        wide: true,
+        hint: "The role to assume, not the caller. Its trust policy is what decides whether this works at all.",
+      },
+      {
+        name: "session",
+        label: "Session name",
+        value: "my-session",
+        hint: "It appears in CloudTrail as the assumed-role user, so it is the only link from an API call back to a person. Use something identifying.",
+      },
+    ],
+  },
+  {
+    legend: "Duration",
+    fields: [
+      {
+        name: "duration",
+        label: "Duration in seconds",
+        type: "number",
+        value: 3600,
+        min: 900,
+        max: 43200,
+        hint: "The default ceiling for a role is one hour, and asking for longer FAILS unless the role's own MaxSessionDuration has been raised. The error names the duration rather than the role setting, so people adjust the request.",
+      },
+      {
+        name: "chained",
+        label: "Assuming from another assumed role (chaining)",
+        type: "checkbox",
+        checked: false,
+        hint: "Role chaining caps the session at one hour regardless of what either role permits, and the cap is silent: you get an hour and no warning that you asked for more.",
+      },
+    ],
+  },
+  {
+    legend: "Third party",
+    fields: [
+      {
+        name: "external-id",
+        label: "External id",
+        value: "",
+        wide: true,
+        placeholder: "a value the third party gives you",
+        hint: "Required by the trust policy of almost every third-party role, and it exists to stop the confused deputy problem. Leave it empty for a role inside your own accounts.",
+      },
+    ],
+  },
+];
+
+export const stsAssumeRoleForm = formGeneratorFor(STS_ASSUME_ROLE_SECTIONS, buildAssumeRole);

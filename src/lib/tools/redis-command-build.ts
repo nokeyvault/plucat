@@ -9,6 +9,8 @@
 import type { AnalysisResult, Finding, Severity, Lens } from "./findings";
 import { parseParams } from "./redis-capacity";
 import { hashTag, hashSlot } from "./redis-slot";
+import type { SpecSection } from "./spec-form";
+import { formGeneratorFor } from "./spec-form";
 
 const f = (
   id: string, severity: Severity, lens: Lens, title: string,
@@ -570,3 +572,129 @@ export function checkClusterCompatibility(input: string): AnalysisResult {
     findings,
   };
 }
+
+// --- form schemas for the two command builders ------------------------------
+//
+// Both took a textarea until 2026-08-01. Their inputs are a handful of choices
+// with exact legal values, which is the case a select exists for: the SET builder
+// accepts four expiry forms and a free-text box accepted all four spellings of
+// each. See the note in redis-generate.ts for the shared reasoning.
+
+export const REDIS_SET_SECTIONS: SpecSection[] = [
+  {
+    legend: "The write",
+    fields: [
+      { name: "key", label: "Key", value: "session:abc123" },
+      { name: "value", label: "Value", value: "<value>", hint: "Quoted in the output, so a value with spaces in it stays one argument." },
+    ],
+  },
+  {
+    legend: "Expiry",
+    hint: "This is the section that matters. A SET with neither an expiry nor KEEPTTL DISCARDS the TTL the key already had, silently, so a key that was expiring in an hour becomes permanent.",
+    fields: [
+      {
+        name: "expiry",
+        label: "Expiry form",
+        type: "select",
+        options: [
+          { value: "", label: "None, and clear any existing TTL" },
+          { value: "seconds", label: "EX, relative seconds" },
+          { value: "milliseconds", label: "PX, relative milliseconds" },
+          { value: "at-unix-seconds", label: "EXAT, absolute unix seconds" },
+          { value: "keep", label: "KEEPTTL, leave the existing TTL alone" },
+        ],
+        value: "seconds",
+        hint: "EXAT and PXAT need Redis 6.2 or newer. They avoid the drift you get from recomputing a duration on every write.",
+      },
+      {
+        name: "ttl-seconds",
+        label: "Expiry value",
+        value: "3600",
+        hint: "Read in whichever unit the form above selects. Ignored for KEEPTTL and for none.",
+      },
+      {
+        name: "keep-ttl",
+        label: "Add KEEPTTL as well",
+        type: "checkbox",
+        checked: false,
+        hint: "Only applies when no explicit expiry is set. It is the fix for the silent TTL loss above.",
+      },
+    ],
+  },
+  {
+    legend: "Overwrite and return",
+    fields: [
+      {
+        name: "mode",
+        label: "When may it write?",
+        type: "select",
+        options: [
+          { value: "", label: "Always, overwriting whatever is there" },
+          { value: "only-if-new", label: "NX, only if the key does not exist" },
+          { value: "only-if-exists", label: "XX, only if the key already exists" },
+        ],
+        value: "",
+      },
+      {
+        name: "get-old-value",
+        label: "Return the previous value (GET)",
+        type: "checkbox",
+        checked: false,
+        hint: "NX together with GET needs Redis 7.0 or newer. Before that the server rejected the combination as a syntax error.",
+      },
+    ],
+  },
+];
+
+export const REDIS_ZRANGE_SECTIONS: SpecSection[] = [
+  {
+    legend: "What to query",
+    fields: [
+      { name: "key", label: "Key", value: "leaderboard" },
+      {
+        name: "by",
+        label: "Range by",
+        type: "select",
+        options: [
+          { value: "index", label: "Index, 0 to -1" },
+          { value: "score", label: "BYSCORE, -inf to +inf" },
+          { value: "lex", label: "BYLEX, - to +" },
+        ],
+        value: "index",
+        hint: "The legal bound syntax changes with this: index takes integers, BYSCORE takes scores or -inf and +inf, BYLEX requires every bound to start with [ or ( or be - or +.",
+      },
+    ],
+  },
+  {
+    legend: "The range",
+    hint: "With REV the higher bound comes FIRST. Emitting the bounds in the order they were written produces an empty result rather than an error, which is the trap this tool exists for.",
+    fields: [
+      { name: "min", label: "Lower bound", value: "0" },
+      { name: "max", label: "Upper bound", value: "-1" },
+      {
+        name: "reverse",
+        label: "Reverse (REV)",
+        type: "checkbox",
+        checked: false,
+        hint: "The builder swaps the two bounds for you when this is on.",
+      },
+      {
+        name: "limit",
+        label: "LIMIT offset and count",
+        value: "",
+        placeholder: "0 10",
+        hint: "Two numbers. LIMIT is only legal with BYSCORE or BYLEX, never with an index range.",
+      },
+      {
+        name: "with-scores",
+        label: "WITHSCORES",
+        type: "checkbox",
+        checked: true,
+        hint: "Not legal with BYLEX, because a lexicographic range assumes every member shares one score.",
+      },
+    ],
+  },
+];
+
+export const redisSetForm = formGeneratorFor(REDIS_SET_SECTIONS, buildSetCommand);
+export const redisZrangeForm = formGeneratorFor(REDIS_ZRANGE_SECTIONS, buildZrange);

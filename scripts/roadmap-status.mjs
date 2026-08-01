@@ -179,7 +179,7 @@ const KAFKA = [
     ["ACL permission matrix viewer", "kafka-acl-viewer", {}],
   ]],
   ["Testers and builders", [
-    ["Partitioner calculator (murmur2)", "kafka-partitioner-calculator", {}],
+    ["Partitioner calculator (murmur2)", "kafka-key-partition-mapper", {}],
     ["Topic regex subscription tester", "kafka-topic-regex-tester", {
       note: "Kafka uses Java regex and JS RegExp differs. Flag the mismatches rather than silently diverging, as the JSONPath tester does",
     }],
@@ -230,8 +230,8 @@ const K8S_PENDING = [
     ["Secret encoder", "kubernetes-secret-encoder", {
       conflict: "DECIDED AGAINST. The Secret decoder deliberately does not encode",
     }],
-    ["Schema validator per API version", "kubernetes-schema-validator", {
-      conflict: "listed under Deliberately absent: megabytes of OpenAPI schema, and wrong about the visitor's cluster version",
+    ["API version checker per target cluster", "kubernetes-api-version-checker", {
+      conflict: "the FIELD-level half stays absent: megabytes of OpenAPI schema, and wrong about the visitor's cluster version. What shipped is the apiVersion and kind half, which is the part that breaks applies between releases. The slug said schema-validator until 2026-08-01 and now matches",
     }],
     ["Go template tester", "kubernetes-go-template-tester", {
       conflict: "needs Go templates plus Sprig, the same infeasibility that rules out Helm template rendering",

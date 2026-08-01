@@ -17,7 +17,7 @@
 //
 // Exits non-zero on any finding, so it can go in front of a commit.
 
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -51,7 +51,12 @@ const pages = readdirSync(p("src/pages"))
   .map((f) => f.replace(/\.astro$/, ""));
 
 /** Pages that are deliberately not tools. */
-const NOT_TOOLS = new Set(["index", "about", "404", "blog", "sitemap", "privacy", "terms", "contact"]);
+const NOT_TOOLS = new Set([
+  "index", "about", "404", "blog", "sitemap", "privacy", "terms", "contact",
+  // Lists every live tool, generated from the registry, so it cannot go stale
+  // and needs no row in CONTENT-MAINTENANCE.md.
+  "tools",
+]);
 
 const built = existsSync(p("dist"));
 const html = (slug) => p("dist", slug, "index.html");
@@ -144,6 +149,14 @@ const kafkaSlugs = [
   .map((m) => m[1]);
 const kafkaPages = kafkaSlugs.filter((slug) => pages.includes(slug)).length;
 
+// Blog posts are globbed from the directory and registered nowhere, so the
+// filesystem is the only thing that knows how many there are. That is exactly
+// why the documented count drifted from 13 to 16 unnoticed: every other number
+// in NEXT-SESSION.md was anchored to a check and this one was not.
+const blogPosts = existsSync(p("src/pages/blog"))
+  ? readdirSync(p("src/pages/blog")).filter((f) => f.endsWith(".md")).length
+  : 0;
+
 // Number words, generated rather than typed.
 //
 // This was a literal table running 24 to 75. When the tool count passed 175 the
@@ -196,6 +209,17 @@ const CLAIMS = [
   ["HANDOFF.md", /\| Kafka \| (\d+) \|/, String(kafkaPages)],
   ["NEXT-SESSION.md", /# every harness, (\d+) of them/, String(harnesses.length)],
   ["NEXT-SESSION.md", /\*\*(\d+) live tools\*\*/, String(live.length)],
+  ["NEXT-SESSION.md", /(\d+) engine modules, \d+ harnesses/, String(modules.length)],
+  ["NEXT-SESSION.md", /\d+ engine modules, (\d+) harnesses/, String(harnesses.length)],
+  // Both halves of the blog count, because the prose and the heading number can
+  // drift apart independently. The word form is first: it is the one a reader
+  // believes, and it is the one that was wrong.
+  // Capitalised, because this one opens a sentence. word() is lowercase, and
+  // comparing the two directly failed on the case alone.
+  ["NEXT-SESSION.md", /\*\*([A-Za-z]+) posts\*\*, up from one/,
+    word(blogPosts).charAt(0).toUpperCase() + word(blogPosts).slice(1)],
+  ["NEXT-SESSION.md", /(\d+) harnesses, \d+ blog\s*\n?posts/, String(harnesses.length)],
+  ["NEXT-SESSION.md", /\d+ harnesses, (\d+) blog\s*\n?posts/, String(blogPosts)],
   ["README.md", /HTML pages: (\d+) tool pages/, String(live.length)],
   ["README.md", /entries, all (\d+) `live`/, String(live.length)],
 ];
@@ -513,6 +537,41 @@ report(
   scenarioSlugs.filter((s) => exampleSlugs.includes(s)),
 );
 
+// seeAlso is the only cross-category link on a tool page written by hand, so it
+// is the only one a rename can break. Tool.astro drops a target that is not
+// live rather than emitting a dead href, which means a typo would go unnoticed
+// on the page and has to be caught here instead.
+//
+// Both halves are checked. A self-reference renders a link back to the page you
+// are already on, which reads as a bug, and asymmetry is usually a half-done
+// edit: if A says a visitor might have wanted B, B should say the reverse.
+const seeAlsoPairs = registry
+  .split(/^  \{$/m)
+  .flatMap((block) => {
+    const from = block.match(/^    slug: "([a-z0-9-]+)"/m)?.[1];
+    const seeAlso = block.match(/^    seeAlso: \[([\s\S]*?)^ {4}\],/m);
+    if (!from || !seeAlso) return [];
+    return [...seeAlso[1].matchAll(/^ {8}to: "([a-z0-9-]+)"/gm)].map((m) => ({
+      from,
+      to: m[1],
+    }));
+  });
+
+report(
+  "seeAlso targets that are not a live tool",
+  seeAlsoPairs.filter((r) => !live.includes(r.to)).map((r) => `${r.from} -> ${r.to}`),
+);
+report(
+  "seeAlso entries pointing at their own page",
+  seeAlsoPairs.filter((r) => r.from === r.to).map((r) => r.from),
+);
+report(
+  "seeAlso links with no return link on the other tool",
+  seeAlsoPairs
+    .filter((r) => !seeAlsoPairs.some((o) => o.from === r.to && o.to === r.from))
+    .map((r) => `${r.from} -> ${r.to} but not back`),
+);
+
 // Examples need a ToolWorkbench, because the loader is mounted from
 // mountWorkbench. A generator or a reference page cannot take one, so counting
 // them in the denominator makes the backfill look permanently unfinished and
@@ -613,6 +672,12 @@ console.log(
     ["accent text on a card", "brand-600", "white"],
     ["accent text on a tint", "brand-600", "ink-50"],
     ["accent text, darker shade", "brand-700", "white"],
+    // The "Wanted a different tool?" strip in Tool.astro is the first thing to
+    // put either of these on a tint, so neither was covered before. Reasoning
+    // that ink-700 must beat the ink-600 row because it is darker holds in the
+    // light half and says nothing about the dark one, where the token inverts.
+    ["body text on a tint, darker shade", "ink-700", "ink-50"],
+    ["accent link on a tint, darker shade", "brand-700", "ink-50"],
     ["code block text", "codefg", "code"],
   ];
 
@@ -784,6 +849,113 @@ if (existsSync(p("dist"))) {
   report(`storage keys other than ${ALLOWED_STORAGE_KEY}`, [...badKeys]);
 } else {
   console.log("ok  storage keys: dist/ is not built, skipped");
+}
+
+// --- the font preload actually preloads the font ----------------------------
+//
+// A preload is the one performance hint that can silently cost more than it
+// saves. If the URL is wrong the browser fetches a file nothing uses, then
+// fetches the real font afterwards: one wasted request and no warming. Nothing
+// about that is visible on the page, so it needs a check rather than a comment.
+//
+// Both halves are verified. The file has to EXIST, and the stylesheet has to ask
+// for that exact URL: the hash is content-derived, so a font package update
+// changes it, and a preload pointing at the previous hash is the failure this
+// guards. Base.astro imports the URL rather than hardcoding it for the same
+// reason, and this proves the import is still resolving to the right subset.
+if (built) {
+  const problems = [];
+  const sample = p("dist", "jwt-decoder", "index.html");
+  const cssFiles = existsSync(p("dist/_astro"))
+    ? readdirSync(p("dist/_astro")).filter((f) => f.endsWith(".css"))
+    : [];
+
+  if (!existsSync(sample)) {
+    problems.push("dist/jwt-decoder/index.html is missing, cannot verify the preload");
+  } else if (cssFiles.length === 0) {
+    problems.push("no stylesheet in dist/_astro; if CSS is inlined again, rewrite this check");
+  } else {
+    const html = readFileSync(sample, "utf8");
+    const preloads = [...html.matchAll(/<link rel="preload" href="([^"]+)"[^>]*as="font"[^>]*>/g)]
+      .map((m) => m[1]);
+    const css = cssFiles.map((f) => readFileSync(p("dist/_astro", f), "utf8")).join("\n");
+
+    if (preloads.length === 0) {
+      problems.push("no font preload in the built head; Base.astro should emit one");
+    }
+    for (const href of preloads) {
+      if (!existsSync(p("dist", href.replace(/^\//, "")))) {
+        problems.push(`preloads ${href}, which is not in dist`);
+      }
+      if (!css.includes(href)) {
+        problems.push(`preloads ${href}, which no stylesheet requests`);
+      }
+    }
+    // crossorigin is required even same-origin: fonts are fetched in CORS mode,
+    // and without it the preload and the real request are different cache
+    // entries, so the font downloads twice.
+    for (const tag of html.match(/<link rel="preload"[^>]*as="font"[^>]*>/g) ?? []) {
+      if (!tag.includes("crossorigin")) {
+        problems.push("a font preload is missing crossorigin, so the font downloads twice");
+      }
+    }
+  }
+  report("font preload problems", problems);
+} else {
+  console.log("ok  font preload: dist/ is not built, skipped");
+}
+
+// --- page weight, as a ratchet ----------------------------------------------
+//
+// This was 95 pages over the ceiling. Externalising the stylesheet took it to
+// one, because the 51.6 kB bundle was inlined into every page and was most of
+// what put them over. A gain that large is worth locking: without a ratchet the
+// next few pages to cross the line do it silently, and the item comes back.
+//
+// The budget can only go DOWN. If a change takes this to zero, delete the whole
+// block rather than leaving a ratchet at zero, which is just a check.
+//
+// The one page over is the homepage: fifteen categories showing six cards each,
+// with a description on every card. It is a card grid, not the below-fold table
+// problem the original audit item described. Those were the reference pages, and
+// they are 64 to 87 kB now, so that item is closed by measurement.
+if (built) {
+  const CEILING = 120 * 1024;
+  const BUDGET = 1;
+
+  const walk = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) return walk(full);
+      return entry.isFile() && entry.name.endsWith(".html") ? [full] : [];
+    });
+
+  const heavy = walk(p("dist"))
+    .map((file) => ({ file, size: statSync(file).size }))
+    .filter((f) => f.size > CEILING)
+    .sort((a, b) => b.size - a.size);
+
+  if (heavy.length > BUDGET) {
+    problems += heavy.length - BUDGET;
+    console.log(
+      `XX  pages over ${CEILING / 1024} kB of HTML: ${heavy.length}, budget ${BUDGET}. ` +
+        `The ratchet only goes down, so lower the page or do not add it: ` +
+        heavy.map((f) => `${f.file.replace(/.*dist\//, "")} ${Math.round(f.size / 1024)}kB`).join(", "),
+    );
+  } else if (heavy.length < BUDGET) {
+    console.log(
+      `ok  pages over ${CEILING / 1024} kB: ${heavy.length}, under the budget of ${BUDGET}. ` +
+        `LOWER BUDGET to ${heavy.length}` +
+        (heavy.length === 0 ? ", or delete this block: a ratchet at zero is just a check" : ""),
+    );
+  } else {
+    console.log(
+      `ok  pages over ${CEILING / 1024} kB: ${heavy.length}, at budget. ` +
+        heavy.map((f) => `${f.file.replace(/.*dist\//, "")} ${Math.round(f.size / 1024)}kB`).join(", "),
+    );
+  }
+} else {
+  console.log("ok  page weight: dist/ is not built, skipped");
 }
 
 // --- the Docker / Terraform / Redis roadmaps are not stale -------------------

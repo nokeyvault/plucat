@@ -10,10 +10,19 @@
 //
 // NO <script> HERE. See the note in ToolExamples.astro: Astro did not hoist a
 // script placed after a single `{cond && (...)}` template and the loader
-// shipped as nothing at all while the build reported success. The mount lives
-// in Tool.astro, which always renders.
+// shipped as nothing at all while the build reported success.
+//
+// The mount lives in the PAGE, in its own <script>, alongside whatever mounts the
+// form. It is not in Tool.astro: this comment said so until 2026-08-01 and was
+// wrong, which cost a detour looking for a call that was never there. Grep
+// mountToolScenarios to see where it really is.
+//
+// A converted page therefore needs TWO mounts, and forgetting the second ships
+// scenario cards whose buttons do nothing. check-consistency.mjs counts a tool
+// as unservable unless the page carries one of the mounts, which is what catches
+// it.
 
-import type { ToolScenario } from "../data/tool-scenarios";
+import type { ToolScenario, PolicyScenario, FormScenario } from "../data/tool-scenarios";
 import { POLICY_LABEL } from "../lib/tools/iam-evaluate";
 
 interface Props {
@@ -21,6 +30,19 @@ interface Props {
 }
 
 const { scenarios } = Astro.props;
+
+// A slug has one kind or the other, never a mix: the loader writes into one
+// specific form, and a page has one form. Splitting here rather than branching
+// inside the card keeps each shape's markup readable.
+const policyScenarios = scenarios.filter((s): s is PolicyScenario => s.kind === "policy");
+const formScenarios = scenarios.filter((s): s is FormScenario => s.kind === "form");
+
+// The intro is written per shape. The policy wording talked about "requests you
+// can load into the evaluator", which is wrong on a generator page.
+const intro =
+  formScenarios.length > 0
+    ? "Worked setups you can load into the form above. Each one is a decision the generator makes differently, and the reason it makes it."
+    : "Real requests you can load into the evaluator above. Each one is a rule that decides access questions, and most of them are the reason a call is denied when the identity policy plainly allows it.";
 
 const OUTCOME_TEXT: Record<string, string> = {
   allowed: "Allowed",
@@ -40,16 +62,56 @@ const OUTCOME_CLASS: Record<string, string> = {
     <section data-tool-scenarios class="border-t border-ink-200 bg-ink-50">
       <div class="mx-auto max-w-5xl px-6 py-14">
         <h2 class="text-2xl font-semibold tracking-tight text-ink-900">Examples</h2>
-        <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
-          Real requests you can load into the evaluator above. Each one is a rule
-          that decides access questions, and most of them are the reason a call
-          is denied when the identity policy plainly allows it.
-        </p>
+        <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">{intro}</p>
 
         <div class="mt-7 flex flex-col gap-4">
-          {scenarios.map((scenario) => (
+          {formScenarios.map((scenario) => (
             <article
               data-scenario
+              data-scenario-kind="form"
+              class="rounded-2xl border border-ink-200 bg-white p-5 shadow-sm"
+            >
+              <h3 class="text-sm font-semibold text-ink-900">{scenario.label}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-ink-600">{scenario.shows}</p>
+
+              {/*
+                The values are real text in the markup, and the loader reads them
+                back out of here rather than from a parallel copy, for the same
+                reason the policy cards do: what the reader sees is what loads,
+                and there is no second copy to drift. A boolean's word form is
+                for the reader and the attribute is for the loader, both written
+                from the same value.
+              */}
+              <dl class="mt-4 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+                {Object.entries(scenario.fields).map(([name, value]) => (
+                  <div class="flex gap-2">
+                    <dt class="shrink-0 font-semibold text-ink-500">{name}</dt>
+                    <dd
+                      data-scenario-input={name}
+                      data-value={String(value)}
+                      class="break-all font-mono text-ink-800"
+                    >
+                      {typeof value === "boolean" ? (value ? "yes" : "no") : value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <button
+                type="button"
+                data-scenario-load
+                class="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-ink-300 bg-white px-4 py-2 text-sm font-semibold text-ink-800 transition hover:border-brand-400 hover:text-brand-700"
+              >
+                Load this
+                <span aria-hidden="true">↑</span>
+              </button>
+            </article>
+          ))}
+
+          {policyScenarios.map((scenario) => (
+            <article
+              data-scenario
+              data-scenario-kind="policy"
               class="rounded-2xl border border-ink-200 bg-white p-5 shadow-sm"
             >
               <div class="flex flex-wrap items-baseline justify-between gap-3">

@@ -113,6 +113,30 @@ export interface Tool {
   category: ToolCategory;
   /** Primary search intent this page targets, used in the H1 subhead. */
   keyword: string;
+  /**
+   * Tools a visitor could have wanted instead of this one, each with the reason
+   * they might be on the wrong page.
+   *
+   * This exists because the category strip below every tool cannot do the job.
+   * It lists siblings, so it can never connect the three token decoders, which
+   * sit in three different categories, and it says nothing about WHY you would
+   * switch. A bare link does not disambiguate: the 2026-07-30 audit asked for
+   * "distinct framing and cross-links or they split the signal", and the
+   * framing is the half that has to be written by hand.
+   *
+   * Use it only for pairs that are genuinely mistakable. It is not a related
+   * tools field; the category strip already does that, for free.
+   *
+   * The target key is `to`, and NOT a second slug key, which is load-bearing.
+   * Several scripts derive the registry's slug list by matching every slug
+   * assignment across this whole file, so a nested one would silently add
+   * phantom entries to that list and to anything counted from it.
+   *
+   * Do not write the matched pattern out literally anywhere in this file, not
+   * even inside a comment. Doing exactly that while explaining this rule added
+   * a phantom entry the checker then reported as a live tool with no page.
+   */
+  seeAlso?: { to: string; why: string }[];
 }
 
 export const TOOLS: Tool[] = [
@@ -403,6 +427,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "kubernetes",
     keyword: "kubernetes service account token decoder",
+    seeAlso: [
+      {
+        to: "jwt-decoder",
+        why: "if the token did not come from a cluster, because that reads any JWT without expecting the Kubernetes claims",
+      },
+    ],
   },
   {
     slug: "kubernetes-image-pull-secret-generator",
@@ -811,6 +841,23 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "encoding",
     keyword: "jwt decoder online",
+    // The hub of the four token decoders. This one reads any JWT and judges it
+    // as a JWT; the other three know what a specific system does with the
+    // claims, which is the part a generic decoder cannot tell you.
+    seeAlso: [
+      {
+        to: "kafka-oauth-token-decoder",
+        why: "if the token is a Kafka SASL/OAUTHBEARER one, because that also checks which claim supplies the principal for ACLs",
+      },
+      {
+        to: "kubernetes-service-account-token-decoder",
+        why: "if it came out of a Kubernetes pod, because that also tells you whether it is a bound or a legacy token",
+      },
+      {
+        to: "docker-registry-token-decoder",
+        why: "if it came from a registry login, because that decodes the repository and action scopes it grants",
+      },
+    ],
   },
   {
     slug: "hash-generator",
@@ -996,16 +1043,16 @@ export const TOOLS: Tool[] = [
     keyword: "confluent wire format schema id",
   },
   {
-    slug: "kafka-partitioner-calculator",
-    name: "Kafka Partitioner Calculator",
-    short: "Partitioner calculator",
+    slug: "kafka-key-partition-mapper",
+    name: "Kafka Key to Partition Mapper",
+    short: "Key to partition",
     tagline: "Which partition does this key land on?",
     description:
       "Work out which Kafka partition a key lands on. murmur2 over the UTF-8 bytes, and why adding partitions breaks ordering for existing keys.",
     icon: "M4 3v18 M7 7h13 M7 12h7 M7 17h10",
     status: "live",
     category: "kafka",
-    keyword: "kafka partitioner calculator",
+    keyword: "kafka partitioner calculator murmur2 which partition does a key go to",
   },
   {
     slug: "kafka-topic-name-validator",
@@ -1450,6 +1497,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "kafka",
     keyword: "kafka oauthbearer token decoder sasl oauth jwt refresh expiry",
+    seeAlso: [
+      {
+        to: "jwt-decoder",
+        why: "if the token has nothing to do with Kafka, because that reads any JWT without looking for the claims a broker needs",
+      },
+    ],
   },
   {
     slug: "kafka-record-header-viewer",
@@ -1716,7 +1769,7 @@ export const TOOLS: Tool[] = [
     keyword: "kubernetes secret encode base64 stringdata sealed secrets external secrets encryption",
   },
   {
-    slug: "kubernetes-schema-validator",
+    slug: "kubernetes-api-version-checker",
     name: "Kubernetes API Version Checker",
     short: "Version checker",
     tagline: "Will this apply on that cluster",
@@ -2002,6 +2055,15 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "redis",
     keyword: "redis resp protocol decoder parser",
+    // Kept separate from resp3-decoder deliberately. This one answers "what
+    // did the server send"; that one answers "what changes if my client
+    // negotiates RESP3", which is an upgrade question, not a parsing one.
+    seeAlso: [
+      {
+        to: "resp3-decoder",
+        why: "if the question is what a library upgrade changed, because that shows the same reply side by side on both protocol versions",
+      },
+    ],
   },
   {
     slug: "resp3-decoder",
@@ -2014,6 +2076,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "redis",
     keyword: "redis resp3 hello 3 protocol difference",
+    seeAlso: [
+      {
+        to: "resp-protocol-decoder",
+        why: "if you only need to read one reply, because that decodes either protocol without the version comparison",
+      },
+    ],
   },
   {
     slug: "redis-command-to-resp",
@@ -2218,6 +2286,22 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "redis",
     keyword: "redis memory calculator estimate keyspace",
+    // Not merged with redis-key-memory-calculator, though the 2026-07-30 audit
+    // floated it. They take different inputs and answer different questions:
+    // this one needs to know the SHAPE of a collection, because the encoding it
+    // lands in moves the answer two to threefold. The other needs only a count
+    // and an average size. Folding the second in as a mode would put a question
+    // about per-key overhead behind a form asking for hash field counts.
+    seeAlso: [
+      {
+        to: "redis-key-memory-calculator",
+        why: "if all you have is a key count and an average size, because that reports how much of the total is per-key overhead rather than data",
+      },
+      {
+        to: "redis-encoding-threshold-calculator",
+        why: "if you want the exact threshold where an encoding flips, because that is the cliff this calculator's range is wide because of",
+      },
+    ],
   },
   {
     slug: "redis-key-memory-calculator",
@@ -2230,6 +2314,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "redis",
     keyword: "redis key count memory per key overhead",
+    seeAlso: [
+      {
+        to: "redis-memory-calculator",
+        why: "if the keys hold hashes, sets or lists rather than plain strings, because then the encoding decides the answer and a per-key figure will understate it",
+      },
+    ],
   },
   {
     slug: "redis-encoding-threshold-calculator",
@@ -2242,6 +2332,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "redis",
     keyword: "redis listpack ziplist encoding threshold hash-max-listpack-entries",
+    seeAlso: [
+      {
+        to: "redis-memory-calculator",
+        why: "if you want the memory total rather than the threshold itself, because that applies this cliff across a whole keyspace",
+      },
+    ],
   },
   {
     slug: "redis-bitmap-memory-calculator",
@@ -2983,6 +3079,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "docker",
     keyword: "docker registry token decoder",
+    seeAlso: [
+      {
+        to: "jwt-decoder",
+        why: "if the token is not a registry one, because that reads any JWT and does not try to interpret scopes",
+      },
+    ],
   },
   {
     slug: "docker-healthcheck-generator",

@@ -154,7 +154,7 @@ node scripts/roadmap-status.mjs
 
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
-| **done** | Partitioner calculator (murmur2) | `/kafka-partitioner-calculator/` |  |
+| **done** | Partitioner calculator (murmur2) | `/kafka-key-partition-mapper/` |  |
 | **done** | Topic regex subscription tester | `/kafka-topic-regex-tester/` | Kafka uses Java regex and JS RegExp differs. Flag the mismatches rather than silently diverging, as the JSONPath tester does |
 | **done** | Streams internal topic name predictor | `/kafka-streams-topic-predictor/` |  |
 | **done** | kcat command builder | `/kcat-command-builder/` | **Decided.** BUILD as ONE page with a tool selector, covering all four commands. This row is that page |

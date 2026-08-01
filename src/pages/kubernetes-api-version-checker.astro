@@ -1,0 +1,88 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  "title": "Why this is not a field-level schema check",
+  "intro": "A per-version field check means shipping megabytes of OpenAPI and being wrong whenever your cluster differs from the copy bundled here. The apiVersion half is what breaks applies between releases, and it fits in a small table that can be right.",
+  "sections": [
+    {
+      "heading": "PodSecurityPolicy is the one with nowhere to go",
+      "body": "Every other removal on this list is a move to a new group or version. PSP was deleted in 1.25 with no successor object, so a cluster upgrading past it loses the enforcement silently. Pod Security Admission replaced it and is configured with labels on the Namespace rather than as an object you apply."
+    },
+    {
+      "heading": "PodDisruptionBudget inverted an empty selector",
+      "body": "policy/v1beta1 matched no pods with an empty selector; policy/v1 matches every pod in the namespace. The same object therefore reverses meaning across the 1.25 removal, going from protecting nothing to blocking every eviction, which stops node drains cluster-wide. The object is valid in both versions, so nothing warns."
+    },
+    {
+      "heading": "What this cannot see",
+      "body": "Fields, which `kubectl apply --dry-run=server` checks against your actual cluster including its webhooks and CRDs. Custom resources, whose versions belong to whoever wrote the CRD. And anything removed after 1.33, until somebody adds it here."
+    }
+  ]
+};
+---
+
+<Tool slug="kubernetes-api-version-checker">
+  <span slot="intro">
+    Check every <code>apiVersion</code> in a manifest against a target cluster version. This covers apiVersion and kind, which is the part that changes between releases and breaks applies, and it deliberately does <strong>not</strong> ship a field-level OpenAPI schema.
+  </span>
+
+  <div slot="tool">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="mb-6 rounded-2xl border border-ink-200 bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-semibold text-ink-700">Target cluster version</span>
+            <input type="text" data-target value="1.29" class="w-40 rounded-lg border border-ink-300 bg-white px-3 py-1.5 font-mono text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+          </label>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-ink-600">The table behind this comes from the upstream deprecated API migration guide and covers built-in kinds through 1.33.</p>
+      </div>
+    </div>
+
+
+    <ToolWorkbench
+      label="Manifest"
+      placeholder={"apiVersion: extensions/v1beta1\nkind: Ingress\nmetadata:\n  name: web\n---\napiVersion: policy/v1beta1\nkind: PodDisruptionBudget\nmetadata:\n  name: api\n---\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api"}
+      accept=".yaml,.yml,text/yaml,text/plain"
+      runLabel="Check"
+      layout="split"
+      format="yaml"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkApiVersions } from "../lib/tools/k8s-cluster";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kubernetes API Version Checker",
+      exportName: "api-versions",
+      analyze: (input) =>
+        checkApiVersions({
+          manifest: input,
+          targetVersion: document.querySelector<HTMLInputElement>("[data-target]")?.value ?? "1.29",
+        }),
+    });
+
+    for (const selector of ["[data-target]"]) {
+      document.querySelector(selector)?.addEventListener("change", () => {
+        const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+        if (box && box.value.trim() !== "") {
+          root.querySelector<HTMLButtonElement>("[data-tool-run]")?.click();
+        }
+      });
+    }
+  }
+</script>

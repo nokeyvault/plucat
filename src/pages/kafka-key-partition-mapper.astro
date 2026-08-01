@@ -1,0 +1,221 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "How does Kafka decide which partition a key goes to?",
+  intro:
+    "For a record that has a key, the Java producer does not ask the broker and does not keep any state. It hashes the serialised key bytes with murmur2, clears the sign bit, and takes the remainder modulo the partition count. That is the whole algorithm, which is why the same key always lands on the same partition, and why the answer changes the moment the count does.",
+  sections: [
+    {
+      heading: "The one line that decides it",
+      body: "This is the body of the built-in partitioner. murmur2 is a non-cryptographic hash, seeded with 0x9747b28c, which is Kafka's own seed and not the murmur2 reference seed. toPositive is a bit mask and not an absolute value: it clears bit 31 so the remainder cannot be negative. Everything downstream, including the per-key ordering guarantee, falls out of these two operations.",
+      example: `Utils.toPositive(Utils.murmur2(serializedKey)) % numPartitions
+
+  key            "foobar"
+  UTF-8 bytes    66 6f 6f 62 61 72
+  murmur2        -790332482          (signed 32-bit)
+  & 0x7fffffff    1357151166          clears the sign bit
+  % 12                     6          the partition
+
+note: 1357151166, not 790332482. A mask, not abs().`,
+    },
+    {
+      heading: "The bytes are what is hashed, not the characters",
+      body: "The partitioner runs after the serializer, on whatever bytes it produced. For a StringSerializer that is UTF-8, so any character outside ASCII is more than one byte and the hash sees all of them. Change the encoding and you change the partition, with nothing in either producer or consumer reporting a problem. The same applies to a key that is not a string at all: LongSerializer writes eight bytes big-endian, so hashing the digits of the number gives an unrelated answer.",
+      example: `key.serializer = StringSerializer   (default encoding UTF-8)
+
+  "café"   ->  63 61 66 c3 a9      5 bytes, 4 characters
+  "café"   ->  63 61 66 e9         4 bytes, if ISO-8859-1
+
+  same characters, different bytes, different partition
+
+key.serializer = LongSerializer
+
+  1001     ->  00 00 00 00 00 00 03 e9    8 bytes, big-endian
+  "1001"   ->  31 30 30 31                4 bytes, as text`,
+    },
+    {
+      heading: "Adding partitions re-maps almost every key",
+      body: "Because the partition is a remainder, changing the divisor changes the answer. The share of keys that keep their partition is exactly gcd(old, new) divided by the larger of the two: doubling keeps half of them, and any pair of coprime counts keeps one key in the new count. Kafka never moves messages that are already written, so a moved key has its history on one partition and its new records on another, read by two consumers in parallel. Nothing errors. The ordering guarantee is simply gone.",
+      example: `keys that keep their partition, gcd(old, new) / max(old, new)
+
+   6 ->  7      1 in 7      14.3%
+   6 ->  8      1 in 4      25.0%
+   6 -> 12      1 in 2      50.0%
+   6 -> 18      1 in 3      33.3%
+  10 -> 15      1 in 3      33.3%
+
+there is no count that keeps most of them`,
+    },
+    {
+      heading: "A null key does not hash at all",
+      body: "With no key there is nothing to feed murmur2, so the partitioner chooses on its own and the choice is not reproducible from the record. It is also not partition 0, which is the usual guess. The behaviour has changed twice: the old DefaultPartitioner round-robined every record, UniformStickyPartitioner filled one batch before switching, and since Kafka 3.3 both are deprecated by KIP-794 and partitioner.class defaults to null, which enables the built-in adaptive sticky partitioner. It sticks to one partition until the batch is full or linger.ms elapses, and prefers brokers that are keeping up.",
+      example: `partitioner.class unset  (Kafka 3.3 and later)
+
+  keyed record     murmur2(key) & 0x7fffffff % partitions
+  null key         sticky: one partition per batch,
+                   biased towards brokers with less backlog
+
+  partitioner.ignore.keys=true
+                   keys are ignored entirely, so per-key
+                   ordering is given up on purpose
+
+A short burst of keyless records lands almost entirely on
+one partition. On a graph that is indistinguishable from
+key skew, and it is the more common cause.`,
+    },
+    {
+      heading: "Other clients do not agree with Java",
+      body: "murmur2 with this seed is a Java client detail, not a protocol rule. The broker stores whatever partition the producer chose, so two producers in different languages can write the same key to two different partitions and neither of them is wrong. librdkafka, which is the C library under the Python, Go, .NET and Node Confluent clients as well as kcat, defaults to a CRC32 scheme called consistent_random. Sarama, the other common Go client, defaults to FNV-1a. Both are configurable, and only one of the two settings below actually matches Java.",
+      example: `client                       default partitioner
+
+Java (org.apache.kafka)      murmur2
+kafka-python                 murmur2, matches Java
+librdkafka family            consistent_random  (CRC32)
+  confluent-kafka-python
+  confluent-kafka-go
+  confluent-kafka-dotnet
+  node-rdkafka, kcat
+Sarama (Go)                  FNV-1a 32-bit
+
+to align librdkafka with Java:
+  partitioner=murmur2_random
+
+Sarama needs a custom Partitioner implementing murmur2.`,
+    },
+  ],
+};
+
+const coverage = [
+  {
+    title: "The exact partition, per key",
+    body: "murmur2 with seed 0x9747b28c over the UTF-8 key bytes, then the 0x7fffffff mask and the remainder. Implemented here and checked against the six vectors in Kafka's own UtilsTest, so the number matches what your Java producer computes rather than approximating it.",
+  },
+  {
+    title: "What a resize would move",
+    body: "Write a partitions line of the form 6 -> 12 and every key is mapped twice, before and after, with the ones that move marked. The predicted share is gcd(old, new) / max(old, new), and the observed share is printed next to it.",
+  },
+  {
+    title: "Where the skew comes from",
+    body: "The distribution is drawn to scale, one lane per partition, so an empty partition is visible as an empty lane. Skew is only reported when it is beyond what chance explains at that sample size: uneven counts on five keys are arithmetic, not a finding.",
+  },
+  {
+    title: "Key cardinality",
+    body: "A key is pinned to one partition, so the number of distinct keys is a hard ceiling on how many partitions can ever receive data. Three tenant ids across twelve partitions leaves nine of them permanently empty, and raising the count cannot help.",
+  },
+  {
+    title: "The byte-level traps",
+    body: "A leading or trailing space is part of the key and changes the partition, so nothing is trimmed. A non-ASCII key is flagged because the serializer's encoding decides the bytes. An all-numeric key set is flagged because LongSerializer does not write digits.",
+  },
+  {
+    title: "What a null key really does",
+    body: "It is not hashed and it is not partition 0. The current default is the built-in sticky partitioner from KIP-794, which sends a whole batch to one partition, and that is the most common cause of skew that no key can explain.",
+  },
+];
+
+---
+
+<Tool slug="kafka-key-partition-mapper">
+  <span slot="intro">
+    Paste your message keys and a partition count, and see exactly which
+    partition each one lands on: murmur2 with seed 0x9747b28c over the UTF-8 key
+    bytes, masked and taken modulo the count, which is what the Java producer
+    does. Then write <code class="font-mono text-base">6 -&gt; 12</code> to see
+    how many of those keys a resize would move, and what that costs you.
+  </span>
+
+  <ToolWorkbench
+    slot="tool"
+    label="A partition count, then one message key per line"
+    placeholder={`partitions: 6\n\norder-1001\norder-1002\ncustomer-42\ncustomer-42\nnull\n\nFirst line sets the count. Write "partitions: 6 -> 12" to compare\ntwo counts, or add a "compare: 12" line.\n\nEvery other non-blank line is a key, exactly as written, including\nany leading or trailing whitespace. "null" on its own line means a\nrecord with no key. Wrap a line in double quotes to write an empty\nkey, or one whose whitespace is deliberate.`}
+    accept=".txt,.csv,.log,text/plain"
+    runLabel="Map keys to partitions"
+    layout="split"
+  />
+
+  <section class="mx-auto max-w-5xl px-6 py-16">
+    <h2 class="text-3xl font-bold tracking-tight text-ink-900">What it works out</h2>
+    <p class="mt-3 max-w-2xl text-base leading-relaxed text-ink-600">
+      The partition is arithmetic, so it can be computed exactly rather than
+      guessed at. The parts worth having are the ones that explain a skewed
+      topic or a broken ordering guarantee, both of which look like a mystery in
+      a dashboard and are obvious once the keys are laid out.
+    </p>
+    <div class="mt-10 grid gap-6 sm:grid-cols-2">
+      {
+        coverage.map((item) => (
+          <div class="rounded-2xl border border-ink-200 bg-white p-6 shadow-sm">
+            <h3 class="text-base font-semibold text-ink-900">{item.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-ink-600">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+
+  <section class="border-y border-ink-200 bg-ink-50">
+    <div class="mx-auto max-w-3xl px-6 py-16">
+      <h2 class="text-3xl font-bold tracking-tight text-ink-900">
+        Adding partitions is a breaking change
+      </h2>
+      <div class="mt-6 space-y-4 text-base leading-relaxed text-ink-600">
+        <p>
+          <code class="font-mono text-sm">kafka-topics --alter --partitions 12</code>
+          is a one line command, it succeeds instantly, and it is the most
+          consequential thing you can do to a keyed topic. The partition a key
+          goes to is the hash modulo the count, so the moment the count changes
+          almost every key gets a different answer.
+        </p>
+        <p>
+          Kafka does not move the messages that are already there. It has no
+          mechanism to: partitions are append-only logs with their own offsets,
+          and rewriting them would invalidate every committed offset in every
+          consumer group. So a key that used to live on partition 3 now has its
+          history sitting on partition 3 and its new records arriving on
+          partition 9. Two consumer instances read those two partitions
+          independently and in parallel.
+        </p>
+        <p>
+          Nothing reports this. There is no warning at alter time, no consumer
+          error, and no metric that goes red. The failure shows up later as a
+          state machine that processed an update before the create, or a
+          balance that briefly went negative, and it will be blamed on
+          everything except the topic resize that happened three weeks earlier.
+        </p>
+        <p>
+          The share of keys that stay put is exactly
+          <code class="font-mono text-sm">gcd(old, new) / max(old, new)</code>.
+          Doubling keeps half of them, which is the best case and is still a
+          coin flip per key. Going from 6 to 7 keeps one in seven. Paste your
+          keys above with
+          <code class="font-mono text-sm">partitions: 6 -&gt; 12</code> and you
+          get the exact list, per key, before you run the command rather than
+          after.
+        </p>
+      </div>
+    </div>
+  </section>
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeKafkaPartitioner } from "../lib/tools/kafka-partitioner";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Kafka Key to Partition Mapper",
+      analyze: analyzeKafkaPartitioner,
+      exportName: "kafka-partition-mapping",
+    });
+  }
+</script>

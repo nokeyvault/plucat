@@ -1,0 +1,171 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE_NAME } from "../consts";
+import { LIVE_TOOLS, TOOL_CATEGORIES, TOOLS } from "../data/tools";
+
+// Browse everything, on one page.
+//
+// This exists because the homepage shows a FIXED six tools per category
+// regardless of how many the category holds, so it linked 69 of the tools on
+// the site and Kafka's seventy-odd were represented by six. Nothing was
+// unreachable — every tool is in the sitemap and two clicks away through a
+// category page — but there was no page you could open to see what exists.
+//
+// Worse, the nav dropdown already carried a link labelled "Browse every tool"
+// and the category pages a breadcrumb labelled "All tools", and BOTH pointed at
+// the homepage. The promise was already being made in two places; this is the
+// page that keeps it. Both now point here.
+//
+// Deliberately a list and not the card grid used on the category pages. 312
+// cards carrying an icon and a description is roughly 200 kB of HTML, which
+// would make this the heaviest page on a site whose largest is 120 kB and which
+// has an open performance item about exactly that. A browse page wants density:
+// somebody here is scanning for a name, not reading descriptions.
+//
+// No per-category counts. Nav.astro records that they were removed from the
+// dropdown deliberately, being "a number about how much exists, which is not
+// something this site advertises anywhere any more". Putting them back on a new
+// page would be a quiet reversal of that, so the grouping carries no numbers.
+
+const groups = TOOL_CATEGORIES.map((category) => ({
+  ...category,
+  tools: LIVE_TOOLS.filter((tool) => tool.category === category.key),
+})).filter((group) => group.tools.length > 0);
+
+// Mirrors the filter in category/[category].astro, which builds a page for any
+// category holding at least one tool INCLUDING a "soon" one. Linking the jump
+// list from `groups` instead would drop a category that exists and is reachable
+// from the nav, so the two lists are derived separately on purpose.
+const linkedCategories = TOOL_CATEGORIES.filter((category) =>
+  TOOLS.some((tool) => tool.category === category.key),
+);
+
+// No hasPart, and that is a size decision with a measurement behind it.
+//
+// Listing all 312 tools as SoftwareApplication entities here cost 77 kB of
+// JSON-LD, on a page whose entire budget is smaller than that. It also bought
+// nothing: every tool page already emits its own SoftwareApplication, and the
+// category pages emit theirs, so this was a third copy of the same 312 entities
+// with no new facts in it.
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Every tool",
+    description: `Every tool on ${SITE_NAME}, grouped by platform.`,
+    url: new URL("/tools", Astro.site).toString(),
+  },
+];
+---
+
+<Base
+  title={`Every tool | ${SITE_NAME}`}
+  description="Every tool on the site in one list, grouped by platform. Kafka, Kubernetes, Redis, Docker, Terraform and AWS config tools that run in your browser."
+  jsonLd={jsonLd}
+>
+  <section class="relative overflow-hidden">
+    <div class="hero-wash pointer-events-none absolute inset-0 -z-10"></div>
+    <div class="relative mx-auto max-w-5xl px-6 pb-8 pt-14">
+      <nav aria-label="Breadcrumb" class="text-sm">
+        <a href="/" class="font-medium text-brand-600 transition hover:text-brand-700">
+          Home
+        </a>
+        <span class="mx-2 text-ink-500">/</span>
+        <span class="text-ink-600">Every tool</span>
+      </nav>
+
+      <h1 class="mt-5 text-3xl font-semibold leading-tight tracking-tight text-ink-900 sm:text-5xl">
+        Every tool
+      </h1>
+      <p class="mt-5 max-w-3xl text-lg leading-relaxed text-ink-600">
+        Everything on the site, grouped by platform. All of it runs in your
+        browser: nothing you paste is uploaded, and there is no server to send it
+        to.
+      </p>
+
+      <div class="mt-7 flex flex-wrap gap-2">
+        {
+          linkedCategories.map((category) => (
+            <a
+              href={`#${category.key}`}
+              class="rounded-full border border-ink-200 bg-white px-3.5 py-1.5 text-sm font-medium text-ink-700 shadow-sm transition hover:border-brand-300 hover:text-brand-700"
+            >
+              {category.name}
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-5xl px-6 pb-16">
+    {
+      groups.map((group) => (
+        <div class="mt-12 first:mt-4 scroll-mt-24" id={group.key}>
+          <h2 class="text-xl font-semibold tracking-tight text-ink-900">
+            <a href={`/category/${group.key}`} class="transition hover:text-brand-700">
+              {group.name}
+            </a>
+          </h2>
+          <p class="mt-1.5 text-sm leading-relaxed text-ink-600">{group.blurb}</p>
+
+          <ul class="tool-index mt-5 grid gap-x-8 gap-y-1 sm:grid-cols-2">
+            {group.tools.map((tool) => (
+              <li>
+                <a href={`/${tool.slug}`}>
+                  <span>{tool.name}</span>
+                  <span>{tool.tagline}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </section>
+</Base>
+
+<!--
+  Plain CSS, and NOT the per-element Tailwind classes the rest of the site uses.
+  Not a style preference: a measurement.
+
+  The utility form carried roughly 300 bytes of repeated class attributes on
+  every one of the 312 rows, which was 113 kB of the page on its own. Emitting
+  the same rules once, matched by descendant selectors, moves that cost from
+  per-row HTML into one shared stylesheet. Nowhere else on the site repeats a row
+  312 times, which is why nowhere else needs this.
+
+  `is:global` rather than Astro's default scoping, also for size: scoped styles
+  stamp a data-astro-cid attribute onto every element they match, which would
+  put ~25 bytes back on each of the 1200-odd elements here and undo most of the
+  saving. The `.tool-index` prefix does the containing instead.
+
+  Colours come from the same --color-* tokens as everything else, so this themes
+  with the rest of the site through light-dark() and needs no dark variant. The
+  repo bans `dark:` for the same reason.
+-->
+<style is:global>
+  .tool-index li {
+    border-bottom: 1px solid var(--color-ink-100);
+    padding-block: 0.5rem;
+  }
+  .tool-index a {
+    display: block;
+  }
+  .tool-index a > span:first-child {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-ink-800);
+    transition: color 150ms;
+  }
+  .tool-index a:hover > span:first-child {
+    color: var(--color-brand-700);
+  }
+  .tool-index a > span:last-child {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.75rem;
+    line-height: 1.625;
+    color: var(--color-ink-500);
+  }
+</style>

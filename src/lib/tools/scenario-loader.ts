@@ -1,4 +1,11 @@
-// Loading a worked scenario into the IAM policy evaluator.
+// Loading a worked scenario into a tool whose input is a set of fields.
+//
+// Two shapes, matching the two in src/data/tool-scenarios.ts: the IAM policy
+// evaluator, whose form is the hand-written PolicyEvaluator component, and any
+// generator built on SpecForm. A page has one form, so a card knows which
+// loader it wants from its own data-scenario-kind.
+//
+// The original note below is about the evaluator and still applies to it.
 //
 // The sibling of tool-examples.ts, for a tool whose input is a set of fields
 // rather than one textarea. The values are read out of the rendered scenario
@@ -25,7 +32,69 @@ const changed = (el: HTMLElement): void => {
   el.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
+/**
+ * Apply a form scenario to a SpecForm generator.
+ *
+ * The form is RESET first. Without that, loading a scenario that leaves a field
+ * out after one that set it keeps the previous value, and the reader gets an
+ * output that matches neither card. That is the same bug the policy loader
+ * avoids by clearing all four policy boxes, and it is worth stating twice
+ * because in both cases the wrong result looks entirely plausible.
+ *
+ * A checkbox is set from the card's data-value attribute rather than its words,
+ * because "yes" and "no" are for the reader.
+ */
+function loadFormScenario(card: HTMLElement): void {
+  const form = document.querySelector<HTMLFormElement>("[data-generator-form]");
+  if (form === null) return;
+
+  form.reset();
+
+  for (const cell of Array.from(
+    card.querySelectorAll<HTMLElement>("[data-scenario-input]"),
+  )) {
+    const name = cell.getAttribute("data-scenario-input");
+    if (name === null) continue;
+
+    const raw = cell.getAttribute("data-value") ?? "";
+    // Radios share a name, so this is deliberately a list rather than one lookup.
+    const inputs = Array.from(
+      form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        `[name="${name}"]`,
+      ),
+    );
+
+    for (const input of inputs) {
+      if (input instanceof HTMLInputElement && input.type === "checkbox") {
+        input.checked = raw === "true";
+      } else if (input instanceof HTMLInputElement && input.type === "radio") {
+        input.checked = input.value === raw;
+      } else {
+        input.value = raw;
+      }
+      changed(input);
+    }
+  }
+
+  // One more recompute after every field is in place, in case a visibility rule
+  // revealed a field that was hidden when its own event fired.
+  changed(form);
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 export function mountToolScenarios(root: HTMLElement): void {
+  // The form scenarios need no evaluator, so they are wired before the early
+  // return below. A generator page has no [data-eval] at all, and returning
+  // first is what would leave its buttons inert.
+  for (const button of Array.from(
+    root.querySelectorAll<HTMLButtonElement>('[data-scenario-kind="form"] [data-scenario-load]'),
+  )) {
+    button.addEventListener("click", () => {
+      const card = button.closest<HTMLElement>("[data-scenario]");
+      if (card !== null) loadFormScenario(card);
+    });
+  }
+
   const form = document.querySelector<HTMLElement>("[data-eval]");
   if (form === null) return;
 
@@ -33,7 +102,7 @@ export function mountToolScenarios(root: HTMLElement): void {
     form.querySelector<T>(`[data-eval-${name}]`);
 
   for (const button of Array.from(
-    root.querySelectorAll<HTMLButtonElement>("[data-scenario-load]"),
+    root.querySelectorAll<HTMLButtonElement>('[data-scenario-kind="policy"] [data-scenario-load]'),
   )) {
     button.addEventListener("click", () => {
       const card = button.closest<HTMLElement>("[data-scenario]");

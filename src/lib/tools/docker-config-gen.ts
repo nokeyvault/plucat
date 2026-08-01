@@ -11,6 +11,8 @@
 //                           links a GHCR package to its repository.
 
 import { buildExcerpt, type AnalysisResult, type Finding } from "./findings";
+import type { SpecSection } from "./spec-form";
+import { formGeneratorFor } from "./spec-form";
 
 const empty = (what: string, hint: string): AnalysisResult => ({
   verdict: { ok: false, title: `Nothing to ${what}`, detail: hint },
@@ -463,3 +465,69 @@ export const generateOciLabels = (src: string): AnalysisResult => {
     formattedApply: false,
   };
 };
+
+// --- form schema ------------------------------------------------------------
+//
+// Converted from a textarea on 2026-08-01. See the note in redis-generate.ts.
+//
+// The engine keeps its free-text URL fallback, so `source` left empty can still
+// be filled from a URL found elsewhere in the input. That is the old behaviour and
+// is harmless here: every field this form has is one whose value belongs in a
+// label anyway.
+
+export const OCI_LABELS_SECTIONS: SpecSection[] = [
+  {
+    legend: "The one that does something",
+    hint: "Every other label in the set is documentation. This one changes behaviour: on GitHub Container Registry it links a published package to its repository, and without it the package page has no README, no link back to the code, and does not inherit the repository's visibility.",
+    fields: [
+      {
+        name: "source",
+        label: "Repository URL",
+        value: "https://github.com/acme/widget",
+        wide: true,
+        hint: "Exactly the repository URL. Not the homepage, and not the clone URL with .git on the end.",
+      },
+    ],
+  },
+  {
+    legend: "Documentation",
+    fields: [
+      {
+        name: "title",
+        label: "Title",
+        value: "",
+        placeholder: "widget",
+        hint: "Defaults to the last path segment of the repository URL when left empty.",
+      },
+      {
+        name: "vendor",
+        label: "Vendor",
+        value: "",
+        placeholder: "Acme Inc",
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        rows: 2,
+        value: "",
+        placeholder: "What the image contains and what it is for",
+      },
+    ],
+  },
+  {
+    legend: "Licensing",
+    fields: [
+      {
+        name: "licenses",
+        label: "Licences",
+        value: "",
+        wide: true,
+        placeholder: "Apache-2.0",
+        hint: "An SPDX identifier, not prose. Free text here is accepted by the registry and silently ignored by every tool that reads the label, so it looks set and does nothing.",
+      },
+    ],
+  },
+];
+
+export const ociLabelsForm = formGeneratorFor(OCI_LABELS_SECTIONS, generateOciLabels);

@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { OCI_LABELS_SECTIONS } from "../lib/tools/docker-config-gen";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -20,15 +21,7 @@ const explainer = {
 <Tool slug="oci-image-labels-generator">
   <span slot="intro" set:html={"Generate the standard image labels. Most of them are documentation; one of them changes what a registry does with your image."} />
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="A repository URL, and anything else you know"
-      placeholder={"https://github.com/acme/widget\ndescription: The widget service\nlicenses: Apache-2.0"}
-      accept=".txt,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={OCI_LABELS_SECTIONS} filename="image-labels.txt" />
 
   <ToolExplainer
     title={explainer.title}
@@ -38,17 +31,24 @@ const explainer = {
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generateOciLabels } from "../lib/tools/docker-config-gen";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { ociLabelsForm } from "../lib/tools/docker-config-gen";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Docker OCI Image Labels Generator",
-      exportName: "oci-image-labels-generator",
-      analyze: (input) => generateOciLabels(input),
+      ...ociLabelsForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "image-labels.txt",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { REDIS_CLIENT_SECTIONS } from "../lib/tools/redis-generate";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -21,17 +22,7 @@ const explainer = {
     Generate connection settings for one of four client libraries. They disagree on option names and on defaults, and the defaults that differ most are the ones that matter during a network partition.
   </span>
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="The client library"
-      placeholder={`library: redis-py
-tls: yes
-pool-size: 10`}
-      accept=".txt,.conf,.yml,.yaml,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_CLIENT_SECTIONS} filename="redis-client-config.txt" />
 
   <ToolExplainer
     title={explainer.title}
@@ -41,17 +32,24 @@ pool-size: 10`}
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generateClientConfig } from "../lib/tools/redis-generate";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisClientForm } from "../lib/tools/redis-generate";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis Client Config Generator",
-      exportName: "redis-client-config-generator",
-      analyze: (input) => generateClientConfig(input),
+      ...redisClientForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "redis-client-config.txt",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

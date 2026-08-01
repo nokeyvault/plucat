@@ -108,6 +108,20 @@ ErrorDocument 404 /404.html
   # already happened here once, when a search and replace missed an escaped dot
   # and left one condition commented while its rule went live.
 
+  # 0. retired slugs. These go FIRST and name the canonical absolute target, so
+  #    a hit on an old slug from any scheme or host takes ONE hop rather than
+  #    being handed to rule 1 and redirected twice.
+  #
+  #    Both were renamed on 2026-08-01 to stop the slug contradicting the page:
+  #    kubernetes-schema-validator never was a schema validator, and
+  #    kafka-partitioner-calculator sat two letters from
+  #    kafka-partition-calculator, which is a different tool. Neither slug was
+  #    ever reachable, because the domain was not pointed until after the
+  #    rename, so nothing is indexed behind them. They are kept anyway: a
+  #    redirect costs one line and a dropped URL cannot be undone later.
+  RewriteRule ^kubernetes-schema-validator/?$ https://www.cloudopstoolkit.com/kubernetes-api-version-checker [L,R=301]
+  RewriteRule ^kafka-partitioner-calculator/?$ https://www.cloudopstoolkit.com/kafka-key-partition-mapper [L,R=301]
+
   # 1. http to https. Sent straight to the canonical host so a request for
   #    http://cloudopstoolkit.com/x takes one hop rather than two.
   RewriteCond %{HTTPS} !=on

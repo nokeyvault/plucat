@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { REDIS_ACL_SECTIONS } from "../lib/tools/redis-generate";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -21,17 +22,7 @@ const explainer = {
     Describe what an application needs and get an ACL SETUSER rule. Rules apply strictly left to right, so the order matters more than the contents: the same words in the other order produce a superuser.
   </span>
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="What the user needs to do"
-      placeholder={`username: app
-key-pattern: app:*
-access: readwrite`}
-      accept=".txt,.conf,.yml,.yaml,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_ACL_SECTIONS} filename="users.acl" />
 
   <ToolExplainer
     title={explainer.title}
@@ -41,17 +32,24 @@ access: readwrite`}
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generateAcl } from "../lib/tools/redis-generate";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisAclForm } from "../lib/tools/redis-generate";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis ACL Generator",
-      exportName: "redis-acl-generator",
-      analyze: (input) => generateAcl(input),
+      ...redisAclForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "users.acl",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

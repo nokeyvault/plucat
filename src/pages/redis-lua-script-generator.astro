@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { REDIS_LUA_SECTIONS } from "../lib/tools/redis-generate";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -21,15 +22,7 @@ const explainer = {
     Pick an operation and get a Lua script that runs it atomically. Two rules decide whether a script survives contact with production: every key goes through KEYS, and the script stays short, because it stops the whole server while it runs.
   </span>
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="The operation"
-      placeholder={`operation: compare-and-delete`}
-      accept=".txt,.conf,.yml,.yaml,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_LUA_SECTIONS} filename="script.lua" />
 
   <ToolExplainer
     title={explainer.title}
@@ -39,17 +32,24 @@ const explainer = {
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generateLuaScript } from "../lib/tools/redis-generate";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisLuaForm } from "../lib/tools/redis-generate";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis Lua Script Generator",
-      exportName: "redis-lua-script-generator",
-      analyze: (input) => generateLuaScript(input),
+      ...redisLuaForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "script.lua",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { REDIS_SET_SECTIONS } from "../lib/tools/redis-command-build";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -19,19 +20,7 @@ const explainer = {
 <Tool slug="redis-set-command-builder">
   <span slot="intro" set:html={"Build a <code>SET</code> with its options. The one that catches people: a <code>SET</code> without an expiry and without <code>KEEPTTL</code> <strong>removes</strong> whatever TTL the key already had, silently, so a cache entry becomes permanent."} />
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="The write"
-      placeholder={`key: session:abc123
-value: hello
-expiry: seconds
-ttl-seconds: 3600
-mode: only-if-new`}
-      accept=".txt,.log,.conf,text/plain"
-      runLabel="Build"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_SET_SECTIONS} filename="set-command.txt" />
 
   <ToolExplainer
     title={explainer.title}
@@ -41,17 +30,24 @@ mode: only-if-new`}
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { buildSetCommand } from "../lib/tools/redis-command-build";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisSetForm } from "../lib/tools/redis-command-build";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis SET Command Builder",
-      exportName: "redis-set-command-builder",
-      analyze: (input) => buildSetCommand(input),
+      ...redisSetForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "set-command.txt",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

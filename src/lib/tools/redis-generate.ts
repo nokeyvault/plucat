@@ -15,6 +15,8 @@ import type { AnalysisResult, Finding, Severity } from "./findings";
 import { EVICTION_POLICIES } from "./redis-conf";
 import { parseAclRules, auditAcl, ACL_CATEGORIES } from "./redis-acl";
 import { parseParams } from "./redis-capacity";
+import type { SpecSection } from "./spec-form";
+import { formGeneratorFor } from "./spec-form";
 
 // --- the shared emitter -----------------------------------------------------
 
@@ -831,3 +833,446 @@ rdb := redis.NewClient(&redis.Options{
     lib,
   );
 }
+
+// --- form schemas for the converted generators ------------------------------
+//
+// These twelve pages took a textarea until 2026-08-01, which for a plain list of
+// answers is a form with the labels, the options and the validation removed. The
+// placeholder was doing the work a label should: `redis-conf-generator` showed
+// `role: cache` and `maxmemory: 4gb` and left you to guess that
+// `maxmemory-policy` was also read, and what its eight legal values were.
+//
+// The engines are unchanged. `formGeneratorFor` serialises the form back to the
+// same `key: value` text `parseParams` already reads, so every finding, every
+// harness assertion and every default keeps its meaning. The field NAME is the
+// parameter key.
+//
+// The option sets below are the actual design work: which choices to offer, what
+// to default to, and which trap to name in the hint. A select with the eight real
+// eviction policies is a different tool from a text box that accepts anything and
+// fails on a typo.
+
+export const REDIS_CONF_SECTIONS: SpecSection[] = [
+  {
+    legend: "What this instance is for",
+    hint: "The role changes the defaults for eviction and persistence, because a cache and a datastore want opposite answers to both.",
+    fields: [
+      {
+        name: "role",
+        label: "Role",
+        type: "select",
+        options: [
+          { value: "cache", label: "Cache — data can be rebuilt" },
+          { value: "datastore", label: "Datastore — losing it is data loss" },
+        ],
+        value: "cache",
+        hint: "A cache defaults to allkeys-lru with no AOF. A datastore defaults to noeviction with AOF on.",
+      },
+      {
+        name: "maxmemory",
+        label: "Memory limit",
+        value: "2gb",
+        placeholder: "4gb",
+        hint: "Roughly 60 to 70 percent of the machine. Replication buffers, client output buffers and the fork a BGSAVE performs all sit OUTSIDE this limit, so setting it to the full machine size is reliably OOM killed during a save.",
+      },
+    ],
+  },
+  {
+    legend: "Eviction",
+    fields: [
+      {
+        name: "maxmemory-policy",
+        label: "Eviction policy",
+        type: "select",
+        // The eight real values, from the same table the validator uses, so a
+        // typo is impossible rather than caught. noeviction is listed first
+        // because it is Redis's own default and the one people do not choose.
+        options: Object.keys(EVICTION_POLICIES),
+        value: "allkeys-lru",
+        wide: true,
+        hint: "noeviction is the default by omission and is wrong for a cache: at the limit reads keep working while every write fails with an OOM error, so the cache stops accepting entries while looking healthy.",
+      },
+    ],
+  },
+  {
+    legend: "Persistence",
+    fields: [
+      {
+        name: "appendonly",
+        label: "Append-only file (AOF)",
+        type: "checkbox",
+        checked: false,
+        hint: "Off means RDB snapshots only, so a restart loses every write since the last one. Correct for a cache, data loss for anything else.",
+      },
+    ],
+  },
+  {
+    legend: "Network",
+    hint: "No password is written into the output, deliberately. A generated credential outlives every rotation policy.",
+    fields: [
+      {
+        name: "bind",
+        label: "Bind address",
+        value: "127.0.0.1",
+        hint: "Binding to 0.0.0.0 with no password is remote code execution, not merely a data leak: CONFIG SET dir plus SAVE writes a file anywhere Redis can write.",
+      },
+      { name: "port", label: "Port", type: "number", value: 6379, min: 1, max: 65535 },
+    ],
+  },
+];
+
+export const redisConfForm = formGeneratorFor(REDIS_CONF_SECTIONS, generateRedisConf);
+
+export const REDIS_ACL_SECTIONS: SpecSection[] = [
+  {
+    legend: "The user",
+    hint: "No password is written into the rule. The output carries a placeholder for the SHA-256, because an ACL file with a real hash in it is a credential in your repository.",
+    fields: [
+      {
+        name: "username",
+        label: "Username",
+        value: "app",
+        hint: "One user per application, not one shared user. An ACL you cannot revoke for a single caller is not access control.",
+      },
+      {
+        name: "access",
+        label: "What it needs",
+        type: "select",
+        options: [
+          { value: "read", label: "Read only" },
+          { value: "readwrite", label: "Read and write" },
+          { value: "admin", label: "Admin, everything except @dangerous" },
+        ],
+        value: "readwrite",
+        hint: "Rules apply strictly left to right, so +@all -@dangerous is restrictive and -@dangerous +@all is a superuser. Nothing warns about the second form and ACL GETUSER shows the result rather than the mistake.",
+      },
+    ],
+  },
+  {
+    legend: "What it may touch",
+    fields: [
+      {
+        name: "key-pattern",
+        label: "Key pattern",
+        value: "app:*",
+        hint: "A user with no key pattern can read nothing, not everything. Redis denies by default here.",
+      },
+      {
+        name: "channel-pattern",
+        label: "Pub/sub channel pattern",
+        value: "",
+        placeholder: "app:events:*",
+        hint: "Left empty this emits resetchannels, which is the safe default: from Redis 7 a user has no channel access unless it is granted.",
+      },
+    ],
+  },
+];
+
+export const REDIS_MAXMEMORY_SECTIONS: SpecSection[] = [
+  {
+    legend: "The machine",
+    hint: "maxmemory is not the machine size. Replication buffers, client output buffers and the copy-on-write of a background save all sit outside it.",
+    fields: [
+      {
+        name: "machine-memory",
+        label: "Machine memory",
+        value: "8gb",
+        hint: "What the instance actually has, not what you want Redis to use.",
+      },
+      {
+        name: "usable-fraction",
+        label: "Fraction for the dataset",
+        type: "number",
+        value: 0.65,
+        min: 0.1,
+        max: 0.95,
+        step: 0.05,
+        hint: "0.65 leaves room for the fork a background save performs. Setting this near 1.0 is the reliable way to be OOM killed at the moment the instance is doing the most work.",
+      },
+    ],
+  },
+  {
+    legend: "The role",
+    fields: [
+      {
+        name: "role",
+        label: "Role",
+        type: "select",
+        options: [
+          { value: "cache", label: "Cache, data can be rebuilt" },
+          { value: "datastore", label: "Datastore, losing it is data loss" },
+        ],
+        value: "cache",
+      },
+      {
+        name: "maxmemory-policy",
+        label: "Eviction policy",
+        type: "select",
+        options: Object.keys(EVICTION_POLICIES),
+        value: "allkeys-lru",
+        hint: "noeviction on a cache means every write fails with OOM at the limit while reads keep working, so it looks healthy and has stopped being useful.",
+      },
+    ],
+  },
+];
+
+export const REDIS_PERSISTENCE_SECTIONS: SpecSection[] = [
+  {
+    legend: "What you can afford to lose",
+    hint: "This is the only question that decides the answer, so it is the only field. Both RDB and AOF rewrites FORK, and the extra memory that needs is proportional to what is written during the save, which is the most common cause of a Redis instance being OOM killed.",
+    fields: [
+      {
+        name: "durability",
+        label: "Durability",
+        type: "select",
+        options: [
+          { value: "none", label: "None, a restart loses everything" },
+          { value: "balanced", label: "Balanced, at most one second of writes" },
+          { value: "strict", label: "Strict, fsync on every write" },
+        ],
+        value: "balanced",
+        wide: true,
+        hint: "Strict costs roughly an order of magnitude in throughput and is rarely what people meant to choose. None is correct for a pure cache and data loss for anything else.",
+      },
+    ],
+  },
+];
+
+export const REDIS_LUA_SECTIONS: SpecSection[] = [
+  {
+    legend: "The operation",
+    hint: "Every key is passed through KEYS and never written into the script body, because Redis Cluster routes a script by its declared keys. A key built inside the script is invisible to that routing: it works on a single instance and breaks the day the data is sharded.",
+    fields: [
+      {
+        name: "operation",
+        label: "What the script does",
+        type: "select",
+        // The four real templates, from the same table the generator reads, so an
+        // operation with no template is unreachable rather than an error message.
+        options: Object.keys(LUA_TEMPLATES),
+        value: "compare-and-delete",
+        wide: true,
+        hint: "A script that fails partway is NOT rolled back. Redis has no transaction to undo it, so everything written before the error stays written.",
+      },
+    ],
+  },
+];
+
+export const REDIS_TLS_SECTIONS: SpecSection[] = [
+  {
+    legend: "Ports",
+    fields: [
+      { name: "tls-port", label: "TLS port", type: "number", value: 6379, min: 1, max: 65535 },
+      {
+        name: "allow-plaintext",
+        label: "Also accept plaintext connections",
+        type: "checkbox",
+        checked: false,
+        hint: "Leaving the plaintext port open during a migration means a client that fails to negotiate TLS silently succeeds in the clear rather than failing loudly, so the migration looks finished when it is not.",
+      },
+    ],
+  },
+  {
+    legend: "Verification",
+    fields: [
+      {
+        name: "client-certificates",
+        label: "Require client certificates",
+        type: "checkbox",
+        checked: true,
+        hint: "Off means TLS encrypts the connection and authenticates nothing about the caller. That is transport security without access control.",
+      },
+      {
+        name: "tls-replication",
+        label: "Use TLS between primary and replica",
+        type: "checkbox",
+        checked: true,
+        hint: "Off leaves replication traffic in the clear, which is a full copy of the dataset crossing the network unencrypted. This is the setting most often missed, because clients work fine without it.",
+      },
+    ],
+  },
+];
+
+export const REDIS_SENTINEL_SECTIONS: SpecSection[] = [
+  {
+    legend: "The primary",
+    fields: [
+      {
+        name: "master-name",
+        label: "Primary name",
+        value: "mymaster",
+        hint: "Clients connect by this name rather than by host, so changing it is a client change.",
+      },
+      {
+        name: "master-host",
+        label: "Primary host",
+        value: "10.0.0.1",
+        hint: "A real address, not a loopback one: sentinels hand clients the address they were given, so 127.0.0.1 here is what every client receives.",
+      },
+      { name: "master-port", label: "Primary port", type: "number", value: 6379, min: 1, max: 65535 },
+    ],
+  },
+  {
+    legend: "The quorum",
+    hint: "Quorum decides how many sentinels must AGREE the primary is down. A majority of sentinels must also be reachable to authorise the failover, which is a separate condition and the one people conflate with quorum.",
+    fields: [
+      {
+        name: "sentinels",
+        label: "Number of sentinels",
+        type: "number",
+        value: 3,
+        min: 1,
+        max: 9,
+        hint: "Three is the minimum that tolerates one failure. Two cannot form a majority once one is gone, so it fails over never rather than always.",
+      },
+      {
+        name: "quorum",
+        label: "Quorum",
+        type: "number",
+        value: 2,
+        min: 1,
+        max: 9,
+        hint: "Leave this at a majority of the sentinel count unless you have a specific reason.",
+      },
+      {
+        name: "down-after-ms",
+        label: "down-after-milliseconds",
+        type: "number",
+        value: 5000,
+        min: 100,
+        hint: "Too low fails over on a garbage collection pause or a network blip. Too high extends every real outage by exactly this long.",
+      },
+    ],
+  },
+];
+
+export const REDIS_CLUSTER_SECTIONS: SpecSection[] = [
+  {
+    legend: "Shape",
+    hint: "Three primaries is the practical minimum: a cluster needs a majority of primaries to authorise a failover, and two cannot form one.",
+    fields: [
+      { name: "primaries", label: "Primaries", type: "number", value: 3, min: 1, max: 100 },
+      {
+        name: "replicas-per-primary",
+        label: "Replicas per primary",
+        type: "number",
+        value: 1,
+        min: 0,
+        max: 5,
+        hint: "Zero replicas means one node failure loses its slots permanently, and the cluster cannot recover them on its own.",
+      },
+      {
+        name: "port",
+        label: "Base port",
+        type: "number",
+        value: 6379,
+        min: 1,
+        max: 65535,
+        hint: "The cluster bus runs on this plus 10000 and must also be reachable between nodes. That second port is the one firewalls miss.",
+      },
+    ],
+  },
+  {
+    legend: "Availability",
+    fields: [
+      {
+        name: "require-full-coverage",
+        label: "Require full slot coverage",
+        type: "checkbox",
+        checked: true,
+        hint: "On, the whole cluster stops serving when any slot is uncovered. Off, it keeps serving the slots it still has, which is usually what a cache wants and never what a datastore does.",
+      },
+    ],
+  },
+];
+
+export const REDIS_COMPOSE_SECTIONS: SpecSection[] = [
+  {
+    legend: "Topology",
+    fields: [
+      {
+        name: "topology",
+        label: "Topology",
+        type: "select",
+        options: [
+          { value: "standalone", label: "Standalone" },
+          { value: "sentinel", label: "Sentinel" },
+          { value: "cluster", label: "Cluster" },
+        ],
+        value: "standalone",
+        hint: "Cluster in Compose needs cluster-announce-ip, because nodes advertise the address they were configured with and a container's internal address is unreachable from outside the compose network.",
+      },
+      {
+        name: "version",
+        label: "Redis image tag",
+        value: "7.4",
+        hint: "Pin a minor version. A floating tag changes under you on the next pull, and a Redis major version can change defaults.",
+      },
+    ],
+  },
+  {
+    legend: "Storage",
+    fields: [
+      {
+        name: "persistence",
+        label: "Use a named volume",
+        type: "checkbox",
+        checked: true,
+        hint: "Without one the data dies with the container on compose down, which is a routine command rather than a destructive one.",
+      },
+    ],
+  },
+];
+
+export const REDIS_CLIENT_SECTIONS: SpecSection[] = [
+  {
+    legend: "The library",
+    fields: [
+      {
+        name: "library",
+        label: "Client library",
+        type: "select",
+        options: [
+          { value: "redis-py", label: "redis-py (Python)" },
+          { value: "ioredis", label: "ioredis (Node)" },
+          { value: "lettuce", label: "Lettuce (Java)" },
+          { value: "go-redis", label: "go-redis (Go)" },
+        ],
+        value: "redis-py",
+      },
+      { name: "host", label: "Host", value: "redis.example.com" },
+    ],
+  },
+  {
+    legend: "Connections",
+    hint: "Redis executes commands on one thread, so every connection in the pool shares one executor. A bigger pool adds buffers and contention rather than capacity: pipelining is what raises throughput.",
+    fields: [
+      {
+        name: "pool-size",
+        label: "Pool size",
+        type: "number",
+        value: 10,
+        min: 1,
+        max: 1000,
+        hint: "Size it for the application's concurrency, not for the throughput you want.",
+      },
+      {
+        name: "tls",
+        label: "Use TLS",
+        type: "checkbox",
+        checked: true,
+        hint: "Off sends the password and every value in the clear.",
+      },
+    ],
+  },
+];
+
+export const redisAclForm = formGeneratorFor(REDIS_ACL_SECTIONS, generateAcl);
+export const redisMaxmemoryForm = formGeneratorFor(REDIS_MAXMEMORY_SECTIONS, generateMaxmemory);
+export const redisPersistenceForm = formGeneratorFor(REDIS_PERSISTENCE_SECTIONS, generatePersistence);
+export const redisLuaForm = formGeneratorFor(REDIS_LUA_SECTIONS, generateLuaScript);
+export const redisTlsForm = formGeneratorFor(REDIS_TLS_SECTIONS, generateTls);
+export const redisSentinelForm = formGeneratorFor(REDIS_SENTINEL_SECTIONS, generateSentinel);
+export const redisClusterForm = formGeneratorFor(REDIS_CLUSTER_SECTIONS, generateCluster);
+export const redisComposeForm = formGeneratorFor(REDIS_COMPOSE_SECTIONS, generateCompose);
+export const redisClientForm = formGeneratorFor(REDIS_CLIENT_SECTIONS, generateClientConfig);

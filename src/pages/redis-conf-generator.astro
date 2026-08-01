@@ -1,7 +1,8 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
 import ToolExplainer from "../components/ToolExplainer.astro";
+import { REDIS_CONF_SECTIONS } from "../lib/tools/redis-generate";
 
 const explainer = {
   title: "Four defaults that are not what you want",
@@ -21,18 +22,7 @@ const explainer = {
     Describe the instance and get a redis.conf with a comment above every directive saying why it has that value. Nothing here writes a password into the file, deliberately: a generated credential outlives every rotation policy.
   </span>
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="What this instance is for"
-      placeholder={`role: cache
-maxmemory: 4gb
-bind: 127.0.0.1
-port: 6379`}
-      accept=".txt,.conf,.yml,.yaml,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_CONF_SECTIONS} filename="redis.conf" />
 
   <ToolExplainer
     title={explainer.title}
@@ -42,17 +32,24 @@ port: 6379`}
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generateRedisConf } from "../lib/tools/redis-generate";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisConfForm } from "../lib/tools/redis-generate";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis Config File Generator",
-      exportName: "redis-conf-generator",
-      analyze: (input) => generateRedisConf(input),
+      ...redisConfForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "redis.conf",
     });
   }
+
+  // Worked scenarios. Mounted from the page, not from mountFormGenerator, which
+  // is the same split the IAM evaluator uses: the example loader that ships with
+  // mountWorkbench only knows how to fill one textarea, and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

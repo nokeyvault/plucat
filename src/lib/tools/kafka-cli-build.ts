@@ -585,7 +585,7 @@ export function cliNotes(spec: CliSpec): string[] {
       );
     }
     notes.push(
-      "kcat's default partitioner is not the Java client's. librdkafka uses consistent-random CRC32 by default and Java uses murmur2, so the same key lands on a different partition depending on which produced it. Set -X partitioner=murmur2_random to match Java. The partitioner calculator on this site shows what each one gives for a key.",
+      "kcat's default partitioner is not the Java client's. librdkafka uses consistent-random CRC32 by default and Java uses murmur2, so the same key lands on a different partition depending on which produced it. Set -X partitioner=murmur2_random to match Java. The key to partition mapper on this site shows what each one gives for a key.",
     );
   }
 

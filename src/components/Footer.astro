@@ -11,8 +11,11 @@ const year = new Date().getFullYear();
 // at /category/<key>/ already lists its tools and is a better landing page
 // for "kubernetes tools" than a footer link ever was.
 //
-// Counts are live tools only, because a count that includes the two unbuilt
-// ones would be a promise the link does not keep.
+// liveCount is a FILTER, not a label. It was rendered beside each category name
+// until the no-counts decision recorded in Nav.astro, and the comment here still
+// described it as a displayed count for a while afterwards. All it does now is
+// keep a category with nothing built out of the list, because a link to an empty
+// shelf is a promise the page does not keep.
 const categories = TOOLS_BY_CATEGORY.map((group) => ({
   ...group,
   liveCount: group.tools.filter((tool) => tool.status === "live").length,
@@ -26,7 +29,7 @@ const categories = TOOLS_BY_CATEGORY.map((group) => ({
         Browse by category
       </h2>
       <a
-        href="/"
+        href="/tools"
         class="text-sm font-medium text-brand-600 transition hover:text-brand-700"
       >
         All tools
@@ -40,7 +43,6 @@ const categories = TOOLS_BY_CATEGORY.map((group) => ({
             <a href={`/category/${group.key}`} class="group block">
               <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700">
                 {group.name}
-
               </span>
               <span class="mt-0.5 block text-xs leading-relaxed text-ink-600">
                 {group.blurb}

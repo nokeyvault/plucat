@@ -37,6 +37,7 @@ node scripts/roadmap-status.mjs
 | **done** | Kubernetes Kubeconfig Viewer | `/kubeconfig-viewer/` |
 | **done** | Kubernetes kubectl JSONPath Tester | `/kubectl-jsonpath-tester/` |
 | **done** | Kubernetes API Deprecation Checker | `/kubernetes-api-deprecation-checker/` |
+| **done** | Kubernetes API Version Checker | `/kubernetes-api-version-checker/` |
 | **done** | Kubernetes Cluster Cost Estimator | `/kubernetes-cluster-cost-estimator/` |
 | **done** | Kubernetes CronJob Generator | `/kubernetes-cronjob-generator/` |
 | **done** | Kubernetes Deployment Generator | `/kubernetes-deployment-generator/` |
@@ -66,7 +67,6 @@ node scripts/roadmap-status.mjs
 | **done** | Kubernetes Resource Calculator | `/kubernetes-resource-calculator/` |
 | **done** | Kubernetes ResourceQuota Generator | `/kubernetes-resource-quota-generator/` |
 | **done** | Kubernetes Rollout & Probe Timing | `/kubernetes-rollout-timing/` |
-| **done** | Kubernetes API Version Checker | `/kubernetes-schema-validator/` |
 | **done** | Kubernetes Secret Decoder | `/kubernetes-secret-decoder/` |
 | **done** | Kubernetes Secret Encoder | `/kubernetes-secret-encoder/` |
 | **done** | Kubernetes SecurityContext Generator | `/kubernetes-security-context-generator/` |
@@ -98,7 +98,7 @@ node scripts/roadmap-status.mjs
 | Status | Tool | Slug | Notes |
 |---|---|---|---|
 | **done** | Secret encoder | `/kubernetes-secret-encoder/` | **Decision needed.** DECIDED AGAINST. The Secret decoder deliberately does not encode |
-| **done** | Schema validator per API version | `/kubernetes-schema-validator/` | **Decision needed.** listed under Deliberately absent: megabytes of OpenAPI schema, and wrong about the visitor's cluster version |
+| **done** | API version checker per target cluster | `/kubernetes-api-version-checker/` | **Decision needed.** the FIELD-level half stays absent: megabytes of OpenAPI schema, and wrong about the visitor's cluster version. What shipped is the apiVersion and kind half, which is the part that breaks applies between releases. The slug said schema-validator until 2026-08-01 and now matches |
 | **done** | Go template tester | `/kubernetes-go-template-tester/` | **Decision needed.** needs Go templates plus Sprig, the same infeasibility that rules out Helm template rendering |
 | **done** | Cluster cost estimator | `/kubernetes-cluster-cost-estimator/` | **Decision needed.** requires a bundled price table, a documented trap in this project |
 | pending | kubectl cheat sheet | `/kubectl-cheat-sheet/` | **Decision needed.** the official one dominates the query. Commodity |

@@ -170,34 +170,122 @@ Notes worth keeping:
   "| CloudOps Toolkit" is 18 characters against "| Plucat" at 9. Four titles had
   to be shortened.
 
+## Settled
+
+### Tier 3, consolidation — CLOSED 2026-08-01
+
+All five were judged. **Nothing was merged**, and two slugs were renamed. The
+timing mattered: the domain was still unpointed, so no URL was indexed and a
+rename cost nothing. That window is now shut, and the next rename will not be
+free.
+
+- **`kubernetes-schema-validator` → `kubernetes-api-version-checker`.** The
+  registry name was ALREADY "Kubernetes API Version Checker" and the page led
+  with a section titled "Why this is not a field-level schema check". Only the
+  slug ever lied, so renaming it was the whole fix. Checked before assuming it
+  duplicated `kubernetes-api-deprecation-checker`, and it does not: different
+  engines, `k8s-cluster.checkApiVersions` against
+  `k8s-deprecations.checkDeprecations`.
+- **`kafka-partitioner-calculator` → `kafka-key-partition-mapper`**, name now
+  "Kafka Key to Partition Mapper". "kafka partitioner calculator" stays in the
+  `keyword` field, so the search intent survives the rename.
+- **The redis memory pair stays two tools.** They take different inputs and
+  answer different questions: `redis-memory-calculator` needs the SHAPE of a
+  collection because the encoding moves the answer two to threefold,
+  `redis-key-memory-calculator` needs only a count and an average size. Folding
+  the second in as a mode would put a per-key-overhead question behind a form
+  asking for hash field counts.
+- **The RESP pair stays two tools.** One answers "what did the server send", the
+  other "what changes if my client negotiates RESP3". That is an upgrade
+  question, not a parsing one.
+- **The token decoders stay separate, and there are FOUR, not three.** The audit
+  missed `docker-registry-token-decoder`. They are wired hub-and-spoke with
+  `jwt-decoder` as the hub.
+
+The three "keep both" calls all needed cross-links, and the strip under every
+tool page is category-only, so it can never connect four decoders sitting in
+four categories. Hence **`seeAlso` in the registry**: a target plus the REASON a
+visitor might be on the wrong page, because a bare link disambiguates nothing.
+Three checks guard it, all mutation-tested — dead target, self-reference, and a
+link with no return link.
+
+Two traps this hit, both now written into the code:
+
+- The field key is `to`, not a second `slug`. Several scripts derive the
+  registry's slug list by matching every slug assignment in the file, so a
+  nested one adds phantom entries to everything counted from it.
+- Writing that matched pattern out literally **inside the comment explaining
+  this rule** added exactly such a phantom entry, which the checker then
+  reported as a live tool with no page.
+
+Any future merge still needs a 301 from the retired slug. Both renames above
+have one, as rule 0 in `.htaccess`, placed first so an old slug takes one hop
+from any scheme or host rather than being handed to the HTTPS rule and
+redirected twice.
+
+### Tier 4, performance — CLOSED 2026-08-01
+
+The item that mattered was not on the list. **The stylesheet was inlined into
+every page**, `inlineStylesheets: "always"` in `astro.config.mjs`, with no
+recorded reason. It was 51.6 kB and BYTE-IDENTICAL on all 350 pages, so the site
+shipped roughly 18 MB of duplicated CSS that no browser could cache between two
+page views, and it was most of what put 95 pages over the 120 kB ceiling.
+
+Setting it to `"auto"` did more than the three page-weight items combined:
+
+| | Before | After |
+|---|---:|---:|
+| Pages over 120 kB | 95 | **1** |
+| `404.html` | 91.7 kB | **40.2 kB** |
+| Homepage | 189 kB | 135 kB |
+| Largest tool page | ~120 kB | 92 kB |
+| Reference pages | "140 to 160 kB" | 64 to 87 kB |
+
+Inlining buys a first paint with no extra round trip, and only for a visitor who
+views exactly one page. Everybody who clicks a second link pays 51.6 kB again. On
+a 351-page site whose shape is "arrive from search on one tool, then look for the
+next", that is the wrong side of the trade.
+
+That closes three of the four items at once:
+
+- ~~Slim `404.html`~~. 40.2 kB, and its own body was never the problem: 51.6 kB
+  of the 91.7 was the shared stylesheet and another ~31 kB is the nav and footer
+  every page carries.
+- ~~The largest reference pages are 140 to 160 kB~~. They are 64 to 87 kB, and no
+  below-fold table needed deferring. Note this claim was ALSO stale for a second
+  reason: eleven of the fourteen reference pages had already been deleted on
+  2026-07-29.
+- ~~Lazy-load the search index~~. Already done on 2026-07-29; the nav script went
+  127 kB to under 1 kB. It was left on this list after it shipped.
+- **Font preload is done**, and is now more important than it was: with the CSS
+  external, the `@font-face` is discovered one round trip later than before.
+  `Base.astro` imports the woff2 URL rather than hardcoding it, so the
+  content hash comes from the build and a font package update cannot leave the
+  preload pointing at a 404. Only the latin subset, because `unicode-range`
+  means a browser fetches only what it renders.
+
+**A page-weight ratchet now holds the gain**, budget 1, in
+`check-consistency.mjs`. It can only go down, and it is to be DELETED rather than
+left at zero. The one page over is the homepage, a card grid, not the below-fold
+table problem this list originally described.
+
+The font preload has its own check, mutation-tested against a stale hash, a
+missing `crossorigin` and a deleted tag. `crossorigin` is required even
+same-origin: fonts are fetched in CORS mode, and without it the preload and the
+real request are separate cache entries, so the font downloads twice and the
+preload is worse than useless.
+
+**One casualty worth recording.** Externalising the CSS broke 9 of the 29 checks
+in `scripts/browser/drive-theme.mjs`, which read theme rules out of the inline
+`<style>` block only. The theme was fine — every rule was present in the chunk,
+byte for byte. That script is the mirror image of the trap in
+`src/lib/tools/README.md`: that one warns "do not grep only the chunks, Astro
+inlines small scripts", this one was "do not grep only the inline block, Astro
+externalises big stylesheets". It reads both now, and fails loudly if it finds no
+CSS at all rather than passing nine assertions vacuously against an empty string.
+
 ## Still open
 
-### Tier 3, consolidation
-
-Each needs a judgement, not a rule:
-
-- **`kubernetes-schema-validator`** — slug says schema validator, page says it is
-  not one. Fix the slug or fix the page. This is a bug either way.
-- **`kafka-partition-calculator` vs `kafka-partitioner-calculator`** — two
-  letters apart, genuinely different tools. Rename the second to something like
-  Key to Partition Mapper.
-- **`redis-memory-calculator` vs `redis-key-memory-calculator`** — close enough
-  to merge, and both are mine. The second is a mode of the first.
-- **`resp-protocol-decoder` vs `resp3-decoder`** — arguable. The RESP2
-  comparison is a feature rather than a tool, and merging costs a landing page
-  targeting "resp3" specifically. Decide deliberately.
-- **The three JWT decoders** — defensible as intent-specific pages, but they need
-  distinct framing and cross-links or they split the signal.
-
-Any merge needs a 301 from the retired slug. A dropped URL on an indexed site is
-worse than the duplication.
-
-### Tier 4, performance
-
-- Lazy-load the search index on focus, so the nav script is a few KB on first
-  paint.
-- `<link rel="preload" as="font">` for the Inter woff2, currently discovered
-  late through an inline `@font-face`.
-- Slim `404.html`, which carries a full homepage-sized payload at 85 KB.
-- The largest reference pages are 140 to 160 KB of HTML. Defer the below-fold
-  tables rather than splitting the pages, which would hurt their usefulness.
+Nothing in tiers 3 or 4. The remaining performance headroom is the homepage at
+135 kB, which is fifteen categories times six cards with a description on each,
+and is a card-grid problem rather than a payload one.

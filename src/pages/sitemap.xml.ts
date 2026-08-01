@@ -22,6 +22,9 @@ interface Entry {
 // claimed weekly with one old post in it.
 const staticPages: Entry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  // Ranked above the category pages and below the hub. It lists every live tool,
+  // so it changes whenever one ships, which is more often than anything else here.
+  { path: "/tools", changefreq: "weekly", priority: "0.9" },
   { path: "/blog", changefreq: "monthly", priority: "0.7" },
   { path: "/about", changefreq: "monthly", priority: "0.4" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },

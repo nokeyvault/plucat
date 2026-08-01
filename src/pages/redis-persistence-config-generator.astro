@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { REDIS_PERSISTENCE_SECTIONS } from "../lib/tools/redis-generate";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -21,16 +22,7 @@ const explainer = {
     Choose a durability level and get the AOF and RDB settings that deliver it, with the resources they need stated rather than assumed. Both mechanisms fork, and the fork is what sizing usually misses.
   </span>
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="What you can afford to lose"
-      placeholder={`durability: balanced
-role: datastore`}
-      accept=".txt,.conf,.yml,.yaml,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_PERSISTENCE_SECTIONS} filename="persistence.conf" />
 
   <ToolExplainer
     title={explainer.title}
@@ -40,17 +32,24 @@ role: datastore`}
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generatePersistence } from "../lib/tools/redis-generate";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisPersistenceForm } from "../lib/tools/redis-generate";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis Persistence Config Generator",
-      exportName: "redis-persistence-config-generator",
-      analyze: (input) => generatePersistence(input),
+      ...redisPersistenceForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "persistence.conf",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

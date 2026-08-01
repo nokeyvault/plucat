@@ -9,18 +9,42 @@
 // the coverage line counted only pages using mountWorkbench, and silently
 // dropped the ones it could not serve. Both halves of that are fixed now.
 //
-// `expectOutcome` is to a scenario what `expectFinding` is to an example: a
-// claim about behaviour that __check-scenarios.ts runs through the real
-// evaluate() on every check. A scenario whose label says "denied" and whose
-// evaluation says otherwise fails the build rather than teaching the wrong rule.
+// Every scenario carries a CLAIM that the build enforces: `expectOutcome` for
+// the evaluator, `expectOutput` for a form generator. Both are to a scenario what
+// `expectFinding` is to an example, and both run through the real engine in
+// __check-scenarios.ts. A scenario whose label says "denied" and whose evaluation
+// says otherwise fails the build rather than teaching the wrong rule.
+//
+// Since 2026-08-01 this file serves TWO tool shapes, discriminated by `kind`.
+// See the note on the types below for why they are separate.
 
 import type { Outcome, PolicyKind } from "../lib/tools/iam-evaluate";
 
-export interface ToolScenario {
+// Two shapes, one registry.
+//
+// This file held exactly one shape until 2026-08-01: the IAM policy evaluator's,
+// with `request` and `policies` fields baked into the type. It was described in
+// NEXT-SESSION.md as "the mechanism" for form-shaped tools generally, and it was
+// not one — it was the evaluator's own scenario format, and nothing else could
+// use it without inventing an action and a resource it does not have.
+//
+// So `kind` discriminates. `policy` is the evaluator, unchanged. `form` serves
+// any generator built on SpecForm, which is 57 tools and counting, by naming form
+// FIELDS rather than a request.
+//
+// The two are not merged, and should not be. The evaluator's input genuinely is
+// a request plus up to four policies, and flattening that into a bag of field
+// names would lose the structure its whole explanation depends on.
+
+interface ScenarioBase {
   /** Card heading. A few words. */
   label: string;
   /** One line: the rule this demonstrates. Not what it contains. */
   shows: string;
+}
+
+export interface PolicyScenario extends ScenarioBase {
+  kind: "policy";
   /** The request being evaluated. */
   request: {
     action: string;
@@ -37,6 +61,33 @@ export interface ToolScenario {
   expectOutcome: Outcome;
 }
 
+export interface FormScenario extends ScenarioBase {
+  kind: "form";
+  /**
+   * Form field name to value, matching the `name` of a field in the page's
+   * SpecForm sections. A boolean drives a checkbox.
+   *
+   * Every field the scenario cares about must be named. The loader RESETS the
+   * form before applying these, so a field left out goes back to its default
+   * rather than keeping whatever the previous scenario put there. That is the
+   * same reasoning as the policy loader clearing all four policy boxes: a
+   * leftover value silently changes the answer.
+   */
+  fields: Record<string, string | boolean>;
+  /**
+   * A finding id the generator MUST produce for these fields. The same claim a
+   * ToolExample makes, carried across unchanged when a tool converted from a
+   * textarea to a form, so no worked example lost its meaning in the move.
+   */
+  expectFinding?: string;
+  /** Substrings the generated output MUST contain. */
+  expectOutput?: string[];
+  /** Substrings the output must NOT contain. For claims about what is omitted. */
+  expectAbsent?: string[];
+}
+
+export type ToolScenario = PolicyScenario | FormScenario;
+
 const ALLOW_S3 = `{
   "Version": "2012-10-17",
   "Statement": [
@@ -45,8 +96,281 @@ const ALLOW_S3 = `{
 }`;
 
 export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
+  // Migrated from tool-examples.ts when this tool went from a textarea to a form
+  // on 2026-08-01. Each one carries the same `expectFinding` claim it made as an
+  // example, so nothing it demonstrated was lost in the move.
+  //
+  // ONE example was deliberately dropped rather than migrated: "A policy that
+  // does not exist", which typed `maxmemory-policy: allkeys-mru` and expected
+  // REDIS-GEN-POLICY. A select holding the eight real policies makes that typo
+  // unreachable, which is most of the point of converting this page. The engine
+  // guard stays: it is still reachable from the harness and from anything that
+  // calls generateRedisConf with hand-written text, and an engine that trusts its
+  // caller because today's UI happens to be a dropdown is one UI change from
+  // being wrong.
+  "redis-conf-generator": [
+    {
+      kind: "form",
+      label: "Bound to every interface",
+      shows:
+        "The one that turns a data leak into remote code execution. CONFIG SET dir plus SAVE writes a file anywhere Redis can write, so an exposed port with no password is enough.",
+      fields: { role: "cache", bind: "0.0.0.0", maxmemory: "4gb" },
+      expectFinding: "REDIS-GEN-BIND",
+    },
+    {
+      kind: "form",
+      label: "A cache that refuses writes",
+      shows:
+        "noeviction on a cache, which is the Redis default and so arrives by omission rather than by choice. Reads keep working while every write fails with OOM.",
+      fields: { role: "cache", "maxmemory-policy": "noeviction", maxmemory: "2gb" },
+      expectFinding: "REDIS-GEN-NOEVICT",
+    },
+    {
+      kind: "form",
+      label: "A datastore with no AOF",
+      shows:
+        "Snapshots alone lose every write since the last one. That is correct for a cache and is data loss for anything else.",
+      fields: { role: "datastore", appendonly: false, maxmemory: "8gb" },
+      expectFinding: "REDIS-GEN-NOAOF",
+    },
+  ],
+  "redis-acl-generator": [
+    {
+      kind: "form",
+      label: "A read-only reporting user",
+      shows:
+        "Grants come before revocations, which is what makes it restrictive",
+      fields: { username: "reporting", "key-pattern": "metrics:*", access: "read" },
+      expectFinding: "REDIS-GEN-ACL-ORDER",
+    },
+    {
+      kind: "form",
+      label: "An admin that is not a superuser",
+      shows:
+        "+@all then -@dangerous, in that order and not the other",
+      fields: { username: "ops", "key-pattern": "*", access: "admin" },
+      expectFinding: "REDIS-GEN-ACL-HASH",
+    },
+  ],
+  "redis-maxmemory-config-generator": [
+    {
+      kind: "form",
+      label: "A policy that may evict nothing",
+      shows:
+        "volatile-lru with no TTLs behaves exactly like noeviction",
+      fields: { "machine-memory": "16gb", "maxmemory-policy": "volatile-lru" },
+      expectFinding: "REDIS-GEN-VOLATILE",
+    },
+    {
+      kind: "form",
+      label: "A small machine",
+      shows:
+        "The headroom matters more, not less, as the machine gets smaller",
+      fields: { "machine-memory": "2gb", role: "cache" },
+      expectFinding: "REDIS-GEN-HEADROOM",
+    },
+  ],
+  "redis-persistence-config-generator": [
+    {
+      kind: "form",
+      label: "Nothing written to disk",
+      shows:
+        "The right answer for a pure cache, and data loss for anything else",
+      fields: { durability: "none" },
+      expectFinding: "REDIS-GEN-NONE",
+    },
+    {
+      kind: "form",
+      label: "Every write waits for an fsync",
+      shows:
+        "The strongest durability, and roughly an order of magnitude slower",
+      fields: { durability: "strict" },
+      expectFinding: "REDIS-GEN-FSYNC-ALWAYS",
+    },
+  ],
+  "redis-lua-script-generator": [
+    {
+      kind: "form",
+      label: "A counter with a ceiling",
+      shows:
+        "The TTL is set on the first write only, so the window does not slide",
+      fields: { operation: "atomic-counter" },
+      expectFinding: "REDIS-GEN-LUA-TTL",
+    },
+    {
+      kind: "form",
+      label: "Delete only if unchanged",
+      shows:
+        "The comparison and the delete happen with nothing in between",
+      fields: { operation: "compare-and-delete" },
+      expectFinding: "REDIS-GEN-LUA-KEYS",
+    },
+  ],
+  "redis-tls-config-generator": [
+    {
+      kind: "form",
+      label: "Both ports open during a migration",
+      shows:
+        "Unmigrated clients keep using plaintext, silently",
+      fields: { "tls-port": "6379", "allow-plaintext": true },
+      expectFinding: "REDIS-GEN-TLS-BOTH",
+    },
+    {
+      kind: "form",
+      label: "TLS without client certificates",
+      shows:
+        "Encrypted, but the client is still not identified",
+      fields: { "tls-port": "6379", "client-certificates": false },
+      expectFinding: "REDIS-GEN-TLS-NOAUTH",
+    },
+  ],
+  "redis-sentinel-config-generator": [
+    {
+      kind: "form",
+      label: "Two sentinels",
+      shows:
+        "Losing one leaves no majority, so failover can never be authorised",
+      fields: { "master-name": "mymaster", sentinels: "2" },
+      expectFinding: "REDIS-GEN-SENTINEL-TOOFEW",
+    },
+    {
+      kind: "form",
+      label: "An even number",
+      shows:
+        "Four buys nothing over three and makes a split vote possible",
+      fields: { "master-name": "mymaster", sentinels: "4" },
+      expectFinding: "REDIS-GEN-SENTINEL-EVEN",
+    },
+  ],
+  "redis-cluster-config-generator": [
+    {
+      kind: "form",
+      label: "Two primaries",
+      shows:
+        "Below three, no majority exists, so failover cannot happen",
+      fields: { primaries: "2", "replicas-per-primary": "1" },
+      expectFinding: "REDIS-GEN-CLUSTER-MIN",
+    },
+    {
+      kind: "form",
+      label: "No replicas",
+      shows:
+        "Losing one primary stops the whole cluster under the default setting",
+      fields: { primaries: "3", "replicas-per-primary": "0" },
+      expectFinding: "REDIS-GEN-CLUSTER-NOREPLICA",
+    },
+  ],
+  "redis-docker-compose-generator": [
+    {
+      kind: "form",
+      label: "Cluster mode locally",
+      shows:
+        "Nodes advertise an address a client outside Compose cannot reach",
+      fields: { topology: "cluster", version: "7.4" },
+      expectFinding: "REDIS-GEN-COMPOSE-CLUSTER",
+    },
+    {
+      kind: "form",
+      label: "A standalone instance",
+      shows:
+        "Bound to localhost, with a named volume so down is not destructive",
+      fields: { topology: "standalone", persistence: true },
+      expectFinding: "REDIS-GEN-COMPOSE-EXPOSED",
+    },
+  ],
+  "redis-client-config-generator": [
+    {
+      kind: "form",
+      label: "Without TLS",
+      shows:
+        "The password crosses the network in the clear, because AUTH is an ordinary command",
+      fields: { library: "redis-py", tls: false },
+      expectFinding: "REDIS-GEN-CLIENT-PLAINTEXT",
+    },
+    {
+      kind: "form",
+      label: "A large pool",
+      shows:
+        "More connections share the same single-threaded executor",
+      fields: { library: "go-redis", "pool-size": "200" },
+      expectFinding: "REDIS-GEN-CLIENT-POOL",
+    },
+  ],
+  "redis-set-command-builder": [
+    {
+      kind: "form",
+      label: "The default that clears a TTL",
+      shows:
+        "No expiry and no KEEPTTL, so an existing expiry is discarded",
+      fields: { key: "session:abc", value: "hello", expiry: "", "ttl-seconds": "" },
+      expectFinding: "REDIS-SET-TTL-LOST",
+    },
+    {
+      kind: "form",
+      label: "A lock",
+      shows:
+        "SET NX with an expiry, and why releasing it needs more than DEL",
+      fields: { key: "lock:orders", value: "token-123", mode: "only-if-new", expiry: "seconds", "ttl-seconds": "30" },
+      expectFinding: "REDIS-SET-NX-LOCK",
+    },
+  ],
+  "redis-zrange-builder": [
+    {
+      kind: "form",
+      label: "A reversed range",
+      shows:
+        "The higher bound comes first, which is what REV requires",
+      fields: { key: "leaderboard", by: "score", min: "100", max: "500", reverse: true },
+      expectFinding: "REDIS-ZRANGE-REV",
+    },
+    {
+      kind: "form",
+      label: "LIMIT on an index range",
+      shows:
+        "A combination Redis rejects, because index ranges already take start and stop",
+      fields: { key: "leaderboard", by: "index", min: "0", max: "-1", limit: "0 10" },
+      expectFinding: "REDIS-ZRANGE-LIMIT",
+    },
+  ],
+  "sts-assume-role-builder": [
+    {
+      kind: "form",
+      label: "A twelve hour session",
+      shows:
+        "Needs the role's MaxSessionDuration raised, and is capped at an hour if chained",
+      fields: { session: "alice@example.com", duration: "43200", role: "arn:aws:iam::111122223333:role/Deployer" },
+      expectFinding: "AWS_STS_CHAINING_CAPS_AT_ONE_HOUR",
+    },
+    {
+      kind: "form",
+      label: "A third-party role",
+      shows:
+        "Almost always needs an external id, which their trust policy will require",
+      fields: { role: "arn:aws:iam::999988887777:role/Vendor", "external-id": "" },
+      expectFinding: "AWS_STS_EXTERNAL_ID_MISSING",
+    },
+  ],
+  "oci-image-labels-generator": [
+    {
+      kind: "form",
+      label: "No source given",
+      shows:
+        "The one label that changes behaviour, and it is missing",
+      fields: { title: "myapp", description: "An app", source: "" },
+      expectFinding: "DOCKER_OCI_NO_SOURCE",
+    },
+    {
+      kind: "form",
+      label: "A free-text licence",
+      shows:
+        "Silently ignored by every tool that reads the label",
+      fields: { licenses: "Apache 2.0 with exceptions", source: "https://github.com/acme/widget" },
+      expectFinding: "DOCKER_OCI_LICENSE_NOT_SPDX",
+    },
+  ],
   "iam-policy-evaluator": [
     {
+      kind: "policy",
       label: "An explicit Deny wins",
       shows:
         "No Allow anywhere overrides it, however specific. This is the first rule of IAM evaluation and the answer to most access questions.",
@@ -74,6 +398,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       expectOutcome: "denied",
     },
     {
+      kind: "policy",
       label: "Cross-account needs both sides",
       shows:
         "The identity policy allows it and nothing on the resource does. Within one account either is enough; across accounts both are required.",
@@ -87,6 +412,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       expectOutcome: "denied",
     },
     {
+      kind: "policy",
       label: "A service control policy is a ceiling",
       shows:
         "The identity policy allows s3:*, and the SCP only allows ec2. An SCP grants nothing, so anything outside it is denied however permissive the identity policy is.",
@@ -108,6 +434,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       expectOutcome: "denied",
     },
     {
+      kind: "policy",
       label: "A permissions boundary is a ceiling too",
       shows:
         "Effective permissions are the intersection of the boundary and the identity policy. The identity policy allows the write and the boundary only allows reads.",
@@ -129,6 +456,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       expectOutcome: "denied",
     },
     {
+      kind: "policy",
       label: "A condition nobody supplied",
       shows:
         "The statement matches and its condition cannot be evaluated, so the answer is neither allowed nor denied. Treating an unknown condition as satisfied is how a tool tells you that you are safe when you are not.",
@@ -155,6 +483,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       expectOutcome: "conditional",
     },
     {
+      kind: "policy",
       label: "The shape that works across accounts",
       shows:
         "The same cross-account call as above, with the bucket policy naming the calling role. Both sides allow it, so it is allowed.",

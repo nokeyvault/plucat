@@ -23,17 +23,38 @@ retrofit across 196 pages, which is the position the site is in now.
 ```
 1. Title, tagline, intro           Tool.astro + the `intro` slot
 2. The tool itself                 the `tool` slot
-3. Examples                        ToolExamples.astro          <- new
-4. Common mistakes                 ToolMistakes.astro          <- new
-5. The explainer                   ToolExplainer.astro
-6. What this cannot see            the LAST explainer section
-7. More <category> tools           Tool.astro
-8. Support band                    SupportCta.astro
+3. Wanted a different tool?        Tool.astro, only if `seeAlso` is set
+4. Examples                        ToolExamples.astro
+5. Common mistakes                 ToolMistakes.astro
+6. The explainer                   ToolExplainer.astro
+7. What this cannot see            the LAST explainer section
+8. More <category> tools           Tool.astro
+9. Elsewhere on the site           Tool.astro
 ```
 
 **The tool is above everything except one paragraph.** Somebody who arrived to
 paste a config file should reach the textarea without scrolling past prose. Every
 block added above it costs the visitor who came to use the thing.
+
+Two corrections to this list, both made 2026-08-01:
+
+**The support band is gone**, removed from every tool page on 2026-07-29. It sat
+here as step 8 for three days after it stopped existing. Deleting that markup was
+the largest single performance win on the site so far, ahead of anything achieved
+by optimising markup that stayed.
+
+**Step 3 is new, and it is the one exception to "the tool is above everything".**
+It goes BELOW the tool but above Examples, and it only renders for the handful of
+tools with a `seeAlso` entry in the registry. The placement is deliberate: its
+whole job is to rescue somebody who landed on the wrong one of two mistakable
+tools, and a rescue link below the explainer is a link they never reach. It costs
+nothing to the visitor who wanted this page, because they are already past the
+textarea by the time they see it.
+
+Do not use `seeAlso` as a related-tools field. Steps 8 and 9 already do that, for
+free, from the category. `seeAlso` is for pairs that are genuinely mistakable,
+and each entry has to say WHY somebody would switch — a bare link disambiguates
+nothing. See "Tier 3, consolidation" in `SEO-STANDARDS.md`.
 
 ---
 
@@ -285,18 +306,32 @@ now most of the generators, and it is why the examples denominator in
 `npm run check` is smaller than the live tool count.
 
 The distinction is about the INPUT, not the output. A tool whose input is a
-document you paste is a `ToolWorkbench`, and can take examples. A tool whose
+document you paste is a `ToolWorkbench`, and takes `ToolExamples`. A tool whose
 input is a fixed set of choices is a **form**, built on `SpecForm.astro` and
-`mountFormGenerator`, and a worked example there would be a button that fills in
-fields the visitor can already see, which teaches nothing.
+`mountFormGenerator`, and takes `FormScenario`s from `tool-scenarios.ts`.
 
-Six tools were moved from the first shape to the second on 2026-07-30, after
-the owner pointed out that `mcp-server-config-generator` was asking people to
-type `client: claude-desktop` into a textarea when
-`kubernetes-yaml-generator` had offered a dropdown for months. Their example
-entries were deleted at the same time rather than left in place: unreachable
-data that reads as a shipped feature is exactly the `tool-search.ts` problem
-recorded in HANDOFF.md.
+**A form tool CAN have worked examples, and this file said it could not.** The
+old wording was that an example on a form "would be a button that fills in fields
+the visitor can already see, which teaches nothing". That reasoning is too strong,
+and acting on it deleted six tools' examples on 2026-07-30.
+
+What it missed: on a form, the lesson is almost never a VALUE, it is a
+COMBINATION. "role: cache" teaches nothing on its own. "role: cache together with
+maxmemory-policy: noeviction, and now every write fails with OOM while reads keep
+working" is the entire reason that tool exists, and no amount of looking at two
+dropdowns tells you those two choices interact. A scenario is how you show it.
+
+So a form tool gets scenarios instead of examples, and they carry the same
+`expectFinding` claim, checked against the real engine on every run. The 14
+generators converted on 2026-08-01 all kept their worked examples this way. See
+"Tier 3" in `SEO-STANDARDS.md` and item (a) in `NEXT-SESSION.md`.
+
+Six tools were moved from the first shape to the second on 2026-07-30, after the
+owner pointed out that `mcp-server-config-generator` was asking people to type
+`client: claude-desktop` into a textarea when `kubernetes-yaml-generator` had
+offered a dropdown for months. **Those six lost their examples and have not got
+scenarios yet**, which makes them the obvious next batch: the mechanism exists now
+and the deleted examples are recoverable from git history.
 
 **Getting this wrong is cheap to fix and worth avoiding.** Ask which shape the
 input is before writing the page, not after.
@@ -305,16 +340,19 @@ input is before writing the page, not after.
 
 ## Rollout status
 
-Regenerate with `npm run check`, which prints both numbers and names what is
-still open.
+**The numbers are not written down here any more. Run `npm run check`**, which
+prints all four of them, names what is still open, and cannot go stale. The counts
+that used to sit in this paragraph said 108 tools and 183 live tools, against a
+tree that had 227 and 312: they were wrong by more than the backfill they were
+meant to be tracking, and anyone reading them would have concluded the site was a
+third of its actual size.
 
-**Examples: 100 of the 108 tools that can take them (93%).**
-**Mistakes: 183 of 183 live tools (100%). Complete.**
-
-The two denominators differ and that is the point. The example loader is mounted
-from `mountWorkbench`, so a tool built on something else cannot have examples.
-Counting all 183 made the backfill look permanently unfinished and hid the
-number that matters.
+The denominators differ from the live tool count and that is the point. The example
+loader is mounted from `mountWorkbench`, so a tool built on something else cannot
+have examples; it has scenarios instead, counted separately. `check-consistency.mjs`
+also names the tools that can have NEITHER, rather than dropping them from a
+percentage, which is what once let the coverage line read 100% while the IAM policy
+evaluator had nothing.
 
 ### The eight tools with no examples, and why
 

@@ -1,6 +1,7 @@
 ---
 import Tool from "../layouts/Tool.astro";
-import ToolWorkbench from "../components/ToolWorkbench.astro";
+import SpecForm from "../components/SpecForm.astro";
+import { REDIS_MAXMEMORY_SECTIONS } from "../lib/tools/redis-generate";
 import ToolExplainer from "../components/ToolExplainer.astro";
 
 const explainer = {
@@ -21,16 +22,7 @@ const explainer = {
     Give the machine size and get a maxmemory value that leaves room for the things Redis needs outside that limit. The common failure is setting the limit to the machine size, which is reliably fatal during a background save.
   </span>
 
-  <div slot="tool">
-    <ToolWorkbench
-      label="The machine and the workload"
-      placeholder={`machine-memory: 16gb
-role: cache`}
-      accept=".txt,.conf,.yml,.yaml,text/plain"
-      runLabel="Generate"
-      layout="split"
-    />
-  </div>
+  <SpecForm slot="tool" sections={REDIS_MAXMEMORY_SECTIONS} filename="maxmemory.conf" />
 
   <ToolExplainer
     title={explainer.title}
@@ -40,17 +32,24 @@ role: cache`}
 </Tool>
 
 <script>
-  import { mountWorkbench } from "../lib/tools/workbench";
-  import { generateMaxmemory } from "../lib/tools/redis-generate";
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+  import { redisMaxmemoryForm } from "../lib/tools/redis-generate";
 
-  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const root = document.querySelector<HTMLElement>("[data-generator]");
 
   if (root) {
-    mountWorkbench({
+    mountFormGenerator({
       root,
-      toolName: "Redis Maxmemory Config Generator",
-      exportName: "redis-maxmemory-config-generator",
-      analyze: (input) => generateMaxmemory(input),
+      ...redisMaxmemoryForm,
+      checkedBy: "Checked as it was generated",
+      filename: () => "maxmemory.conf",
     });
   }
+
+  // Worked scenarios. Mounted from the page rather than from the generator,
+  // because the example loader that ships with mountWorkbench only knows how to
+  // fill one textarea and this page has a form.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
 </script>

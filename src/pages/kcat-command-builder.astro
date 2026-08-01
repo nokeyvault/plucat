@@ -20,7 +20,7 @@ const explainer = {
     },
     {
       heading: "kcat's default partitioner is not Java's",
-      body: "librdkafka uses consistent-random CRC32 by default and the Java client uses murmur2, so the same key lands on a different partition depending on which produced it. Producing test data with kcat into a topic whose ordering matters will interleave it with the real records in a way that looks like a broker fault. Set -X partitioner=murmur2_random to match Java. The partitioner calculator on this site shows what each one gives for a key.",
+      body: "librdkafka uses consistent-random CRC32 by default and the Java client uses murmur2, so the same key lands on a different partition depending on which produced it. Producing test data with kcat into a topic whose ordering matters will interleave it with the real records in a way that looks like a broker fault. Set -X partitioner=murmur2_random to match Java. The key to partition mapper on this site shows what each one gives for a key.",
     },
     {
       heading: "The config flag is different on every Java tool",

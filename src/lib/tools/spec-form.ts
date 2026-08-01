@@ -183,3 +183,85 @@ export const yamlScalar = (value: string): string => {
 /** A `key: value` map block at the given indent, or nothing when empty. */
 export const yamlMap = (pairs: Array<[string, string]>, indent: string): string[] =>
   pairs.map(([key, value]) => `${indent}${key}: ${yamlScalar(value)}`);
+
+// --- adapting a form back to a `key: value` document ------------------------
+//
+// Fourteen generators shipped with a textarea when their input is a plain list
+// of answers: `redis-conf-generator` asked you to type `role: cache` and
+// `maxmemory: 4gb` into a free-text box, which is a form with no labels, no
+// validation and no discoverable options. They were converted on 2026-08-01.
+//
+// Their engines already parse that `key: value` text and are well tested, so
+// this serialises a SpecForm back INTO it rather than rewriting fourteen
+// engines. The conversion is then a schema plus four one-line adapters per tool,
+// and every existing engine test keeps its meaning.
+//
+// It is driven by the same SECTIONS the form was rendered from, which is what
+// makes it safe: a field cannot be serialised under a name the form does not
+// have, and adding a field to the schema wires it with no second edit. The field
+// NAME is therefore also the parameter key, deliberately.
+
+/**
+ * Serialise the current form state as the `key: value` lines the parsers accept.
+ *
+ * An unchecked checkbox is ABSENT from FormData rather than false, which is the
+ * coercion that bites: without the schema to tell us the field exists, an
+ * unchecked box and a missing field are indistinguishable, and the engine would
+ * fall back to its default instead of seeing an explicit "no". Checkboxes are
+ * therefore always emitted, as yes or no.
+ *
+ * Empty non-checkbox fields are OMITTED rather than sent as an empty value, so
+ * the engine applies its own documented default. Sending `maxmemory:` with
+ * nothing after it would parse as a value and defeat that.
+ */
+export const paramsFromForm = (data: FormData, sections: SpecSection[]): string => {
+  const lines: string[] = [];
+  for (const section of sections) {
+    for (const field of section.fields) {
+      const raw = data.get(field.name);
+      if (field.type === "checkbox") {
+        lines.push(`${field.name}: ${raw === null ? "no" : "yes"}`);
+        continue;
+      }
+      const value = String(raw ?? "").trim();
+      if (value !== "") lines.push(`${field.name}: ${value}`);
+    }
+  }
+  return lines.join("\n");
+};
+
+/**
+ * The four adapters every converted generator needs, built from its engine.
+ *
+ * `analyze` is the engine exactly as the textarea version called it, so the
+ * generated text and the findings both come from one call per render.
+ */
+export const formGeneratorFor = (
+  sections: SpecSection[],
+  analyze: (input: string) => {
+    formatted?: string;
+    findings: Array<{ severity: string; title: string; fix?: string }>;
+  },
+) => ({
+  readSpec: (data: FormData): string => paramsFromForm(data, sections),
+  generate: (spec: string): string => analyze(spec).formatted ?? "",
+  notes: (spec: string): string[] =>
+    analyze(spec)
+      .findings.filter((f) => f.severity !== "ok")
+      .map((f) => (f.fix === undefined ? f.title : `${f.title}. ${f.fix}`)),
+  // The engine IS the analyzer here: it returns findings alongside the text it
+  // generated, so validation re-reads the same call rather than parsing the
+  // output back.
+  //
+  // `ok` means THE OUTPUT IS WELL FORMED, and nothing else. It does not mean
+  // "no findings". mountFormGenerator renders `ok: false` as "the generated
+  // output did not parse, that is a bug on our side, please tell us", so
+  // returning false for a high-severity finding would blame the site for the
+  // visitor's own choice: picking bind 0.0.0.0 is a critical finding and a
+  // perfectly well-formed redis.conf. The count carries the findings; the
+  // strip already says "N findings from the options you chose".
+  validate: (output: string, spec: string): { ok: boolean; findings: number } => ({
+    ok: output.trim() !== "",
+    findings: analyze(spec).findings.filter((f) => f.severity !== "ok").length,
+  }),
+});

@@ -7,7 +7,7 @@
 // one key, that the icon rules select correctly in all four combinations, and
 // that a storage failure does not break the click.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 // jsdom is deliberately NOT a dependency of this site. Install it in a scratch
 // directory and point JSDOM_PATH at it:
 //
@@ -198,7 +198,45 @@ const click = (ctx) => {
 // wrong icon, which is the sort of thing nobody notices until it ships.
 
 {
-  const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+  // Both sources, inline AND linked, and that is the whole point of this block.
+  //
+  // It read only inline <style> until 2026-08-01, which was correct exactly as
+  // long as `inlineStylesheets: "always"` was set in astro.config.mjs. When the
+  // stylesheet was externalised, all nine assertions below failed at once and
+  // named the theme as broken. It was not: every rule was present in the chunk,
+  // byte for byte.
+  //
+  // This is the trap in src/lib/tools/README.md read backwards. That one is
+  // "do not grep only the chunks, because Astro inlines small scripts". This is
+  // "do not grep only the inline block, because Astro externalises big
+  // stylesheets". The rule underneath both is the same: a shipped asset can live
+  // in either place, and which one is a build setting, not a fact. Read both.
+  //
+  // A mass failure here is far more likely to mean this script went stale than
+  // that nine CSS rules disappeared together. Check the chunk before believing it.
+  const linked = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*href="([^"]+)"/g)]
+    .map((m) => m[1])
+    .concat(
+      [...html.matchAll(/<link[^>]+href="([^"]+\.css)"[^>]*rel="stylesheet"/g)].map((m) => m[1]),
+    );
+
+  const external = [...new Set(linked)].map((href) => {
+    const file = `${ROOT}/dist${href}`;
+    if (!existsSync(file)) {
+      ok(`linked stylesheet ${href} exists in dist`, false);
+      return "";
+    }
+    return readFileSync(file, "utf8");
+  });
+
+  const inline = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]);
+  const css = [...inline, ...external].join("\n");
+
+  // If neither source yielded anything the nine checks below would all "pass"
+  // as vacuous failures against an empty string, which is the confusing outcome
+  // this block just spent a session diagnosing. Fail loudly instead.
+  ok("found some CSS to check, inline or linked", css.trim().length > 0);
+
   ok("base rule: moon shows", /\.theme-icon-moon\{display:block\}/.test(css));
   ok("base rule: sun hides", /\.theme-icon-sun\{display:none\}/.test(css));
   ok(

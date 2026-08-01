@@ -39,6 +39,13 @@ const others = TOOLS.filter(
   (t) => t.slug !== slug && t.status === "live" && t.category !== tool.category,
 ).slice(0, 4);
 
+// Mistakable tools, resolved from the registry so a rename cannot leave a dead
+// link here. A slug that is not live is dropped rather than rendered, and
+// check-consistency.mjs fails on it, so this filter never silently hides a typo.
+const confusable = (tool.seeAlso ?? [])
+  .map((ref) => ({ ...ref, tool: TOOLS.find((t) => t.slug === ref.to) }))
+  .filter((ref) => ref.tool?.status === "live");
+
 // BreadcrumbList, and NOT FAQPage.
 //
 // The breadcrumb is rendered above, so this markup describes something a
@@ -108,6 +115,33 @@ const jsonLd: Record<string, unknown>[] = [
   <section class="py-10">
     <slot name="tool" />
   </section>
+
+  {
+    confusable.length > 0 && (
+      <section class="pb-4">
+        <div class="mx-auto max-w-5xl px-6">
+          <div class="rounded-2xl border border-ink-200 bg-ink-50 px-5 py-4">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-500">
+              Wanted a different tool?
+            </h2>
+            <ul class="mt-3 space-y-2">
+              {confusable.map((ref) => (
+                <li class="text-sm leading-relaxed text-ink-700">
+                  <a
+                    href={`/${ref.to}`}
+                    class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"
+                  >
+                    {ref.tool!.name}
+                  </a>{" "}
+                  {ref.why}.
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   <ToolExamples examples={examples} />
   <ToolScenarios scenarios={scenarios} />
