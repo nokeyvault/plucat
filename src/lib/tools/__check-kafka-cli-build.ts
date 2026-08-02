@@ -30,9 +30,10 @@
 //      combination the form can produce        themselves" has to mean
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-cli-build.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/kafka-cli.mjs" \
-//     && node "$TEMP/kafka-cli.mjs"
+//   npx tsx src/lib/tools/__check-kafka-cli-build.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   CLI_SECTIONS,

@@ -10,9 +10,10 @@
 // legal in a real password and all of them break a naive parse.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-jaas.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/kjaas.mjs" \
-//     && node "$TEMP/kjaas.mjs"
+//   npx tsx src/lib/tools/__check-kafka-jaas.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { parseJaasConfig, analyzeKafkaJaas } from "./kafka-jaas";
 

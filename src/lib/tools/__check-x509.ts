@@ -32,9 +32,10 @@
 // is absent, since a missing tool is not a broken parser.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-x509.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/x509.mjs" \
-//     && node "$TEMP/x509.mjs"
+//   npx tsx src/lib/tools/__check-x509.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -16,9 +16,10 @@
 //      one, gets ignored. Each positive below is paired.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-terraform-inspect.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/ti.mjs" \
-//     && node "$TEMP/ti.mjs"
+//   npx tsx src/lib/tools/__check-terraform-inspect.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   convertHclToJson, validateModuleSources, decodeBackendConfig, validateNaming,

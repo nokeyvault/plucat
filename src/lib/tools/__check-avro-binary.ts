@@ -32,9 +32,10 @@
 //                                            the integer ranges
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-avro-binary.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/avro-binary.mjs" \
-//     && node "$TEMP/avro-binary.mjs"
+//   npx tsx src/lib/tools/__check-avro-binary.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { parseAvroSchema, type AvroParse } from "./avro-schema";
 import {

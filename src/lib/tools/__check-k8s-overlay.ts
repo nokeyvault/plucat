@@ -22,9 +22,10 @@
 //   7. **Nothing throws**, across every analyzer.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-k8s-overlay.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/k8sov.mjs" \
-//     && node "$TEMP/k8sov.mjs"
+//   npx tsx src/lib/tools/__check-k8s-overlay.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { parseYaml } from "./yaml-lint";
 import { buildKustomization, readKustomization, rewriteImage, splitInput } from "./kustomize";

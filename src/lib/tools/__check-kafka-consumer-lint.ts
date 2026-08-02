@@ -11,9 +11,10 @@
 //      throw as our bug and shows the visitor nothing at all
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-consumer-lint.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/kcl.mjs" && node "$TEMP/kcl.mjs"
+//   npx tsx src/lib/tools/__check-kafka-consumer-lint.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { analyzeKafkaConsumerConfig } from "./kafka-consumer-lint";
 import type { AnalysisResult, Severity } from "./findings";

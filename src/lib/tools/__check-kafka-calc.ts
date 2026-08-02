@@ -33,9 +33,10 @@
 //                                               on a throw
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-calc.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/calc.mjs" \
-//     && node "$TEMP/calc.mjs"
+//   npx tsx src/lib/tools/__check-kafka-calc.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   BATCH_SECTIONS,

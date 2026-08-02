@@ -20,9 +20,10 @@
 //      because a sizing page that throws is worse than one that says nothing.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-redis-capacity.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/rc.mjs" \
-//     && node "$TEMP/rc.mjs"
+//   npx tsx src/lib/tools/__check-redis-capacity.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   DEFAULT_ENCODING,

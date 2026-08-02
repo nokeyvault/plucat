@@ -140,8 +140,10 @@ export function convertUrlEncoding(input: string): AnalysisResult {
     ));
   }
 
-  const doubleEncoded = decoded !== null && /%[0-9A-Fa-f]{2}/.test(decoded);
-  if (doubleEncoded) {
+  // The null check stays inline rather than behind a boolean: TypeScript cannot
+  // narrow `decoded` through an intermediate const, so hoisting it costs the
+  // narrowing that makes the `decoded.slice` below safe.
+  if (decoded !== null && /%[0-9A-Fa-f]{2}/.test(decoded)) {
     findings.push(f(
       "URL-DOUBLE-ENCODED", "high", "validity",
       "Still contains escapes after one decode, so it was encoded twice",

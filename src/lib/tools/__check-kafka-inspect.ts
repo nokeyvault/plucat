@@ -29,9 +29,10 @@
 //                                                 a throw
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-inspect.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/inspect.mjs" \
-//     && node "$TEMP/inspect.mjs"
+//   npx tsx src/lib/tools/__check-kafka-inspect.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   REFRESH_DEFAULTS,

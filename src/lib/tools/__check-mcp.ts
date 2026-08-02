@@ -22,9 +22,10 @@
 //      warns about npx on every config teaches people to ignore it.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-mcp.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/mcp.mjs" \
-//     && node "$TEMP/mcp.mjs"
+//   npx tsx src/lib/tools/__check-mcp.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { generateServerConfig, validateServerConfig } from "./mcp-config";
 import {

@@ -21,9 +21,10 @@
 //      throws is worse than one that says nothing.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-redis-generate.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/rg.mjs" \
-//     && node "$TEMP/rg.mjs"
+//   npx tsx src/lib/tools/__check-redis-generate.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { emitConf, generateRedisConf, generateAcl, generateMaxmemory, generatePersistence,
   generateLuaScript, generateTls, generateSentinel, generateCluster, generateCompose,

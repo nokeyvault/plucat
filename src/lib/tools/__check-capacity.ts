@@ -1,11 +1,15 @@
 // Scratch harness for the two capacity calculators. Not part of the build.
 //
-//   npx esbuild src/lib/tools/__check-capacity.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/agentD-cap.mjs" \
-//     && node "$TEMP/agentD-cap.mjs"
+// Run:
+//   npx tsx src/lib/tools/__check-capacity.ts
 //
-// Both `esm` and the `--define` are required: importing a value from
-// findings.ts pulls in src/consts.ts, which reads import.meta.env.
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
+//
+// This used to need an esbuild bundle with --define:import.meta.env='{}',
+// because importing a value from findings.ts pulls in src/consts.ts, which
+// read import.meta.env at module load. src/consts.ts now reads it with an
+// optional chain, so a plain runner works.
 //
 // The generators are driven from their own exported schemas, which is the test
 // the engine README asks for, because it also catches a schema and a readSpec

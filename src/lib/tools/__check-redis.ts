@@ -24,9 +24,10 @@
 //      exists and is the most common redis.conf mistake.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-redis.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/rd.mjs" \
-//     && node "$TEMP/rd.mjs"
+//   npx tsx src/lib/tools/__check-redis.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { crc16, hashSlot, hashTag, crossSlotCheck, evenSplitOwner } from "./redis-slot";
 import { decodeResp, encodeCommand, splitCommand, normalizeEscapes } from "./resp";

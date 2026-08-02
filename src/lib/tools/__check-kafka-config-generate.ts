@@ -12,9 +12,10 @@
 // rather than shipped silently, and that the recommended choices come back clean.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-config-generate.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/kgen.mjs" && node "$TEMP/kgen.mjs"
+//   npx tsx src/lib/tools/__check-kafka-config-generate.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   generateProducerConfig,

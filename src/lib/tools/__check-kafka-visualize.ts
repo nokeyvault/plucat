@@ -26,9 +26,10 @@
 //                                          verdict
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-visualize.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/kviz.mjs" \
-//     && node "$TEMP/kviz.mjs"
+//   npx tsx src/lib/tools/__check-kafka-visualize.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   analyseTopology,

@@ -8,9 +8,10 @@
 // piece that makes it at-least-once.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-ops.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/kops.mjs" \
-//     && node "$TEMP/kops.mjs"
+//   npx tsx src/lib/tools/__check-kafka-ops.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   buildAssignments,

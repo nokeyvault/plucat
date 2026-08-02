@@ -14,9 +14,10 @@
 // verdict rather than an exception, and must return rather than hang.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-jsonpath.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/jsonpath.mjs" \
-//     && node "$TEMP/jsonpath.mjs"
+//   npx tsx src/lib/tools/__check-jsonpath.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   analyzeJsonPath,

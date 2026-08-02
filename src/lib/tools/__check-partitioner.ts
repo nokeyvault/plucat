@@ -30,9 +30,10 @@
 //      the assertion distinguishes all three.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-partitioner.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/part.mjs" \
-//     && node "$TEMP/part.mjs"
+//   npx tsx src/lib/tools/__check-partitioner.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   analyzeKafkaPartitioner,

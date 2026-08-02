@@ -11,9 +11,10 @@
 // was chased to a source rather than resolved by editing the expectation.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-configdef.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/kconfigdef.mjs" && node "$TEMP/kconfigdef.mjs"
+//   npx tsx src/lib/tools/__check-kafka-configdef.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   asConfigDefSet,

@@ -24,9 +24,10 @@
 //   this is not a theoretical concern.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-topic-name.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/ktn.mjs" && node "$TEMP/ktn.mjs"
+//   npx tsx src/lib/tools/__check-kafka-topic-name.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   MAX_TOPIC_NAME_LENGTH,

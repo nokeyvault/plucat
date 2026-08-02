@@ -36,9 +36,10 @@
 //      checker                       cross-checked against each other
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-avro-compat.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/avro-compat.mjs" \
-//     && node "$TEMP/avro-compat.mjs"
+//   npx tsx src/lib/tools/__check-avro-compat.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { parseAvroSchema, type AvroParse } from "./avro-schema";
 import {

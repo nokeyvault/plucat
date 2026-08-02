@@ -88,7 +88,12 @@ const explainer = {
       root,
       toolName: "Redis TTL Converter",
       exportName: "redis-ttl-converter",
-      analyze: (input) => analyzeTtl(input, (unit?.value ?? 'seconds')),
+      // Narrowed rather than cast: a select yields a plain string, and the two
+      // options above are the only values it can hold, so anything else means
+      // seconds. A cast would have typechecked and silently passed a bad unit
+      // straight through if an option were ever added.
+      analyze: (input) =>
+        analyzeTtl(input, unit?.value === "milliseconds" ? "milliseconds" : "seconds"),
     });
     unit?.addEventListener("change", () => {
       const field = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");

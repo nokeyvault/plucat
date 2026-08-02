@@ -16,9 +16,10 @@
 //   - a consumer group cannot exceed the partition count
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-sizing.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/ksize.mjs" \
-//     && node "$TEMP/ksize.mjs"
+//   npx tsx src/lib/tools/__check-kafka-sizing.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   computeStorage,

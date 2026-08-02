@@ -19,9 +19,10 @@
 //   6. hostile input
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-protobuf-to-avro.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/pb-avro.mjs" \
-//     && node "$TEMP/pb-avro.mjs"
+//   npx tsx src/lib/tools/__check-protobuf-to-avro.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { parseAvroSchema } from "./avro-schema";
 import { findMessage, parseProto, type ProtoParse } from "./protobuf-schema";

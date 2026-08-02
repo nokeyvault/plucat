@@ -32,9 +32,10 @@
 //   7. every analyzer returns a verdict   including on hostile input
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-avro-tools.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/avro-tools.mjs" \
-//     && node "$TEMP/avro-tools.mjs"
+//   npx tsx src/lib/tools/__check-avro-tools.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import type { AnalysisResult } from "./findings";
 import { parseAvroSchema } from "./avro-schema";

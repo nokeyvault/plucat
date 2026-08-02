@@ -23,9 +23,10 @@
 //                        reported rather than skipped in silence
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-contract.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/contract.mjs" \
-//     && node "$TEMP/contract.mjs"
+//   npx tsx src/lib/tools/__check-contract.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { analyzeNetworkPolicies } from "./netpol";
 import { analyzeRbac } from "./rbac";

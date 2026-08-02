@@ -121,7 +121,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 312 live, 351 HTML files, 177 modules, fifty-eight harnesses, and
+measured state is 312 live, 351 HTML files, 177 modules, 87 harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -508,7 +508,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 177, with all sixty harnesses. Something does enforce it now:
+  covers all 177, with all 87 harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

@@ -23,9 +23,10 @@
 //   - negative zero emits as `0`
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-protobuf-json.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/pb-json.mjs" \
-//     && node "$TEMP/pb-json.mjs"
+//   npx tsx src/lib/tools/__check-protobuf-json.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { findMessage, parseProto, type ProtoParse } from "./protobuf-schema";
 import {

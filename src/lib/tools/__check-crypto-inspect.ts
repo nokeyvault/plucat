@@ -17,9 +17,10 @@
 //      it, so every positive assertion has a negative control at a good cost.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-crypto-inspect.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/ci.mjs" \
-//     && node "$TEMP/ci.mjs"
+//   npx tsx src/lib/tools/__check-crypto-inspect.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { identifyHash, inspectPasswordHash } from "./crypto-inspect";
 import type { AnalysisResult } from "./findings";

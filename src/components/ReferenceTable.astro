@@ -18,24 +18,11 @@
 // unreadable at every width. Cards also collapse to one column on a phone
 // without a horizontal scroll, which a table cannot do without hiding data.
 
-export interface ReferenceEntry {
-  /** The thing people search for: "137", "CrashLoopBackOff", "Evicted". */
-  code: string;
-  /** Short human name, when the code is not self-describing. */
-  name?: string;
-  /** What it actually means. */
-  meaning: string;
-  /** What to do about it. Concrete. */
-  action?: string;
-  /** The command that shows the evidence. */
-  command?: string;
-}
-
-export interface ReferenceGroup {
-  title: string;
-  blurb?: string;
-  entries: ReferenceEntry[];
-}
+// Both types live in src/types/reference.ts so the src/data/*.ts files can
+// import them without tsc having to resolve a .astro module. Re-exported here
+// so existing imports from this component keep working.
+import type { ReferenceEntry, ReferenceGroup } from "../types/reference";
+export type { ReferenceEntry, ReferenceGroup };
 
 interface Props {
   groups: ReferenceGroup[];

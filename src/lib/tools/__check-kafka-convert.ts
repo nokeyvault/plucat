@@ -7,9 +7,10 @@
 // because a value in the wrong unit is a legal number that the broker accepts.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-convert.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/kconv.mjs" \
-//     && node "$TEMP/kconv.mjs"
+//   npx tsx src/lib/tools/__check-kafka-convert.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   convertDuration,

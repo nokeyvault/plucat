@@ -99,10 +99,12 @@ Answer engines and LLMs cite differently from how search ranks. Both matter now.
 | Range | 521 to 823 | 1,180 to 2,123 |
 | Total | 11,000 | **25,057** |
 
-**Five of the sixteen clear the 1,800 word target. Eleven do not**, sitting
-between 1,180 and 1,675. That is recorded rather than rounded up, because the
+**Two of the sixteen clear the 1,800 word target. Fourteen do not**, sitting
+between 1,180 and 1,725. That is recorded rather than rounded up, because the
 gap between a target and a result is the kind of thing that quietly becomes the
-new target.
+new target. This line said five and eleven until it was re-measured on
+2026-08-02; the count had drifted as posts were added, which is the exact
+failure the sentence above warns about.
 
 They are, however, all structurally complete: every one carries the production
 symptoms, the wrong instinct dismantled, a trade-off table, a what-changed

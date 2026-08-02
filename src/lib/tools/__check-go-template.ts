@@ -25,9 +25,10 @@
 //      that renders in a different order every time produces a spurious diff.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-go-template.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/gotpl.mjs" \
-//     && node "$TEMP/gotpl.mjs"
+//   npx tsx src/lib/tools/__check-go-template.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   SPRIG,

@@ -32,9 +32,10 @@
 //                                                  on a throw
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-configdef-explore.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/explore.mjs" && node "$TEMP/explore.mjs"
+//   npx tsx src/lib/tools/__check-kafka-configdef-explore.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { asConfigDefDocs, asConfigDefSet } from "./kafka-configdef";
 import {

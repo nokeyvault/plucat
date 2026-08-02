@@ -18,9 +18,10 @@
 //      warning on every input teaches nothing.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-redis-inspect.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/ri.mjs" \
-//     && node "$TEMP/ri.mjs"
+//   npx tsx src/lib/tools/__check-redis-inspect.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   parseMemoryStats, analyzeMemoryStats, parseBigkeys, analyzeBigkeys,

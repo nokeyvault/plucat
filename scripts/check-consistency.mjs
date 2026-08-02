@@ -34,6 +34,27 @@ const report = (label, list) => {
   }
 };
 
+/**
+ * Read a documentation file this script cannot run without.
+ *
+ * A bare readFileSync here meant that deleting one of these turned the whole
+ * check into an ENOENT stack trace: no findings, no summary, and an exit code
+ * that looked like a crashed tool rather than a failed check. A missing
+ * document is a real finding, so it is reported like one and the remaining
+ * checks still run. Returning "" is safe because every caller only ever asks
+ * whether some string appears, and an empty file answers no to all of them.
+ */
+const readDoc = (relative) => {
+  try {
+    return readFileSync(p(relative), "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    problems += 1;
+    console.log(`XX  documented file missing: ${relative}`);
+    return "";
+  }
+};
+
 // --- 1. the registry against the pages and the build ------------------------
 
 const registry = readFileSync(p("src/data/tools.ts"), "utf8");
@@ -95,8 +116,8 @@ const sources = readdirSync(p("src/lib/tools")).filter((f) => f.endsWith(".ts"))
 const harnesses = sources.filter((f) => f.startsWith("__check"));
 const modules = sources.filter((f) => !f.startsWith("__check"));
 
-const engineReadme = readFileSync(p("src/lib/tools/README.md"), "utf8");
-const handoff = readFileSync(p("HANDOFF.md"), "utf8");
+const engineReadme = readDoc("src/lib/tools/README.md");
+const handoff = readDoc("HANDOFF.md");
 
 console.log(`\nmodules: ${modules.length}   harnesses: ${harnesses.length}\n`);
 

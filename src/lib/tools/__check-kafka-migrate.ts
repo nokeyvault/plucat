@@ -21,9 +21,10 @@
 //   7. hostile input returns a verdict
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-migrate.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/migrate.mjs" \
-//     && node "$TEMP/migrate.mjs"
+//   npx tsx src/lib/tools/__check-kafka-migrate.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   COMPOSE_SECTIONS,

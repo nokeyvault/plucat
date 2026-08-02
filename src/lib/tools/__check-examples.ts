@@ -21,9 +21,10 @@
 //      only example is "this input is fine" demonstrates nothing.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-examples.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/ex.mjs" \
-//     && node "$TEMP/ex.mjs"
+//   npx tsx src/lib/tools/__check-examples.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { MAX_EXAMPLE_LINES, TOOL_EXAMPLES } from "../../data/tool-examples";
 import type { AnalysisResult } from "./findings";

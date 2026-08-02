@@ -25,9 +25,10 @@
 //                                                       shipped broken before
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-topology.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/topo.mjs" \
-//     && node "$TEMP/topo.mjs"
+//   npx tsx src/lib/tools/__check-topology.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { readFileSync } from "node:fs";
 import { analyzeTopology } from "./k8s-topology";

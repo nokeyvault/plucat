@@ -7,9 +7,10 @@
 // this file are listed at the bottom.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-producer-lint.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/kpl.mjs" && node "$TEMP/kpl.mjs"
+//   npx tsx src/lib/tools/__check-kafka-producer-lint.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { analyzeKafkaProducerConfig } from "./kafka-producer-lint";
 import type { AnalysisResult, Severity } from "./findings";

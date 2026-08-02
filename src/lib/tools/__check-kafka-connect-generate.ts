@@ -7,9 +7,10 @@
 // surprised by in production.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-connect-generate.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/kconn.mjs" && node "$TEMP/kconn.mjs"
+//   npx tsx src/lib/tools/__check-kafka-connect-generate.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   connectorJson,

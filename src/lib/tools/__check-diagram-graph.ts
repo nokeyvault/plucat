@@ -25,9 +25,10 @@
 //      a 400-node chain, edges naming nothing.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-diagram-graph.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/graph.mjs" \
-//     && node "$TEMP/graph.mjs"
+//   npx tsx src/lib/tools/__check-diagram-graph.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   layoutGraph,

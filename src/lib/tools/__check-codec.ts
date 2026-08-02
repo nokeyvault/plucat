@@ -18,9 +18,10 @@
 //      charCodeAt implementation that is wrong for everything else.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-codec.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/cd.mjs" \
-//     && node "$TEMP/cd.mjs"
+//   npx tsx src/lib/tools/__check-codec.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   convertUrlEncoding, convertHtmlEntities, convertHex,

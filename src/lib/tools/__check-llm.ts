@@ -23,9 +23,10 @@
 //      parts that have an equivalent, and names the parts that do not.**
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-llm.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/llm.mjs" \
-//     && node "$TEMP/llm.mjs"
+//   npx tsx src/lib/tools/__check-llm.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   planContextWindow, planPromptCaching, calculateApiCost, planRateLimits, compareModelCost,

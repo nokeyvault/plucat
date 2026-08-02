@@ -13,7 +13,7 @@
 // Security Admission, which is a completely different mechanism configured on
 // the namespace rather than as an object.
 
-import type { ReferenceGroup } from "../components/ReferenceTable.astro";
+import type { ReferenceGroup } from "../types/reference";
 
 export interface RemovedApi {
   apiVersion: string;

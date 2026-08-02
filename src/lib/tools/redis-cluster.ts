@@ -153,12 +153,20 @@ export interface ClusterHealth {
 }
 
 export function assessCluster(nodes: ClusterNode[]): ClusterHealth {
+  // Push into the existing array rather than rebuilding it. Spreading into a
+  // fresh array per claim copies every id already recorded for that slot, so a
+  // slot claimed k times costs O(k^2). That is invisible on a healthy paste,
+  // where each slot is claimed once, but a paste that repeats a slot range
+  // hundreds of times turned this loop into billions of copies and blocked the
+  // thread for twenty seconds. Appending is O(1) and builds the same arrays.
   const owner = new Map<number, string[]>();
   for (const node of nodes) {
     if (!node.isMaster) continue;
     for (const [from, to] of node.slots) {
       for (let s = from; s <= to; s += 1) {
-        owner.set(s, [...(owner.get(s) ?? []), node.id]);
+        const claimed = owner.get(s);
+        if (claimed === undefined) owner.set(s, [node.id]);
+        else claimed.push(node.id);
       }
     }
   }

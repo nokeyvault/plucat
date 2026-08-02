@@ -16,9 +16,10 @@
 //      the rule every generator on this site follows.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-ksqldb-smt.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/ksql.mjs" \
-//     && node "$TEMP/ksql.mjs"
+//   npx tsx src/lib/tools/__check-ksqldb-smt.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   DEFAULT_KSQL_SPEC,

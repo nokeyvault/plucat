@@ -31,9 +31,10 @@
 //   7. no em dashes or en dashes in the output       house rule
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-netpol.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/netpol.mjs" \
-//     && node "$TEMP/netpol.mjs"
+//   npx tsx src/lib/tools/__check-netpol.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { analyzeNetworkPolicies } from "./netpol";
 import type { AnalysisResult } from "./findings";

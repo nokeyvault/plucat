@@ -19,9 +19,10 @@
 //      failures with no error anywhere.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-redis-ops.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/ro.mjs" \
-//     && node "$TEMP/ro.mjs"
+//   npx tsx src/lib/tools/__check-redis-ops.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { parseRedisConf, splitConfLine, toConfigSet, parseKeyspaceFlags } from "./redis-conf";
 import { parseAclRules, auditAcl } from "./redis-acl";

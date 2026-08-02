@@ -10,7 +10,7 @@
 // after the container has run successfully for ten minutes, which is why a
 // pod that nearly works stays stuck at five-minute retries for hours.
 
-import type { ReferenceGroup } from "../components/ReferenceTable.astro";
+import type { ReferenceGroup } from "../types/reference";
 
 export const CRASHLOOP_GROUPS: ReferenceGroup[] = [
   {

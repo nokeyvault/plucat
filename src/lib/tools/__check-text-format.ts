@@ -18,9 +18,10 @@
 //      all, because that is the normal shape of a Kubernetes manifest.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-text-format.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/tf.mjs" \
-//     && node "$TEMP/tf.mjs"
+//   npx tsx src/lib/tools/__check-text-format.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { stripBom, formatJson, formatYaml } from "./text-format";
 import { loadAll, dump } from "js-yaml";

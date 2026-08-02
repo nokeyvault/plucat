@@ -11,9 +11,10 @@
 // null list entry, a pointer that is not a string, a YAML alias cycle.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-patch.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/patch.mjs" \
-//     && node "$TEMP/patch.mjs"
+//   npx tsx src/lib/tools/__check-patch.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { load } from "js-yaml";
 import { applyPatch } from "./k8s-patch";

@@ -13,7 +13,7 @@
 //
 // Grouped by the guarantee, because that is what a design conversation is about.
 
-import type { ReferenceGroup } from "../components/ReferenceTable.astro";
+import type { ReferenceGroup } from "../types/reference";
 
 export const KAFKA_DELIVERY_GROUPS: ReferenceGroup[] = [
   {

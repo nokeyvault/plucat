@@ -35,9 +35,10 @@
 //   5. hostile input, which must never throw
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-protobuf-schema.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/pb-schema.mjs" \
-//     && node "$TEMP/pb-schema.mjs"
+//   npx tsx src/lib/tools/__check-protobuf-schema.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   allEnums,

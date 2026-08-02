@@ -23,9 +23,10 @@
 //   8. hostile input returns a verdict
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-validate.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/validate.mjs" \
-//     && node "$TEMP/validate.mjs"
+//   npx tsx src/lib/tools/__check-kafka-validate.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   analyzeConnectorConfig,

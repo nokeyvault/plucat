@@ -1,13 +1,15 @@
 // Harness for the Ingress to Gateway API converter.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-gateway-api.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/gw.mjs" \
-//     && node "$TEMP/gw.mjs"
+//   npx tsx src/lib/tools/__check-gateway-api.ts
 //
-// `esm` and the `--define` are both required: importing a value from
-// findings.ts pulls in src/consts.ts, which reads import.meta.env, and under
-// cjs the harness dies at import before a single check runs.
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
+//
+// This used to need an esbuild bundle with --define:import.meta.env='{}',
+// because importing a value from findings.ts pulls in src/consts.ts, which
+// read import.meta.env at module load and died before a single check ran.
+// src/consts.ts now reads it with an optional chain, so a plain runner works.
 //
 // What is asserted, and why each one is here rather than being obvious:
 //

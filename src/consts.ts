@@ -32,6 +32,15 @@ export const LEGAL_LINKS = [
   { label: "Contact", href: "/contact" },
 ];
 
-/** Indexed by default; set PUBLIC_ALLOW_INDEX=false on a staging host. */
+/**
+ * Indexed by default; set PUBLIC_ALLOW_INDEX=false on a staging host.
+ *
+ * The optional chain is load-bearing outside the site build. `import.meta.env`
+ * is a Vite construct, so it is undefined when a `__check*.ts` harness runs
+ * this module under a plain TypeScript runner, and a bare property read threw
+ * before the first assertion. That took out every harness whose import chain
+ * reaches findings.ts, which is most of them. Inside the build Vite still
+ * substitutes the value, so behaviour there is unchanged.
+ */
 export const ALLOW_INDEX =
-  (import.meta.env.PUBLIC_ALLOW_INDEX ?? "true") !== "false";
+  (import.meta.env?.PUBLIC_ALLOW_INDEX ?? "true") !== "false";

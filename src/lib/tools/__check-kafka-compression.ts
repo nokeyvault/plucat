@@ -22,9 +22,10 @@
 // with no `CompressionStream` and no browser.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-compression.ts --bundle --platform=node \
-//     --format=esm --define:import.meta.env='{}' --outfile="$TEMP/kz.mjs" \
-//     && node "$TEMP/kz.mjs"
+//   npx tsx src/lib/tools/__check-kafka-compression.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import {
   TARGET_BATCH_BYTES,

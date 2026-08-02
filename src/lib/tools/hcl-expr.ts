@@ -755,7 +755,9 @@ export const FUNCTIONS: Record<string, Fn> = {
     return l.slice(a, b);
   },
   sort: ([list]) => [...asList(list!, "sort")].map((v) => asStr(v, "sort")).sort(),
-  sum: ([list]) => asList(list!, "sum").reduce((n, v) => n + asNum(v, "sum"), 0),
+  // The accumulator is annotated because reduce otherwise infers it from the
+  // array's Value element type, and `Value + number` does not typecheck.
+  sum: ([list]) => asList(list!, "sum").reduce((n: number, v) => n + asNum(v, "sum"), 0),
   zipmap: ([keys, vals]) => {
     const k = asList(keys!, "zipmap");
     const v = asList(vals!, "zipmap");

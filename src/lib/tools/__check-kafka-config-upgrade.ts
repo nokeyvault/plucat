@@ -13,9 +13,10 @@
 // make the verdict useless.
 //
 // Run:
-//   npx esbuild src/lib/tools/__check-kafka-config-upgrade.ts --bundle \
-//     --platform=node --format=esm --define:import.meta.env='{}' \
-//     --outfile="$TEMP/kupgrade.mjs" && node "$TEMP/kupgrade.mjs"
+//   npx tsx src/lib/tools/__check-kafka-config-upgrade.ts
+//
+// Or every harness at once, which is what the deploy script does:
+//   npm run harness
 
 import { asConfigDefSet, type ConfigDefSet } from "./kafka-configdef";
 import { parseProperties } from "./kafka-properties";

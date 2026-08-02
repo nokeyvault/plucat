@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.C3ZcgYlO.js";import{d as e}from"./codec.-s8D46iV.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"Punycode and IDN Converter",exportName:"punycode-converter",analyze:r=>e(r)});
