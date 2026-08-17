@@ -51,11 +51,11 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 One hundred and sixty-three tools, at the root of the site rather than under a
 `/tools/` prefix, because on a tools site the tools *are* the site. The build
-emits 269 HTML pages: 326 tool pages, the hub, about, the blog index, one post,
+emits 269 HTML pages: 331 tool pages, the hub, about, the blog index, one post,
 12 category pages, and a 404 that is deliberately not in the sitemap.
 
 `src/data/tools.ts` is the source of truth, not this table. It holds 165
-entries, all 326 `live`. The per-category counts below are here so a
+entries, all 331 `live`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
@@ -73,6 +73,8 @@ table that has drifted out of date says so instead of looking plausible:
 | Email authentication (2) | SPF checker, DMARC checker |
 | Web security (2) | CSP evaluator, CORS explainer |
 | AWS (20) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder, ECS task definitions, S3 lifecycle, Presigned URLs, Lambda config, SQS visibility, EventBridge patterns, DynamoDB capacity, Resource names, CLI profiles, Trust policy, Access key ids, Assume role, KMS key policy, Security groups, NACL return traffic |
+| Azure (3) | Azure RBAC, Azure resource ID, SAS decoder |
+| Google Cloud (2) | GCP IAM, GCP SA key |
 | Data formats (4) | JSON validator, YAML validator, YAML/JSON converter, jq tester |
 | Encode & decode (9) | Base64, Timestamp, JWT decoder, URL encoder, HTML entities, Hex converter, Base32 converter, String escaper, Punycode converter |
 | Cryptography (4) | Hash generator, Algorithm chooser, Hash identifier, Password hash inspector |

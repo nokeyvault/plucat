@@ -395,6 +395,173 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  "azure-rbac-role-analyzer": [
+    {
+      label: "The role that denies nothing",
+      shows: "A custom role written to withhold delete. NotActions subtracts from this role alone, so anyone who also holds Contributor can still delete, and nothing about this definition changes that.",
+      input: `{
+  "roleName": "Contributor without delete",
+  "assignableScopes": ["/subscriptions/00000000-0000-0000-0000-000000000000"],
+  "permissions": [
+    {
+      "actions": ["*"],
+      "notActions": ["Microsoft.Compute/virtualMachines/delete"],
+      "dataActions": [],
+      "notDataActions": []
+    }
+  ]
+}`,
+      expectFinding: "AZ-NOTACTIONS-IS-NOT-DENY",
+    },
+    {
+      label: "Escalation through a wildcard",
+      shows: "The role never names role assignment explicitly. Microsoft.Authorization/* covers it, so this principal can assign Owner to itself and every other bound in the role is advisory.",
+      input: `{
+  "roleName": "Platform operator",
+  "assignableScopes": ["/subscriptions/00000000-0000-0000-0000-000000000000"],
+  "permissions": [
+    {
+      "actions": ["Microsoft.Compute/*", "Microsoft.Authorization/*"],
+      "notActions": []
+    }
+  ]
+}`,
+      expectFinding: "AZ-PRIVILEGE-ESCALATION",
+    },
+    {
+      label: "Assignable at a management group",
+      shows: "Anything assigned at a management group applies to every subscription beneath it, and inheritance is additive: no assignment lower down can remove it.",
+      input: `{
+  "roleName": "Org reader",
+  "assignableScopes": ["/providers/Microsoft.Management/managementGroups/contoso"],
+  "permissions": [{ "actions": ["*/read"], "notActions": [] }]
+}`,
+      expectFinding: "AZ-BROAD-SCOPE",
+    },
+  ],
+
+  "azure-resource-id-parser": [
+    {
+      label: "A nested resource keeps its parent",
+      shows: "Three type and name pairs after the provider. Splitting on slashes and taking the last two gets the container and loses which storage account it lives in.",
+      input: "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Storage/storageAccounts/prodstorage/blobServices/default/containers/uploads",
+      expectFinding: "AZ-ID-NESTED",
+    },
+    {
+      label: "A subscription that is not a GUID",
+      shows: "The subscription position is always a GUID. A name there means the ID was assembled by hand, and it is rejected wherever it is used as a scope.",
+      input: "/subscriptions/production/resourceGroups/rg1/providers/Microsoft.Storage/storageAccounts/acct",
+      expectFinding: "AZ-ID-BAD-SUBSCRIPTION",
+    },
+    {
+      label: "A resource group ending in a period",
+      shows: "Resource group names may contain periods and must not end with one. It is easy to hit when generating a name from a domain.",
+      input: "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/contoso.com./providers/Microsoft.Web/sites/app",
+      expectFinding: "AZ-ID-RG-TRAILING-DOT",
+    },
+  ],
+
+  "azure-sas-token-decoder": [
+    {
+      label: "A multi-year token that cannot be revoked",
+      shows: "An account SAS signed with the storage account key, valid for years, granting write and delete. There is no way to invalidate it except rotating the key and breaking every other client.",
+      input: "https://acct.blob.core.windows.net/c/f.pdf?sv=2022-11-02&ss=bfqt&srt=sco&sp=rwdlacupiytfx&se=2031-12-31T23:59:59Z&spr=https&sig=REDACTED",
+      expectFinding: "AZ-SAS-LONG-EXPIRY",
+    },
+    {
+      label: "Plain HTTP permitted",
+      shows: "The token travels in the query string, so a single HTTP request puts the whole credential on the wire in the clear and into every proxy log on the path.",
+      input: "sv=2022-11-02&sr=b&sp=r&se=2030-01-01T00:00:00Z&spr=https,http&sig=REDACTED",
+      expectFinding: "AZ-SAS-HTTP-ALLOWED",
+    },
+    {
+      label: "Service-level access on an account SAS",
+      shows: "srt includes s, so this token can list every container in the account rather than reaching the one object it was issued for.",
+      input: "sv=2022-11-02&ss=b&srt=sco&sp=rl&se=2030-01-01T00:00:00Z&spr=https&sip=10.0.0.0-10.0.0.255&sig=REDACTED",
+      expectFinding: "AZ-SAS-SERVICE-LEVEL",
+    },
+  ],
+
+  "gcp-iam-policy-analyzer": [
+    {
+      label: "Public, wearing an internal-sounding name",
+      shows: "allAuthenticatedUsers is any Google account in existence, not everyone in your organisation. Bound to a storage role it is a data exposure.",
+      input: `{
+  "version": 3,
+  "bindings": [
+    { "role": "roles/storage.objectViewer", "members": ["allAuthenticatedUsers"] }
+  ],
+  "etag": "BwXhtQ=="
+}`,
+      expectFinding: "GCP-PUBLIC-AUTHENTICATED",
+    },
+    {
+      label: "roles/editor as a default",
+      shows: "A basic role covering thousands of permissions, including creating service accounts and their keys, which reaches anything any service account in the project can reach.",
+      input: `{
+  "version": 1,
+  "bindings": [
+    { "role": "roles/editor", "members": ["user:alice@example.com", "group:devs@example.com"] }
+  ],
+  "etag": "BwXhtQ=="
+}`,
+      expectFinding: "GCP-BASIC-ROLE",
+    },
+    {
+      label: "Impersonation at the project level",
+      shows: "Token creator on the whole project mints tokens for every service account in it, so the holder's effective access is whatever the most privileged of those has.",
+      input: `{
+  "version": 1,
+  "bindings": [
+    { "role": "roles/iam.serviceAccountTokenCreator", "members": ["group:platform@example.com"] }
+  ],
+  "etag": "BwXhtQ=="
+}`,
+      expectFinding: "GCP-IMPERSONATION",
+    },
+    {
+      label: "A member with no type prefix",
+      shows: "Every member is type:identifier. A bare email is rejected by the API, and the error rarely points at which binding.",
+      input: `{
+  "version": 1,
+  "bindings": [
+    { "role": "roles/storage.objectViewer", "members": ["someone@example.com"] }
+  ],
+  "etag": "BwXhtQ=="
+}`,
+      expectFinding: "GCP-MEMBER-NO-TYPE",
+    },
+  ],
+
+  "gcp-service-account-key-analyzer": [
+    {
+      label: "A key for the App Engine default account",
+      shows: "The default service accounts hold roles/editor on the project, so this file is a permanent editor credential for everything in it, including the ability to mint more keys.",
+      input: `{
+  "type": "service_account",
+  "project_id": "my-project",
+  "private_key_id": "0123456789abcdef0123456789abcdef01234567",
+  "private_key": "-----BEGIN PRIVATE KEY-----\\nREDACTED\\n-----END PRIVATE KEY-----\\n",
+  "client_email": "my-project@appspot.gserviceaccount.com",
+  "client_id": "123456789012345678901",
+  "token_uri": "https://oauth2.googleapis.com/token"
+}`,
+      expectFinding: "GCP-KEY-DEFAULT-SA",
+    },
+    {
+      label: "Workload identity federation, which is the replacement",
+      shows: "An external account config carries no private key at all. Credentials are exchanged at runtime for short-lived tokens, so there is nothing in the file that works on its own.",
+      input: `{
+  "type": "external_account",
+  "audience": "//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/gh/providers/gh",
+  "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+  "token_url": "https://sts.googleapis.com/v1/token",
+  "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/svc@my-project.iam.gserviceaccount.com:generateAccessToken"
+}`,
+      expectFinding: "GCP-KEY-IS-FEDERATION",
+    },
+  ],
+
   "github-actions-linter": [
     {
       label: "Fork code running with your secrets",

@@ -6,7 +6,7 @@
 
 Key facts:
 
-- 326 tools, all free, no sign-up, no account.
+- 331 tools, all free, no sign-up, no account.
 - Everything runs client-side in the browser. There is no backend, no API route
   and no server to send anything to. Nothing pasted into a tool is uploaded,
   stored, or logged, which is what makes it safe to paste an IAM policy, a
@@ -387,6 +387,21 @@ IAM is an evaluation order, not a list of permissions: an explicit Deny anywhere
 - [AWS KMS Key Policy Analyzer](https://www.cloudopstoolkit.com/kms-key-policy-analyzer): Check an AWS KMS key policy for the two mistakes that lock a key permanently: no IAM delegation, and no principal able to change the policy.
 - [AWS Security Group Analyzer](https://www.cloudopstoolkit.com/aws-security-group-analyzer): Check AWS security group rules for ports open to the internet, and see why a security group needs no return-traffic rule and cannot block anything.
 - [AWS Network ACL Return Traffic Checker](https://www.cloudopstoolkit.com/aws-nacl-return-traffic-checker): Check AWS network ACL rules for the missing ephemeral port range that drops return traffic while the security group looks perfectly correct.
+
+## Azure
+
+Azure RBAC has one rule that is read backwards more often than any other: NotActions is a SUBTRACTION from a single role definition, not a deny. A custom role written to withhold an action withholds it only from that role, so a principal who also holds Contributor still has it, and the only real deny in Azure is a deny assignment, which RBAC cannot create. Storage SAS tokens have the matching property: once issued, an account or service SAS cannot be revoked without rotating the account key.
+
+- [Azure RBAC Role Definition Analyzer](https://www.cloudopstoolkit.com/azure-rbac-role-analyzer): Read an Azure custom role and see what it grants. NotActions subtracts from that role alone, so a role written to withhold an action usually withholds it from nobody.
+- [Azure Resource ID Parser](https://www.cloudopstoolkit.com/azure-resource-id-parser): Break an Azure resource ID into subscription, resource group, provider and the type and name pairs after it, keeping the parents of a nested resource.
+- [Azure Storage SAS Token Decoder](https://www.cloudopstoolkit.com/azure-sas-token-decoder): Decode an Azure Storage SAS token: what it grants, when it expires in UTC, and whether it can be revoked at all without rotating the account key.
+
+## Google Cloud
+
+GCP IAM is additive down the resource hierarchy and a child cannot revoke what was granted above it, so a resource's own policy tells you what was granted there rather than who can reach it. allAuthenticatedUsers is not your organisation: it is any Google account in existence. And a downloaded service account key is the one credential in Google Cloud with no expiry and no rotation, which is why every alternative Google offers hands you an hour-long token instead.
+
+- [GCP IAM Policy Analyzer](https://www.cloudopstoolkit.com/gcp-iam-policy-analyzer): Read a Google Cloud IAM allow policy: the public bindings, the enormous basic roles, and the roles that grant impersonation and reach further than they look.
+- [GCP Service Account Key Analyzer](https://www.cloudopstoolkit.com/gcp-service-account-key-analyzer): Read a Google Cloud service account key: which account it belongs to, the key id needed to revoke it, and why it is the one GCP credential with no lifetime.
 
 ## Data formats
 

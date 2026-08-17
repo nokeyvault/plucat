@@ -1,0 +1,1 @@
+import{m as a}from"./workbench.C3ZcgYlO.js";import{a as t}from"./gcp.CI8VUIjP.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&a({root:o,toolName:"GCP IAM Policy Analyzer",analyze:t,exportName:"gcp-iam-analysis"});

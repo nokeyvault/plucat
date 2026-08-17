@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 326 free browser-based developer tools for cloud configuration,
+> 331 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -2482,6 +2482,54 @@ Summary: Stateless, so replies need a rule.
 Search intent: aws nacl return traffic checker
 
 Check AWS network ACL rules for the missing ephemeral port range that drops return traffic while the security group looks perfectly correct.
+
+## Azure
+
+Azure RBAC has one rule that is read backwards more often than any other: NotActions is a SUBTRACTION from a single role definition, not a deny. A custom role written to withhold an action withholds it only from that role, so a principal who also holds Contributor still has it, and the only real deny in Azure is a deny assignment, which RBAC cannot create. Storage SAS tokens have the matching property: once issued, an account or service SAS cannot be revoked without rotating the account key.
+
+### Azure RBAC Role Definition Analyzer
+
+URL: https://www.cloudopstoolkit.com/azure-rbac-role-analyzer
+Summary: NotActions denies nothing.
+Search intent: azure rbac notactions deny
+
+Read an Azure custom role and see what it grants. NotActions subtracts from that role alone, so a role written to withhold an action usually withholds it from nobody.
+
+### Azure Resource ID Parser
+
+URL: https://www.cloudopstoolkit.com/azure-resource-id-parser
+Summary: Type and name pairs, not a path.
+Search intent: azure resource id parser
+
+Break an Azure resource ID into subscription, resource group, provider and the type and name pairs after it, keeping the parents of a nested resource.
+
+### Azure Storage SAS Token Decoder
+
+URL: https://www.cloudopstoolkit.com/azure-sas-token-decoder
+Summary: It cannot be revoked.
+Search intent: azure sas token decoder
+
+Decode an Azure Storage SAS token: what it grants, when it expires in UTC, and whether it can be revoked at all without rotating the account key.
+
+## Google Cloud
+
+GCP IAM is additive down the resource hierarchy and a child cannot revoke what was granted above it, so a resource's own policy tells you what was granted there rather than who can reach it. allAuthenticatedUsers is not your organisation: it is any Google account in existence. And a downloaded service account key is the one credential in Google Cloud with no expiry and no rotation, which is why every alternative Google offers hands you an hour-long token instead.
+
+### GCP IAM Policy Analyzer
+
+URL: https://www.cloudopstoolkit.com/gcp-iam-policy-analyzer
+Summary: allAuthenticatedUsers is public.
+Search intent: gcp iam policy analyzer allusers
+
+Read a Google Cloud IAM allow policy: the public bindings, the enormous basic roles, and the roles that grant impersonation and reach further than they look.
+
+### GCP Service Account Key Analyzer
+
+URL: https://www.cloudopstoolkit.com/gcp-service-account-key-analyzer
+Summary: The credential that never expires.
+Search intent: gcp service account key security
+
+Read a Google Cloud service account key: which account it belongs to, the key id needed to revoke it, and why it is the one GCP credential with no lifetime.
 
 ## Data formats
 

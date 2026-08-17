@@ -1,0 +1,93 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "NotActions is a subtraction, not a deny",
+  intro:
+    "This is the single most misread thing in Azure RBAC, and a custom role written on the wrong reading withholds nothing at all from the person it was written for.",
+  sections: [
+    {
+      heading: "It subtracts from this role, and only this role",
+      body: "A role definition grants Actions minus NotActions. That subtraction applies within the definition. If the same principal holds any other assignment granting the action, they have it, and this role cannot take it away. A custom role that removes virtual machine delete, given to somebody who is also Contributor at the subscription, removes nothing.",
+      example: `Custom role:  actions ["*"]  notActions ["*/delete"]
+Also holds:   Contributor at the subscription
+
+Effective:    can delete. The NotActions removed it from the
+              custom role and from nowhere else.`,
+    },
+    {
+      heading: "The only real deny is a deny assignment, and you cannot create one",
+      body: "Deny assignments do override role assignments, and they come from Azure Blueprints and managed applications rather than from RBAC. There is no way to author one through role definitions, so if the requirement is genuinely to prevent an action, the answer is to remove the assignments that grant it rather than to write a role that appears to withhold it.",
+    },
+    {
+      heading: "Scope is inherited downward and is additive",
+      body: "A role assigned at a management group applies to every subscription beneath it, then every resource group, then every resource. Nothing at a lower scope can revoke it. So the effective permissions on a resource are the union of every assignment at every scope above it, and a resource group policy that looks tight tells you nothing on its own.",
+    },
+    {
+      heading: "Actions and DataActions are different planes",
+      body: "Actions cover the resource: creating a storage account, reading its configuration. DataActions cover the contents: reading a blob, reading a secret. Storage Account Contributor cannot read a blob. The catch is that a control-plane role able to list account keys reaches the data anyway, which is why key access is worth more attention than the data role assignments.",
+    },
+    {
+      heading: "A wildcard plus NotActions is how the built-in roles are made",
+      body: "Contributor is Actions of star minus a handful of authorization NotActions. That shape is fine for a built-in role because Azure controls the whole set. Copying it into a custom role reproduces the appearance of a bound without the substance of one, for the reason at the top of this page.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads one role definition. It does not know what else the principal holds, and since NotActions only subtracts within a role, the other assignments are exactly what decides the answer. It cannot see deny assignments, which are the only real block and are invisible to RBAC. It also cannot expand a wildcard against the live provider list, so a role written as a wildcard is reported as broad rather than enumerated. For effective access on a specific resource, use the portal's Check access rather than any static reading.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "roleName": "Restricted Contributor",
+  "description": "Contributor without the ability to delete",
+  "assignableScopes": ["/subscriptions/00000000-0000-0000-0000-000000000000"],
+  "permissions": [
+    {
+      "actions": ["*"],
+      "notActions": ["Microsoft.Compute/virtualMachines/delete"],
+      "dataActions": [],
+      "notDataActions": []
+    }
+  ]
+}`;
+---
+
+<Tool slug="azure-rbac-role-analyzer">
+  <span
+    slot="intro"
+    set:html={"Read an Azure custom role definition and see what it actually grants. NotActions subtracts from this role and denies nothing, which is why a role written to withhold an action usually withholds it from nobody."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Role definition JSON"
+    accept=".json"
+    runLabel="Analyze the role"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeAzureRole } from "../lib/tools/azure";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure RBAC Role Analyzer",
+      analyze: analyzeAzureRole,
+      exportName: "azure-role-analysis",
+    });
+  }
+</script>

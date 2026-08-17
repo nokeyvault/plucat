@@ -3651,6 +3651,146 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "azure-rbac-role-analyzer": [
+    {
+      mistake: "Writing a custom role with `NotActions` to prevent an action",
+      why: "It subtracts from THAT role only. A principal who also holds Contributor, or any other assignment granting the action, still has it, and nothing about the custom role changes that.",
+      instead: "Remove the assignments that grant it. Azure's only real deny is a deny assignment, which comes from Blueprints or managed applications and cannot be authored in RBAC.",
+    },
+    {
+      mistake: "Auditing the assignments at one scope",
+      why: "Scope is inherited downward and is additive. A role at a management group applies to every subscription, resource group and resource beneath it, and nothing lower can revoke it.",
+      instead: "Check every scope above the resource, or use the portal's Check access, which computes the effective set.",
+    },
+    {
+      mistake: "Expecting a control-plane role to read data",
+      why: "`Actions` cover the resource and `DataActions` cover its contents. Storage Account Contributor can manage the account and cannot read a blob.",
+      instead: "Add `dataActions` when the role needs the contents. Note that a role able to list account keys reaches the data anyway.",
+    },
+    {
+      mistake: "Copying the built-in Contributor shape into a custom role",
+      why: "Contributor is `*` minus a few NotActions, which works because Azure controls the whole set. In a custom role it reproduces the appearance of a bound without the substance of one.",
+      instead: "Enumerate the resource providers the role needs. `Microsoft.Compute/*` is still broad and is at least bounded.",
+    },
+    {
+      mistake: "Granting `Microsoft.Authorization/roleAssignments/write`",
+      why: "That principal can assign any role to anyone, including Owner to itself, so every other limit in the role is advisory.",
+      instead: "Treat it as equivalent to Owner at whatever scope it is assigned, and scope it as narrowly as the job allows.",
+    },
+  ],
+
+  "azure-resource-id-parser": [
+    {
+      mistake: "Splitting a resource ID on slashes and taking the last two segments",
+      why: "Everything after the provider is alternating type and name pairs, so that gets the child and silently loses which parent it belongs to.",
+      instead: "Parse forward in pairs from the provider onward.",
+    },
+    {
+      mistake: "Comparing two resource IDs as strings",
+      why: "The GUID, the literal segments and the provider namespace are all case-insensitive to Azure, and different APIs return different casing. `resourceGroups` and `resourcegroups` both appear in real responses.",
+      instead: "Compare case-insensitively, or normalise through the SDK's resource identifier type first.",
+    },
+    {
+      mistake: "Assembling a resource ID by hand for a role assignment scope",
+      why: "The subscription position is always a GUID. A name or an alias there is rejected wherever the ID is used as a scope, and the error rarely says which part is wrong.",
+      instead: "Take the ID from `az resource show` or the portal's JSON view.",
+    },
+    {
+      mistake: "Using a scope one level higher than intended",
+      why: "An ID ending at the resource group is a resource group scope, and a role assigned there reaches every resource in it. The difference between that and a single resource is two segments.",
+      instead: "Check where the ID stops before using it as a scope.",
+    },
+    {
+      mistake: "Assuming a name that parses is a name Azure accepts",
+      why: "Each provider has its own naming rules. A storage account is 3 to 24 lowercase alphanumeric characters and globally unique, and a resource group must not end in a period.",
+      instead: "Check the provider's naming rules separately. The ID structure being valid says nothing about the names inside it.",
+    },
+  ],
+
+  "azure-sas-token-decoder": [
+    {
+      mistake: "Treating a SAS as revocable",
+      why: "An account or service SAS is signed with the storage account key, so the only way to invalidate one is to rotate that key, which breaks every other client at the same moment.",
+      instead: "Use a user delegation SAS, which is revocable by revoking the delegation key and is capped at seven days, or issue under a stored access policy.",
+    },
+    {
+      mistake: "Setting a long expiry because reissuing is inconvenient",
+      why: "Combined with there being no revocation, a multi-year token is a multi-year credential. It travels in a URL, so it lands in browser history, proxy logs and support tickets.",
+      instead: "Hours or days. If something genuinely needs long-lived access, that is what a managed identity is for.",
+    },
+    {
+      mistake: "Omitting `spr=https`",
+      why: "The token is in the query string, so one plain HTTP request puts the entire credential on the wire in the clear and into every proxy log on the path.",
+      instead: "Always set `spr=https`.",
+    },
+    {
+      mistake: "Including `s` in `srt` on an account SAS",
+      why: "Service-level access includes listing every container in the account. A token intended for one blob can then enumerate everything the account holds.",
+      instead: "`srt=o` for a single object, or `srt=co` if listing within a container is needed.",
+    },
+    {
+      mistake: "Setting `st` to the current instant",
+      why: "Clock skew between the issuer and Azure produces intermittent 403s that look exactly like an expired token.",
+      instead: "Omit `st`, or set it a few minutes in the past.",
+    },
+  ],
+
+  "gcp-iam-policy-analyzer": [
+    {
+      mistake: "Reading `allAuthenticatedUsers` as everyone in your organisation",
+      why: "It is any Google account in existence, including one created seconds ago. It is public access that merely requires a Google login.",
+      instead: "Use `domain:yourdomain.com` or a group. `allAuthenticatedUsers` is almost never what was meant.",
+    },
+    {
+      mistake: "Auditing a resource's own IAM policy and calling it done",
+      why: "Bindings at the organisation, folder and project level are inherited and cannot be revoked lower down, so the resource's policy shows what was granted there rather than who can reach it.",
+      instead: "Use Policy Troubleshooter for effective access. Deny policies are the only mechanism that subtracts, and they are configured separately.",
+    },
+    {
+      mistake: "Granting `roles/editor` as a convenient default",
+      why: "It covers thousands of permissions and can create service accounts and their keys, so it reaches anything any service account in the project can reach.",
+      instead: "Predefined roles. Policy Analyzer shows which permissions were actually used in the last 90 days, which is the practical way to narrow it.",
+    },
+    {
+      mistake: "Granting `roles/iam.serviceAccountTokenCreator` at the project level",
+      why: "It mints tokens for every service account in the project, so the holder's effective access is whatever the most privileged of those accounts has.",
+      instead: "Grant it on the one specific service account that is meant to be impersonated.",
+    },
+    {
+      mistake: "Writing a member as a bare email address",
+      why: "Every member is `type:identifier`. A bare address is rejected, and `serviceaccount` in lower case is not a member type: the capital A matters.",
+      instead: "`user:`, `serviceAccount:`, `group:` or `domain:`, spelled exactly.",
+    },
+  ],
+
+  "gcp-service-account-key-analyzer": [
+    {
+      mistake: "Creating a downloadable key at all",
+      why: "It is the only credential in Google Cloud with no expiry and no rotation. Copying it is undetectable, and every copy keeps working until somebody explicitly deletes it.",
+      instead: "Workload identity federation for anything outside Google Cloud, and an attached service account for anything inside it. Both hand out hour-long tokens instead.",
+    },
+    {
+      mistake: "Creating a key for a default service account",
+      why: "The App Engine and Compute Engine defaults hold `roles/editor` on the project, so that key is a permanent editor credential for everything in it, including the ability to mint more keys.",
+      instead: "Create a dedicated service account with only the roles it needs, and remove `roles/editor` from the defaults.",
+    },
+    {
+      mistake: "Rotating everything after a suspected leak",
+      why: "`private_key_id` identifies exactly which key was used in the audit logs, so the blast radius is usually one key rather than all of them.",
+      instead: "Read the key id from the logs and delete that one with `gcloud iam service-accounts keys delete`.",
+    },
+    {
+      mistake: "Passing the key through an environment variable as raw PEM",
+      why: "The newlines are escaped inside the JSON as issued. A round trip through an environment variable unescapes them, and the result is an invalid key error that points at nothing useful.",
+      instead: "Keep the file byte-for-byte, or base64 it if it has to be a single-line value.",
+    },
+    {
+      mistake: "Assuming a key that has been shared can be made safe again",
+      why: "There is no revocation short of deleting the key, and no way to know how many copies exist.",
+      instead: "Delete it and issue a new one, or better, remove the need for one.",
+    },
+  ],
+
   "github-actions-linter": [
     {
       mistake: "Checking out the pull request head under `pull_request_target`",

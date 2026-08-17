@@ -239,6 +239,8 @@ import { analyzeSpf, analyzeDmarc } from "./email-auth";
 import { lintWorkflow } from "./github-actions";
 import { readExplain } from "./postgres";
 import { runJq } from "./jq";
+import { analyzeAzureRole, analyzeResourceId, analyzeSas } from "./azure";
+import { analyzeGcpIamPolicy, analyzeServiceAccountKey } from "./gcp";
 import { analyzeCron } from "./cron";
 import { analyzeCidrs } from "./cidr";
 import { analyzeArns } from "./arn";
@@ -443,6 +445,11 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "github-actions-linter": lintWorkflow,
   "postgres-explain-reader": readExplain,
   "jq-filter-tester": runJq,
+  "azure-rbac-role-analyzer": analyzeAzureRole,
+  "azure-resource-id-parser": analyzeResourceId,
+  "azure-sas-token-decoder": analyzeSas,
+  "gcp-iam-policy-analyzer": analyzeGcpIamPolicy,
+  "gcp-service-account-key-analyzer": analyzeServiceAccountKey,
   "cron-expression-parser": analyzeCron,
   "cidr-calculator": analyzeCidrs,
   "csp-evaluator": analyzeCsp,

@@ -221,10 +221,10 @@ const CLAIMS = [
   // that names it reports "cannot verify" rather than a wrong number.
   ["HANDOFF.md", /holds \*\*(\d+) entries/, String(slugs.length)],
   ["HANDOFF.md", /holds \*\*(\d+) analysis modules\*\*/, String(modules.length)],
-  ["HANDOFF.md", /\*\*([a-z-]+) harnesses\*\*, of which/, word(harnesses.length)],
+  ["HANDOFF.md", /\*\*([a-z0-9-]+) harnesses\*\*, of which/, word(harnesses.length)],
   ["HANDOFF.md", /measured state is (\d+) live/, String(live.length)],
   ["HANDOFF.md", /measured state is [^,]+, [^,]+, (\d+) modules/, String(modules.length)],
-  ["HANDOFF.md", /there are \*\*([a-z-]+)\*\* `__check\*\.ts` harnesses/, word(harnesses.length)],
+  ["HANDOFF.md", /there are \*\*([a-z0-9-]+)\*\* `__check\*\.ts` harnesses/, word(harnesses.length)],
   ["HANDOFF.md", /against (\d+) modules\./, String(modules.length)],
   ["HANDOFF.md", /covers all (\d+), with all/, String(modules.length)],
   ["HANDOFF.md", /\| Kafka \| (\d+) \|/, String(kafkaPages)],
@@ -582,8 +582,29 @@ const exampleSource = readFileSync(p("src/data/tool-examples.ts"), "utf8");
 const mistakeSource = readFileSync(p("src/data/tool-mistakes.ts"), "utf8");
 const scenarioSource = readFileSync(p("src/data/tool-scenarios.ts"), "utf8");
 
+/**
+ * The slugs a data file is keyed by.
+ *
+ * Template literals are STRIPPED FIRST, and that is the whole subtlety. These
+ * files embed sample documents inside `input:` template literals, and a JSON key
+ * at two spaces of indent looks exactly like a tool slug to this regex. It has
+ * now happened three times, with "items" from a jq example and then
+ * "permissions" and "bindings" from Azure and GCP policies, each one reported as
+ * a tool that does not exist.
+ *
+ * Re-indenting the sample data works and does not stay fixed: the next person to
+ * paste a realistic document hits it again, and the failure reads as a broken
+ * registry rather than as a formatting rule nobody told them about. Removing the
+ * literals removes the whole class.
+ *
+ * The replacement keeps newlines so the `^` anchor still lines up with the real
+ * keys around the stripped block.
+ */
+const withoutTemplateLiterals = (source) =>
+  source.replace(/`(?:[^`\\]|\\[\s\S])*`/g, (m) => m.replace(/[^\n]/g, " "));
+
 const keyedSlugs = (source) =>
-  [...source.matchAll(/^  "([a-z0-9-]+)":\s*\[/gm)].map((m) => m[1]);
+  [...withoutTemplateLiterals(source).matchAll(/^  "([a-z0-9-]+)":\s*\[/gm)].map((m) => m[1]);
 
 const exampleSlugs = keyedSlugs(exampleSource);
 const mistakeSlugs = keyedSlugs(mistakeSource);

@@ -1,0 +1,100 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "allAuthenticatedUsers is not your organisation",
+  intro:
+    "It is any Google account in existence, including one created a moment ago. It reads like an internal audience and it is public access with an extra step, which is why it survives review so often.",
+  sections: [
+    {
+      heading: "Inheritance is additive and a child cannot revoke it",
+      body: "A binding at the organisation, folder or project level applies to every resource beneath it, and setting a policy on the resource does not remove it. So auditing a bucket's own policy tells you who was granted access HERE, not who can reach it. Deny policies are the only mechanism that subtracts, they are configured separately from allow policies, and most projects have none.",
+      example: `organisation   roles/viewer to group:everyone@corp.com
+  folder
+    project
+      bucket     policy grants nobody
+
+Everyone in that group can still read the bucket.
+The bucket's own policy cannot take it away.`,
+    },
+    {
+      heading: "The basic roles are enormous, and roles/editor is an escalation path",
+      body: "Owner, editor and viewer predate predefined roles and cover thousands of permissions, so nobody holding one can tell you what they can do. Editor is the one that matters most: it can create service accounts and their keys, which reaches anything any service account in the project can reach. Google's own guidance is not to use basic roles in production.",
+    },
+    {
+      heading: "Impersonation roles make the rest of the grant a floor",
+      body: "serviceAccountTokenCreator mints tokens for a service account, taking its permissions. serviceAccountUser attaches an account to a new resource and runs code as it. Either one means the effective access is whatever the target identity has, so a carefully minimal set of other roles is not the ceiling it looks like. Grant these on a specific service account rather than at the project level.",
+    },
+    {
+      heading: "Member syntax is exact, and serviceAccount has a capital A",
+      body: "Every member is type:identifier. A bare email address is not a valid member. serviceaccount in lower case is not a member type and the policy is rejected. A deleted: member keeps the original unique id, grants nothing while the principal is gone, and becomes live again if a service account is undeleted.",
+    },
+    {
+      heading: "A condition can quietly expire",
+      body: "A conditional binding grants the role only while its CEL expression is true. That narrows a role usefully, and it also means a binding with a timestamp in the past grants nothing while looking entirely active in the policy document.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads one allow policy. Everything inherited from above is absent from that document by definition, and inherited bindings are the ones you cannot revoke here, so this cannot answer who can reach a resource. It does not evaluate conditions, expand a predefined role into its permissions, or know about deny policies. For effective access use Policy Troubleshooter, and for which permissions are actually being used use Policy Analyzer, which is the practical route from a basic role to a narrow one.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "version": 3,
+  "bindings": [
+    {
+      "role": "roles/editor",
+      "members": ["user:alice@example.com", "serviceAccount:ci@my-project.iam.gserviceaccount.com"]
+    },
+    {
+      "role": "roles/storage.objectViewer",
+      "members": ["allAuthenticatedUsers"]
+    },
+    {
+      "role": "roles/iam.serviceAccountTokenCreator",
+      "members": ["group:platform@example.com"]
+    }
+  ],
+  "etag": "BwXhtQ=="
+}`;
+---
+
+<Tool slug="gcp-iam-policy-analyzer">
+  <span
+    slot="intro"
+    set:html={"Read a Google Cloud IAM allow policy: which bindings are public, which roles are the enormous basic ones, and which grant impersonation and therefore reach further than they appear to."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="IAM allow policy JSON"
+    accept=".json"
+    runLabel="Analyze the policy"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeGcpIamPolicy } from "../lib/tools/gcp";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP IAM Policy Analyzer",
+      analyze: analyzeGcpIamPolicy,
+      exportName: "gcp-iam-analysis",
+    });
+  }
+</script>

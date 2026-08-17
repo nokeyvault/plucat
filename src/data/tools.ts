@@ -124,6 +124,20 @@ export const TOOL_CATEGORIES = [
       "IAM is an evaluation order, not a list of permissions: an explicit Deny anywhere wins, a Condition that never matches makes an Allow dead, and a wildcard in a Principal on a resource policy opens it to every account in AWS. These tools evaluate a request against real policy documents rather than scoring them, decode ARNs and presigned URLs, and generate S3 bucket policies whose output is fed back through the analyzer on this site.",
   },
   {
+    key: "azure",
+    name: "Azure",
+    blurb: "What the role actually grants, and what the token actually opens.",
+    intro:
+      "Azure RBAC has one rule that is read backwards more often than any other: NotActions is a SUBTRACTION from a single role definition, not a deny. A custom role written to withhold an action withholds it only from that role, so a principal who also holds Contributor still has it, and the only real deny in Azure is a deny assignment, which RBAC cannot create. Storage SAS tokens have the matching property: once issued, an account or service SAS cannot be revoked without rotating the account key.",
+  },
+  {
+    key: "gcp",
+    name: "Google Cloud",
+    blurb: "Who can actually reach it, and which credential never expires.",
+    intro:
+      "GCP IAM is additive down the resource hierarchy and a child cannot revoke what was granted above it, so a resource's own policy tells you what was granted there rather than who can reach it. allAuthenticatedUsers is not your organisation: it is any Google account in existence. And a downloaded service account key is the one credential in Google Cloud with no expiry and no rotation, which is why every alternative Google offers hands you an hour-long token instead.",
+  },
+  {
     key: "data",
     name: "Data formats",
     blurb: "Is it valid, where exactly is it wrong, and what does it become.",
@@ -4025,6 +4039,90 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "ai",
     keyword: "llm structured output schema checker",
+  },
+  {
+    slug: "azure-rbac-role-analyzer",
+    name: "Azure RBAC Role Definition Analyzer",
+    short: "Azure RBAC",
+    tagline: "NotActions denies nothing",
+    description:
+      "Read an Azure custom role and see what it grants. NotActions subtracts from that role alone, so a role written to withhold an action usually withholds it from nobody.",
+    icon: "M12 2l9 5v10l-9 5-9-5V7z M12 12l9-5 M12 12v10 M12 12L3 7",
+    status: "live",
+    category: "azure",
+    keyword: "azure rbac notactions deny",
+    seeAlso: [
+      {
+        to: "azure-resource-id-parser",
+        why: "to check the assignableScopes, because a scope one level higher than intended reaches every resource beneath it",
+      },
+    ],
+  },
+  {
+    slug: "azure-resource-id-parser",
+    name: "Azure Resource ID Parser",
+    short: "Azure resource ID",
+    tagline: "Type and name pairs, not a path",
+    description:
+      "Break an Azure resource ID into subscription, resource group, provider and the type and name pairs after it, keeping the parents of a nested resource.",
+    icon: "M3 12h4l3-8 4 16 3-8h4",
+    status: "live",
+    category: "azure",
+    keyword: "azure resource id parser",
+    seeAlso: [
+      {
+        to: "azure-rbac-role-analyzer",
+        why: "because a resource ID is what a role assignment scope is, and the scope decides how far down the grant reaches",
+      },
+    ],
+  },
+  {
+    slug: "azure-sas-token-decoder",
+    name: "Azure Storage SAS Token Decoder",
+    short: "SAS decoder",
+    tagline: "It cannot be revoked",
+    description:
+      "Decode an Azure Storage SAS token: what it grants, when it expires in UTC, and whether it can be revoked at all without rotating the account key.",
+    icon: "M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5z M12 14v3",
+    status: "live",
+    category: "azure",
+    keyword: "azure sas token decoder",
+  },
+  {
+    slug: "gcp-iam-policy-analyzer",
+    name: "GCP IAM Policy Analyzer",
+    short: "GCP IAM",
+    tagline: "allAuthenticatedUsers is public",
+    description:
+      "Read a Google Cloud IAM allow policy: the public bindings, the enormous basic roles, and the roles that grant impersonation and reach further than they look.",
+    icon: "M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7z M9 12l2 2 4-4",
+    status: "live",
+    category: "gcp",
+    keyword: "gcp iam policy analyzer allusers",
+    seeAlso: [
+      {
+        to: "gcp-service-account-key-analyzer",
+        why: "because roles/editor can create service account keys, which turns a role binding into a permanent credential",
+      },
+    ],
+  },
+  {
+    slug: "gcp-service-account-key-analyzer",
+    name: "GCP Service Account Key Analyzer",
+    short: "GCP SA key",
+    tagline: "The credential that never expires",
+    description:
+      "Read a Google Cloud service account key: which account it belongs to, the key id needed to revoke it, and why it is the one GCP credential with no lifetime.",
+    icon: "M15 7a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M11 11H3 M6 11v3 M9 11v2",
+    status: "live",
+    category: "gcp",
+    keyword: "gcp service account key security",
+    seeAlso: [
+      {
+        to: "gcp-iam-policy-analyzer",
+        why: "because the key itself says nothing about what the account can do, and the roles bound to it are where that lives",
+      },
+    ],
   },
   {
     slug: "github-actions-linter",

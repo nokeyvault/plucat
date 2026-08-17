@@ -1,0 +1,74 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A SAS cannot be revoked",
+  intro:
+    "Not without rotating the storage account key, which breaks every other client at the same moment. That single property is why an expiry two years out is a two year credential leak waiting to be found in a log.",
+  sections: [
+    {
+      heading: "Three kinds, and only one of them can be turned off",
+      body: "An account SAS and a service SAS are signed with the storage account key, so the only way to invalidate one is to rotate that key. A user delegation SAS is signed with a key obtained from Entra ID: revoking that key invalidates every token signed with it, and the lifetime is capped at seven days regardless of what the token claims. A SAS issued under a stored access policy can also be revoked by deleting the policy, and almost nobody uses one.",
+      example: `sv, ss, srt, sp, se, sig        account SAS   not revocable
+sv, sr, sp, se, sig             service SAS   not revocable
+sv, skoid, sktid, sr, sp, se    delegation    revocable, max 7 days
+si=policyname                   stored policy revocable`,
+    },
+    {
+      heading: "It is a bearer credential in a query string",
+      body: "Whoever has the string has the access, and the string travels in the URL. That means it lands in browser history, in proxy logs, in server access logs, in Application Insights and in whatever the recipient pastes it into. Without spr=https a single plain HTTP request puts the whole credential on the wire in the clear.",
+    },
+    {
+      heading: "The expiry is UTC, always",
+      body: "It is interpreted as UTC whatever the timezone of the machine that generated it, which is a common source of tokens that expire eight hours earlier than intended. The start time is worth care too: setting st to the current instant produces intermittent 403s from clock skew between the issuer and Azure, and the failures look identical to an expired token.",
+    },
+    {
+      heading: "srt=s is account-wide, not object-wide",
+      body: "On an account SAS the resource types are service, container and object. Including s permits service-level operations, which includes listing every container in the account. A token intended for one blob that carries s can enumerate everything the account holds.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the query string and nothing else. It does not verify the signature and never will: that needs the storage account key, and a page that asked for one would be the exact thing this site exists not to be. So it cannot tell you the token is valid, only what it claims. It also cannot see whether a stored access policy still exists, whether the account key has been rotated since, or whether the account has soft delete enabled to survive a delete permission being abused. Nothing you paste is uploaded: the decoding happens in this tab.",
+    },
+  ],
+};
+---
+
+<Tool slug="azure-sas-token-decoder">
+  <span
+    slot="intro"
+    set:html={"Decode an Azure Storage SAS token and see what it actually grants, when it expires in UTC, and whether it can be revoked at all. Nothing is uploaded and the signature is never shown."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder="https://myaccount.blob.core.windows.net/container/file.pdf?sv=2022-11-02&ss=bfqt&srt=sco&sp=rwdlacupiytfx&se=2027-12-31T23:59:59Z&spr=https&sig=REDACTED"
+    label="SAS URL or query string"
+    accept=".txt"
+    runLabel="Decode the token"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeSas } from "../lib/tools/azure";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure SAS Token Decoder",
+      analyze: analyzeSas,
+      exportName: "sas-token",
+    });
+  }
+</script>

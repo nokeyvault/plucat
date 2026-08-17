@@ -1,0 +1,80 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Everything after the provider is type and name pairs",
+  intro:
+    "An Azure resource ID looks like a path and is not one. It is a sequence of alternating type and name segments, and parsing it as a path is where hand-written ID handling breaks.",
+  sections: [
+    {
+      heading: "A child resource keeps its parent in the middle",
+      body: "Splitting on slashes and taking the last two segments gets the child and silently loses which parent it belongs to. Parse forward in pairs from the provider instead, and the structure comes out intact however deeply nested it is.",
+      example: `/subscriptions/{guid}
+  /resourceGroups/rg1
+  /providers/Microsoft.Storage
+    /storageAccounts/acct        <- pair 1, the parent
+    /blobServices/default        <- pair 2
+    /containers/data             <- pair 3, the child`,
+    },
+    {
+      heading: "String comparison is unsafe, and it is what everyone does",
+      body: "The subscription GUID, the literal segments and the provider namespace are all case-insensitive to Azure, and different APIs return different casing for the same resource. resourceGroups and resourcegroups both appear in real responses, so two IDs for one resource can compare unequal. Compare case-insensitively or normalise through the SDK's resource identifier type.",
+    },
+    {
+      heading: "The scope is whatever the ID stops at",
+      body: "An ID ending at the subscription is a subscription scope, one ending at the resource group is a resource group scope, and one continuing into a provider names a resource. This matters for role assignments, where the scope decides how far down the grant reaches, and where a scope one level higher than intended is a common and quiet mistake.",
+      example: `/subscriptions/{guid}                      subscription scope
+/subscriptions/{guid}/resourceGroups/rg1   resource group scope
+/providers/Microsoft.Management
+  /managementGroups/contoso                management group scope`,
+    },
+    {
+      heading: "The subscription is always a GUID",
+      body: "If that position holds a name or an alias, the ID was assembled by hand rather than read from the API, and it will be rejected wherever it is used as a scope. Take IDs from the tooling rather than building them from parts.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It parses the string. It does not call Azure, so it cannot tell you whether the resource exists, whether the provider namespace is real, or whether the type is spelled the way that provider spells it. Resource names have per-provider rules this page does not encode, because there are hundreds of providers and their rules change: a storage account name is 3 to 24 lowercase alphanumeric characters and globally unique, and nothing here checks that. It reports structure, scope and the parsing traps.",
+    },
+  ],
+};
+---
+
+<Tool slug="azure-resource-id-parser">
+  <span
+    slot="intro"
+    set:html={"Break an Azure resource ID into its subscription, resource group, provider and the type and name pairs that follow. Nested resources keep their parents, which is the part that splitting on slashes loses."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder="/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-prod/providers/Microsoft.Storage/storageAccounts/prodstorage/blobServices/default/containers/uploads"
+    label="Azure resource ID"
+    accept=".txt"
+    runLabel="Parse the ID"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeResourceId } from "../lib/tools/azure";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure Resource ID Parser",
+      analyze: analyzeResourceId,
+      exportName: "azure-resource-id",
+    });
+  }
+</script>
