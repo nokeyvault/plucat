@@ -37,6 +37,8 @@ import { CORS_SECTIONS, analyzeCors } from "./cors";
 import { CHUNKING_SECTIONS, planChunking } from "./rag-chunking";
 import { ACTIONS_COST_SECTIONS, estimateActionsCost } from "./github-actions";
 import { POOL_SECTIONS, planConnectionPool } from "./postgres";
+import { CHAT_TEMPLATE_SECTIONS, renderChatTemplate } from "./chat-template";
+import { SCAFFOLD_SECTIONS, generateMcpServer } from "./mcp-scaffold";
 import { formGeneratorFor } from "./spec-form";
 import type { SpecSection } from "./spec-form";
 
@@ -93,6 +95,8 @@ const FORM_TOOLS: Record<string, FormTool> = {
   "rag-chunking-planner": reg(CHUNKING_SECTIONS, formGeneratorFor(CHUNKING_SECTIONS, planChunking), planChunking),
   "github-actions-minutes-calculator": reg(ACTIONS_COST_SECTIONS, formGeneratorFor(ACTIONS_COST_SECTIONS, estimateActionsCost), estimateActionsCost),
   "postgres-connection-pool-calculator": reg(POOL_SECTIONS, formGeneratorFor(POOL_SECTIONS, planConnectionPool), planConnectionPool),
+  "chat-template-renderer": reg(CHAT_TEMPLATE_SECTIONS, formGeneratorFor(CHAT_TEMPLATE_SECTIONS, renderChatTemplate), renderChatTemplate),
+  "mcp-server-scaffolding-generator": reg(SCAFFOLD_SECTIONS, formGeneratorFor(SCAFFOLD_SECTIONS, generateMcpServer), generateMcpServer),
 };
 
 const checkFormScenario = (slug: string, s: FormScenario, where: string): void => {

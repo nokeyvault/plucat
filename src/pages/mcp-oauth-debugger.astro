@@ -1,0 +1,84 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The resource parameter is what stops the token working everywhere",
+  intro:
+    "MCP servers are OAuth 2.1 resource servers, and the one requirement that is easiest to skip is the one that makes a token mean anything: RFC 8707 Resource Indicators.",
+  sections: [
+    {
+      heading: "Without it, a token issued for any MCP server works at all of them",
+      body: "The client sends resource on the authorization request AND on the token request, and the authorization server puts that value in the token's audience. The MCP server then checks the audience against its own canonical URI. Leave the parameter out and there is no audience to check, so a token minted for one server is accepted by every server that trusts the same authorization server. Nothing fails while you are testing, which is exactly why it survives to production.",
+      example: `resource=https://mcp.example.com    bound to one server
+
+(absent)                            valid at every server that
+                                    trusts the same authorization
+                                    server, which is the confused
+                                    deputy this exists to prevent`,
+    },
+    {
+      heading: "The canonical form is exact, and a trailing slash breaks it",
+      body: "The authorization server binds the audience to the string it was given and the MCP server compares it exactly. Lowercase the scheme and host, drop the fragment and the query, and drop the trailing slash unless the canonical URI genuinely has a path. A mismatch produces a 401 from a server that issued the token itself, which is a confusing place to start looking.",
+    },
+    {
+      heading: "The 401 is where discovery starts",
+      body: "An unauthenticated request should come back with WWW-Authenticate: Bearer and a resource_metadata pointing at the server's protected resource metadata, per RFC 9728. That document names the authorization servers. Without the challenge the client has nowhere to go, and the flow stops at the first 401 with no useful error.",
+    },
+    {
+      heading: "PKCE is not optional, and plain is not PKCE",
+      body: "MCP clients are OAuth 2.1 public clients, so every authorization code request needs a code challenge. The plain method sends the verifier as the challenge, so anyone who can see the authorization request already has the verifier and PKCE protects nothing. S256 is the only method OAuth 2.1 permits.",
+    },
+    {
+      heading: "A server must never accept a token that was not issued for it",
+      body: "The specification forbids token passthrough in both directions. Accepting a token whose audience names another resource turns your server into a way to spend somebody else's credential. Forwarding a client's token to an upstream API turns it into a confused deputy for that upstream. Get your own token for the upstream, bound to your own identity.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads what you paste and makes no requests. It cannot fetch your metadata documents, verify a signature, or decode the token. Most importantly it cannot tell you whether your authorization server actually honours the resource parameter, which is the thing worth testing next: some ignore it, and the symptom is a token with no audience and a server with nothing to reject. Paste as many parts of the flow as you have and each recognised one is checked.",
+    },
+  ],
+};
+
+const placeholder = `https://auth.example.com/authorize?response_type=code&client_id=abc123&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&state=xyz&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
+
+WWW-Authenticate: Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource"`;
+---
+
+<Tool slug="mcp-oauth-debugger">
+  <span
+    slot="intro"
+    set:html={"Check an MCP authorization flow: the resource parameter that binds the token to your server and nowhere else, PKCE, and the 401 challenge a client needs before it can discover anything at all."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Authorization request URL, WWW-Authenticate header, or metadata JSON"
+    accept=".txt,.json"
+    runLabel="Check the flow"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeMcpOAuth } from "../lib/tools/mcp-http";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP OAuth Debugger",
+      analyze: analyzeMcpOAuth,
+      exportName: "mcp-oauth-check",
+    });
+  }
+</script>

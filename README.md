@@ -49,13 +49,14 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 ## What is here
 
-One hundred and sixty-three tools, at the root of the site rather than under a
+Three hundred and thirty-six tools, at the root of the site rather than under a
 `/tools/` prefix, because on a tools site the tools *are* the site. The build
-emits 269 HTML pages: 331 tool pages, the hub, about, the blog index, one post,
-12 category pages, and a 404 that is deliberately not in the sitemap.
+emits 385 HTML pages: 336 tool pages, 21 category pages, 20 blog posts and the
+blog index, the hub, about, contact, privacy, terms, and a 404 that is
+deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 165
-entries, all 331 `live`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 336
+entries, all 336 `live`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
@@ -68,8 +69,8 @@ table that has drifted out of date says so instead of looking plausible:
 | Postgres (2) | PG pool sizing, EXPLAIN reader |
 | Docker (36) | Image parser, Dockerfile linter, docker run converter, Compose converter, Logging driver, Non-root user, OCI labels, Hub rate limits, Registry storage, Build context, compose to run, Version migrator, Compose networks, Command explainer, Cache mounts, Secret mounts, Pattern tester, Manifest viewer, Image config, Registry token, HEALTHCHECK, Network subnets, History analyzer, run to compose, CMD vs ENTRYPOINT, Port mapping, -v to --mount, Restart policy, Exit codes, CPU limits, Memory limits, Compose interpolation, Env precedence, Override merge, Multi-stage analyzer, Dockerignore validator |
 | Redis (53) | Hash slot, Hash tags, RESP decoder, RESP3, Command to RESP, Glob tester, URL parser, Memory units, TTL converter, Stream IDs, conf validator, config linter, conf to CONFIG SET, ACL decoder, ACL validator, INFO analyzer, SLOWLOG, CLUSTER NODES, Slot distribution, Notification flags, Memory, Key memory, Encoding cliff, Bitmap, HyperLogLog, Cluster sizing, Persistence size, Replication, Pool sizing, Pipelining, Hit rate, Eviction, Cost, conf generator, ACL generator, maxmemory config, persistence config, Lua generator, TLS config, Sentinel config, cluster config, Compose generator, client config, MEMORY STATS, bigkeys, CLIENT LIST, LATENCY, keyspace, SET builder, ZRANGE builder, SCAN planner, key names, cluster check |
-| MCP (8) | MCP config generator, MCP config validator, MCP schema validator, MCP tool linter, MCP message validator, MCP stdio debugger, MCP handshake checker, MCP URI validator |
-| AI infrastructure (11) | SSE stream decoder, Tool format converter, Strict schema checker, RAG chunk planner, Token counter, VRAM calculator, Context window planner, Prompt caching planner, API cost calculator, Model cost comparison, Rate limit planner |
+| MCP (11) | MCP config generator, MCP config validator, MCP schema validator, MCP tool linter, MCP message validator, MCP stdio debugger, MCP handshake checker, MCP URI validator, MCP OAuth, MCP transport, MCP scaffold |
+| AI infrastructure (13) | SSE stream decoder, Tool format converter, Strict schema checker, Chat template, Rate limit headers, RAG chunk planner, Token counter, VRAM calculator, Context window planner, Prompt caching planner, API cost calculator, Model cost comparison, Rate limit planner |
 | Email authentication (2) | SPF checker, DMARC checker |
 | Web security (2) | CSP evaluator, CORS explainer |
 | AWS (20) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder, ECS task definitions, S3 lifecycle, Presigned URLs, Lambda config, SQS visibility, EventBridge patterns, DynamoDB capacity, Resource names, CLI profiles, Trust policy, Access key ids, Assume role, KMS key policy, Security groups, NACL return traffic |

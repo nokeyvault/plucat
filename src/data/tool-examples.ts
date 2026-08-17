@@ -3577,6 +3577,86 @@ relabel_configs:
   // --- Cost & compliance ---------------------------------------------------
 
 
+  "mcp-oauth-debugger": [
+    {
+      label: "An authorization request with no resource",
+      shows:
+        "The token comes back valid and bound to nothing, so every MCP server the user authorized will accept it",
+      input:
+        "GET /authorize?response_type=code&client_id=abc123&redirect_uri=https%3A%2F%2Fclient.example%2Fcb&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=xyz HTTP/1.1\nHost: auth.example.com",
+      expectFinding: "MCP-OAUTH-NO-RESOURCE",
+    },
+    {
+      label: "PKCE in name only",
+      shows:
+        "code_challenge_method=plain sends the verifier in the clear, so anything that can read the authorization request can complete the exchange",
+      input:
+        "GET /authorize?response_type=code&client_id=abc123&redirect_uri=https%3A%2F%2Fclient.example%2Fcb&resource=https%3A%2F%2Fmcp.example.com%2Fmcp&code_challenge=abc&code_challenge_method=plain&state=xyz HTTP/1.1\nHost: auth.example.com",
+      expectFinding: "MCP-OAUTH-PKCE-PLAIN",
+    },
+    {
+      label: "A 401 that discovers nothing",
+      shows:
+        "Without resource_metadata in the challenge the client has no way to find the authorization server, and reports a credentials failure instead",
+      input: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Bearer\nContent-Type: application/json",
+      expectFinding: "MCP-OAUTH-NO-RESOURCE-METADATA",
+    },
+  ],
+
+  "mcp-transport-checker": [
+    {
+      label: "A POST that accepts only JSON",
+      shows:
+        "The server picks JSON or a stream per request, so this works until the first response it chooses to stream",
+      input:
+        "> POST /mcp HTTP/1.1\n> Host: localhost:3000\n> Accept: application/json\n> Content-Type: application/json\n> MCP-Protocol-Version: 2025-06-18\n> Origin: http://localhost:3000\n< HTTP/1.1 200 OK\n< Content-Type: application/json",
+      expectFinding: "MCP-TRANSPORT-ACCEPT",
+    },
+    {
+      label: "A 404 carrying a session id",
+      shows:
+        "Not a routing fault: it is the documented signal that the session is gone, and retrying gets the same 404 forever",
+      input:
+        "> POST /mcp HTTP/1.1\n> Host: localhost:3000\n> Accept: application/json, text/event-stream\n> Content-Type: application/json\n> MCP-Protocol-Version: 2025-06-18\n> Mcp-Session-Id: 1868a90c-8d3f-4a1b-9e2c-7f5a6b3d0e11\n> Origin: http://localhost:3000\n< HTTP/1.1 404 Not Found",
+      expectFinding: "MCP-TRANSPORT-SESSION-EXPIRED",
+    },
+    {
+      label: "The 2024-11-05 two-endpoint transport",
+      shows:
+        "A GET that streams plus an endpoint event is the deprecated HTTP+SSE form, which a Streamable HTTP client cannot talk to at all",
+      input:
+        "> GET /sse HTTP/1.1\n> Host: localhost:3000\n> Accept: text/event-stream\n< HTTP/1.1 200 OK\n< Content-Type: text/event-stream\n\nevent: endpoint\ndata: /messages?sessionId=8f3a",
+      expectFinding: "MCP-TRANSPORT-DEPRECATED",
+    },
+  ],
+
+  "llm-rate-limit-header-decoder": [
+    {
+      label: "Requests to spare, tokens nearly gone",
+      shows:
+        "95% of the request budget left and 0.6% of the input token budget, which is why a 429 arrives looking unexplained",
+      input:
+        "anthropic-ratelimit-requests-limit: 1000\nanthropic-ratelimit-requests-remaining: 950\nanthropic-ratelimit-requests-reset: 2026-08-17T15:01:00Z\nanthropic-ratelimit-input-tokens-limit: 200000\nanthropic-ratelimit-input-tokens-remaining: 1200\nanthropic-ratelimit-input-tokens-reset: 2026-08-17T15:00:30Z",
+      expectFinding: "RL-BUCKET-NEARLY-EMPTY",
+    },
+    {
+      label: "OpenAI's relative reset",
+      shows:
+        "1m30s is a duration, and code written for Anthropic's timestamp gets NaN from it rather than an error",
+      input:
+        "x-ratelimit-limit-requests: 5000\nx-ratelimit-remaining-requests: 4999\nx-ratelimit-reset-requests: 12ms\nx-ratelimit-limit-tokens: 160000\nx-ratelimit-remaining-tokens: 158000\nx-ratelimit-reset-tokens: 1m30s",
+      expectFinding: "RL-RESET-IS-DURATION",
+    },
+    {
+      label: "A 429 with retry-after",
+      shows:
+        "The provider has already answered the only question worth asking, and it beats any arithmetic on the reset fields",
+      input:
+        "HTTP/1.1 429 Too Many Requests\nretry-after: 26\nanthropic-ratelimit-input-tokens-limit: 200000\nanthropic-ratelimit-input-tokens-remaining: 0\nanthropic-ratelimit-input-tokens-reset: 2026-08-17T15:00:30Z",
+      expectFinding: "RL-RETRY-AFTER",
+    },
+  ],
+
   "cloud-tagging-policy-validator": [
     {
       label: "Two capitalisations of one key",

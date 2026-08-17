@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SCAFFOLD_SECTIONS } from "../lib/tools/mcp-scaffold";
+
+const explainer = {
+  title: "Four things that make a first MCP server do nothing",
+  intro:
+    "The code is short. What it is really shipping is the handful of details that turn a server which starts correctly into one that starts, reports itself healthy, and offers the model nothing.",
+  sections: [
+    {
+      heading: "On stdio, stdout is the transport",
+      body: "One print statement, one startup banner, one dependency that logs to stdout, and the JSON-RPC stream is corrupt. The client reports a parse error or lists no tools, and neither points anywhere near the print. Every diagnostic goes to stderr, and that includes libraries you did not write: a deprecation warning printed by a dependency breaks this in exactly the same way.",
+      example: `console.log("ready")    breaks the stream
+console.error("ready")  fine
+
+print("ready")                              breaks it
+logging.basicConfig(stream=sys.stderr)      fine`,
+    },
+    {
+      heading: "An empty capabilities object means an empty tool list",
+      body: "Capabilities are declared during initialize. A client that is not told the server has tools never calls tools/list, so the server runs perfectly and the model sees nothing at all. It looks like a broken server and it is a missing declaration.",
+    },
+    {
+      heading: "The tool description is the interface",
+      body: "It is the only thing the model reads when deciding whether to call, and it is read on every request. A description that says what the tool does internally, rather than when to reach for it, produces a tool that is either never used or used for the wrong questions. Include the negative case: saying when NOT to call is often what stops the misfires.",
+    },
+    {
+      heading: "A tool error is not a protocol error",
+      body: "Returning isError with readable content tells the model the tool ran and could not do the job, so it can try something else. Throwing makes it a JSON-RPC error, which tells the model the call failed and nothing about why. Only the first is recoverable.",
+    },
+    {
+      heading: "On HTTP, bind to loopback and validate Origin",
+      body: "A local server on 0.0.0.0 with no Origin check is reachable from the network and from any web page the user visits. That second one is DNS rebinding, and the specification requires servers to validate Origin. The generated code does both, and widening the allowlist should be a deliberate edit rather than deleting the check.",
+    },
+    {
+      heading: "What this generates and what it does not",
+      body: "A working skeleton with one tool, the capability declaration, the transport wiring and the client config entry, because a server nobody has wired into a host is the other way to have nothing happen. It is not a project: there is no package manifest, no build config, no tests and no dependency pinning, and the SDK import paths move between major versions so check them against the version you install. The tool body is a stub that returns a message; the point is everything around it.",
+    },
+  ],
+};
+---
+
+<Tool slug="mcp-server-scaffolding-generator">
+  <span
+    slot="intro"
+    set:html={"Generate an MCP server skeleton that starts correctly the first time: capabilities declared, logging on stderr where stdio requires it, Origin validated where HTTP requires it, and a tool description written as an interface rather than a summary."}
+  />
+
+  <SpecForm slot="tool" sections={SCAFFOLD_SECTIONS} filename="mcp-server.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { generateMcpServer, SCAFFOLD_SECTIONS } from "../lib/tools/mcp-scaffold";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(SCAFFOLD_SECTIONS, generateMcpServer),
+      checkedBy: "Generated against the rules that break a first server, not compiled",
+      filename: () => "mcp-server.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

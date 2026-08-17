@@ -38,6 +38,8 @@ const PAGES = [
   "rag-chunking-planner",
   "github-actions-minutes-calculator",
   "postgres-connection-pool-calculator",
+  "chat-template-renderer",
+  "mcp-server-scaffolding-generator",
 ];
 
 const { ok, done } = tally();

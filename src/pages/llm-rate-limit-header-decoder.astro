@@ -1,0 +1,94 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The bucket you are watching is not the one that will 429",
+  intro:
+    "Paste the response headers and get the only two answers that matter: which meter is closest to empty, and when it comes back. Both providers make that harder than it needs to be, in different ways.",
+  sections: [
+    {
+      heading: "Any bucket reaching zero rejects the request",
+      body: "Requests, input tokens and output tokens are metered separately, and often a combined token bucket as well. Request count is the number most clients track because it is the easiest, and on a token-metered API it is almost never the binding one: a long prompt spends the input token bucket many times faster. That is why a 429 so often arrives with quota apparently to spare.",
+      example: `requests       950 / 1000    95% left
+input tokens  1200 / 200000  0.6% left   <- this one 429s`,
+    },
+    {
+      heading: "The reset field is a different TYPE per provider",
+      body: "Anthropic sends an absolute RFC 3339 timestamp. OpenAI sends a relative duration such as 6ms or 1m30s. Code written for one and pointed at the other does not error: Date.parse on a duration gives NaN, and parseInt on a timestamp gives the year. One path waits forever and the other retries immediately into another 429.",
+      example: `anthropic-ratelimit-tokens-reset: 2026-08-17T15:04:05Z
+x-ratelimit-reset-tokens: 1m30s
+
+parseInt("6ms")  ->  6      a six second wait
+"6ms" really is  ->  0.006  six milliseconds`,
+    },
+    {
+      heading: "The reset is when the bucket is full, not a window boundary",
+      body: "Both providers use a token bucket that refills continuously, so capacity returns gradually rather than all at once. Waiting the whole reset is safe and is usually far longer than necessary. Pacing so the bucket never empties beats backing off after it does.",
+    },
+    {
+      heading: "retry-after beats anything you compute",
+      body: "On a 429 the provider is telling you exactly how long to wait, and it takes precedence over any arithmetic on the reset fields. Retrying sooner is what turns a brief limit into a sustained one. Add jitter so a fleet of clients does not all return at the same instant and cause the next one.",
+    },
+    {
+      heading: "Clock skew matters for one provider and not the other",
+      body: "An absolute timestamp is compared against your clock, so a machine several seconds fast computes a shorter wait than the server intended. Use the response's own Date header rather than the local clock. A relative duration has no such problem, and also no absolute deadline you can log.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the headers you paste. It does not call anything, so the numbers are a snapshot of one response rather than your current state, and both buckets have been refilling since. It does not know your organisation's tier or any per-model limits that are not in these headers, and it cannot see limits enforced upstream by a gateway or proxy that strips them. If no rate limit headers appear at all, something between you and the API is removing them, which is worth knowing on its own.",
+    },
+  ],
+};
+
+const placeholder = `HTTP/1.1 200 OK
+anthropic-ratelimit-requests-limit: 1000
+anthropic-ratelimit-requests-remaining: 950
+anthropic-ratelimit-requests-reset: 2026-08-17T15:01:00Z
+anthropic-ratelimit-input-tokens-limit: 200000
+anthropic-ratelimit-input-tokens-remaining: 1200
+anthropic-ratelimit-input-tokens-reset: 2026-08-17T15:00:30Z
+anthropic-ratelimit-output-tokens-limit: 80000
+anthropic-ratelimit-output-tokens-remaining: 79000
+anthropic-ratelimit-output-tokens-reset: 2026-08-17T15:00:20Z`;
+---
+
+<Tool slug="llm-rate-limit-header-decoder">
+  <span
+    slot="intro"
+    set:html={"Decode Anthropic and OpenAI rate limit headers: which bucket is actually closest to empty, how long until it refills, and which of the two reset formats you are looking at."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Response headers"
+    accept=".txt"
+    runLabel="Decode the headers"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodeRateLimitHeaders } from "../lib/tools/llm-rate-limit-headers";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "LLM Rate Limit Header Decoder",
+      // The default `now` is the current time, which is what makes an absolute
+      // reset meaningful. It is a parameter only so the harness can pin it.
+      analyze: (input) => decodeRateLimitHeaders(input),
+      exportName: "rate-limit-headers",
+    });
+  }
+</script>

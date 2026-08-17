@@ -4041,6 +4041,90 @@ export const TOOLS: Tool[] = [
     keyword: "llm structured output schema checker",
   },
   {
+    slug: "mcp-oauth-debugger",
+    name: "MCP OAuth Flow Debugger",
+    short: "MCP OAuth",
+    tagline: "The token that works everywhere",
+    description:
+      "Check an MCP authorization flow: the resource parameter that binds a token to one server, PKCE, and the 401 challenge a client needs to discover anything.",
+    icon: "M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5z M12 14v3",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp oauth resource indicator",
+    seeAlso: [
+      {
+        to: "mcp-transport-checker",
+        why: "if the connection fails before authorization matters, because the two HTTP transports fail with a 404 rather than a version error",
+      },
+    ],
+  },
+  {
+    slug: "mcp-transport-checker",
+    name: "MCP Transport Checker",
+    short: "MCP transport",
+    tagline: "Two protocols, one name",
+    description:
+      "Work out which MCP transport an exchange uses and why it failed. Streamable HTTP and the older HTTP+SSE mismatch as a 404 or a hang, never a version error.",
+    icon: "M4 8h16 M4 16h16 M8 4v4 M16 16v4",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp streamable http vs sse",
+    seeAlso: [
+      {
+        to: "mcp-oauth-debugger",
+        why: "if the transport is right and the server still returns 401, because that is the authorization flow rather than the protocol",
+      },
+    ],
+  },
+  {
+    slug: "mcp-server-scaffolding-generator",
+    name: "MCP Server Scaffolding Generator",
+    short: "MCP scaffold",
+    tagline: "Starts correctly the first time",
+    description:
+      "Generate an MCP server skeleton with capabilities declared, logging on stderr where stdio needs it, and a tool description written as an interface.",
+    icon: "M12 3l9 5v8l-9 5-9-5V8z M12 12l9-5 M12 12v9 M12 12L3 7",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp server template",
+  },
+  {
+    slug: "chat-template-renderer",
+    name: "LLM Chat Template Renderer",
+    short: "Chat template",
+    tagline: "What the model actually sees",
+    description:
+      "Render messages into the exact prompt string for ChatML, Llama 3, Mistral or Gemma, and catch the doubled BOS token that quietly degrades output.",
+    icon: "M4 5h16v11H8l-4 4z M8 9h8 M8 12h5",
+    status: "live",
+    category: "ai",
+    keyword: "chat template chatml llama mistral",
+    seeAlso: [
+      {
+        to: "llm-token-counter",
+        why: "to count the rendered string, because the template adds control tokens that a count of the message text alone misses",
+      },
+    ],
+  },
+  {
+    slug: "llm-rate-limit-header-decoder",
+    name: "LLM Rate Limit Header Decoder",
+    short: "Rate limit headers",
+    tagline: "Which bucket actually 429s",
+    description:
+      "Decode Anthropic and OpenAI rate limit headers: which bucket is closest to empty, when it refills, and which of the two reset formats you are reading.",
+    icon: "M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0 M12 7v5l3 2",
+    status: "live",
+    category: "ai",
+    keyword: "anthropic ratelimit headers",
+    seeAlso: [
+      {
+        to: "llm-rate-limit-planner",
+        why: "to work out the throughput those limits allow, rather than reading a single response's remaining counts",
+      },
+    ],
+  },
+  {
     slug: "azure-rbac-role-analyzer",
     name: "Azure RBAC Role Definition Analyzer",
     short: "Azure RBAC",
@@ -4335,6 +4419,10 @@ export const TOOLS: Tool[] = [
     keyword: "token counter",
     seeAlso: [
       {
+        to: "chat-template-renderer",
+        why: "to see the rendered prompt with its control tokens, which is what actually gets counted",
+      },
+      {
         to: "llm-context-window-planner",
         why: "once you have the count, because that is where it goes: prompt plus max_tokens against the window",
       },
@@ -4431,6 +4519,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "ai",
     keyword: "llm api rate limit calculator",
+    seeAlso: [
+      {
+        to: "llm-rate-limit-header-decoder",
+        why: "to read the limits off a real response, because the headers say what your account actually has rather than what the docs list",
+      },
+    ],
   },
 ];
 

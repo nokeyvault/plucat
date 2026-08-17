@@ -316,6 +316,111 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
     },
   ],
 
+  // Three of these are the silent failures: a doubled BOS, a system message the
+  // format has no room for, and a role name that does not match. None of them
+  // errors, all of them change what the model receives.
+  "chat-template-renderer": [
+    {
+      kind: "form",
+      label: "The doubled BOS token",
+      shows:
+        "Llama 3's template emits <|begin_of_text|> itself, and add_special_tokens defaults to True, so the model gets two of a token it never saw twice in training. Nothing errors; the output is merely worse.",
+      fields: {
+        template: "llama3", "generation-prompt": true, "tokenizer-adds-bos": true,
+        messages: "system: You are terse.\nuser: Why does this matter?",
+      },
+      expectFinding: "CHAT-DOUBLE-BOS",
+    },
+    {
+      kind: "form",
+      label: "A system prompt with nowhere to go",
+      shows:
+        "Mistral's v1 and v3 templates have no system role. The instruction is folded into the first user turn or dropped, and which one happens is a property of the library rather than the model.",
+      fields: {
+        template: "mistral", "generation-prompt": true, "tokenizer-adds-bos": false,
+        messages: "system: Answer in one sentence.\nuser: What is a chat template?",
+      },
+      expectFinding: "CHAT-NO-SYSTEM-ROLE",
+    },
+    {
+      kind: "form",
+      label: "Gemma does not have an assistant",
+      shows:
+        "Gemma calls the model's turns model. A message with role assistant is either a template error or a silently skipped turn, and a skipped turn loses the model's own previous answer.",
+      fields: {
+        template: "gemma", "generation-prompt": true, "tokenizer-adds-bos": false,
+        messages: "user: Hi\nassistant: Hello\nuser: Still there?",
+      },
+      expectFinding: "CHAT-ROLE-NAME",
+    },
+    {
+      kind: "form",
+      label: "No generation prompt",
+      shows:
+        "The trailing header is what tells the model it is its turn. Without it generation continues the last message, which reads as the model impersonating the user.",
+      fields: {
+        template: "chatml", "generation-prompt": false, "tokenizer-adds-bos": false,
+        messages: "user: Summarise this in one line.",
+      },
+      expectFinding: "CHAT-NO-GENERATION-PROMPT",
+    },
+  ],
+
+  // The scaffolding generator's scenarios assert on the OUTPUT rather than on a
+  // finding for the two that are about generated code: the point of the tool is
+  // that the skeleton already contains the stderr logging and the Origin check,
+  // so what needs enforcing is that they are still in the text it produces.
+  "mcp-server-scaffolding-generator": [
+    {
+      kind: "form",
+      label: "A stdio server logs on stderr",
+      shows:
+        "stdout is the transport. The generated Node server uses console.error throughout, because one console.log corrupts the JSON-RPC stream and the client reports a parse error nowhere near the print.",
+      fields: {
+        name: "docs-search", language: "typescript", transport: "stdio",
+        "tool-name": "search_docs",
+        "tool-when": "Call when the user asks about API behaviour documented in the handbook. Do not call for questions about their own code.",
+      },
+      expectOutput: ["console.error"],
+      expectAbsent: ["console.log("],
+    },
+    {
+      kind: "form",
+      label: "An HTTP server validates Origin",
+      shows:
+        "A local server with no Origin check is reachable from any web page the user visits, which is DNS rebinding. The specification requires the check, so the skeleton ships with it.",
+      fields: {
+        name: "metrics-bridge", language: "typescript", transport: "http", port: "3000",
+        "tool-name": "query_metrics",
+        "tool-when": "Call to read a recorded metric series by name. Do not call to write or delete anything.",
+      },
+      expectOutput: ["origin", "127.0.0.1"],
+    },
+    {
+      kind: "form",
+      label: "A description that says nothing",
+      shows:
+        "The description is the only thing the model reads when deciding whether to call, and it is read on every request. A summary of what the code does produces a tool that is either never used or used for the wrong questions.",
+      fields: {
+        name: "docs-search", language: "python", transport: "stdio",
+        "tool-name": "search_docs", "tool-when": "Searches docs",
+      },
+      expectFinding: "MCP-SCAFFOLD-THIN-DESCRIPTION",
+    },
+    {
+      kind: "form",
+      label: "A tool name the model has to guess at",
+      shows:
+        "Tool names are part of the interface too. camelCase and spaces are inconsistent with the convention every published server uses, and the model matches on the name before it reads the description.",
+      fields: {
+        name: "docs-search", language: "typescript", transport: "stdio",
+        "tool-name": "SearchDocs",
+        "tool-when": "Call when the user asks about API behaviour documented in the handbook. Do not call for questions about their own code.",
+      },
+      expectFinding: "MCP-SCAFFOLD-TOOL-NAME",
+    },
+  ],
+
   // Each of these demonstrates one of the four errors the tool exists for, and
   // each one is a configuration somebody actually types. The 128k case is the
   // important one: it is the only scenario where the KV cache is larger than

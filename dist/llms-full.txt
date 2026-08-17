@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 331 free browser-based developer tools for cloud configuration,
+> 336 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -2187,6 +2187,30 @@ Search intent: mcp resource uri template validator
 
 Validate an MCP resource URI or RFC 6570 template, expand it against variables, and catch the scheme and encoding mistakes that return nothing.
 
+### MCP OAuth Flow Debugger
+
+URL: https://www.cloudopstoolkit.com/mcp-oauth-debugger
+Summary: The token that works everywhere.
+Search intent: mcp oauth resource indicator
+
+Check an MCP authorization flow: the resource parameter that binds a token to one server, PKCE, and the 401 challenge a client needs to discover anything.
+
+### MCP Transport Checker
+
+URL: https://www.cloudopstoolkit.com/mcp-transport-checker
+Summary: Two protocols, one name.
+Search intent: mcp streamable http vs sse
+
+Work out which MCP transport an exchange uses and why it failed. Streamable HTTP and the older HTTP+SSE mismatch as a 404 or a hang, never a version error.
+
+### MCP Server Scaffolding Generator
+
+URL: https://www.cloudopstoolkit.com/mcp-server-scaffolding-generator
+Summary: Starts correctly the first time.
+Search intent: mcp server template
+
+Generate an MCP server skeleton with capabilities declared, logging on stderr where stdio needs it, and a tool description written as an interface.
+
 ## AI infrastructure
 
 The deterministic half of running a model in production: the SSE frames a streaming endpoint sends, the JSON Schema subset a strict tool call accepts, the difference between max_tokens and the context window, and what a cache write costs against a cache read. These tools take token counts as input rather than estimating them, because an approximate token count is wrong by an unpredictable margin on code and a confidently wrong number is worse than none.
@@ -2214,6 +2238,22 @@ Summary: What structured output will refuse.
 Search intent: llm structured output schema checker
 
 Check whether an LLM JSON schema survives strict structured output: recursion, minimum and maxLength are rejected, additionalProperties must be false.
+
+### LLM Chat Template Renderer
+
+URL: https://www.cloudopstoolkit.com/chat-template-renderer
+Summary: What the model actually sees.
+Search intent: chat template chatml llama mistral
+
+Render messages into the exact prompt string for ChatML, Llama 3, Mistral or Gemma, and catch the doubled BOS token that quietly degrades output.
+
+### LLM Rate Limit Header Decoder
+
+URL: https://www.cloudopstoolkit.com/llm-rate-limit-header-decoder
+Summary: Which bucket actually 429s.
+Search intent: anthropic ratelimit headers
+
+Decode Anthropic and OpenAI rate limit headers: which bucket is closest to empty, when it refills, and which of the two reset formats you are reading.
 
 ### RAG Chunking and Embedding Planner
 

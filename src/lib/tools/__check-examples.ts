@@ -175,6 +175,8 @@ import {
 import {
   validateToolSchema, lintToolDefinitions, validateResourceUri,
 } from "./mcp-schema";
+import { analyzeMcpOAuth, analyzeMcpTransport } from "./mcp-http";
+import { decodeRateLimitHeaders } from "./llm-rate-limit-headers";
 import { decodeSseStream, convertToolDefinition, checkStrictSchema } from "./llm-wire";
 import {
   planContextWindow, planPromptCaching, calculateApiCost, planRateLimits,
@@ -416,6 +418,9 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "llm-sse-stream-decoder": decodeSseStream,
   "llm-tool-definition-converter": convertToolDefinition,
   "llm-json-schema-strict-checker": checkStrictSchema,
+  "mcp-oauth-debugger": analyzeMcpOAuth,
+  "mcp-transport-checker": analyzeMcpTransport,
+  "llm-rate-limit-header-decoder": decodeRateLimitHeaders,
   "cloud-tagging-policy-validator": validateTaggingPolicy,
   "redis-bigkeys-analyzer": analyzeBigkeys,
   "redis-client-list-analyzer": analyzeClientList,

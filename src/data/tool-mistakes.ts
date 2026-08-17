@@ -3651,6 +3651,121 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "mcp-oauth-debugger": [
+    {
+      mistake: "Leaving out the `resource` parameter",
+      why: "Without it the authorization server issues a token with no audience binding, so any MCP server the token is presented to will accept it. One compromised or merely careless server can then replay it against every other one the user authorized.",
+      instead: "Send `resource` on both the authorization request and the token request, set to the server's canonical URI. RFC 8707 is what makes the token specific to one server.",
+    },
+    {
+      mistake: "Accepting a token the client happened to have",
+      why: "Passing a token through that was not issued for this server defeats the audience check entirely, and it is the single thing the MCP specification calls out as forbidden. The server becomes a confused deputy for whatever the token was really for.",
+      instead: "Validate the audience against your own canonical URI and reject anything else with a 401, even when the token is otherwise valid and signed by an issuer you trust.",
+    },
+    {
+      mistake: "Returning a bare 401 with no `WWW-Authenticate` header",
+      why: "The challenge is how a client discovers where the protected resource metadata lives. Without it the client has nothing to go on and reports a generic authentication failure, which reads as a credentials problem rather than a missing discovery document.",
+      instead: "Return `WWW-Authenticate: Bearer resource_metadata=\"https://server/.well-known/oauth-protected-resource\"`, which is the whole entry point to the flow.",
+    },
+    {
+      mistake: "Treating PKCE as optional for a confidential client",
+      why: "MCP requires PKCE for every client, not only public ones, and `code_challenge_method=plain` is PKCE in name only: anything that can see the request can see the verifier.",
+      instead: "Always `S256`, always with `state` alongside it. They defend different attacks and neither substitutes for the other.",
+    },
+  ],
+
+  "mcp-transport-checker": [
+    {
+      mistake: "Assuming \"MCP over HTTP\" names one protocol",
+      why: "HTTP+SSE from 2024-11-05 and Streamable HTTP from 2025-03-26 are different wire protocols. A client on one and a server on the other fail with a 404 on a path that exists, or a stream that opens and never delivers, never with a version error.",
+      instead: "Check which one the server implements before debugging anything else. Two endpoints with an `endpoint` event is the old one; a single endpoint answering POSTs is the new one.",
+    },
+    {
+      mistake: "Sending `Accept: application/json` alone on a POST",
+      why: "The server chooses per request whether to answer with JSON or an SSE stream. A client that accepts only one gets a 406, or worse, works until the first response the server decides to stream.",
+      instead: "Send `Accept: application/json, text/event-stream` on every POST, whatever you expect back.",
+    },
+    {
+      mistake: "Retrying a 404 that carried a session id",
+      why: "That 404 is the documented signal that the session expired or was terminated, not a routing fault. Retrying the same request with the same id gets the same 404 forever.",
+      instead: "Discard the `Mcp-Session-Id` and run `initialize` again. Retry is correct for a 5xx and wrong here.",
+    },
+    {
+      mistake: "Omitting `MCP-Protocol-Version` after initialization",
+      why: "Since 2025-06-18 a server that does not see the header is told to assume 2025-03-26. So a newer client silently gets older behaviour rather than an error, and the difference surfaces later as a feature that quietly does nothing.",
+      instead: "Send the negotiated version on every HTTP request after `initialize`, not only on the first one.",
+    },
+  ],
+
+  "mcp-server-scaffolding-generator": [
+    {
+      mistake: "Printing anything to stdout on a stdio server",
+      why: "stdout is the transport. One startup banner, one `print` left in from debugging, or one dependency that logs on import, and the JSON-RPC stream is corrupt. The client reports a parse error or an empty tool list, and neither points anywhere near the print.",
+      instead: "Every diagnostic to stderr. In Node that is `console.error`; in Python set `logging.basicConfig(stream=sys.stderr)` before anything else runs.",
+    },
+    {
+      mistake: "Declaring an empty capabilities object",
+      why: "A client that is not told the server has tools never calls `tools/list`, so a perfectly working server offers the model nothing. It presents as a broken server and it is a missing line in `initialize`.",
+      instead: "Declare each area you implement, `\"tools\": {}` at minimum, and add `resources` or `prompts` only when you actually serve them.",
+    },
+    {
+      mistake: "Writing the tool description for a human reader",
+      why: "It is the only thing the model reads when deciding whether to call, and it is read on every request. \"Searches the docs index\" says what the code does and nothing about when to reach for it, which produces a tool that is either never used or used for the wrong questions.",
+      instead: "Write when to call it and when not to. The negative case is usually what stops the misfires.",
+    },
+    {
+      mistake: "Binding an HTTP server to 0.0.0.0 with no Origin check",
+      why: "A local server is then reachable from the network and from any web page the user visits, which is DNS rebinding. The specification requires servers to validate Origin for exactly this.",
+      instead: "Bind to 127.0.0.1 and validate Origin against an allowlist. Widening either should be a deliberate edit, not a deleted check.",
+    },
+  ],
+
+  "chat-template-renderer": [
+    {
+      mistake: "Tokenizing the rendered string with `add_special_tokens=True`",
+      why: "Most templates emit their own BOS, so the tokenizer adds a second one the model never saw in training. Nothing errors and the output is merely worse, which makes it the hardest prompt bug to attribute: the same messages through a different library appear to work better for no visible reason.",
+      instead: "Render with the template, then tokenize with `add_special_tokens=False`. Apply one or the other, never both.",
+    },
+    {
+      mistake: "Assuming a system message survives every format",
+      why: "Mistral v1 and v3 and Gemma have no system role at all. Depending on the library the message is folded into the first user turn or dropped silently, so an instruction that works in one stack disappears in another.",
+      instead: "Put the instruction at the top of the first user message yourself when the format has no system role. Then the behaviour is the same everywhere.",
+    },
+    {
+      mistake: "Using the role name `assistant` with Gemma",
+      why: "Gemma calls the model's turns `model`. A mismatched role is either a template error or a silently skipped turn, and a skipped turn drops the model's own previous answer from the conversation while everything still appears to work.",
+      instead: "Map roles per format rather than assuming the OpenAI names carry across.",
+    },
+    {
+      mistake: "Trusting the format definition over your own checkpoint",
+      why: "Fine-tunes routinely ship a modified template and merged models sometimes ship the wrong one entirely, so the canonical Llama 3 template can be wrong for the Llama 3 fine-tune you are running.",
+      instead: "Compare against `apply_chat_template` on the tokenizer you are actually about to use. `tokenizer_config.json` is the authority for your checkpoint.",
+    },
+  ],
+
+  "llm-rate-limit-header-decoder": [
+    {
+      mistake: "Watching the request bucket",
+      why: "Requests, input tokens and output tokens meter separately, and on a token-metered API the request count is almost never the binding one. A long prompt spends the input token bucket many times faster, which is why a 429 so often arrives with request quota apparently to spare.",
+      instead: "Track every bucket and pace against whichever is closest to empty as a fraction of its limit, not as a raw number.",
+    },
+    {
+      mistake: "Parsing the reset field the same way for both providers",
+      why: "Anthropic sends an absolute RFC 3339 timestamp and OpenAI sends a relative duration such as `6ms` or `1m30s`. Neither wrong parse throws: `Date.parse(\"6ms\")` is NaN and `parseInt` on a timestamp gives the year, so one path waits forever and the other retries immediately into another 429.",
+      instead: "Detect the shape before parsing. A leading digit followed by a unit suffix is a duration; anything with a `T` and a `Z` is a timestamp.",
+    },
+    {
+      mistake: "Computing a backoff when `retry-after` is present",
+      why: "On a 429 the provider is telling you exactly how long to wait, and arithmetic on the reset fields cannot beat it. Retrying sooner is what turns a brief limit into a sustained one.",
+      instead: "Honour `retry-after` first, add jitter so a fleet does not all return at the same instant, and fall back to the reset fields only when it is absent.",
+    },
+    {
+      mistake: "Comparing an absolute reset against the local clock",
+      why: "The bucket refills on the server's clock. A machine a few seconds fast computes a shorter wait than the server intended and retries into the limit it was waiting out.",
+      instead: "Use the response's own `Date` header as the reference point. It is the server's clock, delivered with the number you are comparing against.",
+    },
+  ],
+
   "azure-rbac-role-analyzer": [
     {
       mistake: "Writing a custom role with `NotActions` to prevent an action",

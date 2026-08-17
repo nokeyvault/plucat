@@ -1,0 +1,87 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Two protocols, one name",
+  intro:
+    "HTTP+SSE from 2024-11-05 and Streamable HTTP from 2025-03-26 are both MCP over HTTP. A client on one side and a server on the other fail with a 404 or a connection that hangs, never with a version error.",
+  sections: [
+    {
+      heading: "The old transport uses two endpoints, the new one uses a single endpoint",
+      body: "HTTP+SSE opens a GET that streams, and the server delivers a separate POST URL in an endpoint event. Streamable HTTP has one endpoint that accepts POSTs and answers with either JSON or an SSE body, whichever it chooses for that request. A client POSTing to a server that only implements the old form gets a 404 on a path that exists.",
+      example: `HTTP+SSE          GET  /sse         stream opens
+                  POST /messages    URL from the endpoint event
+
+Streamable HTTP   POST /mcp         JSON or a stream
+                  GET  /mcp         optional server stream`,
+    },
+    {
+      heading: "A POST must accept both content types",
+      body: "The server decides whether to answer with application/json or text/event-stream, and it can decide differently per request. A client sending Accept: application/json alone gets a 406, or worse, works until the first response the server chooses to stream. Send both, on every POST.",
+    },
+    {
+      heading: "A 404 carrying a session id means the session is gone",
+      body: "The server returns Mcp-Session-Id on initialize and the client echoes it afterwards. A 404 on a request that carries one is the documented signal that the session expired or was terminated, which is why it reads as a routing problem so often. The correct response is to discard the id and initialize again, not to retry.",
+    },
+    {
+      heading: "MCP-Protocol-Version is required after initialization",
+      body: "Since 2025-06-18 the client sends the negotiated version on every subsequent HTTP request. A server that does not see it is told to assume 2025-03-26, so a newer client silently gets older behaviour rather than an error, and the difference only shows up as a feature that quietly does not work.",
+    },
+    {
+      heading: "Origin has to be validated, and local servers belong on loopback",
+      body: "A local MCP server on HTTP is reachable from any web page the user visits unless it checks Origin. That is DNS rebinding, and the specification requires servers to validate it. Bind to 127.0.0.1 rather than 0.0.0.0 as well: the two together are what keep a local server local.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads pasted headers and connects to nothing, so it cannot tell you the server is unreachable, that TLS failed, or that a proxy is buffering. A stream that opens and delivers no data is usually buffering somewhere in between rather than a protocol fault, and curl with no proxy is the fastest way to confirm that. It also does not read the JSON-RPC payload: the MCP JSON-RPC message validator on this site does that.",
+    },
+  ],
+};
+
+const placeholder = `> POST /mcp HTTP/1.1
+> Host: localhost:3000
+> Accept: application/json
+> Content-Type: application/json
+> Mcp-Session-Id: 1868a90c-8d3f-4a1b-9e2c-7f5a6b3d0e11
+< HTTP/1.1 200 OK
+< Content-Type: text/event-stream`;
+---
+
+<Tool slug="mcp-transport-checker">
+  <span
+    slot="intro"
+    set:html={"Work out which MCP transport an exchange is using and why it failed. Streamable HTTP and the older HTTP+SSE are different protocols with similar names, and a mismatch shows up as a 404 or a hang rather than a version error."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Request and response headers"
+    accept=".txt"
+    runLabel="Check the exchange"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeMcpTransport } from "../lib/tools/mcp-http";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP Transport Checker",
+      analyze: analyzeMcpTransport,
+      exportName: "mcp-transport-check",
+    });
+  }
+</script>

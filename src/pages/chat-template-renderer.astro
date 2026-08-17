@@ -1,0 +1,82 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CHAT_TEMPLATE_SECTIONS } from "../lib/tools/chat-template";
+
+const explainer = {
+  title: "The model sees a string, not a list of messages",
+  intro:
+    "The template in between is where three specific things go wrong, and all three produce output that is merely worse rather than an error, which makes them the hardest prompt bugs to attribute.",
+  sections: [
+    {
+      heading: "Double BOS is the one that costs most and shows least",
+      body: "Most templates emit the beginning-of-sequence token themselves: <s> for Llama 2 and Mistral, <|begin_of_text|> for Llama 3. Tokenize the rendered string with add_special_tokens=True, which is the default nearly everywhere, and the model gets two. It never saw two in training. Nothing errors and the output is quietly worse, so the same messages through a different library appear to work better for no visible reason.",
+      example: `template renders  <|begin_of_text|><|start_header_id|>user...
+tokenizer adds    <|begin_of_text|>
+model receives    <|begin_of_text|><|begin_of_text|>...
+
+fix: tokenize with add_special_tokens=False`,
+    },
+    {
+      heading: "Not every format has a system role",
+      body: "Mistral's v1 and v3 templates and Gemma's have none at all. A system message is either folded into the first user turn or dropped, and which one happens is a property of the library rather than the model. So a system prompt that works in one stack silently disappears in another. Put the instruction at the top of the first user message yourself and the behaviour is the same everywhere.",
+    },
+    {
+      heading: "Gemma calls the model's turns model, not assistant",
+      body: "A message with role assistant does not match the template. Depending on the renderer that is a template error or a silently skipped turn, and a skipped turn means the model loses its own previous answer from the conversation while everything still appears to work.",
+      example: `<start_of_turn>user
+Hi<end_of_turn>
+<start_of_turn>model      not "assistant"
+`,
+    },
+    {
+      heading: "Without the generation prompt the model continues the question",
+      body: "The trailing header is what tells the model it is its turn. Leave it off and generation continues whatever the last message was, which usually reads as the model impersonating the user or restating the question before answering it.",
+    },
+    {
+      heading: "Most templates assume strict alternation",
+      body: "Two user turns in a row is either a template error or a prompt shape the model did not see in training. Merge consecutive messages of the same role into one with a blank line between them, rather than relying on the renderer to do something sensible.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It renders the templates as the formats define them, and your model's tokenizer_config.json is the authority for your specific checkpoint: fine-tunes routinely ship a modified template, and a merged model sometimes ships the wrong one entirely. Compare this output against apply_chat_template on your actual tokenizer before trusting either. It also renders text only, so tool definitions, tool results and image parts are not shown, and it counts characters rather than tokens because the token count depends on the tokenizer you are about to use.",
+    },
+  ],
+};
+---
+
+<Tool slug="chat-template-renderer">
+  <span
+    slot="intro"
+    set:html={"Render a conversation into the exact string a model sees, for ChatML, Llama 3, Llama 2, Mistral or Gemma. Then check it against the three things that silently degrade output: a doubled BOS token, a system message the format has no room for, and a missing generation prompt."}
+  />
+
+  <SpecForm slot="tool" sections={CHAT_TEMPLATE_SECTIONS} filename="rendered-prompt.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { renderChatTemplate, CHAT_TEMPLATE_SECTIONS } from "../lib/tools/chat-template";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(CHAT_TEMPLATE_SECTIONS, renderChatTemplate),
+      checkedBy: "Rendered from the format definition, not from your model's tokenizer_config.json",
+      filename: () => "rendered-prompt.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

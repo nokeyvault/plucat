@@ -6,7 +6,7 @@
 
 Key facts:
 
-- 331 tools, all free, no sign-up, no account.
+- 336 tools, all free, no sign-up, no account.
 - Everything runs client-side in the browser. There is no backend, no API route
   and no server to send anything to. Nothing pasted into a tool is uploaded,
   stored, or logged, which is what makes it safe to paste an IAM policy, a
@@ -332,6 +332,9 @@ Model Context Protocol servers fail in ways that produce no error: a stray print
 - [MCP stdio Session Debugger](https://www.cloudopstoolkit.com/mcp-stdio-session-debugger): Debug an MCP stdio session log and find the stdout writes that corrupt the JSON-RPC stream, the framing errors, and an out-of-order handshake.
 - [MCP Capability Negotiation Checker](https://www.cloudopstoolkit.com/mcp-capability-negotiation-checker): Check an MCP initialize handshake: protocol version mismatch, and the capabilities a client declares but never honours.
 - [MCP Resource URI Validator](https://www.cloudopstoolkit.com/mcp-resource-uri-validator): Validate an MCP resource URI or RFC 6570 template, expand it against variables, and catch the scheme and encoding mistakes that return nothing.
+- [MCP OAuth Flow Debugger](https://www.cloudopstoolkit.com/mcp-oauth-debugger): Check an MCP authorization flow: the resource parameter that binds a token to one server, PKCE, and the 401 challenge a client needs to discover anything.
+- [MCP Transport Checker](https://www.cloudopstoolkit.com/mcp-transport-checker): Work out which MCP transport an exchange uses and why it failed. Streamable HTTP and the older HTTP+SSE mismatch as a 404 or a hang, never a version error.
+- [MCP Server Scaffolding Generator](https://www.cloudopstoolkit.com/mcp-server-scaffolding-generator): Generate an MCP server skeleton with capabilities declared, logging on stderr where stdio needs it, and a tool description written as an interface.
 
 ## AI infrastructure
 
@@ -340,6 +343,8 @@ The deterministic half of running a model in production: the SSE frames a stream
 - [LLM SSE Stream Decoder](https://www.cloudopstoolkit.com/llm-sse-stream-decoder): Decode a raw LLM SSE stream from the Anthropic or OpenAI API, reassemble the message, and see exactly where a truncated response stopped.
 - [LLM Tool Definition Converter](https://www.cloudopstoolkit.com/llm-tool-definition-converter): Convert an LLM tool definition between Anthropic, OpenAI and MCP formats, with the fields that have no equivalent named rather than dropped.
 - [LLM JSON Schema Strict Mode Checker](https://www.cloudopstoolkit.com/llm-json-schema-strict-checker): Check whether an LLM JSON schema survives strict structured output: recursion, minimum and maxLength are rejected, additionalProperties must be false.
+- [LLM Chat Template Renderer](https://www.cloudopstoolkit.com/chat-template-renderer): Render messages into the exact prompt string for ChatML, Llama 3, Mistral or Gemma, and catch the doubled BOS token that quietly degrades output.
+- [LLM Rate Limit Header Decoder](https://www.cloudopstoolkit.com/llm-rate-limit-header-decoder): Decode Anthropic and OpenAI rate limit headers: which bucket is closest to empty, when it refills, and which of the two reset formats you are reading.
 - [RAG Chunking and Embedding Planner](https://www.cloudopstoolkit.com/rag-chunking-planner): Plan RAG chunking: how many chunks a corpus becomes, how much overlap adds to the tokens embedded, and whether the retrieved passages fit your context budget.
 - [LLM Token Counter](https://www.cloudopstoolkit.com/llm-token-counter): Count tokens exactly with a real BPE vocabulary running in your browser. Nothing is uploaded, and characters divided by four is off by up to 69%.
 - [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/gpu-vram-calculator): Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.
