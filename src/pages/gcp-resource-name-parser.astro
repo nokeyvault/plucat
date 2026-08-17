@@ -1,0 +1,97 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Google names the same resource four different ways",
+  intro:
+    "Each form appears somewhere you will paste it, and they are not interchangeable. Two of the differences have no error message at all, only a not-found.",
+  sections: [
+    {
+      heading: "The four forms",
+      body: "A relative resource name is what an IAM policy holds. A full resource name adds the service host and is what an audit log holds. A self link is an https URL from an API response, and it carries the API name and version in front of the resource path, which is the part a naive parser reads as a collection. A service account email encodes a project in a fifth way again.",
+      example: `projects/p/zones/us-central1-a/instances/web-1
+//compute.googleapis.com/projects/p/zones/us-central1-a/instances/web-1
+https://www.googleapis.com/compute/v1/projects/p/zones/us-central1-a/instances/web-1
+app@p.iam.gserviceaccount.com`,
+    },
+    {
+      heading: "A project ID and a project number are both valid and are not the same",
+      body: "projects/my-app-prod and projects/764086051850 can name one project. IAM bindings and audit logs return numbers, nearly all documentation shows IDs, and some APIs accept only one of the two. A number where an ID is expected fails as a not-found rather than as a validation error, because the string is a legal project identifier that simply does not match anything.",
+      example: `gcloud projects describe 764086051850   prints the ID
+gcloud projects list                    shows both`,
+    },
+    {
+      heading: "The two default service accounts disagree about which one they use",
+      body: "The default Compute Engine account is PROJECT_NUMBER-compute@developer.gserviceaccount.com. The default App Engine account is PROJECT_ID@appspot.gserviceaccount.com. Same platform, same purpose, opposite identifier, and neither of them looks like the user-managed form, which puts the project ID in the domain rather than the local part.",
+      example: `764086051850-compute@developer.gserviceaccount.com
+my-app-prod@appspot.gserviceaccount.com
+app@my-app-prod.iam.gserviceaccount.com`,
+    },
+    {
+      heading: "A zone is a region plus a letter",
+      body: "us-central1-a is a zone inside the region us-central1. Put a region where a zone belongs and the request resolves to nothing, and the error names the resource rather than the location, so it reads as the instance not existing. There is also global, and a handful of multi-regions, us and eu and asia, which are neither.",
+    },
+    {
+      heading: "Two resources break the pattern entirely",
+      body: "A Cloud Storage bucket name carries no project at all and is unique across every Google Cloud customer, which is why it is the one resource whose name says nothing about who owns it. BigQuery uses project:dataset.table, with a colon and a dot instead of slashes. Both are worth knowing because a parser written against the relative form rejects them.",
+    },
+    {
+      heading: "The default Compute account is why least privilege gets skipped",
+      body: "Any workload that does not name a service account runs as it, and it is granted Editor on the project unless that automatic grant was disabled. So the default is broad access, shared between every workload that did not choose, which also means an audit log entry cannot say which one acted. Naming a service account per workload is the single highest-value change available in a GCP project.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether the resource exists, whether you may see it, and whether a project number and a project ID refer to the same project, because all three need a call to Google and this page makes none. It reads the shape of the name and says what each segment is, which is the question you have when a string appears in a log and you cannot tell what produced it.",
+    },
+  ],
+};
+
+const placeholder = `projects/my-app-prod/zones/us-central1-a/instances/web-1
+projects/764086051850/locations/us-central1/services/api
+//compute.googleapis.com/projects/my-app-prod/global/networks/default
+https://www.googleapis.com/compute/v1/projects/my-app-prod/regions/us-central1/subnetworks/default
+764086051850-compute@developer.gserviceaccount.com
+app@my-app-prod.iam.gserviceaccount.com
+projects/my-app-prod/zones/us-central1/instances/web-1
+gs://my-app-prod-uploads
+my-app-prod:analytics.events`;
+---
+
+<Tool slug="gcp-resource-name-parser">
+  <span
+    slot="intro"
+    set:html={"Read a GCP resource name in any of the forms Google uses: relative, full, self link, or service account email. It names the project, the location and the resource, and says whether the project is an ID or a number, which are not interchangeable."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Resource names, one per line"
+    accept=".txt"
+    runLabel="Parse the names"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { parseGcpResourceName } from "../lib/tools/gcp-resource";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP Resource Name Parser",
+      analyze: parseGcpResourceName,
+      exportName: "gcp-resource-name",
+    });
+  }
+</script>

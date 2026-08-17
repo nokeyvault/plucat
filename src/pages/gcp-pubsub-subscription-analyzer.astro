@@ -1,0 +1,104 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Duplicate delivery is almost always the ack deadline",
+  intro:
+    "Pub/Sub gets blamed for redelivering messages, and the cause is usually a ten second promise nobody chose and a client library limit nobody set.",
+  sections: [
+    {
+      heading: "The default ack deadline is ten seconds",
+      body: "Past it the message is redelivered while the first attempt is still running, so the work happens twice and neither copy knows about the other. Client libraries extend the deadline automatically while processing continues, which is why this often works, and only up to their own maximum extension, which is a setting most people have never touched. That limit is what actually applies, not the number on the subscription.",
+      example: `ackDeadlineSeconds     10 by default, 600 maximum
+
+Python:  flow_control / subscriber lease management
+Go:      ReceiveSettings.MaxExtension
+Java:    setMaxAckExtensionPeriod`,
+    },
+    {
+      heading: "A dead letter topic needs two IAM grants and nothing creates them",
+      body: "The Pub/Sub service agent must have roles/pubsub.publisher on the dead letter topic AND roles/pubsub.subscriber on this subscription. Without both, the policy is configured, shows in the console, and does nothing: messages redeliver forever instead of moving. Nothing reports it, because the policy itself is valid. The service agent address uses the project NUMBER rather than the ID, which is one more thing to get wrong.",
+      example: `service-PROJECT_NUMBER@gcp-sa-pubsub.iam.gserviceaccount.com
+
+roles/pubsub.publisher   on the dead letter topic
+roles/pubsub.subscriber  on the subscription`,
+    },
+    {
+      heading: "A dead letter topic nobody reads is a slower way to lose the message",
+      body: "Messages arrive and expire unread. Subscribe something to it, even if that something only writes to a log, or the policy converts an infinite retry into a silent drop seven days later.",
+    },
+    {
+      heading: "With push, the HTTP response is the ack",
+      body: "There is no client library extending the deadline for you, so slow processing means the delivery is treated as failed and retried, and the endpoint runs the same work several times. A push endpoint also needs an OIDC token: without one it accepts a POST from anyone who knows the URL, and a push URL is not a secret, it is in your configuration, your Terraform state and your console.",
+    },
+    {
+      heading: "Ordering is per key, and it is a queue per key",
+      body: "It applies only to messages published WITH an ordering key, so a publisher that does not set one gets no ordering while the subscription pays for it. Within a key delivery is serialised, so one slow message blocks every later message with the same key, and one message that keeps failing blocks that key until it dead-letters. Choose keys with enough cardinality that a stuck message does not stop a meaningful share of the traffic.",
+    },
+    {
+      heading: "The expiration policy deletes the subscription, not the messages",
+      body: "The default is 31 days of inactivity. A consumer down longer than that comes back to find nothing to connect to, and every message published while it was gone is unrecoverable, because the subscription that would have held them no longer exists. It is a cleanup mechanism for abandoned subscriptions and it is not a retention policy, and for anything that matters the TTL should be empty.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "The two things that decide whether the configuration works are outside it. The IAM grants a dead letter policy needs are in a policy on another resource, and the maxExtension your client library applies to the ack deadline is in your code. This reads the subscription, which tells you what was asked for rather than what will happen. It also cannot see the topic's own retention, which is separate and shorter by default, or whether anything is subscribed to the dead letter topic.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "name": "projects/my-app-prod/subscriptions/orders-worker",
+  "topic": "projects/my-app-prod/topics/orders",
+  "ackDeadlineSeconds": 10,
+  "messageRetentionDuration": "604800s",
+  "expirationPolicy": { "ttl": "2678400s" },
+  "enableMessageOrdering": true,
+  "deadLetterPolicy": {
+    "deadLetterTopic": "projects/my-app-prod/topics/orders-dead",
+    "maxDeliveryAttempts": 5
+  },
+  "retryPolicy": {
+    "minimumBackoff": "10s",
+    "maximumBackoff": "600s"
+  }
+}`;
+---
+
+<Tool slug="gcp-pubsub-subscription-analyzer">
+  <span
+    slot="intro"
+    set:html={"Read a Pub/Sub subscription for the settings behind duplicate delivery and lost messages: an ack deadline shorter than the work, a dead letter policy missing the two IAM grants it needs, and an expiration policy that deletes the subscription itself."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="gcloud pubsub subscriptions describe --format=json"
+    accept=".json,.txt"
+    runLabel="Check the subscription"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzePubSubSubscription } from "../lib/tools/gcp-serverless";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP Pub/Sub Subscription Analyzer",
+      analyze: analyzePubSubSubscription,
+      exportName: "pubsub-subscription-check",
+    });
+  }
+</script>

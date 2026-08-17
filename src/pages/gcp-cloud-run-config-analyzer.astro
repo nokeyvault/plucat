@@ -1,0 +1,108 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Between requests, your container has no CPU",
+  intro:
+    "This is the default, and it is not a performance setting. It changes what your code is able to do, and nothing about it appears in a log.",
+  sections: [
+    {
+      heading: "CPU throttling stops everything that happens after the response",
+      body: "Once the response is sent, the instance gets close to zero CPU until the next request lands on it, which may be minutes away or never. A background goroutine, a deferred write, an async log flush, a metrics exporter: all of them pause mid-work. Nothing fails and nothing is logged. The symptom is work that completes reliably under load and disappears when the service is quiet, which is the hardest shape of bug to reproduce.",
+      example: `gcloud run services update SERVICE --no-cpu-throttling
+
+The annotation is run.googleapis.com/cpu-throttling.
+"false" means CPU is always allocated, which reads
+backwards and is worth checking twice.`,
+    },
+    {
+      heading: "Memory is per instance, and eighty requests share it",
+      body: "The default concurrency is 80. Memory and CPU are limits on the INSTANCE, not on the request, so an instance at full load has eighty requests inside one memory limit. Sizing memory from what a single request needs undersizes it by up to eighty times, and the container is killed and restarted with a 503 whose logs show the kill rather than the cause. This is the other half of every Cloud Run out-of-memory report.",
+      example: `512 MiB / 80 concurrent = 6 MiB per request`,
+    },
+    {
+      heading: "CPU and memory have to pair, and the error names the wrong one",
+      body: "Over 4 GiB needs at least 2 CPU, over 8 GiB needs 4, over 24 GiB needs 8. The deployment is rejected with a message about the CPU, so the field people change is the CPU when the memory is what forced it. Below 1 CPU is a different trade: the instance is sharing a fraction of a core across every concurrent request, so latency under load is scheduling rather than code.",
+    },
+    {
+      heading: "min-instances with CPU throttled is warm and frozen",
+      body: "Keeping instances warm removes the container start. With CPU still throttled, those idle instances cannot refresh a cache, keep a connection alive or do anything else between requests. If the reason for min-instances was work between requests rather than start-up latency, the two settings have to go together.",
+    },
+    {
+      heading: "The request timeout is only one of the timeouts",
+      body: "Cloud Run will hold a request for up to 60 minutes. Everything in front of it will not: a global load balancer has its own timeout, a browser gives up, a client library defaults to far less. So a long request is cancelled upstream while the instance keeps working and keeps being billed, and the retry starts a second copy of the same work. Match the timeouts along the whole path, or make the work asynchronous.",
+    },
+    {
+      heading: "No service account means the default Compute Engine one",
+      body: "That account is granted Editor on the project unless the automatic grant was disabled, so the service can change almost anything. It is also shared with every other workload that did not name one, which means an audit log entry cannot say which service acted. One service account per service is the change worth making first.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether CPU throttling matters to you, because that depends on what the container does after it responds, and nothing in the configuration says. It also cannot see whether the container listens on the PORT environment variable and on 0.0.0.0 rather than 127.0.0.1, which is the other silent Cloud Run failure: a container bound to localhost fails its health check with an error about the container failing to start listening, and the code looks correct. Check that in the Dockerfile, not here.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "metadata": { "name": "payments-api" },
+  "spec": {
+    "template": {
+      "metadata": {
+        "annotations": {
+          "autoscaling.knative.dev/maxScale": "1000",
+          "run.googleapis.com/startup-cpu-boost": "true"
+        }
+      },
+      "spec": {
+        "containerConcurrency": 80,
+        "timeoutSeconds": 300,
+        "containers": [
+          {
+            "image": "gcr.io/my-project/payments-api",
+            "resources": { "limits": { "cpu": "1", "memory": "512Mi" } }
+          }
+        ]
+      }
+    }
+  }
+}`;
+---
+
+<Tool slug="gcp-cloud-run-config-analyzer">
+  <span
+    slot="intro"
+    set:html={"Read a Cloud Run service for the settings that change behaviour rather than limits: CPU throttled between requests, memory shared across eighty concurrent requests, a CPU and memory pairing that will not deploy, and the default service account."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="gcloud run services describe --format=json"
+    accept=".json,.txt"
+    runLabel="Check the service"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeCloudRunService } from "../lib/tools/gcp-serverless";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP Cloud Run Config Analyzer",
+      analyze: analyzeCloudRunService,
+      exportName: "cloud-run-check",
+    });
+  }
+</script>

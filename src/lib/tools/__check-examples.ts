@@ -241,6 +241,10 @@ import { analyzeSpf, analyzeDmarc, analyzeDkim } from "./email-auth";
 import { analyzeZone } from "./dns-records";
 import { analyzeNsgRules } from "./azure-network";
 import { analyzeFirewallRules } from "./gcp-network";
+import { validateAzureNames } from "./azure-naming";
+import { analyzeBlobLifecyclePolicy } from "./azure-storage";
+import { parseGcpResourceName } from "./gcp-resource";
+import { analyzeCloudRunService, analyzePubSubSubscription } from "./gcp-serverless";
 import { lintWorkflow } from "./github-actions";
 import { readExplain } from "./postgres";
 import { runJq } from "./jq";
@@ -453,6 +457,11 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "dns-record-checker": analyzeZone,
   "azure-nsg-rule-analyzer": analyzeNsgRules,
   "gcp-firewall-rule-analyzer": analyzeFirewallRules,
+  "azure-resource-name-validator": validateAzureNames,
+  "azure-blob-lifecycle-policy-analyzer": analyzeBlobLifecyclePolicy,
+  "gcp-resource-name-parser": parseGcpResourceName,
+  "gcp-cloud-run-config-analyzer": analyzeCloudRunService,
+  "gcp-pubsub-subscription-analyzer": analyzePubSubSubscription,
   "dmarc-record-checker": analyzeDmarc,
   "github-actions-linter": lintWorkflow,
   "postgres-explain-reader": readExplain,

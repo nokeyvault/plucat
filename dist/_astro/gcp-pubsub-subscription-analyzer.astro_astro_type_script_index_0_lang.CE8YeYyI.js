@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.C3ZcgYlO.js";import{b as r}from"./gcp-serverless.qEMRO9F1.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"GCP Pub/Sub Subscription Analyzer",analyze:r,exportName:"pubsub-subscription-check"});

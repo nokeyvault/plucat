@@ -49,14 +49,14 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 ## What is here
 
-Three hundred and forty-six tools, at the root of the site rather than under a
+Three hundred and fifty-one tools, at the root of the site rather than under a
 `/tools/` prefix, because on a tools site the tools *are* the site. The build
-emits 395 HTML pages: 346 tool pages, 21 category pages, 20 blog posts and the
+emits 400 HTML pages: 351 tool pages, 21 category pages, 20 blog posts and the
 blog index, the hub, about, contact, privacy, terms, and a 404 that is
 deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 346
-entries, all 346 `live`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 351
+entries, all 351 `live`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
@@ -74,8 +74,8 @@ table that has drifted out of date says so instead of looking plausible:
 | Email and DNS (4) | SPF checker, DMARC checker, DKIM checker, DNS records |
 | Web security (2) | CSP evaluator, CORS explainer |
 | AWS (20) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder, ECS task definitions, S3 lifecycle, Presigned URLs, Lambda config, SQS visibility, EventBridge patterns, DynamoDB capacity, Resource names, CLI profiles, Trust policy, Access key ids, Assume role, KMS key policy, Security groups, NACL return traffic |
-| Azure (4) | Azure NSG, Azure RBAC, Azure resource ID, SAS decoder |
-| Google Cloud (3) | GCP firewall, GCP IAM, GCP SA key |
+| Azure (6) | Azure names, Blob lifecycle, Azure NSG, Azure RBAC, Azure resource ID, SAS decoder |
+| Google Cloud (6) | GCP names, Cloud Run, Pub/Sub, GCP firewall, GCP IAM, GCP SA key |
 | Data formats (4) | JSON validator, YAML validator, YAML/JSON converter, jq tester |
 | Encode & decode (9) | Base64, Timestamp, JWT decoder, URL encoder, HTML entities, Hex converter, Base32 converter, String escaper, Punycode converter |
 | Cryptography (4) | Hash generator, Algorithm chooser, Hash identifier, Password hash inspector |

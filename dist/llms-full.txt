@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 346 free browser-based developer tools for cloud configuration,
+> 351 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -2591,6 +2591,22 @@ Check AWS network ACL rules for the missing ephemeral port range that drops retu
 
 Azure RBAC has one rule that is read backwards more often than any other: NotActions is a SUBTRACTION from a single role definition, not a deny. A custom role written to withhold an action withholds it only from that role, so a principal who also holds Contributor still has it, and the only real deny in Azure is a deny assignment, which RBAC cannot create. Storage SAS tokens have the matching property: once issued, an account or service SAS cannot be revoked without rotating the account key.
 
+### Azure Resource Name Validator
+
+URL: https://www.cloudopstoolkit.com/azure-resource-name-validator
+Summary: One set of rules per provider.
+Search intent: azure naming rules validator
+
+Check Azure resource names against their own provider's rules: length, character set, and which types are globally unique because they become DNS labels.
+
+### Azure Blob Lifecycle Policy Analyzer
+
+URL: https://www.cloudopstoolkit.com/azure-blob-lifecycle-policy-analyzer
+Summary: The tier you leave early is billed anyway.
+Search intent: azure blob lifecycle policy
+
+Check an Azure blob lifecycle policy for early deletion penalties, rules that match nothing without access tracking, and deletes with no prefix filter.
+
 ### Azure NSG Rule Analyzer
 
 URL: https://www.cloudopstoolkit.com/azure-nsg-rule-analyzer
@@ -2626,6 +2642,30 @@ Decode an Azure Storage SAS token: what it grants, when it expires in UTC, and w
 ## Google Cloud
 
 GCP IAM is additive down the resource hierarchy and a child cannot revoke what was granted above it, so a resource's own policy tells you what was granted there rather than who can reach it. allAuthenticatedUsers is not your organisation: it is any Google account in existence. And a downloaded service account key is the one credential in Google Cloud with no expiry and no rotation, which is why every alternative Google offers hands you an hour-long token instead.
+
+### GCP Resource Name Parser
+
+URL: https://www.cloudopstoolkit.com/gcp-resource-name-parser
+Summary: Project ID is not project number.
+Search intent: gcp resource name project number
+
+Read a GCP resource name in any form: relative, full, self link or service account email. Names the project, the location, and whether it is an ID or a number.
+
+### GCP Cloud Run Config Analyzer
+
+URL: https://www.cloudopstoolkit.com/gcp-cloud-run-config-analyzer
+Summary: No CPU between requests.
+Search intent: cloud run cpu throttling concurrency
+
+Check a Cloud Run service for CPU throttled between requests, memory shared across concurrent requests, and a CPU and memory pairing that will not deploy.
+
+### GCP Pub/Sub Subscription Analyzer
+
+URL: https://www.cloudopstoolkit.com/gcp-pubsub-subscription-analyzer
+Summary: Duplicates are the ack deadline.
+Search intent: pubsub ack deadline dead letter
+
+Check a Pub/Sub subscription for the ack deadline behind duplicate delivery, a dead letter policy missing its IAM grants, and an expiration policy that deletes it.
 
 ### GCP Firewall Rule Analyzer
 

@@ -32,14 +32,14 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Three hundred and forty-six live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **395 built pages**: 346 tool
+**Three hundred and fifty-one live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **400 built pages**: 351 tool
 pages, the hub, about, contact, privacy, terms, the blog index, 20 blog posts,
 21 category pages under `/category/<key>/`, and a 404 page. The sitemap carries
-394 URLs: the 404 is
+399 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **346 entries, all `live`**, and `src/lib/tools/` holds **201 analysis modules** plus
-**105 harnesses**, of which thirty-two are committed.
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **351 entries, all `live`**, and `src/lib/tools/` holds **205 analysis modules** plus
+**107 harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
 glob silently omits `__check.ts` itself, which is how a run-everything loop came to
@@ -122,7 +122,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 346 live, 395 HTML files, 201 modules, 105 harnesses, and
+measured state is 351 live, 400 HTML files, 205 modules, 107 harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -285,8 +285,8 @@ The four assertions worth keeping, each of which caught a real bug during the
 original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
-of 2026-08-17 there are **105** `__check*.ts` harnesses in
-`src/lib/tools/`, against 201 modules. The table below is the reason to keep
+of 2026-08-17 there are **107** `__check*.ts` harnesses in
+`src/lib/tools/`, against 205 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -396,6 +396,8 @@ crashes, and it got them because it was one of the modules with no harness.
 | `__check-mcp-http.ts` | `mcp-http.ts`, `mcp-scaffold.ts`, `chat-template.ts`, `llm-rate-limit-headers.ts`. Audience binding, the two HTTP transports, the generated skeleton's stderr logging and Origin check, exact rendered templates, and both reset formats | 139, 8 of 8 mutations caught |
 | `__check-llm-serving.ts` | `llm-serving.ts`. Provider prefixes as exact strings, vLLM KV arithmetic against hand-derived bytes, Ollama's context division, and that no pasted credential reaches the output | 116, 15 of 15 mutations caught |
 | `__check-cloud-network.ts` | `azure-network.ts`, `gcp-network.ts`. First-match-wins against deny-wins-ties, the default and implied rules, and both directions on every rule that could be a false positive | 105, 17 of 17 mutations caught |
+| `__check-azure-ops.ts` | `azure-naming.ts`, `azure-storage.ts`. Where two resource types disagree about a character, and the early deletion penalty at the boundary in both directions | 96, 14 of 14 mutations caught |
+| `__check-gcp-ops.ts` | `gcp-resource.ts`, `gcp-serverless.ts`. All four name forms on resolved fields, the inverted cpu-throttling annotation, and the Pub/Sub defaults | 149, 16 of 16 mutations caught |
 | `__check-llm.ts` | `llm-wire.ts`, `llm-budget.ts`, `cloud-cost.ts`. Cache break-even read out of the library rather than recomputed, the non-monotonic cache minimum, hand-computed cost totals, and SSE tool-argument reassembly | 119, 12 of 12 mutations caught |
 
 **Every module added on 2026-07-27 shipped with its own harness**, which is the
@@ -527,7 +529,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 201, with all 105 harnesses. Something does enforce it now:
+  covers all 205, with all 107 harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

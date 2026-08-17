@@ -3850,6 +3850,146 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "azure-resource-name-validator": [
+    {
+      mistake: "Applying one naming convention across every resource type",
+      why: "The rules are per resource provider and they contradict each other. A storage account takes lowercase letters and digits only, a container registry adds no hyphens either, a key vault requires a leading letter, and a resource group accepts unicode. A convention that satisfies one fails another, and the failure is at deployment.",
+      instead: "Encode the per-type rules in whatever generates the names. The character set is the part that differs most, so derive it from the type rather than from the environment.",
+    },
+    {
+      mistake: "Treating a name conflict as a problem in your subscription",
+      why: "Storage accounts, key vaults, app services, SQL servers and container registries are DNS labels, so the name is unique across every Azure tenant. \"Already in use\" usually means somebody else has it, and nothing in your account explains that.",
+      instead: "Add a deterministic suffix derived from the subscription or resource group id. A random one changes on redeploy and orphans the previous resource.",
+    },
+    {
+      mistake: "Writing a naming convention on a Linux deployment",
+      why: "A Windows VM name is limited to 15 characters because it becomes the NetBIOS computer name; a Linux one allows 64. Nothing asks which you are deploying until it fails, so the convention silently excludes every Windows machine.",
+      instead: "Cap VM names at 15 if the convention has to cover both. The Azure resource name and the guest hostname can differ, but only if you set the hostname separately.",
+    },
+    {
+      mistake: "Redeploying a template after deleting a key vault",
+      why: "Soft delete is on by default and cannot be turned off. The name is reserved for the retention period, ninety days unless changed, and nobody can take it including you. The redeploy fails with a conflict on a vault that appears nowhere.",
+      instead: "Purge it with az keyvault purge when purge protection is off, or avoid needing the same name on a redeploy.",
+    },
+    {
+      mistake: "Letting a template produce a name with a trailing separator",
+      why: "A resource group cannot end with a period, a VM cannot end with a hyphen or a period, and no DNS-backed type can start or end with a hyphen. Two consecutive hyphens in a key vault name is the same fault: it means a template joined an empty variable.",
+      instead: "Trim the generated name, and treat a doubled separator as a signal that a variable is unset rather than as a cosmetic problem.",
+    },
+  ],
+
+  "azure-blob-lifecycle-policy-analyzer": [
+    {
+      mistake: "Deleting a blob before its tier's minimum storage duration",
+      why: "Cool is 30 days, cold is 90, archive is 180, and leaving early is billed for the remainder anyway. Archiving on day 60 and deleting on day 90 charges 180 days of archive for 30 days of storage, so the rule that looks like a saving is a penalty.",
+      instead: "Either delay the delete past the minimum, or skip the intermediate tier entirely for data with that lifetime.",
+    },
+    {
+      mistake: "Using daysAfterLastAccessTimeGreaterThan without enabling access tracking",
+      why: "Tracking is off by default. The rule is accepted, validates and deploys, and no blob ever matches, because nothing has a last access time. There is no warning, because the policy itself is legal.",
+      instead: "Enable it first with az storage account blob-service-properties update --enable-last-access-tracking true, and expect a further wait: it only records from that moment on.",
+    },
+    {
+      mistake: "Archiving data something still reads",
+      why: "Archive is offline. A GET fails until the blob is rehydrated, which takes up to 15 hours at standard priority and costs a rehydration fee on top of the tier price. The error names the tier rather than the blob, so it reads as a permission problem at first.",
+      instead: "Use cold for anything that might be read: it is online and its 90 day minimum is still most of the saving.",
+    },
+    {
+      mistake: "Writing a delete rule with no prefixMatch",
+      why: "An empty filter is the whole storage account rather than a narrow scope. A retention rule written for one container deletes from all of them, including containers created later by somebody who never saw the policy.",
+      instead: "Add a prefixMatch, remembering that the first segment is the CONTAINER name: [\"logs/\"] means the logs container, not a logs folder in each one.",
+    },
+    {
+      mistake: "Expecting the policy to run when you save it",
+      why: "It runs once a day, and up to 48 hours can pass before a new policy takes effect. On a large account the run itself takes time and processes blobs in no particular order.",
+      instead: "Check the following day. Delete anything you need gone now directly rather than waiting.",
+    },
+  ],
+
+  "gcp-resource-name-parser": [
+    {
+      mistake: "Treating a project ID and a project number as interchangeable",
+      why: "Both are valid in a resource name and they are different strings. IAM bindings and audit logs return numbers, documentation shows IDs, and some APIs accept only one. The wrong one fails as a not-found rather than as a validation error, because it is a legal identifier that matches nothing.",
+      instead: "Resolve once with gcloud projects describe and store whichever your tooling needs, rather than converting at each call site.",
+    },
+    {
+      mistake: "Parsing a self link as a relative resource name",
+      why: "A self link carries the API and version in front of the resource path, so /compute/v1/projects/p/... read as collection and id pairs gives a collection called compute with an id of v1, and shifts every later pair. The parse succeeds and every field is wrong.",
+      instead: "Skip everything before the first projects, organizations or folders segment.",
+    },
+    {
+      mistake: "Assuming the two default service accounts follow one convention",
+      why: "The Compute Engine default is PROJECT_NUMBER-compute@developer.gserviceaccount.com and the App Engine default is PROJECT_ID@appspot.gserviceaccount.com. Same platform, opposite identifier, and neither matches the user-managed form which puts the project ID in the domain.",
+      instead: "Read the project from the domain for a .iam.gserviceaccount.com address and from the local part otherwise.",
+    },
+    {
+      mistake: "Putting a region where a zone belongs",
+      why: "A zone is a region plus a letter. zones/us-central1 resolves to nothing, and the error names the resource rather than the location, so it reads as the instance not existing.",
+      instead: "Check the trailing letter. locations/ is the generic collection newer APIs use and it takes a region or a multi-region, which is a third case again.",
+    },
+    {
+      mistake: "Running a workload as a default service account",
+      why: "The Compute Engine default is granted Editor on the project unless that was disabled, so anything using it can change almost everything. It is also shared, so an audit log cannot say which workload acted.",
+      instead: "Create a service account per workload with only the roles it needs, and disable the automatic Editor grant.",
+    },
+  ],
+
+  "gcp-cloud-run-config-analyzer": [
+    {
+      mistake: "Doing work after the response is sent",
+      why: "CPU is throttled to near zero between requests by default, so a background goroutine, a deferred write or an async log flush pauses mid-work and resumes only when the next request lands on that instance. Nothing fails and nothing is logged, so it completes under load and vanishes when traffic is quiet.",
+      instead: "Set CPU always allocated with --no-cpu-throttling, or finish everything before returning the response.",
+    },
+    {
+      mistake: "Sizing memory from what one request needs",
+      why: "Memory is per instance and the default concurrency is 80, so an instance at full load has eighty requests inside one limit. The container is killed with a 503 whose logs show the kill and not the cause.",
+      instead: "Divide the memory limit by the concurrency and check that number against one request, or lower concurrency until it fits.",
+    },
+    {
+      mistake: "Changing the CPU when the deployment complains about the CPU",
+      why: "Over 4 GiB of memory requires at least 2 CPU, over 8 GiB requires 4, over 24 GiB requires 8. The rejection names the CPU and the memory is what forced it, so the field people edit is the wrong one.",
+      instead: "Either raise the CPU to what the memory requires, or lower the memory below the threshold.",
+    },
+    {
+      mistake: "Setting min-instances and leaving CPU throttled",
+      why: "The warm instances have no CPU between requests, so they cannot refresh a cache, keep a connection alive or do anything the warmth was for. They only save the container start.",
+      instead: "Pair min-instances with CPU always allocated when the point is work between requests, and leave it throttled when the point is only start-up latency.",
+    },
+    {
+      mistake: "Deploying without a service account",
+      why: "The service then runs as the default Compute Engine account, which holds Editor on the project unless that grant was disabled, and is shared with every other workload that did not name one. An audit log entry cannot say which service acted.",
+      instead: "One service account per service, with only the roles it needs.",
+    },
+  ],
+
+  "gcp-pubsub-subscription-analyzer": [
+    {
+      mistake: "Leaving the ack deadline at ten seconds",
+      why: "Past it the message is redelivered while the first attempt is still running, so the work happens twice and neither copy knows. Client libraries extend it automatically, but only up to their own maximum extension, which is the limit that actually applies and the one nobody sets.",
+      instead: "Raise the deadline above the p99 of your processing time, up to 600 seconds, and set the library's maxExtension to match.",
+    },
+    {
+      mistake: "Configuring a dead letter topic and stopping there",
+      why: "The Pub/Sub service agent needs roles/pubsub.publisher on the dead letter topic and roles/pubsub.subscriber on the subscription. Without both the policy is inert and messages redeliver forever, and nothing reports it because the policy is valid.",
+      instead: "Grant both to service-PROJECT_NUMBER@gcp-sa-pubsub.iam.gserviceaccount.com, and subscribe something to the dead letter topic so the messages are read rather than expiring there.",
+    },
+    {
+      mistake: "Assuming a push endpoint gets the same deadline handling as pull",
+      why: "With push, the HTTP response IS the ack, and nothing extends anything. Slow processing means the delivery is treated as failed and retried, so the endpoint runs the same work several times.",
+      instead: "Return quickly and process asynchronously, or use pull, where the client library holds the lease while processing continues.",
+    },
+    {
+      mistake: "Enabling message ordering without ordering keys",
+      why: "Ordering applies only to messages published with a key, and only within that key. A publisher that sets no key gets no ordering while the subscription pays the throughput cost, and within a key one stuck message blocks every later message for that key.",
+      instead: "Confirm the publisher sets keys, and pick keys with enough cardinality that one failure does not stop a meaningful share of the traffic.",
+    },
+    {
+      mistake: "Leaving the default expiration policy on a subscription that matters",
+      why: "It deletes the SUBSCRIPTION after 31 days of inactivity, not the messages. A consumer down longer comes back to find nothing to connect to, and everything published in the meantime is unrecoverable.",
+      instead: "Set the expiration policy TTL to empty. It is a cleanup mechanism for abandoned subscriptions and not a retention policy.",
+    },
+  ],
+
   "azure-nsg-rule-analyzer": [
     {
       mistake: "Adding a deny rule at a higher number to close something",

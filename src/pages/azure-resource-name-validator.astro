@@ -1,0 +1,100 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Azure has no naming rules, it has one set per resource provider",
+  intro:
+    "They contradict each other, and a convention that satisfies one type fails another. These are the disagreements that cost time, rather than the ones a style guide would mention.",
+  sections: [
+    {
+      heading: "A hyphen is required by one type and forbidden by another",
+      body: "A key vault takes letters, digits and hyphens. A storage account takes lowercase letters and digits and nothing else. A container registry takes letters and digits with no hyphens at all. So the same organisational prefix has to be written three ways, and the failure arrives at deployment rather than at review.",
+      example: `kv-prod-01           key vault      fine
+kv-prod-01           storage        rejected
+kvprod01             storage        fine
+kvprod01             registry       fine
+kv-prod-01           registry       rejected`,
+    },
+    {
+      heading: "Some names are globally unique, because they are DNS labels",
+      body: "A storage account is NAME.blob.core.windows.net. So the name competes with every other tenant on the planet, and \"already in use\" has nothing to do with your subscription and no explanation you can find in your own account. Those are also the types with the tightest character rules, because a DNS label cannot hold an underscore or an uppercase letter.",
+      example: `NAME.blob.core.windows.net     storage account
+NAME.vault.azure.net           key vault
+NAME.azurewebsites.net         app service
+NAME.azurecr.io                container registry
+NAME.database.windows.net      SQL server`,
+    },
+    {
+      heading: "A Windows VM stops at 15 characters and a Linux VM at 64",
+      body: "Same resource type, two answers. Fifteen is the NetBIOS computer name limit, inherited from 1987, and nothing asks which operating system you are deploying until it fails. A naming convention that fits comfortably on Linux quietly excludes every Windows machine from it, and the convention is usually written by someone deploying Linux.",
+    },
+    {
+      heading: "A deleted key vault name stays reserved",
+      body: "Soft delete is on by default and cannot be turned off. The name is held for the retention period, ninety days unless you changed it, and nobody can take it, including the subscription that deleted it. So tearing an environment down and redeploying the same template fails with a conflict on a vault that appears nowhere in the portal. Purge protection makes that reservation absolute for the full period.",
+    },
+    {
+      heading: "The rules that catch generated names",
+      body: "A resource group may not END with a period, though periods elsewhere are fine. A key vault may not contain two consecutive hyphens, which almost always means a template joined an empty variable. A VM may not end with a hyphen or a period. Every one of these is a rule a human would not hit and a string template will.",
+    },
+    {
+      heading: "Where to put the uniqueness suffix",
+      body: "The usual advice is to add a random suffix, and a random suffix changes on every deployment, which orphans the previous resource and leaves you paying for both. Derive it instead from something stable: the subscription id, or the resource group id, hashed and truncated. Then the name is unique, and it is the same name next time.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Availability. Answering that means calling Azure, and this page calls nothing, so a globally unique name that passes here may still be taken by somebody else. It also checks the resource name rather than anything derived from it: a VM name that is legal here can still produce an invalid guest hostname, and a storage account name that is legal can still collide with a policy your organisation applies through Azure Policy. Those rules are yours rather than the provider's, and this only knows the provider's.",
+    },
+  ],
+};
+
+const placeholder = `storage: mystorageaccountprod
+keyvault: kv-payments-prod
+resourcegroup: rg-payments-prod
+vm: web-server-production-01
+acr: mycompanyregistry
+container: raw-events
+webapp: payments-api-prod
+sqlserver: payments-sql-prod
+aks: aks_payments_prod
+servicebus: sb-payments-prod
+cosmos: cosmos-payments-prod`;
+---
+
+<Tool slug="azure-resource-name-validator">
+  <span
+    slot="intro"
+    set:html={"Check Azure resource names against the rules of their own resource provider, which disagree with each other: the length, the character set, and which types are globally unique because they become DNS labels."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="One per line, as type: name"
+    accept=".txt"
+    runLabel="Check the names"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { validateAzureNames } from "../lib/tools/azure-naming";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure Resource Name Validator",
+      analyze: validateAzureNames,
+      exportName: "azure-name-check",
+    });
+  }
+</script>

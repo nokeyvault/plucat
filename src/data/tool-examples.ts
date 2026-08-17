@@ -395,6 +395,141 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  "azure-resource-name-validator": [
+    {
+      label: "One convention, three verdicts",
+      shows: "The same hyphenated prefix is legal for a key vault, illegal for a storage account, and illegal for a container registry",
+      input: "keyvault: kv-payments-prod\nstorage: kv-payments-prod\nacr: kv-payments-prod",
+      expectFinding: "AZNAME_STORAGE_CHARS",
+    },
+    {
+      label: "A VM name that excludes Windows",
+      shows: "24 characters is comfortable on Linux and four over the NetBIOS limit a Windows VM name inherits",
+      input: "vm: web-server-production-01",
+      expectFinding: "AZNAME_VM_WINDOWS_LENGTH",
+    },
+    {
+      label: "A name a template produced",
+      shows: "A doubled hyphen and a trailing period both mean a variable was empty, and both are rejected",
+      input: "keyvault: kv--prod\nresourcegroup: rg-payments-prod.",
+      expectFinding: "AZNAME_KV_DOUBLE_HYPHEN",
+    },
+    {
+      label: "Names that compete with every other tenant",
+      shows: "Storage accounts and app services are DNS labels, so the name is unique across all of Azure rather than within your subscription",
+      input: "storage: paymentsprod\nwebapp: payments-api",
+      expectFinding: "AZNAME_GLOBAL_UNIQUENESS",
+    },
+  ],
+
+  "azure-blob-lifecycle-policy-analyzer": [
+    {
+      label: "Archive on day 60, delete on day 90",
+      shows: "Thirty days in a tier with a 180 day minimum, so 150 days are billed for storage that was never used",
+      input: '{"rules":[{"name":"archive-then-delete","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"],"prefixMatch":["logs/"]},"actions":{"baseBlob":{"tierToArchive":{"daysAfterModificationGreaterThan":60},"delete":{"daysAfterModificationGreaterThan":90}}}}}]}',
+      expectFinding: "BLOB-LC-EARLY-DELETION",
+    },
+    {
+      label: "A rule that matches nothing",
+      shows: "Last access time needs access tracking enabled on the account, and it is off by default, so this deploys and does nothing",
+      input: '{"rules":[{"name":"clean-unused","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"],"prefixMatch":["uploads/"]},"actions":{"baseBlob":{"delete":{"daysAfterLastAccessTimeGreaterThan":180}}}}}]}',
+      expectFinding: "BLOB-LC-ACCESS-TRACKING",
+    },
+    {
+      label: "A delete with no filter",
+      shows: "An empty prefixMatch is the whole storage account, including containers created after this policy was written",
+      input: '{"rules":[{"name":"retention","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"]},"actions":{"baseBlob":{"delete":{"daysAfterModificationGreaterThan":365}}}}}]}',
+      expectFinding: "BLOB-LC-DELETE-WHOLE-ACCOUNT",
+    },
+    {
+      label: "The wrong condition for the target",
+      shows: "Base blobs measure from last modified and snapshots from creation. The service rejects the pair, so the whole policy does not apply.",
+      input: '{"rules":[{"name":"wrong","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"],"prefixMatch":["logs/"]},"actions":{"baseBlob":{"delete":{"daysAfterCreationGreaterThan":30}}}}}]}',
+      expectFinding: "BLOB-LC-WRONG-CONDITION",
+    },
+  ],
+
+  "gcp-resource-name-parser": [
+    {
+      label: "A project number, not an ID",
+      shows: "Both are valid in a resource name and are different strings. IAM and audit logs return the number; documentation shows the ID.",
+      input: "projects/764086051850/locations/us-central1/services/api",
+      expectFinding: "GCPNAME-PROJECT-NUMBER",
+    },
+    {
+      label: "A region where a zone belongs",
+      shows: "A zone is a region plus a letter, and the request resolves to nothing with an error about the instance rather than the location",
+      input: "projects/my-app-prod/zones/us-central1/instances/web-1",
+      expectFinding: "GCPNAME-REGION-IN-ZONE",
+    },
+    {
+      label: "The default Compute Engine account",
+      shows: "Built from the project NUMBER, unlike the App Engine default which uses the ID, and holding Editor on the project unless that grant was disabled",
+      input: "764086051850-compute@developer.gserviceaccount.com",
+      expectFinding: "GCPNAME-DEFAULT-SA",
+    },
+    {
+      label: "An address on the wrong domain",
+      shows: "A user-managed account ends in .iam.gserviceaccount.com, and the plain domain belongs to Google-managed service agents",
+      input: "app@my-app-prod.gserviceaccount.com",
+      expectFinding: "GCPNAME-SA-DOMAIN",
+    },
+  ],
+
+  "gcp-cloud-run-config-analyzer": [
+    {
+      label: "The default, which stops background work",
+      shows: "No cpu-throttling annotation means CPU is throttled between requests, so anything after the response pauses until the next one arrives",
+      input: '{"metadata":{"name":"payments-api"},"spec":{"template":{"metadata":{"annotations":{}},"spec":{"containerConcurrency":80,"timeoutSeconds":300,"containers":[{"resources":{"limits":{"cpu":"1","memory":"512Mi"}}}]}}}}',
+      expectFinding: "RUN-CPU-THROTTLED",
+    },
+    {
+      label: "Memory sized for one request",
+      shows: "512 MiB across 80 concurrent requests is 6 MiB each, and the container is killed with a 503 whose logs show the kill rather than the cause",
+      input: '{"metadata":{"name":"api"},"spec":{"template":{"metadata":{"annotations":{"run.googleapis.com/cpu-throttling":"false"}},"spec":{"containerConcurrency":80,"timeoutSeconds":300,"serviceAccountName":"api@p.iam.gserviceaccount.com","containers":[{"resources":{"limits":{"cpu":"1","memory":"512Mi"}}}]}}}}',
+      expectFinding: "RUN-CONCURRENCY-MEMORY",
+    },
+    {
+      label: "A pairing that will not deploy",
+      shows: "8 GiB of memory requires at least 4 CPU. The rejection names the CPU, so the field people change is the wrong one.",
+      input: '{"metadata":{"name":"api"},"spec":{"template":{"metadata":{"annotations":{"run.googleapis.com/cpu-throttling":"false"}},"spec":{"containerConcurrency":1,"timeoutSeconds":300,"serviceAccountName":"api@p.iam.gserviceaccount.com","containers":[{"resources":{"limits":{"cpu":"1","memory":"8Gi"}}}]}}}}',
+      expectFinding: "RUN-CPU-MEMORY-PAIR",
+    },
+    {
+      label: "Warm and frozen",
+      shows: "min-instances keeps instances alive and CPU throttling means they cannot do anything while idle, so only the container start is saved",
+      input: '{"metadata":{"name":"api"},"spec":{"template":{"metadata":{"annotations":{"autoscaling.knative.dev/minScale":"2"}},"spec":{"containerConcurrency":8,"timeoutSeconds":300,"serviceAccountName":"api@p.iam.gserviceaccount.com","containers":[{"resources":{"limits":{"cpu":"1","memory":"2Gi"}}}]}}}}',
+      expectFinding: "RUN-MIN-INSTANCES-THROTTLED",
+    },
+  ],
+
+  "gcp-pubsub-subscription-analyzer": [
+    {
+      label: "The ten second default",
+      shows: "Past it the message is redelivered while the first attempt is still running, which is what most duplicate delivery actually is",
+      input: '{"name":"projects/p/subscriptions/orders","topic":"projects/p/topics/orders","ackDeadlineSeconds":10,"messageRetentionDuration":"604800s"}',
+      expectFinding: "PUBSUB-DEFAULT-ACK-DEADLINE",
+    },
+    {
+      label: "A dead letter policy with no permissions",
+      shows: "Two IAM grants are needed and neither is created for you. Without them the policy is visible in the console and inert.",
+      input: '{"name":"projects/p/subscriptions/orders","topic":"projects/p/topics/orders","ackDeadlineSeconds":120,"messageRetentionDuration":"604800s","deadLetterPolicy":{"deadLetterTopic":"projects/p/topics/orders-dead","maxDeliveryAttempts":5}}',
+      expectFinding: "PUBSUB-DLQ-PERMISSIONS",
+    },
+    {
+      label: "A push endpoint anyone can post to",
+      shows: "Without an OIDC token the endpoint cannot tell a Pub/Sub delivery from anyone else, and a push URL is not a secret",
+      input: '{"name":"projects/p/subscriptions/hook","topic":"projects/p/topics/events","ackDeadlineSeconds":60,"messageRetentionDuration":"604800s","pushConfig":{"pushEndpoint":"https://api.example.com/pubsub"}}',
+      expectFinding: "PUBSUB-PUSH-NO-OIDC",
+    },
+    {
+      label: "The policy that deletes the subscription",
+      shows: "The expiration policy removes the SUBSCRIPTION after 31 days of inactivity, so a consumer down longer loses every message published meanwhile",
+      input: '{"name":"projects/p/subscriptions/rare","topic":"projects/p/topics/rare","ackDeadlineSeconds":60,"messageRetentionDuration":"604800s","expirationPolicy":{"ttl":"2678400s"}}',
+      expectFinding: "PUBSUB-EXPIRATION",
+    },
+  ],
+
   "azure-nsg-rule-analyzer": [
     {
       label: "A deny that is never reached",

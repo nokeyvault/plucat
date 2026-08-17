@@ -1039,6 +1039,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "aws",
     keyword: "aws arn decoder parser",
+    seeAlso: [
+      {
+        to: "gcp-resource-name-parser",
+        why: "for the same job on GCP, where one ARN is replaced by four different name forms",
+      },
+    ],
   },
   {
     slug: "cloud-tagging-policy-validator",
@@ -2810,6 +2816,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "aws",
     keyword: "s3 lifecycle policy analyzer",
+    seeAlso: [
+      {
+        to: "azure-blob-lifecycle-policy-analyzer",
+        why: "for the same question on Azure Blob Storage, where the minimum storage durations are longer and the penalty is larger",
+      },
+    ],
   },
   {
     slug: "s3-presigned-url-decoder",
@@ -2834,6 +2846,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "aws",
     keyword: "lambda config analyzer",
+    seeAlso: [
+      {
+        to: "gcp-cloud-run-config-analyzer",
+        why: "for the same question on Cloud Run, where concurrency is per instance and CPU is throttled between requests",
+      },
+    ],
   },
   {
     slug: "sqs-visibility-timeout-calculator",
@@ -2846,6 +2864,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "aws",
     keyword: "sqs visibility timeout calculator",
+    seeAlso: [
+      {
+        to: "gcp-pubsub-subscription-analyzer",
+        why: "for the same question on Pub/Sub, where the client library extends the deadline for you up to a limit you probably have not set",
+      },
+    ],
   },
   {
     slug: "eventbridge-pattern-tester",
@@ -4187,6 +4211,116 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
+    slug: "azure-resource-name-validator",
+    name: "Azure Resource Name Validator",
+    short: "Azure names",
+    tagline: "One set of rules per provider",
+    description:
+      "Check Azure resource names against their own provider's rules: length, character set, and which types are globally unique because they become DNS labels.",
+    icon: "M4 6h16 M4 12h10 M4 18h13 M18 10l3 3-3 3",
+    status: "live",
+    category: "azure",
+    keyword: "azure naming rules validator",
+    seeAlso: [
+      {
+        to: "azure-resource-id-parser",
+        why: "to read a resource id you already have, which carries the subscription and resource group the name sits inside",
+      },
+    ],
+  },
+  {
+    slug: "azure-blob-lifecycle-policy-analyzer",
+    name: "Azure Blob Lifecycle Policy Analyzer",
+    short: "Blob lifecycle",
+    tagline: "The tier you leave early is billed anyway",
+    description:
+      "Check an Azure blob lifecycle policy for early deletion penalties, rules that match nothing without access tracking, and deletes with no prefix filter.",
+    icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7 M9 14l2 2 4-4",
+    status: "live",
+    category: "azure",
+    keyword: "azure blob lifecycle policy",
+    seeAlso: [
+      {
+        to: "s3-lifecycle-policy-analyzer",
+        why: "for the same question on S3, where the minimum storage durations differ and the transition rules do too",
+      },
+    ],
+  },
+  {
+    slug: "gcp-resource-name-parser",
+    name: "GCP Resource Name Parser",
+    short: "GCP names",
+    tagline: "Project ID is not project number",
+    description:
+      "Read a GCP resource name in any form: relative, full, self link or service account email. Names the project, the location, and whether it is an ID or a number.",
+    icon: "M3 12h4l3-7 4 14 3-7h4",
+    status: "live",
+    category: "gcp",
+    keyword: "gcp resource name project number",
+    seeAlso: [
+      {
+        to: "gcp-iam-policy-analyzer",
+        why: "because IAM bindings return project numbers and service account emails, which is where most of these names come from",
+      },
+      {
+        to: "aws-arn-decoder",
+        why: "for the same job on AWS, where one ARN format replaces four Google forms",
+      },
+      {
+        to: "gcp-cloud-run-config-analyzer",
+        why: "if the name is a Cloud Run service, because the service account it runs as is the part of its configuration that matters most",
+      },
+    ],
+  },
+  {
+    slug: "gcp-cloud-run-config-analyzer",
+    name: "GCP Cloud Run Config Analyzer",
+    short: "Cloud Run",
+    tagline: "No CPU between requests",
+    description:
+      "Check a Cloud Run service for CPU throttled between requests, memory shared across concurrent requests, and a CPU and memory pairing that will not deploy.",
+    icon: "M5 12a7 7 0 0 1 7-7 M19 12a7 7 0 0 1-7 7 M12 5l3 3-3 3 M12 19l-3-3 3-3",
+    status: "live",
+    category: "gcp",
+    keyword: "cloud run cpu throttling concurrency",
+    seeAlso: [
+      {
+        to: "lambda-config-analyzer",
+        why: "for the same question on Lambda, where concurrency is one request per instance and the trade-offs invert",
+      },
+      {
+        to: "gcp-resource-name-parser",
+        why: "to read the service account name it runs as, and tell a default one from a dedicated one",
+      },
+      {
+        to: "gcp-pubsub-subscription-analyzer",
+        why: "if the service is a Pub/Sub push endpoint, because there the HTTP response is the ack and the deadline is the subscription's",
+      },
+    ],
+  },
+  {
+    slug: "gcp-pubsub-subscription-analyzer",
+    name: "GCP Pub/Sub Subscription Analyzer",
+    short: "Pub/Sub",
+    tagline: "Duplicates are the ack deadline",
+    description:
+      "Check a Pub/Sub subscription for the ack deadline behind duplicate delivery, a dead letter policy missing its IAM grants, and an expiration policy that deletes it.",
+    icon: "M4 6h16v10H9l-5 4z M8 10h8 M8 13h5",
+    status: "live",
+    category: "gcp",
+    keyword: "pubsub ack deadline dead letter",
+    seeAlso: [
+      {
+        to: "sqs-visibility-timeout-calculator",
+        why: "for the same question on SQS, where the visibility timeout is the ack deadline and nothing extends it for you",
+      },
+      {
+        to: "gcp-cloud-run-config-analyzer",
+        why: "if the subscriber is a Cloud Run push endpoint, because there the HTTP response is the ack and CPU throttling stops anything after it",
+      },
+    ],
+  },
+  {
     slug: "azure-nsg-rule-analyzer",
     name: "Azure NSG Rule Analyzer",
     short: "Azure NSG",
@@ -4268,6 +4402,10 @@ export const TOOLS: Tool[] = [
         to: "azure-rbac-role-analyzer",
         why: "because a resource ID is what a role assignment scope is, and the scope decides how far down the grant reaches",
       },
+      {
+        to: "azure-resource-name-validator",
+        why: "before creating one, because the rules differ per provider and a globally unique type competes with every other tenant",
+      },
     ],
   },
   {
@@ -4301,6 +4439,10 @@ export const TOOLS: Tool[] = [
       {
         to: "gcp-firewall-rule-analyzer",
         why: "for the network half: IAM decides what a caller may do, the firewall decides whether the packet arrives at all",
+      },
+      {
+        to: "gcp-resource-name-parser",
+        why: "to read the members and resources a binding names, including which of them is a project number rather than an ID",
       },
     ],
   },

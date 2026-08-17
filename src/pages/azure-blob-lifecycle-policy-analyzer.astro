@@ -1,0 +1,128 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The tier you leave early is the tier you pay for anyway",
+  intro:
+    "A lifecycle policy is a short JSON document that decides a large part of a storage bill, and its most expensive rule is one the portal never computes for you.",
+  sections: [
+    {
+      heading: "Every cool tier has a minimum storage duration",
+      body: "Cool is 30 days, cold is 90, archive is 180. Move a blob out before the minimum, whether to another tier or to a delete, and the remaining days are billed anyway at that tier's rate. So a policy that archives on day 60 and deletes on day 90 charges 180 days of archive for 30 days of storage. It reads as a saving and is a penalty, and the arithmetic is the whole reason this page exists.",
+      example: `tierToArchive  day  60
+delete         day  90     30 days in archive
+
+archive minimum is 180
+you are billed for 180 and used 30`,
+    },
+    {
+      heading: "lastAccessTime does nothing until access tracking is on",
+      body: "Access time tracking is off by default on a storage account. A rule using daysAfterLastAccessTimeGreaterThan is accepted, validates, deploys, and matches no blob ever, because nothing has a last access time to compare against. There is no warning, because the policy itself is perfectly legal. This is the rule that gets written, shipped and forgotten for a year while the data it was meant to remove accumulates.",
+      example: `az storage account blob-service-properties update \\
+  --enable-last-access-tracking true
+
+It records from that moment on, so the rule
+still will not fire until the threshold has
+passed since you enabled it.`,
+    },
+    {
+      heading: "Archive is offline",
+      body: "A blob in archive cannot be read at all. A GET fails until it has been rehydrated, which takes up to 15 hours at standard priority, under an hour at high priority, and costs a rehydration fee on top of the tier price. Anything that reads this prefix starts failing on the day the rule fires, with an error about the tier rather than about the blob. Cold is online and its 90 day minimum is still most of the saving.",
+    },
+    {
+      heading: "Base blobs measure from modification, snapshots from creation",
+      body: "daysAfterModificationGreaterThan applies to a base blob. daysAfterCreationGreaterThan applies to a snapshot or a version, which are immutable and have no modification time. Swap them and the service rejects the policy, which is at least loud, and the field names are similar enough that it happens on the first attempt most times.",
+    },
+    {
+      heading: "An empty filter is the whole storage account",
+      body: "Not a narrow filter, all of it. A retention rule written for one container deletes from every container, including ones created later by somebody who never saw this policy. prefixMatch takes a list, and the first segment is the CONTAINER name rather than a path inside it, so [\"logs/\"] means the logs container and not a logs folder in each of them.",
+    },
+    {
+      heading: "Nothing happens today",
+      body: "The policy runs once a day. After adding or editing one, up to 24 hours pass before it is applied and up to another 24 before the actions complete. On a large account the run itself takes time and blobs are processed in no particular order. So the first afternoon of \"it deleted nothing\" is the expected behaviour, and deleting something you need gone now means deleting it directly.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the policy, not the account. It does not know which tier a blob is in now, whether access tracking is enabled, how much data each prefix holds, or whether anything still reads what you are about to archive. Those decide what the policy actually costs, and all four need a look at the account rather than at the JSON. What it can tell you is which rules will not work and which transitions are billed for time you do not use.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "rules": [
+    {
+      "name": "archive-old-logs",
+      "enabled": true,
+      "type": "Lifecycle",
+      "definition": {
+        "filters": {
+          "blobTypes": ["blockBlob"],
+          "prefixMatch": ["logs/"]
+        },
+        "actions": {
+          "baseBlob": {
+            "tierToCool": { "daysAfterModificationGreaterThan": 30 },
+            "tierToArchive": { "daysAfterModificationGreaterThan": 60 },
+            "delete": { "daysAfterModificationGreaterThan": 90 }
+          },
+          "snapshot": {
+            "delete": { "daysAfterCreationGreaterThan": 30 }
+          }
+        }
+      }
+    },
+    {
+      "name": "clean-unused",
+      "enabled": true,
+      "type": "Lifecycle",
+      "definition": {
+        "filters": { "blobTypes": ["blockBlob"] },
+        "actions": {
+          "baseBlob": {
+            "delete": { "daysAfterLastAccessTimeGreaterThan": 180 }
+          }
+        }
+      }
+    }
+  ]
+}`;
+---
+
+<Tool slug="azure-blob-lifecycle-policy-analyzer">
+  <span
+    slot="intro"
+    set:html={"Read an Azure Blob Storage lifecycle policy for what it costs: transitions that leave a tier before its minimum storage duration and are billed for the rest anyway, rules that match nothing, and deletes with no prefix filter."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Lifecycle management policy JSON"
+    accept=".json,.txt"
+    runLabel="Check the policy"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeBlobLifecyclePolicy } from "../lib/tools/azure-storage";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure Blob Lifecycle Policy Analyzer",
+      analyze: analyzeBlobLifecyclePolicy,
+      exportName: "blob-lifecycle-check",
+    });
+  }
+</script>
