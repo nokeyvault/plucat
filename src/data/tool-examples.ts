@@ -395,6 +395,66 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  "azure-nsg-rule-analyzer": [
+    {
+      label: "A deny that is never reached",
+      shows: "Evaluation stops at the first match, so a catch-all allow at 200 makes the deny at 300 dead. Both are listed in the portal and both look correct.",
+      input: '[{"name":"AllowEverything","priority":200,"direction":"Inbound","access":"Allow","protocol":"*","sourceAddressPrefix":"*","sourcePortRange":"*","destinationAddressPrefix":"*","destinationPortRange":"*"},\n {"name":"DenySQL","priority":300,"direction":"Inbound","access":"Deny","protocol":"Tcp","sourceAddressPrefix":"*","sourcePortRange":"*","destinationAddressPrefix":"*","destinationPortRange":"1433"}]',
+      expectFinding: "NSG-UNREACHABLE",
+    },
+    {
+      label: "RDP open to the internet",
+      shows: "A source of * is the whole internet, and 3389 is found by scanners within minutes of being exposed",
+      input: '[{"name":"AllowRDP","priority":110,"direction":"Inbound","access":"Allow","protocol":"Tcp","sourceAddressPrefix":"*","sourcePortRange":"*","destinationAddressPrefix":"*","destinationPortRange":"3389"}]',
+      expectFinding: "NSG-INTERNET-SENSITIVE-PORT",
+    },
+    {
+      label: "A priority outside the user range",
+      shows: "Azure reserves everything below 100 and above 4096 for its own defaults, so this rule will not deploy",
+      input: '[{"name":"AllowHTTPS","priority":50,"direction":"Inbound","access":"Allow","protocol":"Tcp","sourceAddressPrefix":"Internet","sourcePortRange":"*","destinationAddressPrefix":"*","destinationPortRange":"443"}]',
+      expectFinding: "NSG-PRIORITY-RANGE",
+    },
+    {
+      label: "An NSG that looks closed",
+      shows: "Nothing denies the virtual network, so AllowVnetInBound at 65000 still admits every other subnet and anything peered",
+      input: '[{"name":"AllowHTTPS","priority":100,"direction":"Inbound","access":"Allow","protocol":"Tcp","sourceAddressPrefix":"Internet","sourcePortRange":"*","destinationAddressPrefix":"*","destinationPortRange":"443"}]',
+      expectFinding: "NSG-VNET-OPEN-BY-DEFAULT",
+    },
+  ],
+
+  "gcp-firewall-rule-analyzer": [
+    {
+      label: "An allow and a deny at one priority",
+      shows: "GCP breaks the tie in favour of the deny, which is the opposite of a first-match model and the opposite of an ordering guess",
+      input: '[{"name":"allow-ssh","priority":1000,"direction":"INGRESS","allowed":[{"IPProtocol":"tcp","ports":["22"]}],"sourceRanges":["10.0.0.0/8"],"targetTags":["web"]},\n {"name":"deny-ssh","priority":1000,"direction":"INGRESS","denied":[{"IPProtocol":"tcp","ports":["22"]}],"sourceRanges":["10.0.0.0/8"],"targetTags":["web"]}]',
+      expectFinding: "GCPFW-PRIORITY-TIE",
+    },
+    {
+      label: "A rule with no target",
+      shows: "An empty target is every instance in the network, including ones created later by someone who never saw this rule",
+      input: '[{"name":"allow-internal","priority":1000,"direction":"INGRESS","allowed":[{"IPProtocol":"tcp","ports":["8080"]}],"sourceRanges":["10.0.0.0/8"]}]',
+      expectFinding: "GCPFW-NO-TARGET",
+    },
+    {
+      label: "A protocol with no ports",
+      shows: "An empty ports list means every port, which reads as the opposite. From 0.0.0.0/0 that is the internet to everything.",
+      input: '[{"name":"allow-all","priority":900,"direction":"INGRESS","allowed":[{"IPProtocol":"tcp"}],"sourceRanges":["0.0.0.0/0"],"targetTags":["web"]}]',
+      expectFinding: "GCPFW-PUBLIC-ALL",
+    },
+    {
+      label: "SSH through IAP, and SSH to the world",
+      shows: "Both rules open port 22 and only one is a problem. 35.235.240.0/20 is Identity-Aware Proxy, not the internet, and a tool that flags it is a tool people stop reading.",
+      input: '[{"name":"allow-ssh-iap","priority":1000,"direction":"INGRESS","allowed":[{"IPProtocol":"tcp","ports":["22"]}],"sourceRanges":["35.235.240.0/20"],"targetTags":["bastion"],"logConfig":{"enable":true}},\n {"name":"allow-ssh-world","priority":1000,"direction":"INGRESS","allowed":[{"IPProtocol":"tcp","ports":["22"]}],"sourceRanges":["0.0.0.0/0"],"targetTags":["web"],"logConfig":{"enable":true}}]',
+      expectFinding: "GCPFW-PUBLIC-SENSITIVE-PORT",
+    },
+    {
+      label: "An egress rule with a source",
+      shows: "Egress filters on destinationRanges. A source here is either rejected or ignored, and if it is ignored the rule is far broader than it reads.",
+      input: '[{"name":"allow-out","priority":1000,"direction":"EGRESS","allowed":[{"IPProtocol":"tcp","ports":["443"]}],"sourceRanges":["10.0.0.0/8"],"targetTags":["web"]}]',
+      expectFinding: "GCPFW-EGRESS-SOURCE",
+    },
+  ],
+
   "azure-rbac-role-analyzer": [
     {
       label: "The role that denies nothing",
@@ -858,6 +918,64 @@ service:
       shows: "Inheritance is usually right and worth stating. A subdomain nobody watches is the easiest way to spoof a brand.",
       input: "v=DMARC1; p=reject; rua=mailto:dmarc@example.com",
       expectFinding: "DMARC-NO-SP",
+    },
+  ],
+
+  // The DKIM keys below are real 1024 and 2048 bit RSA public keys generated for
+  // this repository, never used to sign anything. They are here because the key
+  // size is read out of the DER, so an example with a fake key would demonstrate
+  // nothing at all.
+  "dkim-record-checker": [
+    {
+      label: "An empty p",
+      shows: "Not a missing value: RFC 6376 defines it as a revocation, so every signature under this selector fails",
+      input: "v=DKIM1; k=rsa; p=",
+      expectFinding: "DKIM-REVOKED",
+    },
+    {
+      label: "A 1024-bit key",
+      shows: "The size is read out of the key itself, and 1024 verifies everywhere, which is why so many are still published",
+      input: "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCem894SdsUExGt2O8IBiA95grNiyHUbQE4lU43Zd+WJGeesDefAgEVosN7c9JkDFms689P0ZHf0M3Qm/Hd7JOlBkB+iCet0pLoIF2F06WVluuUj5rYKtrreHEUu6qeFDr57otmiDIaPi3Ws8KkVHeXs9f8x1LmbF8Im6NlfqmEqwIDAQAB",
+      expectFinding: "DKIM-KEY-1024",
+    },
+    {
+      label: "Testing mode left in",
+      shows: "t=y asks verifiers to ignore failures, so DKIM is configured, visible, and enforcing nothing",
+      input: "v=DKIM1; k=rsa; t=y; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu5bV2Kvuw5gYjvwMmnwAzSjH3ptZnEAi12Mma2a6Nx1J/UDOnVsyxk2gXMAjc42za3Lx0sLwntuIS8/rZ5nAXutacGS8fe4zkQjtnehPmoCi4ZMLoRaQh04rcyCmRuj8DYaswXtX2nnisw5p+6OtSIS3/fWyF8hJe/sfFlZfokm5vGFfBqD1jb7xPfHzgP1XiJiRhoUdPo0jFJImMJLVJgRvxwEHTcVmvyMqfviH0ihlRdUkxvBXDS6OqDWZqS+fU7bp+e5njfXNJu4szE9D4V5n2jpYyL6hkXxxKZUGXA3GxXgSLJszchwf0CKiLWWbW56Mx+MrGU51zCEnuEH0bQIDAQAB",
+      expectFinding: "DKIM-TESTING-MODE",
+    },
+    {
+      label: "A private key in DNS",
+      shows: "The bytes decode and are not a SubjectPublicKeyInfo, which is what a pasted private key looks like from here",
+      input: "v=DKIM1; k=rsa; p=aGVsbG8gd29ybGQ=",
+      expectFinding: "DKIM-KEY-NOT-SPKI",
+    },
+  ],
+
+  "dns-record-checker": [
+    {
+      label: "An MX with no trailing dot",
+      shows: "It becomes mail.example.com.example.com, the zone loads, and mail stops with no error anywhere",
+      input: "$ORIGIN example.com.\n$TTL 3600\n@ IN SOA ns1.example.com. h.example.com. 1 7200 3600 1209600 300\n@ IN NS ns1.example.com.\n@ IN NS ns2.example.com.\n@ IN MX 10 mail.example.com",
+      expectFinding: "DNS-RELATIVE-TARGET",
+    },
+    {
+      label: "A verification TXT beside a CNAME",
+      shows: "RFC 1034 forbids a CNAME sharing a name, so which record answers depends on the resolver asking",
+      input: '$ORIGIN example.com.\n$TTL 3600\n@ IN SOA ns1.example.com. h.example.com. 1 7200 3600 1209600 300\n@ IN NS ns1.example.com.\n@ IN NS ns2.example.com.\nwww IN CNAME cdn.example.net.\nwww IN TXT "verification=abc123"',
+      expectFinding: "DNS-CNAME-AND-OTHER",
+    },
+    {
+      label: "A second SPF record for a second sender",
+      shows: "Two is a permerror, and a permerror means SPF is ignored entirely: adding a sender removed them all",
+      input: '$ORIGIN example.com.\n$TTL 3600\n@ IN SOA ns1.example.com. h.example.com. 1 7200 3600 1209600 300\n@ IN NS ns1.example.com.\n@ IN NS ns2.example.com.\n@ IN TXT "v=spf1 include:_spf.google.com ~all"\n@ IN TXT "v=spf1 include:mailgun.org ~all"',
+      expectFinding: "DNS-MULTIPLE-SPF",
+    },
+    {
+      label: "An MX pointing at an alias",
+      shows: "RFC 2181 forbids it, and resolvers disagree about whether to chase it, so it works from wherever you tested",
+      input: "$ORIGIN example.com.\n$TTL 3600\n@ IN SOA ns1.example.com. h.example.com. 1 7200 3600 1209600 300\n@ IN NS ns1.example.com.\n@ IN NS ns2.example.com.\nmail IN CNAME host.mailprovider.net.\n@ IN MX 10 mail.example.com.",
+      expectFinding: "DNS-TARGET-IS-CNAME",
     },
   ],
 

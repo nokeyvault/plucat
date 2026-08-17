@@ -22,6 +22,7 @@
 // resolving them: the count is a floor, and the page says so.
 
 import type { AnalysisResult, Finding, Severity, Lens } from "./findings";
+import { parseSpki } from "./x509";
 
 const f = (
   id: string, severity: Severity, lens: Lens, title: string,
@@ -421,5 +422,337 @@ export function analyzeDmarc(input: string): AnalysisResult {
     findings,
     formatted: panel.join("\n"),
     formattedLabel: "Policy",
+  };
+}
+
+// --- DKIM ---------------------------------------------------------------------
+//
+// A DKIM record is the PUBLIC KEY, published at
+// `selector._domainkey.yourdomain` as TXT. Three things about it are worth a
+// tool, and none of them is syntax:
+//
+//   **An empty `p=` is a REVOCATION, not a missing value.** RFC 6376 section
+//   3.6.1 says a key record with an empty p is a revoked key, and a verifier
+//   that finds one treats every signature made with that selector as failing.
+//   A DNS interface that trims the long value, or a copy-paste that loses it,
+//   publishes a revocation that looks like a typo.
+//
+//   **`t=y` turns DKIM off while leaving it visible.** Testing mode tells
+//   verifiers not to treat a failure as a failure. It belongs in the first day
+//   of a rollout and nowhere after, and it is invisible in every "is DKIM set
+//   up" check that only looks for the record's existence.
+//
+//   **The key size is in the key, not in the record.** `p=` is base64 of a
+//   SubjectPublicKeyInfo, so the modulus size is readable without any network
+//   access at all. 1024-bit RSA is still widely published and is below what
+//   RFC 8301 tells signers to use.
+//
+// No DNS is performed, here as everywhere on this site. What is pasted is the
+// record; what comes back is what that record says.
+
+/** Tag names a DKIM key record may carry, per RFC 6376 section 3.6.1. */
+export const DKIM_KNOWN_TAGS = new Set(["v", "h", "k", "n", "p", "s", "t", "g"]);
+
+export interface DkimParse {
+  tags: Map<string, string>;
+  errors: string[];
+}
+
+export const parseDkim = (record: string): DkimParse => {
+  const tags = new Map<string, string>();
+  const errors: string[] = [];
+
+  // A long key is published as several quoted strings which the resolver
+  // concatenates with NOTHING between them. Every dig output and every control
+  // panel shows the quotes, so strip them and join, rather than treating the
+  // whitespace between chunks as a separator: inserting one space into the
+  // base64 is the difference between a valid key and an unparseable one.
+  const joined = /"/.test(record)
+    ? [...record.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join("")
+    : record.trim();
+
+  for (const part of joined.split(";").map((x) => x.trim()).filter(Boolean)) {
+    const eq = part.indexOf("=");
+    if (eq === -1) { errors.push(`"${part}" is not a tag=value pair`); continue; }
+    const key = part.slice(0, eq).trim().toLowerCase();
+    // The value of p contains "=" as base64 padding, so only the FIRST equals
+    // separates the tag from its value.
+    const value = part.slice(eq + 1).trim();
+    if (tags.has(key)) errors.push(`The ${key} tag appears more than once`);
+    tags.set(key, value);
+  }
+  return { tags, errors };
+};
+
+/**
+ * The base64 in p=, with the whitespace RFC 6376 permits inside it removed.
+ *
+ * The strip is deliberately redundant: `atob` implements forgiving-base64
+ * decode, which already discards ASCII whitespace. It is kept because the
+ * intent, that folding whitespace is part of the value and not a corruption of
+ * it, should be visible here rather than inherited from a subtlety of the
+ * platform. A mutation removing it survives the harness for that reason.
+ *
+ * There is no separate character-class guard. `atob` throws on anything that is
+ * not base64, including base64url's `-` and `_`, so a regex in front of it was
+ * dead code and a surviving mutation said so.
+ */
+const keyBytes = (p: string): Uint8Array | null => {
+  const clean = p.replace(/\s+/g, "");
+  if (clean === "") return null;
+  try {
+    const binary = atob(clean);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+};
+
+export function analyzeDkim(input: string): AnalysisResult {
+  if (input.trim() === "") {
+    return empty("Paste a DKIM key record, the TXT value at selector._domainkey.yourdomain. It usually starts v=DKIM1.");
+  }
+
+  // dig prints the owner name, TTL, class and type before the value. Keep only
+  // what is to the right of TXT, so a whole `dig TXT` line pastes and works.
+  const stripped = input
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*;/.test(l))
+    .map((l) => l.replace(/^\S+\s+\d+\s+IN\s+TXT\s+/i, "").trim())
+    .filter((l) => l !== "")
+    .join(" ");
+
+  const parsed = parseDkim(stripped);
+  const findings: Finding[] = [];
+  const tag = (k: string) => parsed.tags.get(k);
+
+  for (const e of parsed.errors) {
+    findings.push(f("DKIM-MALFORMED", "high", "validity", e, "record",
+      "A tag a verifier cannot parse is ignored, and if the unparseable tag is p there is no key.",
+      "Tags are name=value separated by semicolons."));
+  }
+
+  const version = tag("v");
+  if (version === undefined) {
+    // v is optional per the RFC when the record is unambiguous, and every real
+    // signer publishes it, so its absence is worth saying and is not an error.
+    findings.push(f(
+      "DKIM-NO-VERSION", "low", "validity",
+      "No v=DKIM1 tag",
+      "v",
+      "RFC 6376 allows the version tag to be omitted, and every mainstream provider publishes it. Its absence usually means the record was hand-written, or that a TXT record which is not a DKIM key has been pasted here.",
+      "Add v=DKIM1 as the first tag.",
+    ));
+  } else if (version.toUpperCase() !== "DKIM1") {
+    findings.push(f(
+      "DKIM-BAD-VERSION", "critical", "validity",
+      `v=${version} is not a DKIM version`,
+      "v",
+      "DKIM1 is the only value. A verifier that does not recognise the version discards the record, so the selector resolves to nothing usable and every signature under it fails.",
+      "Use v=DKIM1.",
+    ));
+  }
+
+  // --- p, which is the whole record ------------------------------------------
+  const p = tag("p");
+  const pClean = (p ?? "").replace(/\s+/g, "");
+  let keyInfo: { algorithm: string; bits?: number; curve?: string } | null = null;
+
+  if (p === undefined) {
+    findings.push(f(
+      "DKIM-NO-KEY", "critical", "validity",
+      "There is no p= tag, so there is no key",
+      "p",
+      "Without a public key a verifier has nothing to check the signature against. Every message signed with this selector fails DKIM, and if DMARC is enforcing and SPF does not align, it is not delivered.",
+      "Republish the record from your provider. The p value is the long part, and the part most often lost in transit.",
+    ));
+  } else if (pClean === "") {
+    findings.push(f(
+      "DKIM-REVOKED", "critical", "security",
+      "p= is empty, which publishes this key as REVOKED",
+      "p",
+      "An empty p is not a missing value. RFC 6376 section 3.6.1 defines it as a revocation, so a verifier reading this record concludes the key was withdrawn and treats every signature made with this selector as a failure. It is a working DKIM setup switched off by a record that looks merely incomplete, which is why it survives so long: nothing about it looks broken.",
+      "If the selector is still in use, republish the full public key. If it is genuinely retired, an empty record is the correct way to say so, and the signer should stop using the selector.",
+    ));
+  } else {
+    const bytes = keyBytes(pClean);
+    if (bytes === null) {
+      findings.push(f(
+        "DKIM-KEY-NOT-BASE64", "critical", "validity",
+        "The p= value is not valid base64",
+        "p",
+        "The usual cause is a record split across several TXT strings and rejoined with a space or a newline between the chunks. The resolver concatenates them with nothing in between, so any separator that survives into the value corrupts the key.",
+        "Rejoin the quoted strings with nothing between them. Whitespace inside the base64 is permitted by the RFC and is stripped before decoding; a character that is not base64 at all is not.",
+      ));
+    } else {
+      keyInfo = parseSpki(bytes);
+      if (keyInfo === null) {
+        findings.push(f(
+          "DKIM-KEY-NOT-SPKI", "critical", "validity",
+          "The p= value decodes, but it is not a SubjectPublicKeyInfo",
+          "p",
+          "DKIM publishes the key in SPKI form, which is what openssl writes between BEGIN PUBLIC KEY and END PUBLIC KEY. Bytes that decode to something else are usually one of two things: a PRIVATE key pasted by mistake, or the PEM header and footer lines left in and base64-decoded along with the body.",
+          "Publish only the base64 body of the public key, with no BEGIN or END lines. If this is a private key, rotate it: it has been in public DNS.",
+        ));
+      } else {
+        const k = (tag("k") ?? "rsa").toLowerCase();
+        const declared = k === "ed25519" ? "Ed25519" : k === "rsa" ? "RSA" : k;
+        if (keyInfo.algorithm.toLowerCase() !== declared.toLowerCase()) {
+          findings.push(f(
+            "DKIM-KEY-TYPE-MISMATCH", "critical", "validity",
+            `k=${k} but the key in p= is ${keyInfo.algorithm}`,
+            "k",
+            "The verifier reads k to decide how to interpret the key and how to check the signature. When the two disagree, verification fails for a reason the record itself explains and nothing in a delivery report will.",
+            `Set k=${keyInfo.algorithm.toLowerCase()}, or republish a ${k} key.`,
+            `k=${k}, key is ${keyInfo.algorithm}${keyInfo.bits !== undefined ? ` ${keyInfo.bits}-bit` : ""}`,
+          ));
+        }
+
+        if (keyInfo.algorithm === "RSA" && keyInfo.bits !== undefined) {
+          if (keyInfo.bits < 1024) {
+            findings.push(f(
+              "DKIM-KEY-TOO-SHORT", "critical", "security",
+              `The RSA key is ${keyInfo.bits} bits, below the 1024 minimum a verifier must accept`,
+              "p",
+              "RFC 8301 requires verifiers to treat keys shorter than 1024 bits as invalid, so a signature made with this key does not verify weakly, it does not verify at all at a conforming receiver.",
+              "Generate a 2048-bit key and publish it under a new selector before switching the signer over.",
+              `${keyInfo.bits}-bit RSA`,
+            ));
+          } else if (keyInfo.bits < 2048) {
+            findings.push(f(
+              "DKIM-KEY-1024", "high", "security",
+              `The RSA key is ${keyInfo.bits} bits, and 2048 is what RFC 8301 tells signers to use`,
+              "p",
+              "1024-bit keys verify everywhere, which is exactly why so many are still published: nothing breaks and nothing complains. They are within reach of an attacker with real resources, and a forged signature on your domain is worth more than the key is.",
+              "Rotate to 2048 bits: publish the new key under a new selector, wait for DNS to propagate, switch the signer, then remove the old selector rather than emptying it.",
+              `${keyInfo.bits}-bit RSA`,
+            ));
+          } else if (keyInfo.bits > 2048) {
+            findings.push(f(
+              "DKIM-KEY-OVER-2048", "medium", "reliability",
+              `The RSA key is ${keyInfo.bits} bits, which not every verifier will read`,
+              "p",
+              "RFC 8301 requires verifiers to handle up to 4096 bits and in practice some do not, partly because a key this large needs splitting across TXT strings and some DNS interfaces handle that badly. A key too large to be read is treated as no key.",
+              "2048 bits is the interoperable choice. Keep the larger key only if you have confirmed the receivers you care about accept it.",
+              `${keyInfo.bits}-bit RSA`,
+            ));
+          }
+        }
+
+        if (keyInfo.algorithm === "Ed25519") {
+          findings.push(f(
+            "DKIM-ED25519-ALONE", "medium", "reliability",
+            "Ed25519 is not verified everywhere yet",
+            "k",
+            "RFC 8463 defines ed25519-sha256 and support is far from universal. A receiver that does not implement it has a signature it cannot verify, which under a strict DMARC policy with no SPF alignment means the message does not arrive.",
+            "Sign with both: publish an RSA key under a second selector and have the signer attach both signatures. A verifier uses whichever it understands and ignores the other.",
+          ));
+        }
+      }
+    }
+  }
+
+  // --- the tags that quietly turn things off ---------------------------------
+  const t = (tag("t") ?? "").toLowerCase();
+  const flags = t.split(":").map((x) => x.trim()).filter(Boolean);
+  if (flags.includes("y")) {
+    findings.push(f(
+      "DKIM-TESTING-MODE", "high", "security",
+      "t=y is testing mode, so verifiers are asked to ignore failures",
+      "t",
+      "In testing mode a verifier must not treat a DKIM failure as a reason to act. The record exists, the signature is attached, every setup checker reports DKIM as configured, and none of it enforces anything. It is correct for the first day of a rollout and is routinely left in for years.",
+      "Remove t=y once you have seen signatures verifying in the DMARC aggregate reports.",
+    ));
+  }
+  if (flags.includes("s")) {
+    findings.push(f(
+      "DKIM-STRICT-SUBDOMAIN", "low", "reliability",
+      "t=s stops this key signing for subdomains",
+      "t",
+      "With t=s the domain in the signature's d= tag must match this one exactly, so mail from a subdomain signed with this key fails. That is a tighter posture and worth having deliberately; it breaks a working subdomain sender when it arrives by inheritance from a template.",
+      "Keep it if no subdomain signs with this selector. Remove it if one does.",
+    ));
+  }
+  for (const flag of flags) {
+    if (flag !== "y" && flag !== "s") {
+      findings.push(f("DKIM-UNKNOWN-FLAG", "low", "validity", `t=${flag} is not a defined flag`, "t",
+        "Verifiers ignore flags they do not recognise, so this does nothing rather than failing.",
+        "The only defined flags are y for testing and s for strict subdomain matching."));
+    }
+  }
+
+  const h = tag("h");
+  if (h !== undefined) {
+    const algorithms = h.split(":").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (algorithms.includes("sha1")) {
+      findings.push(f(
+        "DKIM-SHA1", "critical", "security",
+        "h= allows sha1, which RFC 8301 removed from DKIM",
+        "h",
+        "SHA-1 is broken for collision resistance, and RFC 8301 says signers must not use it and verifiers must treat it as insecure. Listing it here says this key may be used with it.",
+        "Use h=sha256, or drop the h tag entirely: its absence means any hash the verifier supports, and sha256 is the only one signers use.",
+      ));
+    }
+    const unknown = algorithms.filter((a) => a !== "sha1" && a !== "sha256");
+    if (unknown.length > 0) {
+      findings.push(f("DKIM-UNKNOWN-HASH", "medium", "validity", `h=${unknown.join(":")} is not a DKIM hash algorithm`, "h",
+        "A verifier that finds no hash it supports in this list cannot verify the signature at all.",
+        "The defined values are sha1, which is forbidden, and sha256."));
+    }
+  }
+
+  if (tag("g") !== undefined) {
+    findings.push(f(
+      "DKIM-G-TAG", "low", "validity",
+      "g= is from DomainKeys and was removed in DKIM",
+      "g",
+      "RFC 4871 dropped the granularity tag and RFC 6376 does not define it. Verifiers ignore it, so it neither restricts anything nor breaks anything, but it usually means the record came from a DomainKeys era template that may be wrong about more than this one tag.",
+      "Remove it, and check the rest of the record against your provider's current instructions.",
+    ));
+  }
+
+  const unknownTags = [...parsed.tags.keys()].filter((k) => !DKIM_KNOWN_TAGS.has(k));
+  if (unknownTags.length > 0) {
+    findings.push(f("DKIM-UNKNOWN-TAG", "low", "validity", `Tags a verifier will ignore: ${unknownTags.join(", ")}`, "record",
+      "Unrecognised tags are skipped rather than treated as errors, so these do nothing. A misspelled real tag looks exactly like this.",
+      "Check the spelling against v, h, k, n, p, s and t."));
+  }
+
+  const revoked = p !== undefined && pClean === "";
+  const panel = [
+    `Version    ${version ?? "(absent)"}`,
+    `Key type   ${tag("k") ?? "rsa (default)"}`,
+    `Key        ${p === undefined
+      ? "(absent)"
+      : revoked
+        ? "EMPTY, which is a revocation"
+        : keyInfo === null
+          ? "unreadable"
+          : `${keyInfo.algorithm}${keyInfo.bits !== undefined ? `, ${keyInfo.bits} bits` : ""}`}`,
+    `Hashes     ${h ?? "any the verifier supports (default)"}`,
+    `Flags      ${t === "" ? "(none)" : t}`,
+    `Notes      ${tag("n") ?? "(none)"}`,
+  ];
+
+  const criticals = findings.filter((x) => x.severity === "critical").length;
+  return {
+    verdict: {
+      ok: true,
+      title: revoked
+        ? "This record revokes the selector"
+        : criticals > 0
+          ? `${criticals} problem${criticals === 1 ? "" : "s"} that stop this key verifying`
+          : keyInfo !== null
+            ? `Valid, ${keyInfo.algorithm}${keyInfo.bits !== undefined ? ` ${keyInfo.bits}-bit` : ""}${flags.includes("y") ? ", in testing mode" : ""}`
+            : "Parsed, but the key could not be read",
+      detail: revoked
+        ? "Every signature made with this selector is treated as failing. That is what an empty p means, whether or not it was meant."
+        : "This is the key half. Whether a message verifies also depends on the signature your mail server attaches, which is not in DNS and is not visible here.",
+    },
+    findings,
+    formatted: panel.join("\n"),
+    formattedLabel: "Key record",
   };
 }

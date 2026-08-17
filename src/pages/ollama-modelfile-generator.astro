@@ -1,0 +1,83 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { OLLAMA_SECTIONS } from "../lib/tools/llm-serving";
+
+const explainer = {
+  title: "num_ctx is not the model's context length",
+  intro:
+    "Ollama has its own default, it is far below what any current model supports, and going past it drops the front of your prompt with no error and no warning. Almost every complaint that a local model has forgotten something is this.",
+  sections: [
+    {
+      heading: "The truncation is silent and it is from the front",
+      body: "The model card says 128k. Ollama gives you a few thousand unless told otherwise. Everything beyond that is cut from the beginning of the prompt, which is where the system prompt lives, so the model stops following instructions it was never shown. Nothing in the response says it happened, and the behaviour reads as the model being worse than it is.",
+      example: `ollama show llama3.1:8b     prints the num_ctx in effect
+
+  context length      131072   the model
+  num_ctx              4096    what Ollama uses`,
+    },
+    {
+      heading: "OLLAMA_NUM_PARALLEL divides num_ctx between requests",
+      body: "This is the one that catches people who already fixed the first. The context is allocated once and split between the concurrent slots, so a server set to 16k with four parallel requests gives each request 4k. Both settings look right on their own, and the symptom is identical to the default problem: prompts quietly getting shorter under load, which is exactly when you are least likely to be reading them.",
+      example: `num_ctx 8192, OLLAMA_NUM_PARALLEL 4
+  -> each request gets 2048 tokens`,
+    },
+    {
+      heading: "Raising num_ctx can move the model off the GPU",
+      body: "The KV cache is allocated up front and scales linearly with it. When the model plus the cache stop fitting in VRAM, Ollama does not fail: it moves layers to the CPU and keeps serving, an order of magnitude slower, with nothing in the output to say so. A model that suddenly got slow after a config change is almost always this. ollama ps prints the GPU and CPU split, and anything other than 100% GPU is the answer.",
+    },
+    {
+      heading: "Pin the tag",
+      body: "A bare name follows :latest, which moves when the registry updates. So does a tag like llama3.1:8b, which tracks the current quantisation of that size. If you want the same weights next month, name the quantisation explicitly, and treat a model upgrade as a change worth evaluating rather than one that arrives on its own.",
+    },
+    {
+      heading: "temperature 0 is consistent, not reproducible",
+      body: "It makes sampling greedy, which removes one source of variation. Floating point non-determinism on a GPU, batching effects and any change in the surrounding context still move the output. Treating it as a guarantee is how a test suite becomes flaky in a way nobody can reproduce locally.",
+    },
+    {
+      heading: "The API has no authentication at all",
+      body: "There is no key to set. Bound to 0.0.0.0 it lets anyone on the network run inference on your GPU, pull models onto your disk and delete the ones you have. The network is the only control, so keep it on loopback and put a reverse proxy in front if it has to be reachable.",
+    },
+    {
+      heading: "What this generates and what it does not",
+      body: "A Modelfile plus the environment variables that belong on the server rather than in the file, because half of what decides Ollama's behaviour is not in the Modelfile at all. It does not set TEMPLATE: the base model's template is almost always right, and a wrong one produces output that looks reasonable and is subtly off, which is worse than an error. It also cannot see your hardware, so the memory advice here is a rule to check rather than a number: run ollama ps after loading and read the actual split.",
+    },
+  ],
+};
+---
+
+<Tool slug="ollama-modelfile-generator">
+  <span
+    slot="intro"
+    set:html={"Generate an Ollama Modelfile with num_ctx set deliberately rather than left at a default far below what the model supports, plus the server environment variables that decide the rest, including the one that divides your context between parallel requests."}
+  />
+
+  <SpecForm slot="tool" sections={OLLAMA_SECTIONS} filename="Modelfile" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { generateOllamaModelfile, OLLAMA_SECTIONS } from "../lib/tools/llm-serving";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(OLLAMA_SECTIONS, generateOllamaModelfile),
+      checkedBy: "Generated from the settings that decide behaviour, not measured against your hardware",
+      filename: () => "Modelfile",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

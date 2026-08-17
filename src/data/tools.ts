@@ -104,10 +104,10 @@ export const TOOL_CATEGORIES = [
   },
   {
     key: "email",
-    name: "Email authentication",
-    blurb: "One line of DNS that decides whether your mail is delivered.",
+    name: "Email and DNS",
+    blurb: "The records that decide whether your mail arrives, and whether anything resolves.",
     intro:
-      "SPF and DMARC are single TXT records, and both fail in ways that look like success. SPF has a hard limit of ten DNS lookups counted recursively through every include, and exceeding it is a permerror, which means receivers ignore the record entirely: it stops authorising your own mail as well as blocking anyone else's. DMARC at p=none reports and enforces nothing, which is the correct place to start and where most domains stop. These tools read the record and name what it actually does.",
+      "SPF, DKIM and DMARC are single TXT records, and all three fail in ways that look like success. SPF has a hard limit of ten DNS lookups counted recursively through every include, and exceeding it is a permerror, which means receivers ignore the record entirely: it stops authorising your own mail as well as blocking anyone else's. A DKIM record with an empty p is not incomplete, it is a revocation. DMARC at p=none reports and enforces nothing, which is the correct place to start and where most domains stop. Underneath all three is the zone itself, where a target missing its trailing dot silently becomes a name that does not exist. These tools read the record and name what it actually does.",
   },
   {
     key: "web",
@@ -4125,6 +4125,112 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
+    slug: "litellm-config-generator",
+    name: "LiteLLM Proxy Config Generator",
+    short: "LiteLLM config",
+    tagline: "The prefix decides where it goes",
+    description:
+      "Generate a LiteLLM config.yaml with the provider prefix that routes the request, keys as environment variable names, and a load-balanced deployment group.",
+    icon: "M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 15v6",
+    status: "live",
+    category: "ai",
+    keyword: "litellm config yaml",
+    seeAlso: [
+      {
+        to: "vllm-server-config-generator",
+        why: "if the endpoint behind the proxy is your own, because an openai/ model without an api_base goes to OpenAI instead",
+      },
+      {
+        to: "llm-api-cost-calculator",
+        why: "to price what routes through it, since a proxy makes changing model a config edit and the bill follows",
+      },
+    ],
+  },
+  {
+    slug: "vllm-server-config-generator",
+    name: "vLLM Server Config Generator",
+    short: "vLLM config",
+    tagline: "Whether it will actually start",
+    description:
+      "Build a vllm serve command and check the KV cache arithmetic: whether max-model-len fits, how many sequences really run, and where tensor parallelism breaks.",
+    icon: "M3 5h18v6H3z M3 13h18v6H3z M7 8h.01 M7 16h.01 M11 8h6 M11 16h6",
+    status: "live",
+    category: "ai",
+    keyword: "vllm max-model-len kv cache",
+    seeAlso: [
+      {
+        to: "gpu-vram-calculator",
+        why: "for the same arithmetic without the command, including quantisation options vLLM does not serve",
+      },
+      {
+        to: "litellm-config-generator",
+        why: "to put a proxy in front of it, which is what gives clients one endpoint and an alias instead of a repository path",
+      },
+    ],
+  },
+  {
+    slug: "ollama-modelfile-generator",
+    name: "Ollama Modelfile Generator",
+    short: "Ollama Modelfile",
+    tagline: "num_ctx is not the model's context",
+    description:
+      "Generate an Ollama Modelfile with num_ctx set deliberately, plus the server variables that decide the rest, including the one that divides context between requests.",
+    icon: "M12 3a4 4 0 0 1 4 4v1a4 4 0 0 1 0 8v2a3 3 0 0 1-8 0v-2a4 4 0 0 1 0-8V7a4 4 0 0 1 4-4z",
+    status: "live",
+    category: "ai",
+    keyword: "ollama num_ctx modelfile",
+    seeAlso: [
+      {
+        to: "gpu-vram-calculator",
+        why: "before raising num_ctx, because when the model and the cache stop fitting Ollama moves layers to the CPU rather than failing",
+      },
+    ],
+  },
+  {
+    slug: "azure-nsg-rule-analyzer",
+    name: "Azure NSG Rule Analyzer",
+    short: "Azure NSG",
+    tagline: "First match wins, lowest number first",
+    description:
+      "Read an Azure NSG in evaluation order: which rule decides each port, which are never reached, and what the default rules at 65000 already allow.",
+    icon: "M12 2l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z M8 11h8 M8 14h5",
+    status: "live",
+    category: "azure",
+    keyword: "azure nsg rule priority order",
+    seeAlso: [
+      {
+        to: "azure-rbac-role-analyzer",
+        why: "for the other half of Azure access: the network says which packets arrive, RBAC says what the caller may then do",
+      },
+      {
+        to: "gcp-firewall-rule-analyzer",
+        why: "if you run both, because GCP breaks a priority tie in favour of the deny and Azure forbids the tie entirely",
+      },
+    ],
+  },
+  {
+    slug: "gcp-firewall-rule-analyzer",
+    name: "GCP Firewall Rule Analyzer",
+    short: "GCP firewall",
+    tagline: "On a tie, the deny wins",
+    description:
+      "Read GCP VPC firewall rules in evaluation order, with the deny-wins tie-break, rules that target every instance in the network, and the two implied rules.",
+    icon: "M12 2l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z M9 12l2 2 4-4",
+    status: "live",
+    category: "gcp",
+    keyword: "gcp firewall rule priority",
+    seeAlso: [
+      {
+        to: "gcp-iam-policy-analyzer",
+        why: "for the other half of GCP access: the firewall says which packets arrive, IAM says what the caller may then do",
+      },
+      {
+        to: "azure-nsg-rule-analyzer",
+        why: "if you run both, because Azure stops at the first match and GCP resolves an equal priority in favour of the deny",
+      },
+    ],
+  },
+  {
     slug: "azure-rbac-role-analyzer",
     name: "Azure RBAC Role Definition Analyzer",
     short: "Azure RBAC",
@@ -4139,6 +4245,10 @@ export const TOOLS: Tool[] = [
       {
         to: "azure-resource-id-parser",
         why: "to check the assignableScopes, because a scope one level higher than intended reaches every resource beneath it",
+      },
+      {
+        to: "azure-nsg-rule-analyzer",
+        why: "for the network half: RBAC decides what a caller may do, the NSG decides whether the packet arrives at all",
       },
     ],
   },
@@ -4187,6 +4297,10 @@ export const TOOLS: Tool[] = [
       {
         to: "gcp-service-account-key-analyzer",
         why: "because roles/editor can create service account keys, which turns a role binding into a permanent credential",
+      },
+      {
+        to: "gcp-firewall-rule-analyzer",
+        why: "for the network half: IAM decides what a caller may do, the firewall decides whether the packet arrives at all",
       },
     ],
   },
@@ -4320,6 +4434,14 @@ export const TOOLS: Tool[] = [
         to: "dmarc-record-checker",
         why: "because SPF on its own enforces nothing, and DMARC is what turns an SPF failure into a decision",
       },
+      {
+        to: "dkim-record-checker",
+        why: "because SPF and DKIM are the two signals DMARC aligns against, and a domain usually needs both",
+      },
+      {
+        to: "dns-record-checker",
+        why: "if the record is not being read at all, because two SPF TXT records at one name is a permerror and this finds it",
+      },
     ],
   },
   {
@@ -4337,6 +4459,120 @@ export const TOOLS: Tool[] = [
       {
         to: "spf-record-checker",
         why: "because DMARC checks SPF alignment, and an SPF record over the lookup limit fails it for every sender",
+      },
+      {
+        to: "dkim-record-checker",
+        why: "to check the key the DKIM half of this policy depends on, including whether it has been revoked by an empty p",
+      },
+    ],
+  },
+  {
+    slug: "dkim-record-checker",
+    name: "DKIM Record Checker",
+    short: "DKIM checker",
+    tagline: "An empty p is a revocation",
+    description:
+      "Check a DKIM key record: the RSA key size read out of the key itself, the empty p that revokes it, and the t=y that asks verifiers to ignore failures.",
+    icon: "M12 2l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z M9 12l2 2 4-4",
+    status: "live",
+    category: "email",
+    keyword: "dkim record checker",
+    seeAlso: [
+      {
+        to: "dmarc-record-checker",
+        why: "because DKIM alone enforces nothing: DMARC is what turns a failed signature into a delivery decision",
+      },
+      {
+        to: "dns-record-checker",
+        why: "if the record is not resolving at all, since a long key is several TXT strings and rejoining them wrongly is the usual cause",
+      },
+      {
+        to: "spf-record-checker",
+        why: "because SPF and DKIM are the two signals DMARC aligns against, and the ten lookup limit is where SPF stops working",
+      },
+    ],
+  },
+  {
+    slug: "dns-record-checker",
+    name: "DNS Record Checker",
+    short: "DNS records",
+    tagline: "Legal syntax, wrong answer",
+    description:
+      "Check a zone file or dig output for the mistakes that parse: a missing trailing dot, a CNAME sharing a name, an MX pointing at an alias, two SPF records.",
+    icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c2.5 2.4 4 5.6 4 9s-1.5 6.6-4 9c-2.5-2.4-4-5.6-4-9s1.5-6.6 4-9z",
+    status: "live",
+    category: "email",
+    keyword: "dns zone file checker",
+    seeAlso: [
+      {
+        to: "spf-record-checker",
+        why: "to count the lookups inside an SPF record, because ten is a hard limit and exceeding it makes the record ignored",
+      },
+      {
+        to: "dkim-record-checker",
+        why: "to read the key inside a _domainkey TXT record, which this page checks the shape of but not the contents",
+      },
+    ],
+  },
+  {
+    slug: "vector-database-sizing-calculator",
+    name: "Vector Database Sizing Calculator",
+    short: "Vector sizing",
+    tagline: "The graph does not shrink",
+    description:
+      "Size a vector collection: raw vectors, the HNSW or IVF index, payload, replicas and the build peak. Quantisation shrinks the vectors and not the graph.",
+    icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5",
+    status: "live",
+    category: "ai",
+    keyword: "vector database memory calculator",
+    seeAlso: [
+      {
+        to: "rag-chunking-planner",
+        why: "to get the vector count in the first place, because it is the chunk count and that is decided by the stride rather than the chunk size",
+      },
+    ],
+  },
+  {
+    slug: "llm-agent-cost-calculator",
+    name: "LLM Agent Loop Cost Calculator",
+    short: "Agent loop cost",
+    tagline: "Turn 20 pays for turns 1 to 19",
+    description:
+      "Cost a tool-calling agent run. Input tokens grow with the square of the turn count, which is what a cost-per-turn estimate misses, and caching divides it.",
+    icon: "M4 12a8 8 0 0 1 8-8 M20 12a8 8 0 0 1-8 8 M12 4l3 3-3 3 M12 20l-3-3 3-3 M9 12h6",
+    status: "live",
+    category: "ai",
+    keyword: "llm agent cost calculator",
+    seeAlso: [
+      {
+        to: "llm-prompt-caching-planner",
+        why: "to work out where the breakpoints go, since caching is what turns the quadratic term from expensive into affordable",
+      },
+      {
+        to: "llm-token-counter",
+        why: "to count the system prompt and tool definitions exactly, because the fixed part is multiplied by every turn",
+      },
+    ],
+  },
+  {
+    slug: "llm-fine-tuning-cost-calculator",
+    name: "LLM Fine-Tuning Cost Calculator",
+    short: "Fine-tuning cost",
+    tagline: "Training is the cheap part",
+    description:
+      "Price a fine-tune against a cached few-shot prompt: training, the per-request inference premium, hourly hosting, and the break-even between them.",
+    icon: "M4 19V5 M4 15l5-5 4 4 7-7 M20 7h-4 M20 7v4",
+    status: "live",
+    category: "ai",
+    keyword: "fine tuning cost calculator",
+    seeAlso: [
+      {
+        to: "llm-prompt-caching-planner",
+        why: "because the alternative to a fine-tune is a cached prompt, and how well it caches is what decides between them",
+      },
+      {
+        to: "llm-api-cost-calculator",
+        why: "to price the base model on its own, without the comparison",
       },
     ],
   },
@@ -4367,6 +4603,10 @@ export const TOOLS: Tool[] = [
       {
         to: "llm-token-counter",
         why: "to measure the tokens per document exactly, because characters divided by four is off by up to 69% on real content",
+      },
+      {
+        to: "vector-database-sizing-calculator",
+        why: "to turn that chunk count into the memory the index needs, where the graph does not shrink when the vectors do",
       },
     ],
   },
@@ -4430,6 +4670,10 @@ export const TOOLS: Tool[] = [
         to: "rag-chunking-planner",
         why: "if you are counting a corpus rather than a prompt, because that turns a token count into a chunk count and an embedding cost",
       },
+      {
+        to: "llm-agent-cost-calculator",
+        why: "if those tokens are an agent's system prompt, because the fixed part is resent on every turn of the loop",
+      },
     ],
   },
   {
@@ -4447,6 +4691,14 @@ export const TOOLS: Tool[] = [
       {
         to: "llm-context-window-planner",
         why: "if the question is whether a prompt fits the model's context window rather than whether the model fits your card",
+      },
+      {
+        to: "vllm-server-config-generator",
+        why: "to turn the same arithmetic into a command, with the flags that decide whether vLLM starts at all",
+      },
+      {
+        to: "ollama-modelfile-generator",
+        why: "if you run it through Ollama, because raising num_ctx is what pushes a model off the GPU and it keeps serving from the CPU rather than failing",
       },
     ],
   },
@@ -4483,6 +4735,16 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "ai",
     keyword: "llm prompt caching calculator",
+    seeAlso: [
+      {
+        to: "llm-agent-cost-calculator",
+        why: "if the prompt being cached is an agent's conversation, because that grows with the square of the turn count",
+      },
+      {
+        to: "llm-fine-tuning-cost-calculator",
+        why: "if the alternative on the table is a fine-tune, because how well the prompt caches is what decides between them",
+      },
+    ],
   },
   {
     slug: "llm-api-cost-calculator",
@@ -4495,6 +4757,16 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "ai",
     keyword: "llm api cost calculator",
+    seeAlso: [
+      {
+        to: "llm-fine-tuning-cost-calculator",
+        why: "to compare that base model cost against a fine-tune, where the inference premium matters more than the training run",
+      },
+      {
+        to: "litellm-config-generator",
+        why: "if the calls go through a proxy, because that is where the model behind an alias is chosen",
+      },
+    ],
   },
   {
     slug: "llm-model-cost-comparison",

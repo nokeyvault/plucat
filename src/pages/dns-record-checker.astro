@@ -1,0 +1,98 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A zone that loads is not a zone that works",
+  intro:
+    "Almost everything that goes wrong in DNS is legal syntax. The zone loads, the records serve, and the answer is wrong. These are the ones that come back most often, and none of them produces an error at any stage.",
+  sections: [
+    {
+      heading: "A name without a trailing dot is relative",
+      body: "Write mail.example.com as an MX target inside example.com and it becomes mail.example.com.example.com. The zone loads, the record serves, mail stops, and nothing anywhere says why. This is the single most common zone file mistake, and it is not a mistake the format can catch, because a relative name is an entirely ordinary thing to write. A single label with no dots is usually intended; a name that already looks complete and is still relative is usually not.",
+      example: `@  IN MX 10 mail.example.com     ->  mail.example.com.example.com.
+@  IN MX 10 mail.example.com.    ->  mail.example.com.`,
+    },
+    {
+      heading: "CNAME cannot share a name with anything",
+      body: "RFC 1034 says it and RFC 2181 repeats it: if a CNAME exists at a name, no other record type may. At the apex that makes a CNAME impossible, because SOA and NS live there, which is why every CDN has its own non-standard workaround under a different name. Add a TXT record for a domain verification at a name that already has a CNAME and you have just made both of them unreliable, in a way that depends on which resolver is asking.",
+      example: `www IN CNAME cdn.example.net.
+www IN TXT   "verification=abc"    <- now both are undefined`,
+    },
+    {
+      heading: "An MX or NS target must not be an alias",
+      body: "RFC 2181 section 10.3. Some resolvers chase the CNAME anyway and some refuse, so it works from wherever you tested it and fails somewhere else. That is the worst way for a delegation or a mail route to fail, because the evidence disagrees with itself depending on who collects it.",
+    },
+    {
+      heading: "Two SPF records is a permerror, which means neither is used",
+      body: "RFC 7208 section 4.5. A receiver that finds two stops evaluating SPF for the domain entirely, so publishing a second record to authorise a second sender does not add a sender, it removes them all. This happens the same way every time: a SaaS setup page says to add their TXT record, the domain already has one, and both get published.",
+      example: `@ IN TXT "v=spf1 include:_spf.google.com ~all"
+@ IN TXT "v=spf1 include:mailgun.org ~all"     <- permerror`,
+    },
+    {
+      heading: "The TTL is a commitment, not a setting",
+      body: "It is how long you are stuck with the current answer. A day-long TTL on an address record means a failover is invisible to some clients for a day, and the time to shorten it is a day before you need it short, not at the moment you do. Zero is the other end and is not free: every client queries every time, and some resolvers impose a floor anyway, so it does not reliably do what it says.",
+    },
+    {
+      heading: "A wildcard does not apply to a name that exists",
+      body: "A wildcard is consulted only when no record of any type exists at the queried name. Publish a single TXT record at api.example.com and the wildcard stops answering A queries for it too, so the name starts returning NODATA. The rule is per name rather than per type, which is what makes it surprising.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Every check here is a property of the text you paste, because this page resolves nothing. It cannot tell you the record is actually published, that the parent delegation matches the NS set at the apex, that the MX host exists or accepts mail, that DNSSEC validates, or that the serial has been bumped since the last edit. For those, dig against the authoritative server and against a public resolver, and compare. What it does do is catch the things that are wrong before anything is published, which is the cheapest moment to find them.",
+    },
+  ],
+};
+
+const placeholder = `$ORIGIN example.com.
+$TTL 3600
+@       IN  SOA ns1.example.com. hostmaster.example.com. (
+                2026081701 7200 3600 1209600 300 )
+@       IN  NS  ns1.example.com.
+@       IN  NS  ns2.example.com.
+@       IN  MX  10 mail.example.com
+@       IN  A   93.184.216.34
+@       IN  TXT "v=spf1 include:_spf.google.com ~all"
+@       IN  TXT "v=spf1 include:mailgun.org ~all"
+www     IN  CNAME example.com.
+www     IN  TXT "verification=abc"
+api  86400 IN  A   93.184.216.34`;
+---
+
+<Tool slug="dns-record-checker">
+  <span
+    slot="intro"
+    set:html={"Read a zone file or a dig answer section and find the mistakes that are legal syntax: a target missing its trailing dot, a CNAME sharing a name, an MX pointing at an alias, two SPF records, and a TXT string over the 255 byte limit."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Zone file, or the answer section of a dig"
+    accept=".txt,.zone,.db"
+    runLabel="Check the records"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeZone } from "../lib/tools/dns-records";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "DNS Record Checker",
+      analyze: analyzeZone,
+      exportName: "dns-record-check",
+    });
+  }
+</script>

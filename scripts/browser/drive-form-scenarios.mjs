@@ -40,6 +40,12 @@ const PAGES = [
   "postgres-connection-pool-calculator",
   "chat-template-renderer",
   "mcp-server-scaffolding-generator",
+  "vector-database-sizing-calculator",
+  "llm-agent-cost-calculator",
+  "llm-fine-tuning-cost-calculator",
+  "litellm-config-generator",
+  "vllm-server-config-generator",
+  "ollama-modelfile-generator",
 ];
 
 const { ok, done } = tally();

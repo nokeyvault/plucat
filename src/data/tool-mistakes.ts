@@ -3766,6 +3766,146 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "litellm-config-generator": [
+    {
+      mistake: "Leaving the provider prefix off the model string",
+      why: "LiteLLM routes on it. Without `anthropic/` or `azure/` the request goes to OpenAI, which returns a 404 naming a model that genuinely exists elsewhere. The error points at the model, not at the routing.",
+      instead: "Prefix every non-OpenAI model. OpenAI is the one with an empty prefix, because it is the default.",
+    },
+    {
+      mistake: "Putting the Azure model name in the model field",
+      why: "Azure serves models under a deployment you named, and that name is usually not the model's. `azure/gpt-4o` against a deployment called `prod-gpt4o` gives a DeploymentNotFound, and nothing suggests this field means something different on this provider.",
+      instead: "Use the deployment name from the portal, and set api_base and api_version as well: both are mandatory on Azure and neither has a default.",
+    },
+    {
+      mistake: "Treating a repeated `model_name` as a duplicate key",
+      why: "It is how LiteLLM declares a load-balanced deployment group, and the router picks between the entries per request. Removing the repeat removes the load balancing, which people then reimplement in application code.",
+      instead: "Repeat it deliberately, and give each entry its own credentials, its own api_base and its own rpm and tpm.",
+    },
+    {
+      mistake: "Using an `openai/` model with no api_base",
+      why: "The prefix means the OpenAI wire format, not the OpenAI company. Without an api_base pointing at your vLLM or Ollama server, every request leaves your network and is billed by somebody else.",
+      instead: "Set api_base to your endpoint, usually ending in /v1, which is where most OpenAI-compatible servers mount.",
+    },
+    {
+      mistake: "Writing a literal API key into config.yaml",
+      why: "The file gets committed. A key in git history is not removed by rotating it afterwards, and it is in every clone.",
+      instead: "Use `os.environ/NAME`. LiteLLM resolves it at load time, which keeps the file safe to commit.",
+    },
+  ],
+
+  "vllm-server-config-generator": [
+    {
+      mistake: "Lowering `--max-model-len` because the error named it",
+      why: "The refusal to allocate a KV cache has three terms: the memory fraction, the weights and the context. The message names only the last one, so the fix people reach for is the one that costs the most capability.",
+      instead: "Work out which term has room. Raising gpu-memory-utilization, quantising the weights or adding a GPU all fix the same error without shortening the context.",
+    },
+    {
+      mistake: "Sizing the KV cache from the attention head count",
+      why: "Every current model uses grouped-query attention, so the cache is sized by KV heads. On Llama 3.1 that is 8 against 64 attention heads, so the estimate comes out eight times too large and a configuration that fits looks impossible.",
+      instead: "Use kv_heads from the model's config.json. The eightfold difference is the whole reason the number surprises people in both directions.",
+    },
+    {
+      mistake: "Reading `--max-num-seqs` as the concurrency you get",
+      why: "It is a ceiling. A request only runs when there are free KV blocks, so the real limit is the cache size. Leaving it at 256 on a card whose cache holds four full-length sequences does not fail, it queues.",
+      instead: "Compute how many sequences the cache holds at your max-model-len and treat that as the floor. Shorter requests use fewer blocks, so the real number sits above it.",
+    },
+    {
+      mistake: "Raising `--gpu-memory-utilization` to use the free memory",
+      why: "The fraction is of TOTAL card memory, not free memory, and vLLM preallocates it. At 0.95 anything else on the card is competing for the remainder, and the failure is an out of memory error mid-request rather than at startup.",
+      instead: "Leave it at 0.90 unless the card is doing nothing else. The CUDA context sits outside this fraction either way.",
+    },
+    {
+      mistake: "Adding GPUs to get more KV cache",
+      why: "A KV head cannot be split across devices, so past the KV head count the heads are replicated and the total cache grows rather than the usable cache. Going from 8 GPUs to 16 on a model with 8 KV heads doubles the cache demand.",
+      instead: "Keep tensor-parallel-size at or below the KV head count and use pipeline parallelism beyond it. Also check the size divides the attention head count, or vLLM refuses to start.",
+    },
+  ],
+
+  "ollama-modelfile-generator": [
+    {
+      mistake: "Assuming Ollama uses the model's context length",
+      why: "It uses its own default, which is far below what any current model supports, and everything past it is dropped from the FRONT of the prompt. No error, no warning, nothing in the response. The system prompt is what disappears first, so the model stops following instructions it was never shown.",
+      instead: "Set `PARAMETER num_ctx` explicitly to what you need. `ollama show <model>` prints the value actually in effect.",
+    },
+    {
+      mistake: "Raising OLLAMA_NUM_PARALLEL without raising num_ctx",
+      why: "The context is allocated once and DIVIDED between the concurrent slots, so four parallel requests each get a quarter. Both settings look correct on their own and the truncation is the same silent one.",
+      instead: "Multiply num_ctx by the parallelism, then check the memory that costs before committing to it.",
+    },
+    {
+      mistake: "Raising num_ctx until the model gets slow",
+      why: "When the model plus the KV cache stop fitting in VRAM, Ollama does not fail. It moves layers to the CPU and keeps serving an order of magnitude slower, with nothing in the output to say so.",
+      instead: "Run `ollama ps` after loading and read the GPU and CPU split. Anything other than 100% GPU is the answer to why it got slow.",
+    },
+    {
+      mistake: "Binding OLLAMA_HOST to 0.0.0.0",
+      why: "Ollama has no authentication at all, and there is no key to set. On every interface it lets anyone on the network run inference on your GPU, pull models onto your disk and delete the ones you have.",
+      instead: "Keep it on 127.0.0.1 and put a reverse proxy in front if it has to be reachable. The network is the only control there is.",
+    },
+    {
+      mistake: "Treating temperature 0 as reproducible",
+      why: "It makes sampling greedy, which removes one source of variation. GPU floating point non-determinism, batching effects and any change in surrounding context still move the output.",
+      instead: "Use it for consistency rather than reproducibility, and pin the model tag: a bare tag follows the registry and moves under you.",
+    },
+  ],
+
+  "azure-nsg-rule-analyzer": [
+    {
+      mistake: "Adding a deny rule at a higher number to close something",
+      why: "Evaluation stops at the first match and lower numbers go first, so a deny behind an allow is never reached. Both rules are listed in the portal and both look correct, which is why it survives review.",
+      instead: "Renumber the deny BELOW the allow, or narrow the allow so it stops matching. The order is the rule.",
+    },
+    {
+      mistake: "Assuming an NSG with no rules is closed",
+      why: "`AllowVnetInBound` at 65000 permits everything from the whole virtual network, including every other subnet, anything peered and anything with a VPN route in. It cannot be deleted and it is already in effect.",
+      instead: "Write an explicit deny for VirtualNetwork at a high number inside the user range, after the allows that need to keep working.",
+    },
+    {
+      mistake: "Checking one NSG",
+      why: "A subnet NSG and a NIC NSG both apply, and both must allow. Inbound is subnet then NIC, outbound is the reverse. An allow in one and nothing in the other is a deny, and each looks correct on its own.",
+      instead: "Read the effective security rules on the NIC, which is the flattened view of both. `az network nic list-effective-nsg` prints it.",
+    },
+    {
+      mistake: "Leaving egress alone",
+      why: "`AllowInternetOutBound` at 65001 lets anything in the subnet reach any address. That is the path a compromised host uses to fetch a payload and to send data out, and nothing restricts it by default.",
+      instead: "Deny outbound inside the user range and allow what is needed. Expect to allow the AzureMonitor and Storage service tags, or the platform's own agents stop working.",
+    },
+    {
+      mistake: "Using `*` as a source and reading it as a restriction",
+      why: "`*`, `0.0.0.0/0` and the `Internet` service tag are the same thing in an inbound rule, and only the last reads as though it names something.",
+      instead: "Use an address prefix, a service tag that names a real service, or an application security group, which lets a rule name a set of NICs rather than a set of addresses.",
+    },
+  ],
+
+  "gcp-firewall-rule-analyzer": [
+    {
+      mistake: "Assuming a lower-numbered rule always wins",
+      why: "It does, until the numbers are equal. At the same priority GCP resolves in favour of the DENY, so a deny added alongside an existing allow silently takes precedence without either rule appearing to change.",
+      instead: "Give them different priorities so the intent lives in the configuration rather than in a tie-break the reader has to know.",
+    },
+    {
+      mistake: "Leaving targetTags and targetServiceAccounts empty",
+      why: "An empty target is not `no instances`, it is all of them, present and future. A port opened for one service is opened on everything in the VPC, including instances created later by someone who never saw the rule.",
+      instead: "Target the workload's service account. Use tags only where service accounts are impractical, and never both in one rule: GCP rejects that outright.",
+    },
+    {
+      mistake: "Writing a rule with a protocol and no ports",
+      why: "An empty ports list means EVERY port of that protocol, which is the opposite of how an empty list usually reads. With a source of 0.0.0.0/0 and no target it is the internet to every instance.",
+      instead: "Name the ports. `protocol: all` with no ports is the same mistake with more of it.",
+    },
+    {
+      mistake: "Reading `no firewall rules` as an unconfigured network",
+      why: "The two implied rules at 65535 allow all egress and deny all ingress, and neither can be deleted. So a VPC with nothing of its own has unrestricted outbound access, which is where data leaves.",
+      instead: "Add an egress deny for 0.0.0.0/0 at a high number and allow what is needed below it. Expect to allow 199.36.153.8/30 for Private Google Access.",
+    },
+    {
+      mistake: "Flagging 35.235.240.0/20 as public exposure",
+      why: "It is Identity-Aware Proxy TCP forwarding, and an SSH rule restricted to it is the recommended configuration: no public IP, and access decided by IAM. 130.211.0.0/22 and 35.191.0.0/16 are load balancer health checks and are equally not the internet.",
+      instead: "Learn the Google ranges before auditing a rule set, and prefer IAP over any public SSH rule you find.",
+    },
+  ],
+
   "azure-rbac-role-analyzer": [
     {
       mistake: "Writing a custom role with `NotActions` to prevent an action",
@@ -4127,6 +4267,141 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
       mistake: "Omitting `sp` and assuming subdomains are covered",
       why: "They inherit `p`, which is usually right and is worth stating. Inheritance also silently breaks any subdomain that sends mail it cannot align, and a subdomain nobody watches is the easiest way to spoof a brand.",
       instead: "Set `sp=reject` explicitly if no subdomain sends mail.",
+    },
+  ],
+
+  "dkim-record-checker": [
+    {
+      mistake: "Reading an empty `p=` as a missing value",
+      why: "RFC 6376 defines a key record with an empty p as REVOKED. A verifier does not conclude the record is incomplete, it concludes the key was withdrawn and fails every signature made with that selector. A trimmed value in a DNS interface publishes a revocation that looks like a typo.",
+      instead: "Republish the full key if the selector is still in use. If it is genuinely retired, the empty record is the correct way to say so and the signer should stop using it.",
+    },
+    {
+      mistake: "Leaving `t=y` in after the rollout",
+      why: "Testing mode asks verifiers not to act on a DKIM failure. The record exists, the signature is attached, and every check that asks whether DKIM is configured says yes, while nothing is enforced.",
+      instead: "Remove it once signatures are verifying in the DMARC aggregate reports. It belongs in the first day and nowhere after.",
+    },
+    {
+      mistake: "Rejoining a split key with a space",
+      why: "A key over 255 bytes is published as several TXT strings, and the resolver concatenates them with nothing in between. A separator that survives into the value corrupts the base64, and the chunk boundary lands wherever 255 bytes falls, as often inside a tag name as inside the key.",
+      instead: "Join the quoted strings with nothing. Whitespace inside the base64 is permitted by the RFC and stripped before decoding; a character that is not base64 is not.",
+    },
+    {
+      mistake: "Publishing an Ed25519 key on its own",
+      why: "RFC 8463 defines ed25519-sha256 and support is far from universal. A receiver that does not implement it has a signature it cannot verify, which under a strict DMARC policy with no SPF alignment means the message does not arrive.",
+      instead: "Publish an RSA key under a second selector and sign with both. A verifier uses whichever it understands and ignores the other.",
+    },
+  ],
+
+  "dns-record-checker": [
+    {
+      mistake: "Omitting the trailing dot on a target",
+      why: "A name without one is relative, so the origin is appended: `mail.example.com` in an MX becomes `mail.example.com.example.com`. The zone loads, the record serves, and mail stops with no error at any stage.",
+      instead: "End every fully qualified name with a dot. A single label with no dots is an ordinary relative name and is usually what was meant.",
+    },
+    {
+      mistake: "Adding a TXT record at a name that already has a CNAME",
+      why: "RFC 1034 forbids a CNAME coexisting with any other type. Which record a resolver returns then depends on the resolver, so a domain verification added this way breaks the alias intermittently rather than obviously.",
+      instead: "Put the verification record at a different name, or replace the CNAME with the target's own records.",
+    },
+    {
+      mistake: "Publishing a second SPF record for a second sender",
+      why: "RFC 7208 makes more than one a permerror, and a permerror means SPF is ignored for the domain entirely. Adding a sender this way removes them all, including the ones that were working.",
+      instead: "Merge every mechanism into one v=spf1 record, watching the ten lookup limit as you go.",
+    },
+    {
+      mistake: "Pointing an MX at a CNAME",
+      why: "RFC 2181 section 10.3 forbids it. Some resolvers chase the alias anyway and some do not, so it works from wherever you tested it and fails elsewhere, which is the hardest kind of mail problem to reproduce.",
+      instead: "Point the MX at a name that has A or AAAA records directly.",
+    },
+    {
+      mistake: "Raising the TTL on an address record and leaving it there",
+      why: "The TTL is how long you are committed to the current answer. At a day, a failover is invisible to some clients for a day, and the moment you need it short is a day after the moment you could have shortened it.",
+      instead: "Keep address records at a few minutes, or drop them a day ahead of a planned change and raise them again after.",
+    },
+  ],
+
+  "vector-database-sizing-calculator": [
+    {
+      mistake: "Budgeting quantisation off the vector bytes",
+      why: "The HNSW graph is about 145 bytes per vector at M=16 and does not change when the vectors do. Next to a float32 vector that is 2%; next to a binary code it is more than the vector, so a 32x saving on the vectors is nothing like 32x on the index.",
+      instead: "Size the graph separately. If it dominates, lower M, which is the parameter that trades links against recall, and measure recall at your own top-k before committing.",
+    },
+    {
+      mistake: "Treating binary quantisation as a replacement for the vectors",
+      why: "Recall at one bit per component needs a rescoring pass, and rescoring reads the original float32 vectors. They are still stored. The saving is on the hot path rather than on total storage.",
+      instead: "Budget both copies, and compare against int8, which is usually within a point or two of float32 recall with no rescoring pass at all.",
+    },
+    {
+      mistake: "Leaving the payload out of the estimate",
+      why: "In a retrieval collection the chunk text beside each vector is routinely larger than the vector. Almost every sizing guide counts vectors and index and stops there.",
+      instead: "Store the chunk id rather than the chunk, and fetch the text by primary key after the search returns. That is one lookup for the largest line on the page.",
+    },
+    {
+      mistake: "Sizing the node to the steady state",
+      why: "An index build holds the graph under construction alongside the data it is reading, at roughly half as much again as the resident size. A node sized to the steady state is one where the first full rebuild is killed partway through, which is exactly when you are rebuilding after losing a replica.",
+      instead: "Size to the build, or build on a larger node and load the result.",
+    },
+    {
+      mistake: "Assuming deleted vectors free their memory",
+      why: "An HNSW delete marks the node and leaves it in the graph, because removing it would mean repairing every link that pointed at it. It stays resident and is still traversed during search until a segment rebuild.",
+      instead: "Schedule the compaction or optimizer pass your database offers, and check its threshold rather than trusting the default on a collection that churns.",
+    },
+  ],
+
+  "llm-agent-cost-calculator": [
+    {
+      mistake: "Estimating cost as turns times the cost of a turn",
+      why: "Every request carries the whole conversation, so the input over T turns is the fixed prefix T times plus the increment times T(T-1)/2. At twenty turns the resent history is around 90% of the input tokens, and a linear estimate is off by a factor of five.",
+      instead: "Cap the loop, and attack the increment rather than the turn count, because the increment is the term that is squared.",
+    },
+    {
+      mistake: "Optimising the system prompt before the tool results",
+      why: "The system prompt is a constant charged once per turn. A tool result is charged once for every turn that follows it, so a token added at turn 3 of 30 is paid for 27 more times. The tool results are usually ten to a hundred times larger to begin with.",
+      instead: "Truncate and paginate tool output first, with an explicit marker so the model knows there is more. Halving it roughly halves the quadratic term.",
+    },
+    {
+      mistake: "Enabling prompt caching on an agent that waits for a person",
+      why: "The default cache lives five minutes. A loop with a human between turns writes the whole prefix at the write premium on every request and reads none of it back, which costs more than not caching at all.",
+      instead: "Use the one hour cache for an interactive agent, or turn caching off. Which one wins depends on how many turns follow the pause.",
+    },
+    {
+      mistake: "Handling the context limit as a slow degradation",
+      why: "It is not one. The request is rejected outright, partway through whatever the agent was doing, after the money for every earlier turn has been spent. Long runs are disproportionately the ones already going badly.",
+      instead: "Track the running total and compact before the limit: summarise older turns, or drop tool results while keeping the calls that produced them.",
+    },
+    {
+      mistake: "Exposing every tool the platform has",
+      why: "Each tool's schema and description is resent on every request whether or not it is called. Forty tools where the run uses four is forty definitions paid for on every turn.",
+      instead: "Cache the definitions, then narrow the set to what this agent needs. It usually improves tool selection as well as the bill.",
+    },
+  ],
+
+  "llm-fine-tuning-cost-calculator": [
+    {
+      mistake: "Comparing the training run against the prompt",
+      why: "Training is a one-off in the tens of dollars. The fine-tuned inference premium is charged on every request forever, and at any real volume it passes the training cost within days. The comparison is between two ongoing costs, not between a one-off and an ongoing one.",
+      instead: "Price a month of each and find the break-even. The training run is a rounding error in that arithmetic.",
+    },
+    {
+      mistake: "Comparing against an uncached few-shot prompt",
+      why: "Few-shot examples are a fixed prefix, which is exactly what prompt caching is for, so their real cost is a tenth of the input rate. Pricing them at full rate makes fine-tuning look inevitable, and on most realistic inputs it flips the answer.",
+      instead: "Put a cache breakpoint after the example block and price it as a cache read before deciding.",
+    },
+    {
+      mistake: "Leaving hourly hosting out of the estimate",
+      why: "A deployment billed by the hour costs the same at zero requests as at ten thousand, and there are 730 hours in a month. It never appears in a per-token estimate because it is not a rate per token.",
+      instead: "Add it as a fixed monthly line. If the traffic is bursty, check whether the deployment can be torn down between runs.",
+    },
+    {
+      mistake: "Ignoring that the fine-tune retires with its base snapshot",
+      why: "The weights are derived from one version of the base model. When the provider retires it the fine-tune goes with it, and the work is repeated. A payback period longer than the snapshot's remaining life is not a payback.",
+      instead: "Keep the training data and the evaluation set in version control so retraining is a pipeline, and budget for it at whatever cadence snapshots are retired.",
+    },
+    {
+      mistake: "Fine-tuning on thirty examples",
+      why: "A job will run on ten. The difference between the fine-tune and the base model on a set that small is inside the variance, and what comes out reproduces the examples it saw rather than generalising.",
+      instead: "Collect fifty at minimum, hold back a validation split, and count the cost of producing good examples in the comparison. It is usually larger than the training run.",
     },
   ],
 

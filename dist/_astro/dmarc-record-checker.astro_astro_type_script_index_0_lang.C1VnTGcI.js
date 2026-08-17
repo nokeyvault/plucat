@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C3ZcgYlO.js";import{b as t}from"./email-auth.ikQnMwR6.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";import"./x509.D2qJJWgX.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"DMARC Record Checker",analyze:t,exportName:"dmarc-check"});

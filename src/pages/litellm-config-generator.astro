@@ -1,0 +1,87 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { LITELLM_SECTIONS } from "../lib/tools/llm-serving";
+
+const explainer = {
+  title: "Two names, and the one that routes is not the one you call",
+  intro:
+    "A LiteLLM config has two model fields and they mean different things. Getting them the wrong way round is the first hour of using it, and the error the proxy returns points at neither.",
+  sections: [
+    {
+      heading: "model_name is the alias, litellm_params.model is the real one",
+      body: "Your application calls the alias. LiteLLM looks up the alias and calls the real model. Keeping them separate is the point of running a proxy at all: changing provider becomes a config edit rather than a deploy. Name the alias after the role, something like fast or smart, and it survives the model behind it being replaced.",
+      example: `model_list:
+  - model_name: smart          <- what your code sends
+    litellm_params:
+      model: anthropic/claude-sonnet-5   <- what LiteLLM calls`,
+    },
+    {
+      heading: "The provider prefix is what decides where the request goes",
+      body: "LiteLLM routes on it. Leave it off and the request goes to OpenAI, because that is the default, and OpenAI returns a 404 for a model name that exists somewhere else. The error names a model you know is real, which is why this one costs an afternoon rather than a minute.",
+      example: `model: claude-sonnet-5             404 from OpenAI
+model: anthropic/claude-sonnet-5   correct
+
+azure/DEPLOYMENT      not the model name
+bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0
+openai/anything       plus api_base, for a local server`,
+    },
+    {
+      heading: "On Azure the model field is a deployment name",
+      body: "Azure OpenAI serves models under a deployment you named yourself, and that name is usually not the model's. Putting gpt-4o there when the deployment is called prod-gpt4o gives a DeploymentNotFound, and nothing in the message suggests this one field means something different on this provider than on every other one. It needs api_base and api_version too, both mandatory and neither defaulted.",
+    },
+    {
+      heading: "Repeating model_name is a feature, not a duplicate key",
+      body: "Two entries with the same model_name are a load-balanced deployment group, and the router picks between them per request. People reimplement this in their own code because a repeated key looks like a mistake. Each entry gets its own credentials and its own endpoint, which is what makes it useful across regions or across accounts with separate quotas.",
+    },
+    {
+      heading: "openai/ means the wire format, not the company",
+      body: "It is how you point LiteLLM at vLLM, Ollama or LM Studio, and the thing that makes it point at yours rather than OpenAI's is api_base. Without one, a config that reads like a local setup sends every request to OpenAI, and the first sign is a bill. Most OpenAI-compatible servers mount at /v1, and leaving that off is the other half of the same mistake.",
+    },
+    {
+      heading: "drop_params is what makes one client work everywhere, and what hides a broken request",
+      body: "With it on, a parameter the target model does not support is deleted rather than rejected. A request asking for a JSON response format, a seed or a specific tool choice can silently lose that requirement and come back looking fine. Keep it for genuine cross-provider routing, and turn it off while developing so an unsupported parameter is an error you see.",
+    },
+    {
+      heading: "Nothing you type here reaches the output",
+      body: "Every credential field on this form takes a variable NAME. The generated config refers to os.environ/NAME and never to a value, because a config file is a file that gets committed, and a key in your history is not removed by rotating it afterwards. If you paste a real key into a field, it is turned into a variable name and the value is discarded. This page also generates the config from the fields alone: it validates nothing against your account, so a deployment name that does not exist looks exactly like one that does.",
+    },
+  ],
+};
+---
+
+<Tool slug="litellm-config-generator">
+  <span
+    slot="intro"
+    set:html={"Generate a LiteLLM proxy config.yaml with the provider prefix that decides where requests go, credentials as environment variable names rather than values, and a load-balanced deployment group if you need one."}
+  />
+
+  <SpecForm slot="tool" sections={LITELLM_SECTIONS} filename="config.yaml" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { generateLiteLlmConfig, LITELLM_SECTIONS } from "../lib/tools/llm-serving";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(LITELLM_SECTIONS, generateLiteLlmConfig),
+      checkedBy: "Generated from the routing rules, not validated against your account",
+      filename: () => "config.yaml",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

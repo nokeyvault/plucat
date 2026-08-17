@@ -1,0 +1,86 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { FINE_TUNING_SECTIONS } from "../lib/tools/fine-tuning";
+
+const explainer = {
+  title: "The training run is the number that matters least",
+  intro:
+    "It is also the only number most estimates contain. A few hundred examples costs a few dollars to train. What the decision actually turns on is what happens afterwards, every day, forever.",
+  sections: [
+    {
+      heading: "Fine-tuned inference is priced above the base model",
+      body: "Published rates have run at one and a half to two times the base model's, on both input and output. That premium is charged on every request for as long as the model is in service, so at any real volume it passes the training cost within days. A comparison that treats training as the cost of fine-tuning is measuring the wrong thing by two or three orders of magnitude.",
+      example: `training, once            $0.18
+inference premium         $13.50 every month
+
+the training run is spent again every four days`,
+    },
+    {
+      heading: "Some deployments bill by the hour, called or not",
+      body: "A hosted fine-tune with an hourly fee costs the same at zero requests as at ten thousand, and there are 730 hours in a month. Even a modest hourly rate then dwarfs the token cost at anything below very high volume. It never appears in a per-token estimate because it is not a rate per token, which is exactly why it is the line that turns a budget into a surprise.",
+    },
+    {
+      heading: "The thing you are comparing against is a prompt that caches",
+      body: "Few-shot examples are a fixed prefix that does not change between requests, which is the case prompt caching exists for. Priced as a cache read they cost a tenth. Compare fine-tuning against an uncached prompt and it looks inevitable; compare it against a cached one and it usually does not. That single choice flips the answer on most realistic inputs, which is why it is a checkbox here rather than an assumption.",
+      example: `few-shot block, 3,000 tokens per request
+
+uncached   full input rate     $63.00 a month
+cached     a tenth of it       $22.50 a month
+fine-tuned no examples, 2x     $36.00 a month`,
+    },
+    {
+      heading: "A fine-tune is pinned to one base snapshot and retires with it",
+      body: "The weights are derived from a specific version of the base model. When the provider retires that version the fine-tune goes with it, and the only path forward is to train again and re-evaluate whether it still behaves. So a payback period longer than the snapshot's remaining life is not a payback. Keep the training data and the evaluation set in version control so retraining is a pipeline rather than an excavation.",
+    },
+    {
+      heading: "Below about fifty examples you are measuring noise",
+      body: "A job will run on ten. The difference between the fine-tune and the base model on a set that small is inside the variance, and what you get is a model that reproduces the handful of examples it saw. The cost of producing good examples is real and belongs in this comparison too; it is usually larger than the training run by a wide margin.",
+    },
+    {
+      heading: "Cost is often not the reason to do it",
+      body: "Fine-tuning wins on latency, because the prompt is shorter. It wins on output format compliance, where a schema in a prompt is a request and a fine-tune is a habit. It wins on tasks a prompt cannot express at all. Those are good reasons and this page is not an argument against any of them. It is an argument against doing it for cost without checking whether it is cheaper.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "No fine-tuning price list is bundled: published rates move, they differ by provider and by method, and a wrong one here would be a wrong recommendation rather than a wrong total. Left blank, the fine-tuned rates default to twice the base rate, which is a prefill and is labelled as one in the output. It also cannot price the parts that are not tokens: producing and cleaning the training set, running the evaluation, and the engineering time for both. Those routinely exceed everything on this page.",
+    },
+  ],
+};
+---
+
+<Tool slug="llm-fine-tuning-cost-calculator">
+  <span
+    slot="intro"
+    set:html={"Price a fine-tune against the thing it replaces: a longer prompt that caches. Training, the per-request inference premium, and any hourly hosting fee, with the break-even and the payback period."}
+  />
+
+  <SpecForm slot="tool" sections={FINE_TUNING_SECTIONS} filename="fine-tuning-estimate.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { estimateFineTuningCost, FINE_TUNING_SECTIONS } from "../lib/tools/fine-tuning";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(FINE_TUNING_SECTIONS, estimateFineTuningCost),
+      checkedBy: "Priced from rates you enter, with the fine-tuned ones assumed unless given",
+      filename: () => "fine-tuning-estimate.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

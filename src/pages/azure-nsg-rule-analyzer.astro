@@ -1,0 +1,123 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "An NSG is a decision table, and position decides as much as contents",
+  intro:
+    "Azure evaluates rules in priority order and stops at the first match. Three consequences follow, and each one is the opposite of the instinct someone brings from AWS security groups.",
+  sections: [
+    {
+      heading: "First match wins, and the lower number goes first",
+      body: "So a deny at 200 does nothing when an allow at 100 already matched the traffic. AWS security groups have no ordering and no denies at all, so \"add a deny rule\" is the natural move and it produces a rule that is never reached. Both rules are listed in the portal and both look correct, which is why this survives review.",
+      example: `100  AllowAll   Allow  *    * -> *
+200  DenySQL    Deny   Tcp  * -> 1433   never reached`,
+    },
+    {
+      heading: "The default rules are already in effect and cannot be deleted",
+      body: "Six of them, at 65000 and above. The one that matters is AllowVnetInBound at 65000, which permits everything from the whole virtual network. An NSG with no inbound rules is not closed to the VNet, it is open to it, including every other subnet, anything peered, and anything with a VPN or ExpressRoute route in. Closing that means writing a deny at a lower number, which is the opposite of what \"add it at the end\" suggests.",
+      example: `65000  AllowVnetInBound              Allow
+65001  AllowAzureLoadBalancerInBound Allow
+65500  DenyAllInBound                Deny
+
+65000  AllowVnetOutBound             Allow
+65001  AllowInternetOutBound         Allow
+65500  DenyAllOutBound               Deny`,
+    },
+    {
+      heading: "Two NSGs apply, and both have to allow",
+      body: "Inbound traffic is evaluated at the subnet NSG and then at the network interface NSG. Outbound is the reverse. An allow in one and no allow in the other is a deny, and each NSG looks correct on its own in the portal. This is the most common reason a rule that reads right does nothing, and it is invisible from either rule set alone.",
+    },
+    {
+      heading: "Egress is open by default",
+      body: "AllowInternetOutBound at 65001 lets anything in the subnet reach any address on the internet. That is the path a compromised host uses to fetch a payload and to send data out, and nothing restricts it until you write a rule. Expect to allow the Azure service tags, AzureMonitor and Storage among them, or the platform's own agents stop working.",
+    },
+    {
+      heading: "Service tags are the useful part",
+      body: "Internet, VirtualNetwork, AzureLoadBalancer, Storage, Sql and the rest are maintained by Azure and update themselves as the underlying ranges change. A source of * is the same thing as Internet and reads as though it were narrower. An application security group goes further and lets a rule name a set of NICs rather than a set of addresses, which is the closest Azure gets to an AWS security group reference.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the rules you paste, so it can say what those rules do and not what is deployed. It cannot see the second NSG, and both must allow. It cannot resolve a service tag to addresses, expand an application security group to its members, or tell you which subnets and NICs this NSG is attached to. It also cannot see Azure Firewall, a route table sending traffic somewhere else, or a private endpoint bypassing the path entirely. For what is actually in effect on a machine, effective security rules on the NIC is the flattened view that answers the question directly.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "name": "prod-subnet-nsg",
+  "properties": {
+    "securityRules": [
+      {
+        "name": "AllowHTTPS",
+        "properties": {
+          "priority": 100, "direction": "Inbound", "access": "Allow", "protocol": "Tcp",
+          "sourceAddressPrefix": "Internet", "sourcePortRange": "*",
+          "destinationAddressPrefix": "*", "destinationPortRange": "443"
+        }
+      },
+      {
+        "name": "AllowRDP",
+        "properties": {
+          "priority": 110, "direction": "Inbound", "access": "Allow", "protocol": "Tcp",
+          "sourceAddressPrefix": "*", "sourcePortRange": "*",
+          "destinationAddressPrefix": "*", "destinationPortRange": "3389"
+        }
+      },
+      {
+        "name": "AllowEverything",
+        "properties": {
+          "priority": 200, "direction": "Inbound", "access": "Allow", "protocol": "*",
+          "sourceAddressPrefix": "*", "sourcePortRange": "*",
+          "destinationAddressPrefix": "*", "destinationPortRange": "*"
+        }
+      },
+      {
+        "name": "DenySQL",
+        "properties": {
+          "priority": 300, "direction": "Inbound", "access": "Deny", "protocol": "Tcp",
+          "sourceAddressPrefix": "*", "sourcePortRange": "*",
+          "destinationAddressPrefix": "*", "destinationPortRange": "1433"
+        }
+      }
+    ]
+  }
+}`;
+---
+
+<Tool slug="azure-nsg-rule-analyzer">
+  <span
+    slot="intro"
+    set:html={"Read an Azure NSG in evaluation order: which rule decides each port, which rules are never reached because something earlier already matched, and what the six default rules at 65000 are letting through underneath."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="NSG resource, securityRules array, or az network nsg rule list output"
+    accept=".json,.txt"
+    runLabel="Check the rules"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeNsgRules } from "../lib/tools/azure-network";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure NSG Rule Analyzer",
+      analyze: analyzeNsgRules,
+      exportName: "nsg-rule-check",
+    });
+  }
+</script>

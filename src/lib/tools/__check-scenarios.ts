@@ -39,6 +39,14 @@ import { ACTIONS_COST_SECTIONS, estimateActionsCost } from "./github-actions";
 import { POOL_SECTIONS, planConnectionPool } from "./postgres";
 import { CHAT_TEMPLATE_SECTIONS, renderChatTemplate } from "./chat-template";
 import { SCAFFOLD_SECTIONS, generateMcpServer } from "./mcp-scaffold";
+import { VECTOR_DB_SECTIONS, sizeVectorStore } from "./vector-db";
+import { AGENT_LOOP_SECTIONS, simulateAgentLoop } from "./agent-loop";
+import { FINE_TUNING_SECTIONS, estimateFineTuningCost } from "./fine-tuning";
+import {
+  LITELLM_SECTIONS, generateLiteLlmConfig,
+  VLLM_SECTIONS, generateVllmCommand,
+  OLLAMA_SECTIONS, generateOllamaModelfile,
+} from "./llm-serving";
 import { formGeneratorFor } from "./spec-form";
 import type { SpecSection } from "./spec-form";
 
@@ -97,6 +105,12 @@ const FORM_TOOLS: Record<string, FormTool> = {
   "postgres-connection-pool-calculator": reg(POOL_SECTIONS, formGeneratorFor(POOL_SECTIONS, planConnectionPool), planConnectionPool),
   "chat-template-renderer": reg(CHAT_TEMPLATE_SECTIONS, formGeneratorFor(CHAT_TEMPLATE_SECTIONS, renderChatTemplate), renderChatTemplate),
   "mcp-server-scaffolding-generator": reg(SCAFFOLD_SECTIONS, formGeneratorFor(SCAFFOLD_SECTIONS, generateMcpServer), generateMcpServer),
+  "vector-database-sizing-calculator": reg(VECTOR_DB_SECTIONS, formGeneratorFor(VECTOR_DB_SECTIONS, sizeVectorStore), sizeVectorStore),
+  "llm-agent-cost-calculator": reg(AGENT_LOOP_SECTIONS, formGeneratorFor(AGENT_LOOP_SECTIONS, simulateAgentLoop), simulateAgentLoop),
+  "llm-fine-tuning-cost-calculator": reg(FINE_TUNING_SECTIONS, formGeneratorFor(FINE_TUNING_SECTIONS, estimateFineTuningCost), estimateFineTuningCost),
+  "litellm-config-generator": reg(LITELLM_SECTIONS, formGeneratorFor(LITELLM_SECTIONS, generateLiteLlmConfig), generateLiteLlmConfig),
+  "vllm-server-config-generator": reg(VLLM_SECTIONS, formGeneratorFor(VLLM_SECTIONS, generateVllmCommand), generateVllmCommand),
+  "ollama-modelfile-generator": reg(OLLAMA_SECTIONS, formGeneratorFor(OLLAMA_SECTIONS, generateOllamaModelfile), generateOllamaModelfile),
 };
 
 const checkFormScenario = (slug: string, s: FormScenario, where: string): void => {

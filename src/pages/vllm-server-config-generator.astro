@@ -1,0 +1,86 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { VLLM_SECTIONS } from "../lib/tools/llm-serving";
+
+const explainer = {
+  title: "The error names the context length, and the context length is not the problem",
+  intro:
+    "vLLM's most common startup failure is a refusal to allocate the KV cache. The message names max_model_len, so that is what people lower, and it is one of three terms that decide whether it fits.",
+  sections: [
+    {
+      heading: "max-model-len is a promise about the KV cache",
+      body: "vLLM takes gpu-memory-utilization of the card, subtracts the weights, and turns what is left into KV cache blocks. If that cannot hold one sequence of max-model-len tokens it refuses to start. So the fix is whichever of the three terms has room: lower the context, raise the fraction, quantise the weights, or add a GPU. The form on this page computes all four from the model's own architecture.",
+      example: `cache = utilisation x VRAM - weights
+needed = max_model_len x max_num_seqs x bytes_per_token
+
+bytes_per_token = 2 x layers x kv_heads x head_dim x element`,
+    },
+    {
+      heading: "kv_heads, not heads",
+      body: "Every current model uses grouped-query attention, so the KV cache is sized by the KV head count rather than the attention head count. On Llama 3.1 that is 8 against 64, an eight-fold difference. Sizing from the attention heads is the single most common way to conclude a configuration cannot work when it comfortably can.",
+    },
+    {
+      heading: "max-num-seqs is a ceiling, and the cache is the real limit",
+      body: "A request only runs when there are free KV blocks for it, so the effective concurrency is the cache size and not the setting. Leaving max-num-seqs at 256 on a card whose cache holds four sequences at full length does not fail, it queues. Requests shorter than max-model-len use fewer blocks, so the real number sits between the two and moves with your traffic.",
+    },
+    {
+      heading: "gpu-memory-utilization is a fraction of total, not of free",
+      body: "vLLM preallocates it, and it is measured against the whole card rather than what is available. So anything else on the GPU, another process, a display server, a monitoring agent, is competing for the remainder, and the failure arrives as an out of memory error partway through a request rather than at startup. The CUDA context itself sits outside this fraction.",
+    },
+    {
+      heading: "Tensor parallelism has two constraints and one surprise",
+      body: "The size has to divide the attention head count, which is a property of the model. And a KV head cannot be split across two devices, so when there are more GPUs than KV heads the heads are replicated and the total KV cache grows. Adding a GPU can leave you with less usable context per card than before, which is the opposite of the reason for adding it.",
+      example: `Llama 3.1 8B: 32 heads, 8 kv heads
+
+tp=4    divides 32, no replication
+tp=3    does not divide 32, refuses to start
+tp=16   KV heads replicated twice, cache doubles`,
+    },
+    {
+      heading: "Prefix caching is close to free",
+      body: "It reuses the KV blocks of a shared prompt prefix across requests, which is most of the win on anything with a common system prompt or a few-shot block. Blocks are reference counted rather than duplicated, so it costs nothing when there is nothing to share. The one case where it hurts is a workload with no shared prefix at all and heavy memory pressure.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "The memory figures cover weights and KV cache. They exclude activation buffers, the CUDA context, the allocator's fragmentation and anything CUDA graphs capture, all of which sit outside the utilisation fraction, so treat the result as the arithmetic rather than as a measurement. It also does not know your checkpoint: a model quantised on disk carries its own quantization_config and vLLM reads it, which is why no --quantization flag is emitted for AWQ or GPTQ. Run the command and read the KV cache size vLLM prints at startup, which is the real number.",
+    },
+  ],
+};
+---
+
+<Tool slug="vllm-server-config-generator">
+  <span
+    slot="intro"
+    set:html={"Build a vllm serve command and find out whether it will start. The KV cache arithmetic is computed from the model's real architecture, so you get the concurrency and the longest context that actually fit rather than the ones you asked for."}
+  />
+
+  <SpecForm slot="tool" sections={VLLM_SECTIONS} filename="vllm-serve.sh" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { generateVllmCommand, VLLM_SECTIONS } from "../lib/tools/llm-serving";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(VLLM_SECTIONS, generateVllmCommand),
+      checkedBy: "Memory computed from the architecture, excluding activations and the CUDA context",
+      filename: () => "vllm-serve.sh",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

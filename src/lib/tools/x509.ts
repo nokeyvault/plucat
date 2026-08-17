@@ -570,6 +570,25 @@ const readPublicKey = (
   return { algorithm: name };
 };
 
+/**
+ * A bare SubjectPublicKeyInfo, with no certificate around it.
+ *
+ * A DKIM record's `p=` tag is exactly this: base64 of an SPKI, the same
+ * structure the certificate parser already walks, with nothing wrapping it.
+ * Exported rather than reimplemented, because the useful answer there is the RSA
+ * modulus size, and a second DER reader written to get one number is a second
+ * DER reader to get wrong. Returns null when the bytes are not an SPKI at all,
+ * which for DKIM usually means a private key was published by mistake.
+ */
+export const parseSpki = (
+  der: Uint8Array,
+): { algorithm: string; bits?: number; curve?: string } | null => {
+  const spki = readTlv(der, 0);
+  if (!spki || spki.tag !== TAG_SEQUENCE) return null;
+  const info = readPublicKey(der, spki);
+  return info.algorithm === "unknown" ? null : info;
+};
+
 /** Fill the extension-derived fields. Silent on anything it cannot read. */
 const readExtensions = (bytes: Uint8Array, wrapper: Tlv, into: CertificateInfo): void => {
   const seq = readTlv(bytes, wrapper.contentStart);

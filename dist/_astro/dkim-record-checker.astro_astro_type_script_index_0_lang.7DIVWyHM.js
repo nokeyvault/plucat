@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C3ZcgYlO.js";import{a as t}from"./email-auth.ikQnMwR6.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";import"./x509.D2qJJWgX.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"DKIM Record Checker",analyze:t,exportName:"dkim-record-check"});

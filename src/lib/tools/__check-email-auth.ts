@@ -6,7 +6,7 @@
 // and redirect; ip4, ip6, all and the modifiers cost nothing. Getting that set
 // wrong produces a count that is plausible and useless.
 
-import { analyzeSpf, analyzeDmarc, parseSpf, parseDmarc, SPF_LOOKUP_LIMIT } from "./email-auth";
+import { analyzeSpf, analyzeDmarc, analyzeDkim, parseSpf, parseDmarc, SPF_LOOKUP_LIMIT } from "./email-auth";
 import type { AnalysisResult } from "./findings";
 
 let checks = 0;
@@ -159,6 +159,140 @@ silent("both", analyzeDmarc("v=DMARC1; p=none; rua=mailto:d@example.com; ruf=mai
     ...r.findings.flatMap((x) => [x.title, x.detail, x.fix, x.evidence ?? ""]),
   ]).join("\n");
   ok("no em or en dashes anywhere in the output", !dashes.test(all));
+}
+
+
+// --- DKIM ---------------------------------------------------------------------
+//
+// The keys below were generated once with node's crypto and are checked in as
+// literals rather than generated per run, so a failure is a change in the
+// parser and never a change in the key. Their sizes are the assertion: a DER
+// walk that reads the wrong INTEGER still produces A number, and only a key
+// whose real size is known catches that.
+const RSA_2048 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu5bV2Kvuw5gYjvwMmnwAzSjH3ptZnEAi12Mma2a6Nx1J/UDOnVsyxk2gXMAjc42za3Lx0sLwntuIS8/rZ5nAXutacGS8fe4zkQjtnehPmoCi4ZMLoRaQh04rcyCmRuj8DYaswXtX2nnisw5p+6OtSIS3/fWyF8hJe/sfFlZfokm5vGFfBqD1jb7xPfHzgP1XiJiRhoUdPo0jFJImMJLVJgRvxwEHTcVmvyMqfviH0ihlRdUkxvBXDS6OqDWZqS+fU7bp+e5njfXNJu4szE9D4V5n2jpYyL6hkXxxKZUGXA3GxXgSLJszchwf0CKiLWWbW56Mx+MrGU51zCEnuEH0bQIDAQAB";
+const RSA_1024 = "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCem894SdsUExGt2O8IBiA95grNiyHUbQE4lU43Zd+WJGeesDefAgEVosN7c9JkDFms689P0ZHf0M3Qm/Hd7JOlBkB+iCet0pLoIF2F06WVluuUj5rYKtrreHEUu6qeFDr57otmiDIaPi3Ws8KkVHeXs9f8x1LmbF8Im6NlfqmEqwIDAQAB";
+const ED25519 = "MCowBQYDK2VwAyEAfwL2CUpZedWaWdfSK4d+xdjrjNFP7puf6Sx5tjdIGvY=";
+
+const dkim = (tags: string) => analyzeDkim(tags);
+
+ok("empty input is not an error", analyzeDkim("").findings.length === 0);
+
+// The key size is read out of the DER, which is the whole reason this is not a
+// syntax checker.
+{
+  const r = dkim(`v=DKIM1; k=rsa; p=${RSA_2048}`);
+  ok("a 2048-bit key is read as 2048", r.verdict.title.includes("2048-bit"));
+  silent("a 2048-bit key", r, "DKIM-KEY-1024");
+  silent("a 2048-bit key", r, "DKIM-KEY-OVER-2048");
+  ok("and nothing else is wrong with it", r.findings.length === 0);
+}
+{
+  const r = dkim(`v=DKIM1; k=rsa; p=${RSA_1024}`);
+  fires("a 1024-bit key", r, "DKIM-KEY-1024");
+  ok("and the size is named", r.verdict.title.includes("1024-bit"));
+}
+
+// THE finding: an empty p is a revocation and not a missing value.
+{
+  const r = dkim("v=DKIM1; k=rsa; p=");
+  fires("an empty p", r, "DKIM-REVOKED");
+  silent("an empty p", r, "DKIM-NO-KEY");
+  ok("the verdict says revoked rather than invalid", r.verdict.title === "This record revokes the selector");
+  ok("and the panel says so too", (r.formatted ?? "").includes("revocation"));
+}
+{
+  // Whitespace inside p is permitted by the RFC, so a p that is only whitespace
+  // is still empty and still a revocation.
+  const r = dkim("v=DKIM1; k=rsa; p=   ");
+  fires("a p of only whitespace", r, "DKIM-REVOKED");
+}
+fires("no p at all", dkim("v=DKIM1; k=rsa"), "DKIM-NO-KEY");
+silent("no p at all", dkim("v=DKIM1; k=rsa"), "DKIM-REVOKED");
+
+// Testing mode, which is the other way a working setup enforces nothing.
+{
+  const r = dkim(`v=DKIM1; k=rsa; t=y; p=${RSA_2048}`);
+  fires("t=y", r, "DKIM-TESTING-MODE");
+  ok("the verdict says the record is in testing mode", r.verdict.title.includes("testing mode"));
+}
+fires("t=y:s", dkim(`v=DKIM1; t=y:s; p=${RSA_2048}`), "DKIM-STRICT-SUBDOMAIN");
+fires("t=y:s", dkim(`v=DKIM1; t=y:s; p=${RSA_2048}`), "DKIM-TESTING-MODE");
+fires("an undefined flag", dkim(`v=DKIM1; t=q; p=${RSA_2048}`), "DKIM-UNKNOWN-FLAG");
+silent("no t tag", dkim(`v=DKIM1; p=${RSA_2048}`), "DKIM-TESTING-MODE");
+
+// The base64 and the DER underneath it.
+fires("a p that is not base64", dkim("v=DKIM1; p=not base64 at all!!"), "DKIM-KEY-NOT-BASE64");
+fires("base64 that is not an SPKI", dkim("v=DKIM1; p=aGVsbG8gd29ybGQ="), "DKIM-KEY-NOT-SPKI");
+{
+  // The published-with-a-space case: two TXT chunks rejoined with a separator
+  // that the resolver would not have inserted. Whitespace is stripped, so this
+  // must still parse rather than being reported as broken base64.
+  const half = RSA_2048.length >> 1;
+  const wrapped = `${RSA_2048.slice(0, half)} ${RSA_2048.slice(half)}`;
+  const r = dkim(`v=DKIM1; k=rsa; p=${wrapped}`);
+  silent("a key with whitespace inside it", r, "DKIM-KEY-NOT-BASE64");
+  ok("and it still reads as 2048 bits", r.verdict.title.includes("2048-bit"));
+}
+{
+  // Quoted strings joined with NOTHING between them, which is what a resolver
+  // does. Splitting on the whitespace instead would corrupt the key here.
+  const half = RSA_2048.length >> 1;
+  const quoted = `"v=DKIM1; k=rsa; p=${RSA_2048.slice(0, half)}" "${RSA_2048.slice(half)}"`;
+  const r = dkim(quoted);
+  ok("quoted chunks are concatenated, not space-joined", r.verdict.title.includes("2048-bit"));
+}
+{
+  // The chunk boundary falls at 255 bytes wherever that lands, so it lands
+  // mid-token as often as not. Joining with a space is invisible inside the
+  // base64, because whitespace there is stripped, and splits "k=rsa" into
+  // "k=r sa" here. That is the case that tells the two joins apart.
+  const r = dkim('"v=DKIM1; k=r" "sa; p=' + RSA_2048 + '"');
+  ok("a chunk boundary inside a tag value survives the join", r.verdict.title.includes("2048-bit"));
+  silent("a chunk boundary inside a tag value", r, "DKIM-KEY-TYPE-MISMATCH");
+  silent("a chunk boundary inside a tag value", r, "DKIM-UNKNOWN-TAG");
+}
+
+// k and the key must agree, in both directions.
+fires("k=rsa with an Ed25519 key", dkim(`v=DKIM1; k=rsa; p=${ED25519}`), "DKIM-KEY-TYPE-MISMATCH");
+fires("k=ed25519 with an RSA key", dkim(`v=DKIM1; k=ed25519; p=${RSA_2048}`), "DKIM-KEY-TYPE-MISMATCH");
+silent("k=ed25519 with an Ed25519 key", dkim(`v=DKIM1; k=ed25519; p=${ED25519}`), "DKIM-KEY-TYPE-MISMATCH");
+fires("an Ed25519 key alone", dkim(`v=DKIM1; k=ed25519; p=${ED25519}`), "DKIM-ED25519-ALONE");
+// k defaults to rsa when absent, so an RSA key with no k tag is correct.
+silent("no k tag with an RSA key", dkim(`v=DKIM1; p=${RSA_2048}`), "DKIM-KEY-TYPE-MISMATCH");
+
+// Hashes and the tags carried over from DomainKeys.
+fires("h=sha1", dkim(`v=DKIM1; h=sha1; p=${RSA_2048}`), "DKIM-SHA1");
+fires("h=sha1:sha256", dkim(`v=DKIM1; h=sha1:sha256; p=${RSA_2048}`), "DKIM-SHA1");
+silent("h=sha256", dkim(`v=DKIM1; h=sha256; p=${RSA_2048}`), "DKIM-SHA1");
+fires("h=md5", dkim(`v=DKIM1; h=md5; p=${RSA_2048}`), "DKIM-UNKNOWN-HASH");
+fires("a g tag", dkim(`v=DKIM1; g=*; p=${RSA_2048}`), "DKIM-G-TAG");
+fires("a misspelled tag", dkim(`v=DKIM1; kk=rsa; p=${RSA_2048}`), "DKIM-UNKNOWN-TAG");
+silent("only defined tags", dkim(`v=DKIM1; k=rsa; n=note; s=email; p=${RSA_2048}`), "DKIM-UNKNOWN-TAG");
+
+// Version handling.
+fires("no version tag", dkim(`k=rsa; p=${RSA_2048}`), "DKIM-NO-VERSION");
+fires("v=DKIM2", dkim(`v=DKIM2; p=${RSA_2048}`), "DKIM-BAD-VERSION");
+ok("v is case-insensitive", !ids(dkim(`v=dkim1; p=${RSA_2048}`)).includes("DKIM-BAD-VERSION"));
+fires("a duplicated tag", dkim(`v=DKIM1; k=rsa; k=rsa; p=${RSA_2048}`), "DKIM-MALFORMED");
+
+// A whole dig line, which is how most people will paste it.
+{
+  const r = dkim(`sel._domainkey.example.com. 3600 IN TXT "v=DKIM1; k=rsa; p=${RSA_2048}"`);
+  ok("a dig TXT line parses", r.verdict.title.includes("2048-bit"));
+}
+
+// Panel and house style.
+{
+  const r = dkim(`v=DKIM1; k=rsa; t=y; p=${RSA_2048}`);
+  ok("the panel names the key type and size", (r.formatted ?? "").includes("RSA, 2048 bits"));
+  ok("and the flags", (r.formatted ?? "").includes("Flags      y"));
+
+  const dashes2 = new RegExp(`[${String.fromCharCode(0x2013)}${String.fromCharCode(0x2014)}]`);
+  const all2 = [r, dkim("v=DKIM1; p="), dkim(`v=DKIM1; k=rsa; p=${RSA_1024}`)].flatMap((x) => [
+    x.formatted ?? "", x.verdict.title, x.verdict.detail,
+    ...x.findings.flatMap((y) => [y.title, y.detail, y.fix, y.evidence ?? ""]),
+  ]).join("\n");
+  ok("no em or en dashes anywhere in the DKIM output", !dashes2.test(all2));
 }
 
 if (failures.length > 0) {

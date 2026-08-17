@@ -1,0 +1,87 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { AGENT_LOOP_SECTIONS } from "../lib/tools/agent-loop";
+
+const explainer = {
+  title: "An agent loop is quadratic, and every estimate treats it as linear",
+  intro:
+    "Cost per turn times turns is the wrong shape. Each request carries the whole conversation, so turn 20 pays for the nineteen before it, and the total grows with the square of the turn count.",
+  sections: [
+    {
+      heading: "The arithmetic, once",
+      body: "Every request sends the system prompt, the tool definitions and the whole conversation so far. With a uniform turn that is a fixed part resent T times, plus an increment resent once for every turn that follows it. The second term is the one that matters and the one that gets left out, and it is why a loop that runs twice as long costs roughly four times as much rather than twice.",
+      example: `input over T turns
+  = T x (system + tools + user)
+  + (output + tool result) x T x (T - 1) / 2
+
+T=20, fixed 5,500, increment 2,400
+  = 110,000 + 456,000 = 566,000 input tokens
+  for 8,000 tokens of output`,
+    },
+    {
+      heading: "Tool results are the term that gets squared",
+      body: "A file read, a search result or a page of logs is routinely ten to a hundred times the assistant message that asked for it, and it stays in the history for the rest of the run. A token added at turn 3 of 30 is paid for 27 more times. That makes truncating tool results the highest-leverage change available and almost never the first one people reach for, because the tool looks like it is called rarely and the cost does not.",
+    },
+    {
+      heading: "Caching divides the term that is squared",
+      body: "A cache read is a tenth of the input rate, and the resent prefix is exactly what caching is for. The write premium is paid once per increment and is linear, so the saving grows with the length of the run rather than shrinking. It does not change the shape of the curve; it divides the coefficient on the dominant term by ten, which is often the difference between viable and not.",
+    },
+    {
+      heading: "And the cache has a TTL that an interactive agent misses",
+      body: "Five minutes by default. A loop that runs to completion in one go hits it every turn. A loop that waits for a person to read the output and reply does not, and then every request writes its whole prefix at the write premium and reads none of it back. That is the one case where caching costs more than not caching, and it is exactly the shape of a chat agent.",
+      example: `turns seconds apart   every read hits, roughly 4x cheaper
+turns minutes apart   every write is paid for, nothing is read
+                      back: 1.25x the uncached price`,
+    },
+    {
+      heading: "The context window is a wall, not a slope",
+      body: "The loop does not get slower as it approaches the limit. The request is rejected, partway through whatever the agent was doing, having already spent the money for every turn before it. Agent runs have a long tail, and the runs that need the most turns are the ones already going badly, so the wall is hit disproportionately by the cases you most want to finish.",
+    },
+    {
+      heading: "Tool definitions are a constant, charged per turn",
+      body: "Every tool's schema and description is sent on every request whether or not it is called. A registry of forty tools where the run uses four pays for all forty, forty times. Caching them is the cheapest fix; narrowing the set the agent can see is the better one, and it usually improves tool selection as well.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It models a uniform turn, and real runs are not uniform: one tool call returns a hundred tokens and the next returns forty thousand. Use averages and treat the result as a shape rather than an invoice. It also cannot see retries, which resend the whole context again for nothing, or a sub-agent whose own loop is a separate quadratic inside this one. Both make the real number larger. Count the real prompt with the token counter on this site rather than estimating, because the fixed part is multiplied by every turn.",
+    },
+  ],
+};
+---
+
+<Tool slug="llm-agent-cost-calculator">
+  <span
+    slot="intro"
+    set:html={"Work out what a tool-calling agent costs per run and per month, with the quadratic growth that a cost-per-turn estimate misses. Then see what prompt caching does to it, and where the context window stops the loop."}
+  />
+
+  <SpecForm slot="tool" sections={AGENT_LOOP_SECTIONS} filename="agent-loop-cost.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { simulateAgentLoop, AGENT_LOOP_SECTIONS } from "../lib/tools/agent-loop";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(AGENT_LOOP_SECTIONS, simulateAgentLoop),
+      checkedBy: "Arithmetic over the counts you give, not a measurement of your agent",
+      filename: () => "agent-loop-cost.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

@@ -265,6 +265,167 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
     },
   ],
 
+  // The first two are the same collection at two precisions, deliberately, so
+  // the point the tool exists for is visible by comparing two cards: the graph
+  // is identical in both and goes from 2% of the index to over 40%.
+  "vector-database-sizing-calculator": [
+    {
+      kind: "form",
+      label: "A million vectors at float32",
+      shows:
+        "The baseline. 1,536 dimensions at four bytes is 5.72 GiB of vectors against 138 MiB of HNSW links, so the graph is 2% and beneath notice.",
+      fields: {
+        vectors: "1000000", model: "text-embedding-3-small", "payload-bytes": "0",
+        index: "hnsw", m: "16", precision: "float32", replicas: "2", "deleted-percent": "0",
+      },
+      expectOutput: ["Vectors (float32)", "HNSW graph (M=16)"],
+    },
+    {
+      kind: "form",
+      label: "The same collection at binary",
+      shows:
+        "The vectors drop 32x to 183 MiB and the graph does not move, so it is now the larger share of the two. The full-precision copies are still there for rescoring, which is why the total barely falls.",
+      fields: {
+        vectors: "1000000", model: "text-embedding-3-small", "payload-bytes": "0",
+        index: "hnsw", m: "16", precision: "binary", replicas: "2", "deleted-percent": "0",
+      },
+      expectFinding: "VDB-GRAPH-DOMINATES",
+    },
+    {
+      kind: "form",
+      label: "Chunk text stored beside the vectors",
+      shows:
+        "Two kilobytes of payload per point against a 384 dimension vector, which is the ordinary shape of a RAG collection and the line every sizing guide leaves out.",
+      fields: {
+        vectors: "2000000", model: "all-minilm-l6", "payload-bytes": "2048",
+        index: "hnsw", m: "16", precision: "float32", replicas: "2",
+      },
+      expectFinding: "VDB-PAYLOAD-DOMINATES",
+    },
+    {
+      kind: "form",
+      label: "A node sized to the steady state",
+      shows:
+        "It fits at rest and the index build needs half as much again, so the first full rebuild is killed partway through. That rebuild is what you do after losing a replica.",
+      fields: {
+        vectors: "1000000", model: "custom", dimensions: "768", "payload-bytes": "0",
+        index: "hnsw", m: "16", precision: "float32", replicas: "1", "ram-gib": "4",
+      },
+      expectFinding: "VDB-BUILD-PEAK",
+    },
+  ],
+
+  // The first two cards are the same run with caching off and on, because the
+  // saving is the point and a single card cannot show a comparison.
+  "llm-agent-cost-calculator": [
+    {
+      kind: "form",
+      label: "Twenty turns, no caching",
+      shows:
+        "566,000 input tokens to produce 8,000 of output, because turn 20 carries turns 1 to 19 with it. A cost-per-turn estimate says 110,000.",
+      fields: {
+        model: "claude-sonnet-5", turns: "20", "runs-per-day": "100",
+        "system-tokens": "2000", "tool-definition-tokens": "3000", "user-tokens": "500",
+        "output-tokens": "400", "tool-result-tokens": "2000",
+        cache: "none", "seconds-between-turns": "5",
+      },
+      expectFinding: "AGENT-NO-CACHE",
+    },
+    {
+      kind: "form",
+      label: "The same run with caching on",
+      shows:
+        "The resent prefix is charged at a tenth and only the increment is written, which takes the same run to under a quarter of the price. The token counts do not change at all.",
+      fields: {
+        model: "claude-sonnet-5", turns: "20", "runs-per-day": "100",
+        "system-tokens": "2000", "tool-definition-tokens": "3000", "user-tokens": "500",
+        "output-tokens": "400", "tool-result-tokens": "2000",
+        cache: "5m", "seconds-between-turns": "5",
+      },
+      expectOutput: ["Cache reads", "Cache writes"],
+    },
+    {
+      kind: "form",
+      label: "An agent with a person in the loop",
+      shows:
+        "Ten minutes between turns is longer than the five minute cache lives, so every request writes its whole prefix at the premium and reads none of it back. Caching here costs more than not caching.",
+      fields: {
+        model: "claude-sonnet-5", turns: "20", "runs-per-day": "100",
+        "system-tokens": "2000", "tool-definition-tokens": "3000", "user-tokens": "500",
+        "output-tokens": "400", "tool-result-tokens": "2000",
+        cache: "5m", "seconds-between-turns": "600",
+      },
+      expectFinding: "AGENT-CACHE-EXPIRED",
+    },
+    {
+      kind: "form",
+      label: "A run that outgrows the window",
+      shows:
+        "Two hundred turns against a 200,000 token window. The loop does not slow down as it approaches the limit, it is rejected at about turn 82 with every turn before it already paid for.",
+      fields: {
+        model: "claude-haiku-4-5", turns: "200", "runs-per-day": "10",
+        "system-tokens": "2000", "tool-definition-tokens": "3000", "user-tokens": "500",
+        "output-tokens": "400", "tool-result-tokens": "2000",
+        cache: "5m", "seconds-between-turns": "5",
+      },
+      expectFinding: "AGENT-CONTEXT-OVERFLOW",
+    },
+  ],
+
+  // Two cards, one input difference. Whether the few-shot block is cached is the
+  // whole decision on these numbers, and showing it as a pair is the only way to
+  // make that visible without asking the reader to run it twice.
+  "llm-fine-tuning-cost-calculator": [
+    {
+      kind: "form",
+      label: "Against a cached prompt",
+      shows:
+        "The honest comparison. Few-shot examples are a fixed prefix, so they cost a tenth, and the fine-tune's inference premium never earns the training run back.",
+      fields: {
+        model: "gpt-4o-mini", examples: "500", "tokens-per-example": "800", epochs: "3",
+        "prompt-tokens": "400", "few-shot-tokens": "3000", "output-tokens": "200",
+        "cache-few-shot": true, "requests-per-month": "100000", "hosting-per-hour": "0",
+      },
+      expectFinding: "FT-NEVER-PAYS-BACK",
+    },
+    {
+      kind: "form",
+      label: "Against an uncached prompt",
+      shows:
+        "The same numbers with caching off. The prompting option nearly triples, the fine-tune now saves money, and nothing about the fine-tune changed.",
+      fields: {
+        model: "gpt-4o-mini", examples: "500", "tokens-per-example": "800", epochs: "3",
+        "prompt-tokens": "400", "few-shot-tokens": "3000", "output-tokens": "200",
+        "cache-few-shot": false, "requests-per-month": "100000", "hosting-per-hour": "0",
+      },
+      expectFinding: "FT-COMPARE-AGAINST-CACHING",
+    },
+    {
+      kind: "form",
+      label: "A deployment billed by the hour",
+      shows:
+        "At $1.70 an hour the hosting is over $1,200 a month whether or not anything calls it, which is more than the token cost by a wide margin and appears in no per-token estimate.",
+      fields: {
+        model: "gpt-4o-mini", examples: "500", "tokens-per-example": "800", epochs: "3",
+        "prompt-tokens": "400", "few-shot-tokens": "3000", "output-tokens": "200",
+        "cache-few-shot": true, "requests-per-month": "100000", "hosting-per-hour": "1.70",
+      },
+      expectFinding: "FT-HOSTING-DOMINATES",
+    },
+    {
+      kind: "form",
+      label: "Twenty examples, eight epochs",
+      shows:
+        "A job will run on this. The difference from the base model is inside the variance, and eight passes over twenty examples memorises them rather than generalising.",
+      fields: {
+        model: "gpt-4o-mini", examples: "20", "tokens-per-example": "800", epochs: "8",
+        "prompt-tokens": "400", "few-shot-tokens": "3000", "output-tokens": "200",
+        "cache-few-shot": true, "requests-per-month": "100000", "hosting-per-hour": "0",
+      },
+      expectFinding: "FT-TOO-FEW-EXAMPLES",
+    },
+  ],
+
   "rag-chunking-planner": [
     {
       kind: "form",
@@ -418,6 +579,172 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
         "tool-when": "Call when the user asks about API behaviour documented in the handbook. Do not call for questions about their own code.",
       },
       expectFinding: "MCP-SCAFFOLD-TOOL-NAME",
+    },
+  ],
+
+  // Four routing shapes, and the first two are the same entry with and without
+  // the prefix, because nine characters is the whole difference between calling
+  // Anthropic and getting a 404 from OpenAI.
+  "litellm-config-generator": [
+    {
+      kind: "form",
+      label: "Anthropic behind an alias",
+      shows:
+        "The alias is named after the role, so swapping the model behind it is a config edit rather than a deploy. The prefix is what routes the request.",
+      fields: {
+        alias: "smart", provider: "anthropic", model: "claude-sonnet-5",
+        "key-var": "ANTHROPIC_API_KEY", deployments: "1",
+        "routing-strategy": "simple-shuffle", "num-retries": "2",
+        "fallback-alias": "fast", "drop-params": false,
+      },
+      expectOutput: ["model_name: smart", "model: anthropic/claude-sonnet-5", "os.environ/ANTHROPIC_API_KEY"],
+      expectAbsent: ["api_version"],
+    },
+    {
+      kind: "form",
+      label: "Azure, which is awkward twice",
+      shows:
+        "The model field is a deployment name you chose rather than the model, and api_base and api_version are both mandatory with no defaults.",
+      fields: {
+        alias: "smart", provider: "azure", model: "prod-gpt4o",
+        "api-base": "https://my-resource.openai.azure.com", "api-version": "2024-10-21",
+        "key-var": "AZURE_API_KEY", deployments: "1",
+        "routing-strategy": "simple-shuffle", "num-retries": "2", "fallback-alias": "fast",
+      },
+      expectFinding: "LITELLM-AZURE-DEPLOYMENT",
+    },
+    {
+      kind: "form",
+      label: "A local server, and the way to send it to OpenAI by mistake",
+      shows:
+        "The openai/ prefix is the wire format, not the company. With no api_base every request leaves your network and is billed by somebody else.",
+      fields: {
+        alias: "local", provider: "openai_compatible", model: "Llama-3.1-8B-Instruct",
+        "key-var": "LOCAL_API_KEY", deployments: "1",
+        "routing-strategy": "simple-shuffle", "num-retries": "2", "fallback-alias": "smart",
+      },
+      expectFinding: "LITELLM-NO-API-BASE",
+    },
+    {
+      kind: "form",
+      label: "Three deployments under one alias",
+      shows:
+        "A repeated model_name is a load-balanced group rather than a duplicate key. Each entry gets its own numbered credential, because they are different endpoints.",
+      fields: {
+        alias: "smart", provider: "anthropic", model: "claude-sonnet-5",
+        "key-var": "ANTHROPIC_API_KEY", deployments: "3",
+        "routing-strategy": "usage-based-routing-v2", rpm: "1000", tpm: "200000",
+        "num-retries": "2", "fallback-alias": "fast",
+      },
+      expectOutput: ["ANTHROPIC_API_KEY_1", "ANTHROPIC_API_KEY_3", "rpm: 1000"],
+    },
+  ],
+
+  // The vLLM cards are three points on one curve, so reading them in order shows
+  // the same model going from comfortable to impossible as one setting moves.
+  "vllm-server-config-generator": [
+    {
+      kind: "form",
+      label: "8B on one H100",
+      shows:
+        "The comfortable case. 15 GiB of weights against a 72 GiB budget leaves 57 GiB of KV cache, which is 57 sequences at 8k or one at 467k.",
+      fields: {
+        model: "llama-3.1-8b", "gpu-count": "1", "gpu-vram": "80",
+        "max-model-len": "8192", "max-num-seqs": "256",
+        "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
+        "prefix-caching": true, host: "127.0.0.1", port: "8000",
+      },
+      expectFinding: "VLLM-CONCURRENCY-CAPPED",
+    },
+    {
+      kind: "form",
+      label: "70B on one card, which cannot work",
+      shows:
+        "131 GiB of weights against a 72 GiB budget. There is no KV cache to allocate because the model does not fit, and lowering max-model-len cannot help.",
+      fields: {
+        model: "llama-3.1-70b", "gpu-count": "1", "gpu-vram": "80",
+        "max-model-len": "8192", "max-num-seqs": "256",
+        "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
+        "prefix-caching": true, host: "127.0.0.1", port: "8000",
+      },
+      expectFinding: "VLLM-WEIGHTS-DO-NOT-FIT",
+    },
+    {
+      kind: "form",
+      label: "A tensor-parallel size that will not start",
+      shows:
+        "Three GPUs does not divide Llama 3.1's 32 attention heads. vLLM refuses, and the constraint is a property of the model rather than of the hardware.",
+      fields: {
+        model: "llama-3.1-8b", "gpu-count": "3", "gpu-vram": "24",
+        "max-model-len": "8192", "max-num-seqs": "64",
+        "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
+        "prefix-caching": true, host: "127.0.0.1", port: "8000",
+      },
+      expectFinding: "VLLM-TP-NOT-DIVISOR",
+    },
+    {
+      kind: "form",
+      label: "More GPUs, less usable cache",
+      shows:
+        "Sixteen GPUs against eight KV heads means the heads are replicated, so the total KV cache doubles. Adding a card can leave less context per card than before.",
+      fields: {
+        model: "llama-3.1-8b", "gpu-count": "16", "gpu-vram": "24",
+        "max-model-len": "8192", "max-num-seqs": "64",
+        "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
+        "prefix-caching": true, host: "127.0.0.1", port: "8000",
+      },
+      expectFinding: "VLLM-KV-HEAD-REPLICATION",
+    },
+  ],
+
+  "ollama-modelfile-generator": [
+    {
+      kind: "form",
+      label: "The default, on a 128k model",
+      shows:
+        "The model card says 131,072 and Ollama gives you 4,096. Everything past it is dropped from the front of the prompt, which is where the system prompt lives.",
+      fields: {
+        base: "llama3.1:8b", "model-context-limit": "131072", "num-ctx": "4096",
+        "num-predict": "-1", temperature: "0.7", "top-p": "0.9", "repeat-penalty": "1.1",
+        "num-parallel": "1", "keep-alive": "5m", host: "127.0.0.1",
+      },
+      expectFinding: "OLLAMA-DEFAULT-CTX",
+    },
+    {
+      kind: "form",
+      label: "Fixed the context, then broke it again",
+      shows:
+        "16k of context and four parallel requests is 4k each. The context is allocated once and divided between the slots, and both settings look correct on their own.",
+      fields: {
+        base: "llama3.1:8b", "model-context-limit": "131072", "num-ctx": "16384",
+        "num-predict": "-1", temperature: "0.7", "top-p": "0.9", "repeat-penalty": "1.1",
+        "num-parallel": "4", "keep-alive": "5m", host: "127.0.0.1",
+      },
+      expectFinding: "OLLAMA-PARALLEL-DIVIDES-CTX",
+    },
+    {
+      kind: "form",
+      label: "An unauthenticated API on every interface",
+      shows:
+        "Ollama has no authentication and no key to set. Bound to 0.0.0.0 anyone on the network can run inference, pull models onto your disk, and delete the ones you have.",
+      fields: {
+        base: "llama3.1:8b", "model-context-limit": "131072", "num-ctx": "8192",
+        "num-predict": "-1", temperature: "0.7", "top-p": "0.9", "repeat-penalty": "1.1",
+        "num-parallel": "1", "keep-alive": "5m", host: "0.0.0.0",
+      },
+      expectFinding: "OLLAMA-EXPOSED",
+    },
+    {
+      kind: "form",
+      label: "A context large enough to fall off the GPU",
+      shows:
+        "The KV cache is allocated up front. When the model plus the cache stop fitting, Ollama moves layers to the CPU and keeps serving an order of magnitude slower with nothing in the output to say so.",
+      fields: {
+        base: "llama3.1:70b", "model-context-limit": "131072", "num-ctx": "65536",
+        "num-predict": "-1", temperature: "0.7", "top-p": "0.9", "repeat-penalty": "1.1",
+        "num-parallel": "1", "keep-alive": "5m", host: "127.0.0.1",
+      },
+      expectFinding: "OLLAMA-CTX-MEMORY",
     },
   ],
 

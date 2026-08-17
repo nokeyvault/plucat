@@ -1,0 +1,82 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { VECTOR_DB_SECTIONS } from "../lib/tools/vector-db";
+
+const explainer = {
+  title: "Where the memory actually goes",
+  intro:
+    "The vectors are the easy part of the arithmetic and usually not the interesting part of the answer. Four things decide the number, and three of them are missing from most estimates.",
+  sections: [
+    {
+      heading: "Quantisation does not shrink the graph",
+      body: "An HNSW node carries its neighbour list, and at M=16 that is about 145 bytes per vector whatever precision the vector is stored at. Next to a 6,144 byte float32 vector it is 2% and beneath notice. Next to a 192 byte binary code it is more than the vector. So the headline ratio on the vector bytes is not the ratio on the index, and the gap is largest exactly where the saving is being claimed.",
+      example: `1536 dimensions, HNSW M=16
+
+float32   6,144 B vector + 145 B graph   graph is 2%
+int8      1,536 B vector + 145 B graph   graph is 9%
+binary      192 B vector + 145 B graph   graph is 43%`,
+    },
+    {
+      heading: "Binary quantisation keeps the full vectors too",
+      body: "One bit per component does not retrieve well enough to use on its own. It works as a first pass that returns an oversized candidate set, which is then rescored against the original float32 vectors. Those vectors are still stored. The saving is real and it is a saving on the hot path rather than on total storage, and budgeting it as a 32x reduction in everything is how a collection ends up not fitting.",
+    },
+    {
+      heading: "The payload is usually the larger half",
+      body: "In a retrieval collection the chunk text sits beside the vector, and 1 to 4 kB per point against a 1.5 kB vector is ordinary. Almost every sizing guide counts vectors and index and stops. Storing the chunk id instead, and fetching the text by primary key from whatever already holds your documents, removes the largest line on the page for the cost of one lookup after the search returns.",
+    },
+    {
+      heading: "The build needs more memory than the steady state",
+      body: "An index build holds the graph under construction alongside the data it is reading, and nothing has been compacted. About half as much again is what this costs in practice, so a node sized to the resident figure is a node where the first full rebuild is killed partway through. This matters most on the day you least want it to, because a rebuild is what you do after losing a replica.",
+    },
+    {
+      heading: "Deletes are soft, so a churning collection is larger than its live count",
+      body: "Removing a vector from an HNSW graph would mean repairing every link that pointed at it, so implementations mark the node and leave it. It occupies memory and it is still traversed during search until a segment rebuild removes it. A collection with continuous updates needs that compaction scheduled rather than left to whatever the default threshold is.",
+    },
+    {
+      heading: "It has to be in RAM, and that is not a gradual limit",
+      body: "Approximate nearest neighbour search over a graph is random access with no locality. While it fits, queries are fast. Once it does not, every query takes page faults across the whole structure and the latency does not degrade, it falls off a cliff. This is a different failure from a database that gets slower as it grows, and it is why the fit check here is against RAM rather than disk.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It is a model of the data structures, not a measurement of your engine. Every database adds its own per-point overhead: an id map, a payload index, a tombstone bitmap, segment metadata, and pgvector in particular stores vectors in heap tuples with Postgres page overhead on top. Treat this as the floor and measure the real thing once a representative slice is loaded. It also says nothing about recall, which is the other half of every decision here: M, nlist and the precision all trade memory against it, and the only way to know your own number is to run exhaustive search on a held-out query set and compare.",
+    },
+  ],
+};
+---
+
+<Tool slug="vector-database-sizing-calculator">
+  <span
+    slot="intro"
+    set:html={"Size a vector collection: raw vectors, the HNSW or IVF index on top, the payload beside it, replicas, and the build peak. The graph does not shrink when the vectors do, which is what makes quantisation save less than its headline ratio."}
+  />
+
+  <SpecForm slot="tool" sections={VECTOR_DB_SECTIONS} filename="vector-sizing.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { sizeVectorStore, VECTOR_DB_SECTIONS } from "../lib/tools/vector-db";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(VECTOR_DB_SECTIONS, sizeVectorStore),
+      checkedBy: "Modelled from the index layout, not measured against your engine",
+      filename: () => "vector-sizing.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

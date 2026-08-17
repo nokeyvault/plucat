@@ -6,7 +6,7 @@
 
 Key facts:
 
-- 336 tools, all free, no sign-up, no account.
+- 346 tools, all free, no sign-up, no account.
 - Everything runs client-side in the browser. There is no backend, no API route
   and no server to send anything to. Nothing pasted into a tool is uploaded,
   stored, or logged, which is what makes it safe to paste an IAM policy, a
@@ -345,6 +345,12 @@ The deterministic half of running a model in production: the SSE frames a stream
 - [LLM JSON Schema Strict Mode Checker](https://www.cloudopstoolkit.com/llm-json-schema-strict-checker): Check whether an LLM JSON schema survives strict structured output: recursion, minimum and maxLength are rejected, additionalProperties must be false.
 - [LLM Chat Template Renderer](https://www.cloudopstoolkit.com/chat-template-renderer): Render messages into the exact prompt string for ChatML, Llama 3, Mistral or Gemma, and catch the doubled BOS token that quietly degrades output.
 - [LLM Rate Limit Header Decoder](https://www.cloudopstoolkit.com/llm-rate-limit-header-decoder): Decode Anthropic and OpenAI rate limit headers: which bucket is closest to empty, when it refills, and which of the two reset formats you are reading.
+- [LiteLLM Proxy Config Generator](https://www.cloudopstoolkit.com/litellm-config-generator): Generate a LiteLLM config.yaml with the provider prefix that routes the request, keys as environment variable names, and a load-balanced deployment group.
+- [vLLM Server Config Generator](https://www.cloudopstoolkit.com/vllm-server-config-generator): Build a vllm serve command and check the KV cache arithmetic: whether max-model-len fits, how many sequences really run, and where tensor parallelism breaks.
+- [Ollama Modelfile Generator](https://www.cloudopstoolkit.com/ollama-modelfile-generator): Generate an Ollama Modelfile with num_ctx set deliberately, plus the server variables that decide the rest, including the one that divides context between requests.
+- [Vector Database Sizing Calculator](https://www.cloudopstoolkit.com/vector-database-sizing-calculator): Size a vector collection: raw vectors, the HNSW or IVF index, payload, replicas and the build peak. Quantisation shrinks the vectors and not the graph.
+- [LLM Agent Loop Cost Calculator](https://www.cloudopstoolkit.com/llm-agent-cost-calculator): Cost a tool-calling agent run. Input tokens grow with the square of the turn count, which is what a cost-per-turn estimate misses, and caching divides it.
+- [LLM Fine-Tuning Cost Calculator](https://www.cloudopstoolkit.com/llm-fine-tuning-cost-calculator): Price a fine-tune against a cached few-shot prompt: training, the per-request inference premium, hourly hosting, and the break-even between them.
 - [RAG Chunking and Embedding Planner](https://www.cloudopstoolkit.com/rag-chunking-planner): Plan RAG chunking: how many chunks a corpus becomes, how much overlap adds to the tokens embedded, and whether the retrieved passages fit your context budget.
 - [LLM Token Counter](https://www.cloudopstoolkit.com/llm-token-counter): Count tokens exactly with a real BPE vocabulary running in your browser. Nothing is uploaded, and characters divided by four is off by up to 69%.
 - [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/gpu-vram-calculator): Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.
@@ -354,12 +360,14 @@ The deterministic half of running a model in production: the SSE frames a stream
 - [LLM Model Cost Comparison](https://www.cloudopstoolkit.com/llm-model-cost-comparison): Compare LLM model cost side by side across Anthropic, OpenAI, Google and more, with your own rates overriding the table on either side.
 - [LLM API Rate Limit Planner](https://www.cloudopstoolkit.com/llm-rate-limit-planner): Plan around LLM API rate limits: what your request shape costs in tokens per minute, and which of RPM, input TPM or output TPM you hit first.
 
-## Email authentication
+## Email and DNS
 
-SPF and DMARC are single TXT records, and both fail in ways that look like success. SPF has a hard limit of ten DNS lookups counted recursively through every include, and exceeding it is a permerror, which means receivers ignore the record entirely: it stops authorising your own mail as well as blocking anyone else's. DMARC at p=none reports and enforces nothing, which is the correct place to start and where most domains stop. These tools read the record and name what it actually does.
+SPF, DKIM and DMARC are single TXT records, and all three fail in ways that look like success. SPF has a hard limit of ten DNS lookups counted recursively through every include, and exceeding it is a permerror, which means receivers ignore the record entirely: it stops authorising your own mail as well as blocking anyone else's. A DKIM record with an empty p is not incomplete, it is a revocation. DMARC at p=none reports and enforces nothing, which is the correct place to start and where most domains stop. Underneath all three is the zone itself, where a target missing its trailing dot silently becomes a name that does not exist. These tools read the record and name what it actually does.
 
 - [SPF Record Checker](https://www.cloudopstoolkit.com/spf-record-checker): Check an SPF record against RFC 7208: the ten DNS lookup limit that silently disables it, mechanisms after all, and the qualifiers that authorise everyone.
 - [DMARC Record Checker](https://www.cloudopstoolkit.com/dmarc-record-checker): Check a DMARC record against RFC 7489: whether the policy enforces anything, whether reports go anywhere, and whether pct is letting spoofed mail through.
+- [DKIM Record Checker](https://www.cloudopstoolkit.com/dkim-record-checker): Check a DKIM key record: the RSA key size read out of the key itself, the empty p that revokes it, and the t=y that asks verifiers to ignore failures.
+- [DNS Record Checker](https://www.cloudopstoolkit.com/dns-record-checker): Check a zone file or dig output for the mistakes that parse: a missing trailing dot, a CNAME sharing a name, an MX pointing at an alias, two SPF records.
 
 ## Web security
 
@@ -397,6 +405,7 @@ IAM is an evaluation order, not a list of permissions: an explicit Deny anywhere
 
 Azure RBAC has one rule that is read backwards more often than any other: NotActions is a SUBTRACTION from a single role definition, not a deny. A custom role written to withhold an action withholds it only from that role, so a principal who also holds Contributor still has it, and the only real deny in Azure is a deny assignment, which RBAC cannot create. Storage SAS tokens have the matching property: once issued, an account or service SAS cannot be revoked without rotating the account key.
 
+- [Azure NSG Rule Analyzer](https://www.cloudopstoolkit.com/azure-nsg-rule-analyzer): Read an Azure NSG in evaluation order: which rule decides each port, which are never reached, and what the default rules at 65000 already allow.
 - [Azure RBAC Role Definition Analyzer](https://www.cloudopstoolkit.com/azure-rbac-role-analyzer): Read an Azure custom role and see what it grants. NotActions subtracts from that role alone, so a role written to withhold an action usually withholds it from nobody.
 - [Azure Resource ID Parser](https://www.cloudopstoolkit.com/azure-resource-id-parser): Break an Azure resource ID into subscription, resource group, provider and the type and name pairs after it, keeping the parents of a nested resource.
 - [Azure Storage SAS Token Decoder](https://www.cloudopstoolkit.com/azure-sas-token-decoder): Decode an Azure Storage SAS token: what it grants, when it expires in UTC, and whether it can be revoked at all without rotating the account key.
@@ -405,6 +414,7 @@ Azure RBAC has one rule that is read backwards more often than any other: NotAct
 
 GCP IAM is additive down the resource hierarchy and a child cannot revoke what was granted above it, so a resource's own policy tells you what was granted there rather than who can reach it. allAuthenticatedUsers is not your organisation: it is any Google account in existence. And a downloaded service account key is the one credential in Google Cloud with no expiry and no rotation, which is why every alternative Google offers hands you an hour-long token instead.
 
+- [GCP Firewall Rule Analyzer](https://www.cloudopstoolkit.com/gcp-firewall-rule-analyzer): Read GCP VPC firewall rules in evaluation order, with the deny-wins tie-break, rules that target every instance in the network, and the two implied rules.
 - [GCP IAM Policy Analyzer](https://www.cloudopstoolkit.com/gcp-iam-policy-analyzer): Read a Google Cloud IAM allow policy: the public bindings, the enormous basic roles, and the roles that grant impersonation and reach further than they look.
 - [GCP Service Account Key Analyzer](https://www.cloudopstoolkit.com/gcp-service-account-key-analyzer): Read a Google Cloud service account key: which account it belongs to, the key id needed to revoke it, and why it is the one GCP credential with no lifetime.
 

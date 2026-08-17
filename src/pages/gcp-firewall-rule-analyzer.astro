@@ -1,0 +1,119 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "On a tie, the deny wins",
+  intro:
+    "GCP's firewall looks like Azure's and behaves differently in two places, and both of them are where a rule carried over from another cloud goes quietly wrong.",
+  sections: [
+    {
+      heading: "Lowest priority number first, and equal priorities go to the deny",
+      body: "Azure forbids a priority tie. AWS has no denies at all. GCP allows the tie and resolves it in favour of the deny, so adding a deny at the same number as an existing allow silently takes precedence without either rule appearing to change. It is a reasonable default and it is not the one either neighbouring cloud teaches.",
+      example: `1000  allow-ssh  ALLOW  tcp:22
+1000  deny-ssh   DENY   tcp:22   <- this one decides
+
+ 900  allow-ssh  ALLOW  tcp:22   <- and now this one does
+1000  deny-ssh   DENY   tcp:22`,
+    },
+    {
+      heading: "A rule with no target applies to every instance in the network",
+      body: "An empty targetTags and targetServiceAccounts is not \"no instances\", it is all of them, including instances created later by someone who never saw the rule. So a port opened for one service is opened on everything in the VPC. This is the finding worth checking first on any rule set nobody has audited.",
+    },
+    {
+      heading: "Two implied rules sit at 65535 and cannot be deleted",
+      body: "Allow all egress, deny all ingress. So a VPC with no firewall rules of its own is not an unconfigured network, it is one where everything can get out and nothing can get in. \"We have no firewall rules\" therefore means unrestricted egress, which is the path a compromised host uses to fetch a payload and to send data out.",
+      example: `65535  default-allow-egress   ALLOW  all -> 0.0.0.0/0
+65535  default-deny-ingress   DENY   all`,
+    },
+    {
+      heading: "An empty ports list means every port",
+      body: "It reads as \"no ports\" and it is the opposite. A rule with protocol tcp and no ports is every TCP port, and combined with a source of 0.0.0.0/0 and no target it is the whole internet to every instance. Protocol all with no ports is the same thing with more of it.",
+    },
+    {
+      heading: "Service accounts are a stronger boundary than tags",
+      body: "A network tag is a label anyone who can edit an instance can add, so the rule's real boundary is whoever has instance edit permission in the project. Changing an instance's service account requires stopping it, which makes it much harder to move accidentally. The two cannot be mixed in one rule at all: GCP rejects it, because an instance could match one and not the other and there is no defined answer for that.",
+    },
+    {
+      heading: "35.235.240.0/20 is not the internet",
+      body: "It is Identity-Aware Proxy TCP forwarding, and an SSH rule restricted to it is the recommended shape rather than an exposure: the instance needs no public IP at all and access is an IAM decision. 130.211.0.0/22 and 35.191.0.0/16 are load balancer health checks and are equally not public. This page knows the difference, because a tool that flags the correct configuration is a tool people stop reading.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the rules you paste. It cannot see hierarchical firewall policies at the organisation or folder level, which are evaluated BEFORE anything here and can allow or deny regardless of what a VPC rule says. It cannot see which instances carry which tags or service accounts, so it cannot tell you what a rule actually reaches. It also does not know about VPC Service Controls, Private Service Connect, or a route sending the traffic somewhere else entirely. For what is in effect on one connection, Firewall Insights and the connectivity test in Network Intelligence Center answer that directly.",
+    },
+  ],
+};
+
+const placeholder = `[
+  {
+    "name": "allow-ssh-iap",
+    "priority": 1000,
+    "direction": "INGRESS",
+    "allowed": [{ "IPProtocol": "tcp", "ports": ["22"] }],
+    "sourceRanges": ["35.235.240.0/20"],
+    "targetTags": ["web"]
+  },
+  {
+    "name": "allow-http",
+    "priority": 1000,
+    "direction": "INGRESS",
+    "allowed": [{ "IPProtocol": "tcp", "ports": ["80", "443"] }],
+    "sourceRanges": ["0.0.0.0/0"],
+    "targetTags": ["web"]
+  },
+  {
+    "name": "allow-internal",
+    "priority": 900,
+    "direction": "INGRESS",
+    "allowed": [{ "IPProtocol": "all" }],
+    "sourceRanges": ["0.0.0.0/0"]
+  },
+  {
+    "name": "allow-postgres",
+    "priority": 1100,
+    "direction": "INGRESS",
+    "allowed": [{ "IPProtocol": "tcp", "ports": ["5432"] }],
+    "sourceRanges": ["0.0.0.0/0"],
+    "targetTags": ["db"]
+  }
+]`;
+---
+
+<Tool slug="gcp-firewall-rule-analyzer">
+  <span
+    slot="intro"
+    set:html={"Read GCP VPC firewall rules in evaluation order, with the tie-break that sends equal priorities to the deny, the rules that target every instance in the network, and the two implied rules underneath that nobody can delete."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="gcloud compute firewall-rules list --format=json, or a single rule"
+    accept=".json,.txt"
+    runLabel="Check the rules"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeFirewallRules } from "../lib/tools/gcp-network";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP Firewall Rule Analyzer",
+      analyze: analyzeFirewallRules,
+      exportName: "gcp-firewall-check",
+    });
+  }
+</script>

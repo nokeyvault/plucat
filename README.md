@@ -49,14 +49,14 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 ## What is here
 
-Three hundred and thirty-six tools, at the root of the site rather than under a
+Three hundred and forty-six tools, at the root of the site rather than under a
 `/tools/` prefix, because on a tools site the tools *are* the site. The build
-emits 385 HTML pages: 336 tool pages, 21 category pages, 20 blog posts and the
+emits 395 HTML pages: 346 tool pages, 21 category pages, 20 blog posts and the
 blog index, the hub, about, contact, privacy, terms, and a 404 that is
 deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 336
-entries, all 336 `live`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 346
+entries, all 346 `live`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
@@ -70,12 +70,12 @@ table that has drifted out of date says so instead of looking plausible:
 | Docker (36) | Image parser, Dockerfile linter, docker run converter, Compose converter, Logging driver, Non-root user, OCI labels, Hub rate limits, Registry storage, Build context, compose to run, Version migrator, Compose networks, Command explainer, Cache mounts, Secret mounts, Pattern tester, Manifest viewer, Image config, Registry token, HEALTHCHECK, Network subnets, History analyzer, run to compose, CMD vs ENTRYPOINT, Port mapping, -v to --mount, Restart policy, Exit codes, CPU limits, Memory limits, Compose interpolation, Env precedence, Override merge, Multi-stage analyzer, Dockerignore validator |
 | Redis (53) | Hash slot, Hash tags, RESP decoder, RESP3, Command to RESP, Glob tester, URL parser, Memory units, TTL converter, Stream IDs, conf validator, config linter, conf to CONFIG SET, ACL decoder, ACL validator, INFO analyzer, SLOWLOG, CLUSTER NODES, Slot distribution, Notification flags, Memory, Key memory, Encoding cliff, Bitmap, HyperLogLog, Cluster sizing, Persistence size, Replication, Pool sizing, Pipelining, Hit rate, Eviction, Cost, conf generator, ACL generator, maxmemory config, persistence config, Lua generator, TLS config, Sentinel config, cluster config, Compose generator, client config, MEMORY STATS, bigkeys, CLIENT LIST, LATENCY, keyspace, SET builder, ZRANGE builder, SCAN planner, key names, cluster check |
 | MCP (11) | MCP config generator, MCP config validator, MCP schema validator, MCP tool linter, MCP message validator, MCP stdio debugger, MCP handshake checker, MCP URI validator, MCP OAuth, MCP transport, MCP scaffold |
-| AI infrastructure (13) | SSE stream decoder, Tool format converter, Strict schema checker, Chat template, Rate limit headers, RAG chunk planner, Token counter, VRAM calculator, Context window planner, Prompt caching planner, API cost calculator, Model cost comparison, Rate limit planner |
-| Email authentication (2) | SPF checker, DMARC checker |
+| AI infrastructure (19) | SSE stream decoder, Tool format converter, Strict schema checker, Chat template, Rate limit headers, LiteLLM config, vLLM config, Ollama Modelfile, Vector sizing, Agent loop cost, Fine-tuning cost, RAG chunk planner, Token counter, VRAM calculator, Context window planner, Prompt caching planner, API cost calculator, Model cost comparison, Rate limit planner |
+| Email and DNS (4) | SPF checker, DMARC checker, DKIM checker, DNS records |
 | Web security (2) | CSP evaluator, CORS explainer |
 | AWS (20) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder, ECS task definitions, S3 lifecycle, Presigned URLs, Lambda config, SQS visibility, EventBridge patterns, DynamoDB capacity, Resource names, CLI profiles, Trust policy, Access key ids, Assume role, KMS key policy, Security groups, NACL return traffic |
-| Azure (3) | Azure RBAC, Azure resource ID, SAS decoder |
-| Google Cloud (2) | GCP IAM, GCP SA key |
+| Azure (4) | Azure NSG, Azure RBAC, Azure resource ID, SAS decoder |
+| Google Cloud (3) | GCP firewall, GCP IAM, GCP SA key |
 | Data formats (4) | JSON validator, YAML validator, YAML/JSON converter, jq tester |
 | Encode & decode (9) | Base64, Timestamp, JWT decoder, URL encoder, HTML entities, Hex converter, Base32 converter, String escaper, Punycode converter |
 | Cryptography (4) | Hash generator, Algorithm chooser, Hash identifier, Password hash inspector |

@@ -237,7 +237,10 @@ import { countTokens } from "./llm-tokens";
 import { traceRelabel } from "./prometheus-relabel";
 import { lintPromQL } from "./promql";
 import { analyzeOtelConfig } from "./otel-collector";
-import { analyzeSpf, analyzeDmarc } from "./email-auth";
+import { analyzeSpf, analyzeDmarc, analyzeDkim } from "./email-auth";
+import { analyzeZone } from "./dns-records";
+import { analyzeNsgRules } from "./azure-network";
+import { analyzeFirewallRules } from "./gcp-network";
 import { lintWorkflow } from "./github-actions";
 import { readExplain } from "./postgres";
 import { runJq } from "./jq";
@@ -446,6 +449,10 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "promql-linter": (input: string) => lintPromQL(input),
   "otel-collector-config-validator": analyzeOtelConfig,
   "spf-record-checker": analyzeSpf,
+  "dkim-record-checker": analyzeDkim,
+  "dns-record-checker": analyzeZone,
+  "azure-nsg-rule-analyzer": analyzeNsgRules,
+  "gcp-firewall-rule-analyzer": analyzeFirewallRules,
   "dmarc-record-checker": analyzeDmarc,
   "github-actions-linter": lintWorkflow,
   "postgres-explain-reader": readExplain,

@@ -52,15 +52,29 @@ const groups = TOOLS_BY_CATEGORY.map((group) => ({
   hasMore: group.tools.length > HUB_LIMIT,
 }));
 
+// The ItemList names the CATEGORIES, not every tool.
+//
+// It listed all of them until 2026-08-17, when the registry grew past the
+// point where that fitted: 346 ListItem entries were 52 kB of inline script on
+// a page with a 120 kB ceiling, and it grew with every tool added, so the next
+// batch would have broken it again. /tools had the same problem earlier and the
+// fix was the same one: it bought nothing. Every tool page already emits its own
+// SoftwareApplication and every category page emits its own list, so this was a
+// third copy of the same entities with no new facts in it. The complete
+// enumeration lives where it belongs, in the sitemap and in llms.txt.
+//
+// What is left describes what this page actually IS: a hub whose grid shows the
+// categories. Twenty-one entries, bounded by a number that changes rarely.
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "ItemList",
   name: `Free cloud config tools by ${SITE_NAME}`,
-  itemListElement: live.map((tool, index) => ({
+  itemListElement: groups.map((group, index) => ({
     "@type": "ListItem",
     position: index + 1,
-    name: tool.name,
-    url: new URL(`/${tool.slug}/`, Astro.site).toString(),
+    name: group.name,
+    description: group.blurb,
+    url: new URL(`/category/${group.key}/`, Astro.site).toString(),
   })),
 };
 ---
