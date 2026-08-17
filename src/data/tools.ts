@@ -3999,6 +3999,24 @@ export const TOOLS: Tool[] = [
     keyword: "llm structured output schema checker",
   },
   {
+    slug: "llm-token-counter",
+    name: "LLM Token Counter",
+    short: "Token counter",
+    tagline: "Exact, in your browser, or not at all",
+    description:
+      "Count tokens exactly with a real BPE vocabulary running in your browser. Nothing is uploaded, and characters divided by four is off by up to 69%.",
+    icon: "M4 7h16 M4 12h10 M4 17h13 M18 15l2 2-2 2",
+    status: "live",
+    category: "ai",
+    keyword: "token counter",
+    seeAlso: [
+      {
+        to: "llm-context-window-planner",
+        why: "once you have the count, because that is where it goes: prompt plus max_tokens against the window",
+      },
+    ],
+  },
+  {
     slug: "gpu-vram-calculator",
     name: "GPU VRAM Calculator for LLM Inference",
     short: "VRAM calculator",
@@ -4031,6 +4049,10 @@ export const TOOLS: Tool[] = [
       {
         to: "gpu-vram-calculator",
         why: "if you are running the model yourself, because the limit there is the card's memory rather than the model's window",
+      },
+      {
+        to: "llm-token-counter",
+        why: "if you do not have the token counts yet, because this page takes them as input and will not guess at them",
       },
     ],
   },

@@ -231,6 +231,7 @@ import { analyzeIngressToGateway } from "./gateway-api";
 import { analyzeDockerfile } from "./dockerfile";
 import { analyzeIamPolicy } from "./iam";
 import { analyzeJwt } from "./jwt";
+import { countTokens } from "./llm-tokens";
 import { analyzeCron } from "./cron";
 import { analyzeCidrs } from "./cidr";
 import { analyzeArns } from "./arn";
@@ -426,6 +427,7 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "dockerfile-linter": analyzeDockerfile,
   "iam-policy-analyzer": analyzeIamPolicy,
   "jwt-decoder": analyzeJwt,
+  "llm-token-counter": (input: string) => countTokens(input, "o200k_base"),
   "cron-expression-parser": analyzeCron,
   "cidr-calculator": analyzeCidrs,
   "csp-evaluator": analyzeCsp,

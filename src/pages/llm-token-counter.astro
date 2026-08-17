@@ -1,0 +1,124 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { ENCODINGS } from "../lib/tools/llm-tokens";
+
+const explainer = {
+  title: "An exact count, or none",
+  intro:
+    "Every other AI tool on this site takes a token count as input and refuses to guess at one. This is where the count comes from: a real BPE vocabulary, running in this tab, against the text you paste. Nothing is uploaded, and no approximation is involved.",
+  sections: [
+    {
+      heading: "Why characters divided by four is not good enough",
+      body: "The rule of thumb is calibrated on English prose and fails in both directions on everything else. Measured against the true count on real content: it is 24% high on English prose, 16% low on a Kubernetes manifest, 25% low on an IAM policy, 28% low on minified JavaScript, 66% low on base64 and 69% low on Japanese. A budget built on it is not slightly wrong, it is wrong by a factor that depends on content you did not control.",
+      example: `content          true    chars/4    error
+English prose      25         31     +24%
+YAML manifest      50         42     -16%
+JSON policy        40         30     -25%
+minified JS        18         13     -28%
+base64             44         15     -66%
+Japanese           16          5     -69%`,
+    },
+    {
+      heading: "The vocabulary loads when you press Count",
+      body: "A tokenizer is mostly its vocabulary, and these are large: 352 kB for cl100k_base and 866 kB for o200k_base, compressed. Neither is fetched on page load, only when you ask for a count, and only the one you selected. This is why the tool exists now and did not before: the size objection was real, and the answer was to stop shipping it to people who did not ask. The WASM build usually recommended for this is 1,624 kB, which is the worst of the three options rather than the best.",
+    },
+    {
+      heading: "Special token literals are counted as tokens, not as text",
+      body: "Sequences like <|endoftext|> and <|im_start|> are the delimiters a model uses to separate roles and messages. Written out in ordinary text they encode to a single control token rather than to their thirteen characters, so they cost almost nothing to count and can terminate or restructure a prompt. Most libraries refuse to encode them at all and throw instead, which is a guard rather than a solution. This page counts them the way the model would see them and tells you they are there, because the case that matters is text arriving from a user or a document rather than text you wrote.",
+    },
+    {
+      heading: "Whitespace is not free",
+      body: "Runs of spaces are their own tokens, so indentation is a real cost. A deeply nested, pretty-printed JSON document pays for its formatting on every request, and on a cached prefix it pays once to write and then on every read. For content a model reads and a human does not, minified JSON and de-indented code cost materially less and are understood identically.",
+    },
+    {
+      heading: "Which encoding belongs to which model",
+      body: "o200k_base covers GPT-4o, GPT-4o mini and the o-series reasoning models. cl100k_base covers GPT-4, GPT-4 Turbo, GPT-3.5 Turbo, and the text-embedding-3 and ada-002 embedding models, which makes it the one to use when sizing chunks for a vector store. Picking the wrong one gives a plausible number that is quietly wrong, most so on code and on non-English text.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "These are OpenAI's tokenizers, and that is the whole of what it can do. Anthropic does not publish a vocabulary for Claude 3 and later, and Google does not publish one for Gemini; both offer a server-side counting endpoint instead. There is no honest way to compute those in a browser, so this page does not pretend to: use Anthropic's count_tokens endpoint for Claude and countTokens for Gemini, and do not scale a GPT count as a substitute, because the vocabularies differ most on exactly the content where the number matters. It also counts the text you paste and not the request you will send: role wrappers, tool definitions and images each add tokens this page never sees.",
+    },
+  ],
+};
+---
+
+<Tool slug="llm-token-counter">
+  <span
+    slot="intro"
+    set:html={"Count the tokens in a prompt exactly, with a real BPE vocabulary running in this tab. Nothing is uploaded, and the vocabulary is only fetched when you press Count."}
+  />
+
+  <div slot="tool">
+    <div class="mx-auto mb-6 max-w-7xl px-6">
+      <label
+        for="encoding"
+        class="block text-sm font-semibold tracking-tight text-ink-900"
+      >
+        Encoding
+      </label>
+      <select
+        id="encoding"
+        data-token-encoding
+        class="mt-2 w-full max-w-md rounded-xl border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 shadow-sm transition focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-300 sm:w-auto"
+      >
+        {
+          ENCODINGS.map((e) => (
+            <option value={e.id}>
+              {e.label}: {e.models}
+            </option>
+          ))
+        }
+      </select>
+      <p class="mt-2 text-sm leading-relaxed text-ink-600">
+        Only the encoding you choose is downloaded, and only when you press
+        Count.
+      </p>
+    </div>
+
+    <ToolWorkbench
+      placeholder="Paste a prompt, a document, a manifest, anything you want measured."
+      label="Text to count"
+      accept=".txt,.md,.json,.yaml,.yml"
+      runLabel="Count tokens"
+      layout="split"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { countTokens } from "../lib/tools/llm-tokens";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  const encoding = document.querySelector<HTMLSelectElement>("[data-token-encoding]");
+
+  if (root) {
+    // `analyze` may return a promise, which is what makes this tool possible at
+    // all: the vocabulary is a dynamic import and there is no synchronous way to
+    // reach one. The hash tool established that path for WebCrypto.
+    mountWorkbench({
+      root,
+      toolName: "LLM Token Counter",
+      analyze: (input) => countTokens(input, encoding?.value ?? "o200k_base"),
+      exportName: "token-count",
+    });
+
+    // Changing the encoding re-runs the count rather than leaving a stale number
+    // above a different label. Clicking the run button is deliberate: it reuses
+    // the mount's own path, including its loading and error states, instead of
+    // reimplementing them here and drifting from them later.
+    encoding?.addEventListener("change", () => {
+      const run = root.querySelector<HTMLButtonElement>("[data-tool-run]");
+      const box = root.querySelector<HTMLTextAreaElement>("[data-tool-input]");
+      if (run !== null && box !== null && box.value.trim() !== "") run.click();
+    });
+  }
+</script>

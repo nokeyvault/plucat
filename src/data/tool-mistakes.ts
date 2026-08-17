@@ -3651,6 +3651,34 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "llm-token-counter": [
+    {
+      mistake: "Budgeting from characters divided by four",
+      why: "The rule is calibrated on English prose and fails in both directions elsewhere: measured, it is 24% high on English, 25% low on a JSON policy, 66% low on base64 and 69% low on Japanese.",
+      instead: "Count the real text. If you cannot, size the budget for the worst case rather than the average, because the error depends on content you often do not control.",
+    },
+    {
+      mistake: "Counting with the wrong encoding",
+      why: "`cl100k_base` and `o200k_base` produce different counts for the same text, and the gap is largest on code and non-English content. Both numbers look perfectly plausible.",
+      instead: "`o200k_base` for GPT-4o and the o-series, `cl100k_base` for GPT-4, GPT-3.5 Turbo and the embedding models. Chunking for a vector store is almost always the second one.",
+    },
+    {
+      mistake: "Treating a GPT count as a Claude or Gemini count",
+      why: "Neither vocabulary is published, so there is nothing to compute against. The vocabularies differ most on exactly the code and non-English text where an accurate number matters.",
+      instead: "Use Anthropic's `count_tokens` endpoint or Gemini's `countTokens`. A scaled GPT number is a guess wearing a decimal point.",
+    },
+    {
+      mistake: "Counting the prompt text and calling it the request",
+      why: "Role wrappers, tool definitions, system prompts and images all add tokens that never appear in the text you pasted. Tool definitions in particular are paid on every single request.",
+      instead: "Count each part and add them, then check the total against the context window rather than against the model's advertised size.",
+    },
+    {
+      mistake: "Leaving special token literals in untrusted text",
+      why: "`<|im_start|>` and friends encode to one control token, not to their characters. Text from a user or a scraped document can restructure or terminate a prompt with them.",
+      instead: "Strip or escape them at the boundary. Most libraries throwing on them is a guard, not a fix: the text still reaches your prompt.",
+    },
+  ],
+
   "gpu-vram-calculator": [
     {
       mistake: "Multiplying parameters by 0.5 bytes for a 4-bit quantisation",

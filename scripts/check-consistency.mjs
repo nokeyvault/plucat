@@ -1034,9 +1034,15 @@ if (built) {
 //    the same reason: writing them literally in a file whose whole job is to
 //    forbid them makes the file its own first violation.
 //
-// 2. **codec.js legitimately contains both.** The HTML entity decoder has to
-//    know what `&mdash;` decodes to, so the pair in its entity table is data,
-//    not prose, and is the one allowed occurrence.
+// 2. **Two kinds of file legitimately contain both, and both are DATA.**
+//    codec.js has to know what `&mdash;` decodes to, so the pair in its entity
+//    table is data rather than prose. The BPE vocabularies behind the token
+//    counter are the same case at scale: an em dash IS a token in cl100k_base
+//    and o200k_base, so the rank tables carry 78 and 82 of them respectively.
+//    Neither is anybody's prose and neither is editable, so both are exempt by
+//    FILENAME rather than by pattern. Exempting the whole file is deliberate:
+//    the alternative is a pattern that strips dashes out of every chunk, which
+//    would also hide a real one in shipped copy.
 if (built) {
   const EM = String.fromCharCode(0x2014);
   const EN = String.fromCharCode(0x2013);
@@ -1049,8 +1055,14 @@ if (built) {
       return /\.(html|js)$/.test(entry.name) ? [full] : [];
     });
 
+  // Vocabularies, matched on the chunk name the bundler derives from the
+  // module. A new encoding added later needs adding here, which is the right
+  // amount of friction: it should be a deliberate edit.
+  const isVocabulary = (file) => /[\\/](cl100k_base|o200k_base|o200k_harmony)\.[A-Za-z0-9_-]+\.js$/.test(file);
+
   const dashed = [];
   for (const file of allFiles(p("dist"))) {
+    if (isVocabulary(file)) continue;
     const source = readFileSync(file, "utf8")
       // The entity table, in its minified form. Removing only the mapping means
       // a dash anywhere else in codec.js is still reported.

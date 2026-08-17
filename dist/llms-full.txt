@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 313 free browser-based developer tools for cloud configuration,
+> 314 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -2146,6 +2146,14 @@ Summary: What structured output will refuse.
 Search intent: llm structured output schema checker
 
 Check whether an LLM JSON schema survives strict structured output: recursion, minimum and maxLength are rejected, additionalProperties must be false.
+
+### LLM Token Counter
+
+URL: https://www.cloudopstoolkit.com/llm-token-counter
+Summary: Exact, in your browser, or not at all.
+Search intent: token counter
+
+Count tokens exactly with a real BPE vocabulary running in your browser. Nothing is uploaded, and characters divided by four is off by up to 69%.
 
 ### GPU VRAM Calculator for LLM Inference
 
