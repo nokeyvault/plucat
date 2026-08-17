@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 351 free browser-based developer tools for cloud configuration,
+> 357 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -2591,6 +2591,30 @@ Check AWS network ACL rules for the missing ephemeral port range that drops retu
 
 Azure RBAC has one rule that is read backwards more often than any other: NotActions is a SUBTRACTION from a single role definition, not a deny. A custom role written to withhold an action withholds it only from that role, so a principal who also holds Contributor still has it, and the only real deny in Azure is a deny assignment, which RBAC cannot create. Storage SAS tokens have the matching property: once issued, an account or service SAS cannot be revoked without rotating the account key.
 
+### Azure Storage Account Security Analyzer
+
+URL: https://www.cloudopstoolkit.com/azure-storage-account-security-analyzer
+Summary: The key makes the rest advisory.
+Search intent: azure storage account security
+
+Check an Azure storage account: shared key access, public blob access, the network default action of Allow, and the soft delete that does not cover overwrites.
+
+### Azure VM Size Decoder
+
+URL: https://www.cloudopstoolkit.com/azure-vm-size-decoder
+Summary: No d means no temp disk.
+Search intent: azure vm size naming
+
+Read an Azure VM size name: family, vCPUs, and what each feature letter means, including the d that is a temporary disk and the s that is premium storage.
+
+### Azure Cosmos DB Throughput Calculator
+
+URL: https://www.cloudopstoolkit.com/azure-cosmos-throughput-calculator
+Summary: Divided evenly, not by demand.
+Search intent: cosmos db ru per partition
+
+Work out how many physical partitions a Cosmos container splits into, what one partition key can therefore use, and whether autoscale is cheaper at your utilisation.
+
 ### Azure Resource Name Validator
 
 URL: https://www.cloudopstoolkit.com/azure-resource-name-validator
@@ -2642,6 +2666,30 @@ Decode an Azure Storage SAS token: what it grants, when it expires in UTC, and w
 ## Google Cloud
 
 GCP IAM is additive down the resource hierarchy and a child cannot revoke what was granted above it, so a resource's own policy tells you what was granted there rather than who can reach it. allAuthenticatedUsers is not your organisation: it is any Google account in existence. And a downloaded service account key is the one credential in Google Cloud with no expiry and no rotation, which is why every alternative Google offers hands you an hour-long token instead.
+
+### GCP Storage Bucket Analyzer
+
+URL: https://www.cloudopstoolkit.com/gcp-storage-bucket-analyzer
+Summary: Two access systems, one visible.
+Search intent: gcs uniform bucket level access
+
+Check a Cloud Storage bucket for per-object ACLs alongside IAM, public access prevention left inherited, and allAuthenticatedUsers, which is not your users.
+
+### GCP Signed URL Decoder
+
+URL: https://www.cloudopstoolkit.com/gcp-signed-url-decoder
+Summary: A bearer token in a URL.
+Search intent: gcs signed url expires
+
+Read a Cloud Storage signed URL: V4 or V2, how long it lives against the seven day cap, which service account signed it, and what it points at.
+
+### GCP Machine Type Decoder
+
+URL: https://www.cloudopstoolkit.com/gcp-machine-type-decoder
+Summary: The trailing letter is the architecture.
+Search intent: gcp machine type naming
+
+Read a GCP machine type: the series and its processor, the memory family's ratio, and the custom memory band that decides rejected from billed as extended.
 
 ### GCP Resource Name Parser
 

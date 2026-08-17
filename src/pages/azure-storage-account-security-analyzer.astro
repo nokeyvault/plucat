@@ -1,0 +1,105 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "One switch makes every other control advisory",
+  intro:
+    "A storage account has a dozen security settings and they are not equal. While the account key works, most of the others describe a path the key does not take.",
+  sections: [
+    {
+      heading: "allowSharedKeyAccess is the one that matters",
+      body: "While it is true, anyone holding the account key has complete access to every container, blob, queue and table, and the activity log records the account rather than the person. RBAC assignments, conditional access and private endpoints all describe a different route. The key is also a single bearer secret that lives in application settings and in whatever copied them there, and it is what every SAS token is signed with.",
+      example: `az storage account update --name ACCOUNT \\
+  --allow-shared-key-access false
+
+Every SAS signed with the account key stops working.
+That is usually the thing to replace first.`,
+    },
+    {
+      heading: "The container's public setting is a request",
+      body: "allowBlobPublicAccess is the account-level control, and it either honours or ignores what a container asks for. With it false, a container marked public serves nothing, which is the correct direction and confuses the container's owner, who sees their own setting unchanged and concludes it did not apply. With it true, anyone who can configure a container can expose it.",
+    },
+    {
+      heading: "Absent means the old permissive default",
+      body: "Several of these properties were added after storage accounts existed, and an account created before one has it absent. Absent is not neutral: it is the behaviour from before the property, which is the permissive one. So an old account reports TLS 1.0 as its minimum and shared key access as enabled, and nobody chose either.",
+    },
+    {
+      heading: "A private endpoint does not close the public path",
+      body: "networkAcls.defaultAction defaults to Allow, meaning every network. Adding a private endpoint adds a second route rather than removing the first, so an account with both is reachable both ways and the virtual network rules alongside it are decoration. Setting defaultAction to Deny is the change that closes it, and it needs the trusted Microsoft services exception or backup and diagnostics stop working.",
+    },
+    {
+      heading: "Soft delete covers deletion, and only deletion",
+      body: "Overwriting a blob with new content is not a deletion, so soft delete never sees it and the previous content is gone. That is the shape of most accidental data loss: a job writes an empty file over a good one. Versioning is what covers that, and it is separate. Deleting a container is a third case again, covered by neither unless container soft delete is on.",
+    },
+    {
+      heading: "Cross-tenant replication is on by default",
+      body: "Anyone who can configure object replication can set a destination in a different Entra tenant. It is a supported feature and it is also a supported way for data to leave the organisation without leaving Azure. Turning it off is safe unless you genuinely replicate across tenants, which is rare and deliberate.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the account, so it does not know what is in it. It cannot see the containers and their individual public settings, the RBAC assignments and who holds them, the private endpoints attached, or the network rules' effect from where your clients actually are. Most importantly it cannot see any SAS already signed and circulating: those outlive every change made here, until either the key is rotated or the stored access policy behind them is revoked.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "name": "prodstorageaccount",
+  "properties": {
+    "allowBlobPublicAccess": true,
+    "allowSharedKeyAccess": true,
+    "supportsHttpsTrafficOnly": true,
+    "minimumTlsVersion": "TLS1_0",
+    "publicNetworkAccess": "Enabled",
+    "allowCrossTenantReplication": true,
+    "isVersioningEnabled": false,
+    "networkAcls": {
+      "defaultAction": "Allow",
+      "bypass": "AzureServices",
+      "ipRules": [],
+      "virtualNetworkRules": [
+        { "id": "/subscriptions/.../subnets/app" }
+      ]
+    },
+    "deleteRetentionPolicy": { "enabled": false, "days": 7 }
+  }
+}`;
+---
+
+<Tool slug="azure-storage-account-security-analyzer">
+  <span
+    slot="intro"
+    set:html={"Check an Azure storage account against the settings that decide who reaches it: shared key access, which makes the rest advisory, public blob access, the network default action, and the soft delete that covers deletion but not overwrites."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="az storage account show --output json"
+    accept=".json,.txt"
+    runLabel="Check the account"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeStorageAccount } from "../lib/tools/azure-storage";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure Storage Account Security Analyzer",
+      analyze: analyzeStorageAccount,
+      exportName: "storage-account-check",
+    });
+  }
+</script>

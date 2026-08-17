@@ -382,3 +382,273 @@ export function analyzeBlobLifecyclePolicy(input: string): AnalysisResult {
     formattedLabel: "Timeline",
   };
 }
+
+// =============================================================================
+// Storage account security
+// =============================================================================
+//
+// One switch on a storage account makes every other control advisory.
+//
+// **`allowSharedKeyAccess`** decides whether the account key works. While it
+// does, anyone holding that key has full control of every container, every
+// blob, every queue and every table, with no per-identity audit trail: the
+// activity log records the account, not the person. RBAC assignments, private
+// endpoints and conditional access all describe a path the key does not take.
+// The key is also a single bearer secret that lives in application settings and
+// in whatever configuration store copied it there.
+//
+// **`allowBlobPublicAccess` is the account-level control and the container
+// setting is a request.** With it false, a container marked public serves
+// nothing, which is the correct direction and confuses people who set the
+// container and see no change. With it true, any container can be made public
+// by anyone who can configure one.
+//
+// **`networkAcls.defaultAction` defaults to Allow**, which means every network.
+// A private endpoint added alongside it does not close the public path, it adds
+// a second one, so an account with a private endpoint and a default action of
+// Allow is reachable both ways.
+
+export interface StorageAccountConfig {
+  name: string;
+  allowBlobPublicAccess: boolean;
+  allowSharedKeyAccess: boolean;
+  supportsHttpsTrafficOnly: boolean;
+  minimumTlsVersion: string;
+  publicNetworkAccess: string;
+  networkDefaultAction: string;
+  allowCrossTenantReplication: boolean;
+  defaultToOAuthAuthentication: boolean;
+  isHnsEnabled: boolean;
+  infrastructureEncryption: boolean;
+  blobSoftDeleteDays?: number;
+  containerSoftDeleteDays?: number;
+  versioningEnabled?: boolean;
+  ipRules: number;
+  virtualNetworkRules: number;
+}
+
+/**
+ * A storage account, from `az storage account show --output json` or the ARM
+ * resource, which nest the same fields one level apart.
+ *
+ * Every boolean here defaults the way AZURE defaults it rather than the way a
+ * security guide would prefer, because the whole point is to report what the
+ * account does. Defaulting `allowSharedKeyAccess` to false, for instance, would
+ * report the safe answer for every account that never set it, which is every
+ * account created before the property existed.
+ */
+export const parseStorageAccount = (doc: unknown): StorageAccountConfig | null => {
+  if (!isRecord(doc)) return null;
+  const props = isRecord(doc.properties) ? doc.properties : doc;
+  const acls = isRecord(props.networkAcls) ? props.networkAcls : {};
+  const encryption = isRecord(props.encryption) ? props.encryption : {};
+  const blobPolicy = isRecord(props.deleteRetentionPolicy) ? props.deleteRetentionPolicy : undefined;
+  const containerPolicy = isRecord(props.containerDeleteRetentionPolicy)
+    ? props.containerDeleteRetentionPolicy : undefined;
+
+  if (props.allowBlobPublicAccess === undefined
+    && props.allowSharedKeyAccess === undefined
+    && props.supportsHttpsTrafficOnly === undefined
+    && props.minimumTlsVersion === undefined
+    && doc.name === undefined) return null;
+
+  const days = (policy: Record<string, unknown> | undefined): number | undefined => {
+    if (policy === undefined || policy.enabled !== true) return undefined;
+    const n = Number(policy.days);
+    return Number.isFinite(n) ? n : undefined;
+  };
+
+  return {
+    name: String(doc.name ?? props.name ?? "storage account"),
+    // Azure's own defaults, not a preference. An account that predates a
+    // property has it absent, and absent means the old permissive behaviour.
+    allowBlobPublicAccess: props.allowBlobPublicAccess !== false,
+    allowSharedKeyAccess: props.allowSharedKeyAccess !== false,
+    supportsHttpsTrafficOnly: props.supportsHttpsTrafficOnly !== false,
+    minimumTlsVersion: String(props.minimumTlsVersion ?? "TLS1_0"),
+    publicNetworkAccess: String(props.publicNetworkAccess ?? "Enabled"),
+    networkDefaultAction: String(acls.defaultAction ?? "Allow"),
+    allowCrossTenantReplication: props.allowCrossTenantReplication !== false,
+    defaultToOAuthAuthentication: props.defaultToOAuthAuthentication === true,
+    isHnsEnabled: props.isHnsEnabled === true,
+    infrastructureEncryption: isRecord(encryption.requireInfrastructureEncryption)
+      ? false : encryption.requireInfrastructureEncryption === true,
+    blobSoftDeleteDays: days(blobPolicy),
+    containerSoftDeleteDays: days(containerPolicy),
+    versioningEnabled: props.isVersioningEnabled === true,
+    ipRules: Array.isArray(acls.ipRules) ? acls.ipRules.length : 0,
+    virtualNetworkRules: Array.isArray(acls.virtualNetworkRules) ? acls.virtualNetworkRules.length : 0,
+  };
+};
+
+export function analyzeStorageAccount(input: string): AnalysisResult {
+  if (input.trim() === "") {
+    return {
+      verdict: { ok: false, title: "Nothing to check", detail: "Paste a storage account, from az storage account show --output json or the ARM resource." },
+      findings: [],
+    };
+  }
+
+  let doc: unknown;
+  try {
+    doc = JSON.parse(input);
+  } catch (e) {
+    return { verdict: { ok: false, title: "Not valid JSON", detail: (e as Error).message }, findings: [] };
+  }
+
+  const s = parseStorageAccount(doc);
+  if (s === null) {
+    return {
+      verdict: { ok: false, title: "Not a storage account", detail: "Expected an object with properties such as allowBlobPublicAccess, allowSharedKeyAccess or minimumTlsVersion." },
+      findings: [],
+    };
+  }
+
+  const findings: Finding[] = [];
+
+  // --- THE finding ------------------------------------------------------------------
+  if (s.allowSharedKeyAccess) {
+    findings.push(f(
+      "STORAGE-SHARED-KEY", "high", "security",
+      "Shared key access is enabled, so the account key is full control with no audit trail",
+      "allowSharedKeyAccess",
+      "While the key works, holding it means complete access to every container, blob, queue and table, and the activity log records the account rather than the person. RBAC assignments, conditional access and private endpoints all describe a path the key does not take, so they are advisory until this is off. The key is also a single bearer secret sitting in application settings, in whatever copied them, and in every SAS token ever signed with it.",
+      "Set allowSharedKeyAccess to false and move clients to Entra ID, which gives per-identity authorisation and a real audit trail. Check first: a SAS signed with the account key stops working, which is usually what has to be replaced before this can be turned off.",
+    ));
+  }
+
+  if (s.allowBlobPublicAccess) {
+    findings.push(f(
+      "STORAGE-PUBLIC-ACCESS", "high", "security",
+      "allowBlobPublicAccess is on, so any container can be made public",
+      "allowBlobPublicAccess",
+      "This is the account-level control, and the container's own public setting is a request that this either honours or ignores. On, anyone who can configure a container can expose it and nothing at the account level stops them. It is also the setting that predates most accounts: absent means enabled, so an older account has it on without anyone having chosen.",
+      "Set it to false. Containers marked public then serve nothing, which is the correct direction and is worth announcing, because a container owner will see no change in their own settings and conclude it did not apply.",
+    ));
+  }
+
+  if (s.networkDefaultAction !== "Deny") {
+    findings.push(f(
+      "STORAGE-NETWORK-OPEN", "high", "security",
+      `networkAcls.defaultAction is ${s.networkDefaultAction}, so the account is reachable from every network`,
+      "networkAcls",
+      `Allow is the default, so this is what an account has unless somebody changed it. A private endpoint does not close the public path, it adds a second one, so an account with ${s.virtualNetworkRules} virtual network rule${s.virtualNetworkRules === 1 ? "" : "s"} and a default action of Allow is reachable both ways and the rules are decoration.`,
+      "Set defaultAction to Deny, then add the virtual networks, IP ranges and resource instances that need in. Expect to allow trusted Microsoft services explicitly, or backup and diagnostics stop working.",
+      `${s.ipRules} IP rules, ${s.virtualNetworkRules} virtual network rules`,
+    ));
+  }
+
+  if (s.publicNetworkAccess === "Disabled" && s.networkDefaultAction !== "Deny") {
+    findings.push(f(
+      "STORAGE-ACCESS-CONFLICT", "info", "validity",
+      "publicNetworkAccess is Disabled while networkAcls still allows every network",
+      "publicNetworkAccess",
+      "The stricter of the two wins, so the account is private and the ACL is inert. That is a safe state and a confusing one: a later change to publicNetworkAccess opens the account fully, because the layer underneath was never narrowed.",
+      "Set defaultAction to Deny as well, so the two agree and neither one alone is holding the door.",
+    ));
+  }
+
+  if (!s.supportsHttpsTrafficOnly) {
+    findings.push(f(
+      "STORAGE-HTTP-ALLOWED", "critical", "security",
+      "supportsHttpsTrafficOnly is false, so plain HTTP is accepted",
+      "supportsHttpsTrafficOnly",
+      "Requests over HTTP carry the shared key signature or the SAS token in the clear, so anything on the path can read them and reuse them. This is not a weak cipher, it is a credential in plaintext.",
+      "Set it to true. It has been the default for new accounts for years, so an account with it false was either created long ago or changed deliberately.",
+    ));
+  }
+
+  if (s.minimumTlsVersion !== "TLS1_2" && s.minimumTlsVersion !== "TLS1_3") {
+    findings.push(f(
+      "STORAGE-OLD-TLS", "high", "security",
+      `minimumTlsVersion is ${s.minimumTlsVersion}`,
+      "minimumTlsVersion",
+      "TLS 1.0 and 1.1 are deprecated and carry known weaknesses. An account created before the property existed reports TLS1_0, which is not a decision anyone made and is what most old accounts hold.",
+      "Set it to TLS1_2. Check client libraries older than a few years first, because a very old SDK on an unpatched runtime is the one thing this breaks.",
+    ));
+  }
+
+  if (s.allowCrossTenantReplication) {
+    findings.push(f(
+      "STORAGE-CROSS-TENANT", "medium", "security",
+      "allowCrossTenantReplication is on, so object replication to another tenant is permitted",
+      "allowCrossTenantReplication",
+      "It is on by default. Anyone who can configure object replication can then set a destination in a different Entra tenant, which is a supported feature and also a supported way for data to leave the organisation without leaving Azure.",
+      "Set it to false unless you genuinely replicate across tenants. It is one of the few settings that is safe to turn off blind, because using it is rare and deliberate.",
+    ));
+  }
+
+  if (s.blobSoftDeleteDays === undefined) {
+    findings.push(f(
+      "STORAGE-NO-SOFT-DELETE", "high", "reliability",
+      "Blob soft delete is off, so a deleted blob is gone",
+      "deleteRetentionPolicy",
+      "There is no recycle bin and no undelete. A script with a wrong prefix, a lifecycle rule with an empty filter, or a client library call in the wrong environment removes data permanently, and the only recovery is whatever you copied elsewhere.",
+      "Enable it with a retention of at least seven days, and enable container soft delete alongside it: deleting a container is a separate operation that blob soft delete does not cover.",
+    ));
+  } else if (s.containerSoftDeleteDays === undefined) {
+    findings.push(f(
+      "STORAGE-NO-CONTAINER-SOFT-DELETE", "medium", "reliability",
+      `Blob soft delete is on for ${s.blobSoftDeleteDays} days and container soft delete is off`,
+      "containerDeleteRetentionPolicy",
+      "Deleting a CONTAINER is a different operation, and blob soft delete does not cover it. So the protection that exists covers the smaller mistake and not the larger one: everything in the container goes at once and none of it is recoverable.",
+      "Enable containerDeleteRetentionPolicy with the same retention.",
+    ));
+  }
+
+  if (s.versioningEnabled !== true && s.blobSoftDeleteDays !== undefined) {
+    findings.push(f(
+      "STORAGE-NO-VERSIONING", "low", "reliability",
+      "Versioning is off, so an overwrite is not recoverable even with soft delete",
+      "isVersioningEnabled",
+      "Soft delete covers deletion. Overwriting a blob with new content is not a deletion, so the previous content is gone and soft delete never saw it. That is the shape of most accidental data loss: a job writes an empty file over a good one.",
+      "Enable versioning. It costs storage for every version, so pair it with a lifecycle rule that expires old versions rather than leaving them to accumulate.",
+    ));
+  }
+
+  if (s.isHnsEnabled) {
+    findings.push(f(
+      "STORAGE-HNS", "info", "validity",
+      "Hierarchical namespace is on, so POSIX ACLs apply as well as RBAC",
+      "isHnsEnabled",
+      "This is a Data Lake Storage Gen2 account. Access is decided by RBAC and then by POSIX-style ACLs on directories and files, and the ACLs are invisible from the portal's access control blade. A principal denied at the RBAC layer is denied; a principal allowed there can still be blocked by an ACL, and vice versa for data-plane operations.",
+      "Check both layers when access is not behaving. az storage fs access show reads the ACLs.",
+    ));
+  }
+
+  const controls = [
+    ["Shared key access", s.allowSharedKeyAccess ? "ENABLED" : "disabled"],
+    ["Public blob access", s.allowBlobPublicAccess ? "ENABLED" : "disabled"],
+    ["HTTPS only", s.supportsHttpsTrafficOnly ? "yes" : "NO"],
+    ["Minimum TLS", s.minimumTlsVersion],
+    ["Public network access", s.publicNetworkAccess],
+    ["Network default action", s.networkDefaultAction],
+    ["Cross-tenant replication", s.allowCrossTenantReplication ? "ENABLED" : "disabled"],
+    ["Blob soft delete", s.blobSoftDeleteDays === undefined ? "OFF" : `${s.blobSoftDeleteDays} days`],
+    ["Container soft delete", s.containerSoftDeleteDays === undefined ? "OFF" : `${s.containerSoftDeleteDays} days`],
+    ["Versioning", s.versioningEnabled === true ? "on" : "off"],
+  ] as const;
+  const width = Math.max(...controls.map(([label]) => label.length));
+  const panel = [
+    s.name,
+    "",
+    ...controls.map(([label, value]) => `  ${label.padEnd(width)}  ${value}`),
+  ];
+
+  const criticals = findings.filter((x) => x.severity === "critical").length;
+  const highs = findings.filter((x) => x.severity === "high").length;
+  return {
+    verdict: {
+      ok: true,
+      title: criticals > 0
+        ? `${criticals} setting${criticals === 1 ? "" : "s"} that expose credentials in transit`
+        : highs > 0
+          ? `${highs} control${highs === 1 ? "" : "s"} left at the permissive default`
+          : `${s.name}: shared key off, public access off, network denied by default`,
+      detail: "Read from the account. It cannot see the containers, the RBAC assignments, the private endpoints attached to it, or any SAS already signed and circulating, and the last of those outlives every change made here.",
+    },
+    findings,
+    formatted: panel.join("\n"),
+    formattedLabel: "Controls",
+  };
+}

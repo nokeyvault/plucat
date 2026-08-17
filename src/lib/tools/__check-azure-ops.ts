@@ -17,6 +17,7 @@ import {
 } from "./azure-naming";
 import {
   analyzeBlobLifecyclePolicy, parseLifecyclePolicy, earlyDeletionDays,
+  analyzeStorageAccount, parseStorageAccount,
   MINIMUM_DAYS, TIER_ACTIONS, MAX_RULES,
 } from "./azure-storage";
 import type { AnalysisResult } from "./findings";
@@ -348,6 +349,77 @@ fires("every policy", policy(rule("r", { baseBlob: { delete: { daysAfterModifica
   ok("no em or en dashes anywhere in the output", !dashes.test(all));
   ok("nothing renders undefined", !/undefined/.test(all));
   ok("nothing renders NaN", !/NaN/.test(all));
+}
+
+
+// =============================================================================
+// azure-storage.ts, the account
+// =============================================================================
+//
+// Every boolean here is asserted against AZURE's default rather than a safe
+// one, because an account that predates a property has it absent and absent
+// means the old permissive behaviour. Defaulting to the safe answer would
+// report every old account as correct, which is the opposite of the truth.
+
+const account = (props: Record<string, unknown> = {}) =>
+  analyzeStorageAccount(JSON.stringify({ name: "acct", properties: props }));
+
+ok("empty input is a refusal", analyzeStorageAccount("").verdict.ok === false);
+ok("unparseable JSON is a refusal", analyzeStorageAccount("{oops").verdict.ok === false);
+
+{
+  // An account with NO properties at all is an old one, and every permissive
+  // default applies. This is the assertion that catches a parser written with
+  // security defaults rather than Azure's.
+  const bare = parseStorageAccount({ name: "old" });
+  ok("shared key defaults to enabled", bare?.allowSharedKeyAccess === true);
+  ok("public blob access defaults to enabled", bare?.allowBlobPublicAccess === true);
+  ok("the network default action defaults to Allow", bare?.networkDefaultAction === "Allow");
+  ok("the minimum TLS defaults to TLS1_0", bare?.minimumTlsVersion === "TLS1_0");
+  ok("cross-tenant replication defaults to enabled", bare?.allowCrossTenantReplication === true);
+}
+
+fires("shared key left on", account({}), "STORAGE-SHARED-KEY");
+silent("shared key off", account({ allowSharedKeyAccess: false }), "STORAGE-SHARED-KEY");
+fires("public blob access on", account({}), "STORAGE-PUBLIC-ACCESS");
+silent("public blob access off", account({ allowBlobPublicAccess: false }), "STORAGE-PUBLIC-ACCESS");
+fires("a network default action of Allow", account({}), "STORAGE-NETWORK-OPEN");
+silent("a network default action of Deny", account({ networkAcls: { defaultAction: "Deny" } }), "STORAGE-NETWORK-OPEN");
+fires("plain HTTP allowed", account({ supportsHttpsTrafficOnly: false }), "STORAGE-HTTP-ALLOWED");
+silent("HTTPS only", account({}), "STORAGE-HTTP-ALLOWED");
+fires("TLS 1.0", account({ minimumTlsVersion: "TLS1_0" }), "STORAGE-OLD-TLS");
+fires("TLS 1.1", account({ minimumTlsVersion: "TLS1_1" }), "STORAGE-OLD-TLS");
+silent("TLS 1.2", account({ minimumTlsVersion: "TLS1_2" }), "STORAGE-OLD-TLS");
+silent("TLS 1.3", account({ minimumTlsVersion: "TLS1_3" }), "STORAGE-OLD-TLS");
+fires("cross-tenant replication on", account({}), "STORAGE-CROSS-TENANT");
+silent("cross-tenant replication off", account({ allowCrossTenantReplication: false }), "STORAGE-CROSS-TENANT");
+
+{
+  // A retention policy that exists and is DISABLED is the same as none, and
+  // reading enabled:false as "on for N days" would report protection that is not
+  // there. That is the worst direction for a reliability finding.
+  const disabled = parseStorageAccount({ name: "a", properties: { deleteRetentionPolicy: { enabled: false, days: 7 } } });
+  ok("a disabled retention policy is no retention", disabled?.blobSoftDeleteDays === undefined);
+  fires("a disabled retention policy", account({ deleteRetentionPolicy: { enabled: false, days: 7 } }), "STORAGE-NO-SOFT-DELETE");
+  silent("an enabled one", account({ deleteRetentionPolicy: { enabled: true, days: 7 } }), "STORAGE-NO-SOFT-DELETE");
+}
+fires("blob soft delete without container soft delete", account({ deleteRetentionPolicy: { enabled: true, days: 7 } }), "STORAGE-NO-CONTAINER-SOFT-DELETE");
+silent("both", account({ deleteRetentionPolicy: { enabled: true, days: 7 }, containerDeleteRetentionPolicy: { enabled: true, days: 7 } }), "STORAGE-NO-CONTAINER-SOFT-DELETE");
+fires("soft delete without versioning", account({ deleteRetentionPolicy: { enabled: true, days: 7 } }), "STORAGE-NO-VERSIONING");
+silent("versioning on", account({ deleteRetentionPolicy: { enabled: true, days: 7 }, isVersioningEnabled: true }), "STORAGE-NO-VERSIONING");
+fires("a hierarchical namespace account", account({ isHnsEnabled: true }), "STORAGE-HNS");
+silent("an ordinary account", account({}), "STORAGE-HNS");
+{
+  // Disabled public network access with an ACL that still says Allow is a safe
+  // state and a confusing one, so it is reported as info rather than silence.
+  fires("the two access layers disagreeing", account({ publicNetworkAccess: "Disabled" }), "STORAGE-ACCESS-CONFLICT");
+  silent("the two agreeing", account({ publicNetworkAccess: "Disabled", networkAcls: { defaultAction: "Deny" } }), "STORAGE-ACCESS-CONFLICT");
+}
+{
+  const r = account({ allowSharedKeyAccess: false, allowBlobPublicAccess: false, minimumTlsVersion: "TLS1_2", networkAcls: { defaultAction: "Deny" }, allowCrossTenantReplication: false, deleteRetentionPolicy: { enabled: true, days: 7 }, containerDeleteRetentionPolicy: { enabled: true, days: 7 }, isVersioningEnabled: true });
+  ok("a locked down account reports clean", r.findings.length === 0);
+  ok("and the verdict says so", r.verdict.title.includes("shared key off"));
+  ok("the panel names every control", (r.formatted ?? "").includes("Shared key access") && (r.formatted ?? "").includes("Versioning"));
 }
 
 if (failures.length > 0) {

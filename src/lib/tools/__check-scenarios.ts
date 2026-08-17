@@ -47,6 +47,7 @@ import {
   VLLM_SECTIONS, generateVllmCommand,
   OLLAMA_SECTIONS, generateOllamaModelfile,
 } from "./llm-serving";
+import { COSMOS_SECTIONS, planCosmosThroughput } from "./azure-sizing";
 import { formGeneratorFor } from "./spec-form";
 import type { SpecSection } from "./spec-form";
 
@@ -111,6 +112,7 @@ const FORM_TOOLS: Record<string, FormTool> = {
   "litellm-config-generator": reg(LITELLM_SECTIONS, formGeneratorFor(LITELLM_SECTIONS, generateLiteLlmConfig), generateLiteLlmConfig),
   "vllm-server-config-generator": reg(VLLM_SECTIONS, formGeneratorFor(VLLM_SECTIONS, generateVllmCommand), generateVllmCommand),
   "ollama-modelfile-generator": reg(OLLAMA_SECTIONS, formGeneratorFor(OLLAMA_SECTIONS, generateOllamaModelfile), generateOllamaModelfile),
+  "azure-cosmos-throughput-calculator": reg(COSMOS_SECTIONS, formGeneratorFor(COSMOS_SECTIONS, planCosmosThroughput), planCosmosThroughput),
 };
 
 const checkFormScenario = (slug: string, s: FormScenario, where: string): void => {

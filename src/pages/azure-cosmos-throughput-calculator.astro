@@ -1,0 +1,83 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { COSMOS_SECTIONS } from "../lib/tools/azure-sizing";
+
+const explainer = {
+  title: "The RU/s on the container is not what one partition key can use",
+  intro:
+    "Provisioned throughput is divided evenly across physical partitions regardless of where the traffic goes. That is the Cosmos surprise, and no metric on the account blade shows it directly.",
+  sections: [
+    {
+      heading: "A container splits, and the split decides your real ceiling",
+      body: "Above 10,000 RU/s or 50 GB the container is split into physical partitions, and each gets an equal share of the provisioned throughput. A partition key carrying more than its share then returns 429s at that share, while the account shows the full figure provisioned and mostly idle. Storage forces the split too, which is the case a throughput-only estimate misses: 5,000 RU/s over 500 GB is ten partitions at 500 RU/s each.",
+      example: `20,000 RU/s, 100 GB
+  2 partitions, 10,000 RU/s each
+
+ 5,000 RU/s, 500 GB
+  10 partitions, 500 RU/s each`,
+    },
+    {
+      heading: "Diagnose it on the partition key range, not the account",
+      body: "The Normalized RU Consumption metric split by PartitionKeyRangeId is what shows a hot partition. The account total averages it away, so a container at 100% on one range and 5% on nine others reads as 14% overall and looks fine. If one range is pinned, more RU/s does not fix it: the extra is divided evenly too.",
+    },
+    {
+      heading: "20 GB per logical partition is a hard ceiling",
+      body: "One partition key value cannot hold more, there is no way to raise it, and writes to that key fail permanently once it is reached. There is no repartitioning in place: the fix is a new container with a different key and a migration. A key that is over half full is on a schedule, and the time to add a synthetic suffix is before the limit rather than after.",
+    },
+    {
+      heading: "Autoscale bills 1.5x, so it saves below about 67% utilisation",
+      body: "It scales between 10% and 100% of the maximum with the load, and bills at one and a half times the manual rate for wherever it lands. Below roughly two thirds average utilisation that is cheaper than provisioning the peak; above it you are paying a premium for headroom you are already using. The 10% floor matters too: an idle container on autoscale still bills a tenth of its maximum, forever.",
+      example: `manual     20,000 RU/s billed always
+autoscale  max(10%, use) x 1.5
+
+at 40% use   12,000 RU/s billed, cheaper
+at 80% use   24,000 RU/s billed, more expensive`,
+    },
+    {
+      heading: "Every region is the full provisioned throughput again",
+      body: "A read replica costs the RU/s a second time. Enabling multi-region writes costs it again on top, so three regions with writes is six times the single region figure. It also moves conflict resolution into the application, which is a design change rather than a setting. A single write region with read replicas is most of the availability benefit at a fraction of the price and with no conflicts.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Your actual RU consumption per operation, which depends on the document size, the indexing policy and whether a query is cross-partition. A query that fans out across every partition costs the sum of what each one charges, and the indexing policy alone can double or halve a write's cost. This models the provisioning arithmetic. Measure the rest with the RU charge header on real requests, which every SDK exposes and almost nobody reads.",
+    },
+  ],
+};
+---
+
+<Tool slug="azure-cosmos-throughput-calculator">
+  <span
+    slot="intro"
+    set:html={"Work out what a Cosmos DB container really provisions: how many physical partitions the throughput and the storage force, what one partition key can therefore use, and whether autoscale is cheaper than a fixed RU/s at your utilisation."}
+  />
+
+  <SpecForm slot="tool" sections={COSMOS_SECTIONS} filename="cosmos-throughput.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planCosmosThroughput, COSMOS_SECTIONS } from "../lib/tools/azure-sizing";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(COSMOS_SECTIONS, planCosmosThroughput),
+      checkedBy: "Arithmetic over the partition limits, not measured against your container",
+      filename: () => "cosmos-throughput.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

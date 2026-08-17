@@ -46,6 +46,7 @@ const PAGES = [
   "litellm-config-generator",
   "vllm-server-config-generator",
   "ollama-modelfile-generator",
+  "azure-cosmos-throughput-calculator",
 ];
 
 const { ok, done } = tally();

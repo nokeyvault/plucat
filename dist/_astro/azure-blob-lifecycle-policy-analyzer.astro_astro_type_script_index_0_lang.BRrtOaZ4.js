@@ -1,0 +1,1 @@
+import{m as e}from"./workbench.C3ZcgYlO.js";import{a as l}from"./azure-storage.DbYTRnde.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&e({root:o,toolName:"Azure Blob Lifecycle Policy Analyzer",analyze:l,exportName:"blob-lifecycle-check"});

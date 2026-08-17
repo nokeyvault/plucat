@@ -582,6 +582,60 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
     },
   ],
 
+  // The first two are the same container at two sizes, because the point is
+  // that storage forces a split independently of throughput and the larger of
+  // the two decides.
+  "azure-cosmos-throughput-calculator": [
+    {
+      kind: "form",
+      label: "Throughput decides the split",
+      shows:
+        "20,000 RU/s is two partitions at 10,000 each. A partition key carrying more than half the traffic gets 429s at 10,000 while the account shows 20,000 provisioned.",
+      fields: {
+        mode: "manual", ru: "20000", "average-utilisation": "70",
+        "storage-gb": "100", "largest-logical-partition-gb": "1",
+        regions: "1", "multi-region-writes": false,
+      },
+      expectFinding: "COSMOS-PARTITION-SPLIT",
+    },
+    {
+      kind: "form",
+      label: "Storage decides the split",
+      shows:
+        "5,000 RU/s is one partition and 500 GB is ten, so the container has ten and each gets 500 RU/s. A throughput-only estimate misses this entirely.",
+      fields: {
+        mode: "manual", ru: "5000", "average-utilisation": "70",
+        "storage-gb": "500", "largest-logical-partition-gb": "1",
+        regions: "1", "multi-region-writes": false,
+      },
+      expectOutput: ["10  (1 for RU/s, 10 for storage)", "500"],
+    },
+    {
+      kind: "form",
+      label: "A partition key on a schedule",
+      shows:
+        "12 GB against a hard 20 GB ceiling. Writes to that key fail permanently when it arrives, and the fix is a new container with a different key.",
+      fields: {
+        mode: "manual", ru: "10000", "average-utilisation": "60",
+        "storage-gb": "40", "largest-logical-partition-gb": "12",
+        regions: "1", "multi-region-writes": false,
+      },
+      expectFinding: "COSMOS-LOGICAL-PARTITION-GROWING",
+    },
+    {
+      kind: "form",
+      label: "Autoscale on a steady workload",
+      shows:
+        "At 80% average utilisation autoscale bills 1.5x for headroom already in use. The break-even is around 67%, and below it autoscale wins.",
+      fields: {
+        mode: "autoscale", ru: "20000", "average-utilisation": "80",
+        "storage-gb": "40", "largest-logical-partition-gb": "1",
+        regions: "1", "multi-region-writes": false,
+      },
+      expectFinding: "COSMOS-AUTOSCALE-NOT-WORTH-IT",
+    },
+  ],
+
   // Four routing shapes, and the first two are the same entry with and without
   // the prefix, because nine characters is the whole difference between calling
   // Anthropic and getting a 404 from OpenAI.

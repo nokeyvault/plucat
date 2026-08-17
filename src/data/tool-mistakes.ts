@@ -3850,6 +3850,174 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "azure-storage-account-security-analyzer": [
+    {
+      mistake: "Hardening a storage account with shared key access left on",
+      why: "While the account key works, holding it is full control of every container, blob, queue and table, with no per-identity audit: the activity log records the account rather than the person. RBAC, conditional access and private endpoints all describe a path the key does not take.",
+      instead: "Set allowSharedKeyAccess to false and move clients to Entra ID. Replace SAS signed with the account key first, because those stop working.",
+    },
+    {
+      mistake: "Setting a container to private and expecting the account to follow",
+      why: "It works the other way round. `allowBlobPublicAccess` on the ACCOUNT decides whether a container's public setting is honoured at all, and it defaults to enabled on any account created before the property existed.",
+      instead: "Set allowBlobPublicAccess to false at the account. Tell the container owners, because they will see their own setting unchanged and conclude nothing applied.",
+    },
+    {
+      mistake: "Reading an absent property as a safe default",
+      why: "Several of these were added after storage accounts existed, and absent means the behaviour from before, which is the permissive one. An old account reports TLS 1.0 as its minimum and shared key as enabled, and nobody chose either.",
+      instead: "Set them explicitly on every account rather than relying on what a newly created one gets.",
+    },
+    {
+      mistake: "Adding a private endpoint and leaving networkAcls at Allow",
+      why: "A private endpoint adds a route, it does not remove the public one. The account is then reachable both ways and the virtual network rules beside it are decoration.",
+      instead: "Set defaultAction to Deny, then allow what needs in. Keep the trusted Microsoft services bypass, or backup and diagnostics stop working.",
+    },
+    {
+      mistake: "Treating soft delete as a backup",
+      why: "It covers deletion and nothing else. Overwriting a blob with new content is not a deletion, so the previous content is gone and soft delete never saw it. Deleting a container is a third case again, covered by neither unless container soft delete is on.",
+      instead: "Enable blob soft delete, container soft delete and versioning. They cover three different mistakes and you will make all three.",
+    },
+  ],
+
+  "azure-vm-size-decoder": [
+    {
+      mistake: "Resizing from Dv3 to Dv4 or Dv5 without the d",
+      why: "From version 4 the local temporary disk is opt-in through the d letter, so a size without it has none at all. /dev/sdb on Linux and D: on Windows disappear, and a page file, a tempdb or a scratch directory pointing at either fails at boot or at first write.",
+      instead: "Use the d variant, or move the scratch path to a data disk, which survives a deallocate as well.",
+    },
+    {
+      mistake: "Attaching a Premium SSD to a size with no s",
+      why: "The s letter is what makes a size premium storage capable. Without it the deployment fails with an error about the disk rather than about the VM size, which sends people to check the disk.",
+      instead: "Use the s variant. It is the same machine with a different storage capability, and usually the same price.",
+    },
+    {
+      mistake: "Reading a constrained vCPU size as a smaller machine",
+      why: "Standard_E32-8s_v5 gives 8 usable vCPUs and is billed for 32. It exists to cut a per-core database licence by four while keeping the memory and disk throughput of the larger size, and paying the full compute price is the trade.",
+      instead: "Use it deliberately for licensed software. For anything else the plain size without the -N is the same guest capacity for less.",
+    },
+    {
+      mistake: "Choosing a p size because it is cheaper per vCPU",
+      why: "The p letter is ARM. x86 binaries do not run, every container image needs an arm64 build, and any agent from a vendor's x86 repository will not install.",
+      instead: "Confirm every image, package and agent has an arm64 build first. A multi-arch container image hides this until something in a base layer is not.",
+    },
+    {
+      mistake: "Benchmarking on a B series",
+      why: "Burstable machines run on CPU credits and are throttled to a baseline once the credits run out. A B2s baseline is 40% of two vCPUs. The first hour is fine and everything after it is not.",
+      instead: "Watch the CPU Credits Remaining metric, and use a D series for anything with a steady load.",
+    },
+  ],
+
+  "azure-cosmos-throughput-calculator": [
+    {
+      mistake: "Reading the container's RU/s as what one partition key can use",
+      why: "Throughput is divided EVENLY across physical partitions, regardless of where the traffic goes. A container at 20,000 RU/s across two partitions gives each 10,000, so a hot key returns 429s at 10,000 while the account shows 20,000 provisioned and mostly idle.",
+      instead: "Check Normalized RU Consumption split by PartitionKeyRangeId. The account total averages the hot partition away.",
+    },
+    {
+      mistake: "Adding RU/s to fix a hot partition",
+      why: "The extra is divided evenly too, so a partition holding 80% of the traffic still gets its equal share. The throughput was never the constraint.",
+      instead: "Change the partition key, which means a new container and a migration. Do it while there is still room rather than after the 429s.",
+    },
+    {
+      mistake: "Letting a logical partition approach 20 GB",
+      why: "It is a hard ceiling on one partition key value with no way to raise it. Writes to that key fail permanently once it is reached, and there is no repartitioning in place.",
+      instead: "Add a synthetic suffix to the key, a date or a bucket number, before the limit. After it, the only path is a new container.",
+    },
+    {
+      mistake: "Choosing autoscale for a steady workload",
+      why: "It bills at 1.5x the manual rate for whatever it scales to, so it only saves money below roughly 67% average utilisation. Above that you pay a premium for headroom you are already using, and the 10% floor means an idle container still bills a tenth of its maximum.",
+      instead: "Provision manually for a steady load and alert on throttling. Autoscale is for genuinely spiky traffic.",
+    },
+    {
+      mistake: "Enabling multi-region writes for availability",
+      why: "It multiplies the provisioned throughput by twice the region count, not by the region count, and it moves conflict resolution into the application. Three regions with writes is six times the single region bill.",
+      instead: "Use a single write region with read replicas. That is most of the availability benefit, a fraction of the cost, and no conflicts.",
+    },
+  ],
+
+  "gcp-storage-bucket-analyzer": [
+    {
+      mistake: "Auditing the IAM policy and calling the bucket private",
+      why: "Without uniform bucket-level access, per-object ACLs apply as well, and an ACL grant is invisible from the IAM policy. A single object can be public while the bucket's bindings grant nothing at all.",
+      instead: "Turn uniform bucket-level access on, which disables ACLs entirely. Check for objects relying on one first, because they stop being readable.",
+    },
+    {
+      mistake: "Leaving publicAccessPrevention inherited",
+      why: "Inherited follows an organisation policy that may not exist, and then nothing stops a public grant. Enforced blocks allUsers and allAuthenticatedUsers regardless of IAM or ACLs, and the attempt fails rather than succeeding quietly.",
+      instead: "Set it to enforced on any bucket that should never be public, which is most of them.",
+    },
+    {
+      mistake: "Granting allAuthenticatedUsers instead of allUsers",
+      why: "It is everyone with a Google account, which is most of the internet with an extra step. It reads like a restriction, and that is what makes it worse: somebody chose it believing it meant their own organisation.",
+      instead: "Grant the specific principals. If the content is genuinely public, serve it through a load balancer with its own controls.",
+    },
+    {
+      mistake: "Enabling versioning and calling it protected",
+      why: "Versioning covers an overwrite and soft delete covers a delete. They are separate features and a bucket needs both, because a truncated file written over a good one and an accidental delete are different mistakes.",
+      instead: "Enable both, and add a lifecycle rule with numNewerVersions so old versions expire rather than accumulating forever.",
+    },
+    {
+      mistake: "Putting a frequently overwritten bucket in a cold class",
+      why: "Nearline is a 30 day minimum, coldline 90, archive 365, billed whether the object stays or not. With versioning on this compounds: each new version is a new object and the old one starts its own minimum.",
+      instead: "Use STANDARD for anything that changes, and reserve the cold classes for write-once data.",
+    },
+  ],
+
+  "gcp-signed-url-decoder": [
+    {
+      mistake: "Treating a signed URL as a link rather than a credential",
+      why: "It is a bearer token in a URL, so it works for whoever has it. URLs end up in browser history, in the Referer header of any page they link onwards from, in proxy and CDN logs, and in whatever chat application somebody pasted it into.",
+      instead: "Keep the expiry as short as the workflow allows and generate one per request. Never put one in a page that links onwards.",
+    },
+    {
+      mistake: "Reading X-Goog-Expires as an absolute time",
+      why: "In V4 it is a DURATION in seconds from the signing time. The older V2 Expires is an absolute epoch second. Reading one as the other gives an expiry in 1970 or in the far future, and both look like a number.",
+      instead: "Check the version first. A URL with X-Goog-Credential is V4 and its expiry is a duration.",
+    },
+    {
+      mistake: "Asking for an expiry over seven days on V4",
+      why: "604800 seconds is a hard cap. The request is rejected with a 400 mentioning the expiration, which reads as a clock problem rather than a limit.",
+      instead: "Cap it at seven days. A workflow needing longer access needs a credential rather than a URL.",
+    },
+    {
+      mistake: "Expecting to revoke one signed URL",
+      why: "There is no per-URL revocation. Cloud Storage evaluates the SIGNER's permissions at request time, so the only way to invalidate one is to remove that service account's access to the object, which invalidates every URL it has ever signed.",
+      instead: "Sign with a narrowly scoped service account per use case, so the blast radius of revoking is one workflow rather than all of them.",
+    },
+    {
+      mistake: "Signing with a default or broadly privileged service account",
+      why: "The credential parameter names the signer in the clear, and its permissions are what the URL grants at request time. A URL signed by an account with broad access carries that access to whoever holds it.",
+      instead: "Use a dedicated signer with access to exactly the prefix it signs for.",
+    },
+  ],
+
+  "gcp-machine-type-decoder": [
+    {
+      mistake: "Choosing t2a because it sits next to t2d and is cheaper",
+      why: "The trailing a means ARM. x86 binaries do not run, every container image needs an arm64 build, and any agent from a vendor's x86 repository will not install. t2d, one letter away, is x86 AMD.",
+      instead: "Confirm the whole stack has arm64 builds first, or use t2d for the same scale-out shape on x86.",
+    },
+    {
+      mistake: "Treating e2-medium as a small e2-standard",
+      why: "The micro, small and medium sizes are shared-core: a fraction of a vCPU with bursting, falling back to a baseline well below one core under sustained load. Anything benchmarked on one measures the burst.",
+      instead: "Use the smallest standard size for a constant load. Shared-core is right for something idle most of the time.",
+    },
+    {
+      mistake: "Sizing a custom type from a measured utilisation figure",
+      why: "Custom memory must be a multiple of 256 MB and vCPUs above 1 must be even, so 3 vCPUs and 8000 MB are both rejected. They are exactly the numbers a utilisation measurement produces.",
+      instead: "Round the vCPUs up to even and the memory to the nearest 256 MB.",
+    },
+    {
+      mistake: "Adding memory to a custom type past the band",
+      why: "Above roughly 8 GB per vCPU it is extended memory, billed at a higher rate. So the same total memory can cost less on a type with more vCPUs than on one paying the extended premium.",
+      instead: "Compare against a highmem type or more vCPUs inside the band before accepting the -ext price.",
+    },
+    {
+      mistake: "Reading highcpu as a bigger machine",
+      why: "The memory family is a ratio: highcpu is about 1 GB per vCPU against standard's 4. So n2-highcpu-32 has less memory than n2-standard-16 despite twice the vCPUs, which shows up as an out of memory kill on a machine that looks larger.",
+      instead: "Read the family before the number. The vCPU count says nothing about the memory on its own.",
+    },
+  ],
+
   "azure-resource-name-validator": [
     {
       mistake: "Applying one naming convention across every resource type",

@@ -21,6 +21,10 @@ import {
   analyzePubSubSubscription, parseSubscription, parseDuration,
   CLOUD_RUN_DEFAULTS, PUBSUB_DEFAULTS,
 } from "./gcp-serverless";
+import {
+  analyzeBucket, parseBucket, decodeSignedUrl, parseSignedUrl,
+  CLASS_MINIMUM_DAYS, V4_MAX_EXPIRY_SECONDS,
+} from "./gcp-storage";
 import type { AnalysisResult } from "./findings";
 
 let checks = 0;
@@ -364,9 +368,130 @@ silent("no expiration policy", subscription(), "PUBSUB-EXPIRATION");
   ok("every result carries a panel", results.every((x) => (x.formatted ?? "").trim() !== ""));
 }
 
+
+// =============================================================================
+// gcp-storage.ts
+// =============================================================================
+//
+// The bucket half turns on a fact that is easy to invert: uniform bucket-level
+// access being OFF is the finding, because that is when per-object ACLs apply
+// as well as IAM and the console shows only one of them.
+
+const bucket = (over: Record<string, unknown> = {}) =>
+  analyzeBucket(JSON.stringify({
+    name: "b", storageClass: "STANDARD",
+    iamConfiguration: { uniformBucketLevelAccess: { enabled: true }, publicAccessPrevention: "enforced" },
+    versioning: { enabled: true },
+    softDeletePolicy: { retentionDurationSeconds: 604800 },
+    logging: { logBucket: "logs" },
+    ...over,
+  }));
+
+ok("empty input is a refusal", analyzeBucket("").verdict.ok === false);
+ok("unparseable JSON is a refusal", analyzeBucket("{oops").verdict.ok === false);
+
+fires("uniform access off", bucket({ iamConfiguration: { uniformBucketLevelAccess: { enabled: false }, publicAccessPrevention: "enforced" } }), "BUCKET-NO-UNIFORM-ACCESS");
+silent("uniform access on", bucket(), "BUCKET-NO-UNIFORM-ACCESS");
+{
+  // An absent uniformBucketLevelAccess block is OFF, not on. Reading a missing
+  // key as enabled would report the permissive state as safe.
+  const bare = parseBucket({ name: "b" });
+  ok("a missing uniform access block is off", bare?.uniformBucketLevelAccess === false);
+  ok("and public access prevention defaults to inherited", bare?.publicAccessPrevention === "inherited");
+}
+fires("public access prevention inherited", bucket({ iamConfiguration: { uniformBucketLevelAccess: { enabled: true }, publicAccessPrevention: "inherited" } }), "BUCKET-NO-PUBLIC-PREVENTION");
+silent("public access prevention enforced", bucket(), "BUCKET-NO-PUBLIC-PREVENTION");
+
+// --- public grants, from IAM and from ACLs -----------------------------------------------
+fires("allUsers in a binding", bucket({ bindings: [{ role: "roles/storage.objectViewer", members: ["allUsers"] }] }), "BUCKET-PUBLIC-GRANT");
+fires("allAuthenticatedUsers in a binding", bucket({ bindings: [{ role: "roles/storage.objectViewer", members: ["allAuthenticatedUsers"] }] }), "BUCKET-PUBLIC-GRANT");
+silent("a named user", bucket({ bindings: [{ role: "roles/storage.objectViewer", members: ["user:a@b.com"] }] }), "BUCKET-PUBLIC-GRANT");
+{
+  // An ACL grant is invisible from the IAM policy, which is the whole reason
+  // uniform bucket-level access exists, so it is reported separately.
+  fires("a public ACL entry", bucket({ acl: [{ entity: "allUsers", role: "READER" }] }), "BUCKET-PUBLIC-ACL");
+  silent("a named ACL entry", bucket({ acl: [{ entity: "user-a@b.com", role: "READER" }] }), "BUCKET-PUBLIC-ACL");
+  // And a WRITE role says so, because public read and public write are not the
+  // same finding at all.
+  const write = bucket({ bindings: [{ role: "roles/storage.objectAdmin", members: ["allUsers"] }] });
+  ok("a public write role says the public can write",
+    (write.findings.find((x) => x.id === "BUCKET-PUBLIC-GRANT")?.detail ?? "").includes("WRITE"));
+}
+
+fires("versioning off", bucket({ versioning: { enabled: false } }), "BUCKET-NO-VERSIONING");
+silent("versioning on", bucket(), "BUCKET-NO-VERSIONING");
+fires("no soft delete", bucket({ softDeletePolicy: undefined }), "BUCKET-NO-SOFT-DELETE");
+silent("a soft delete policy", bucket(), "BUCKET-NO-SOFT-DELETE");
+fires("a locked retention policy", bucket({ retentionPolicy: { retentionPeriod: "2592000", isLocked: true } }), "BUCKET-RETENTION-LOCKED");
+silent("an unlocked one", bucket({ retentionPolicy: { retentionPeriod: "2592000", isLocked: false } }), "BUCKET-RETENTION-LOCKED");
+fires("requester pays", bucket({ billing: { requesterPays: true } }), "BUCKET-REQUESTER-PAYS");
+silent("no requester pays", bucket(), "BUCKET-REQUESTER-PAYS");
+fires("no logging", bucket({ logging: undefined }), "BUCKET-NO-LOGGING");
+silent("logging configured", bucket(), "BUCKET-NO-LOGGING");
+
+// --- storage class minimums, the same shape as Azure's and different numbers ------------------
+ok("nearline is 30 days", CLASS_MINIMUM_DAYS.NEARLINE === 30);
+ok("coldline is 90", CLASS_MINIMUM_DAYS.COLDLINE === 90);
+ok("archive is 365", CLASS_MINIMUM_DAYS.ARCHIVE === 365);
+fires("a nearline bucket", bucket({ storageClass: "NEARLINE" }), "BUCKET-CLASS-MINIMUM");
+silent("a standard bucket", bucket(), "BUCKET-CLASS-MINIMUM");
+ok("a lowercase class still matches", parseBucket({ name: "b", storageClass: "nearline" })?.storageClass === "NEARLINE");
+
+// --- signed URLs -------------------------------------------------------------------------------
+const V4 = "https://storage.googleapis.com/my-bucket/reports/q3.pdf"
+  + "?X-Goog-Algorithm=GOOG4-RSA-SHA256"
+  + "&X-Goog-Credential=signer%40my-project.iam.gserviceaccount.com%2F20260817%2Fauto%2Fstorage%2Fgoog4_request"
+  + "&X-Goog-Date=20260817T120000Z&X-Goog-Expires=3600&X-Goog-SignedHeaders=host&X-Goog-Signature=abc";
+
+ok("empty input is a refusal", decodeSignedUrl("").verdict.ok === false);
+ok("a plain URL is not a signed one", decodeSignedUrl("https://example.com/a").verdict.ok === false);
+{
+  const u = parseSignedUrl(V4);
+  ok("a V4 URL is recognised", u?.version === "v4");
+  ok("the bucket comes out of the path", u?.bucket === "my-bucket");
+  ok("and the object is the rest of it", u?.object === "reports/q3.pdf");
+  // The signer and the date are in the credential, in the clear, which is what
+  // makes a leaked URL traceable without any key.
+  ok("the signer parses", u?.signer === "signer@my-project.iam.gserviceaccount.com");
+  ok("the credential date parses", u?.credentialDate === "20260817");
+  ok("the expiry is a DURATION", u?.expiresSeconds === 3600);
+  ok("and there is no absolute expiry, because V4 has none", u?.expiresAt === undefined);
+}
+{
+  // The bucket can be in the HOST instead of the path, and reading the path's
+  // first segment then gives the object rather than the bucket.
+  const u = parseSignedUrl(V4.replace("storage.googleapis.com/my-bucket/", "my-bucket.storage.googleapis.com/"));
+  ok("a virtual hosted bucket parses", u?.bucket === "my-bucket");
+  ok("and the object does not lose its first segment", u?.object === "reports/q3.pdf");
+}
+{
+  // V2 carries an ABSOLUTE epoch second where V4 carries a duration, so a
+  // reader written for one gives 1970 or the far future for the other.
+  const v2 = "https://storage.googleapis.com/b/o?GoogleAccessId=a@b.com&Expires=1700000000&Signature=abc";
+  const u = parseSignedUrl(v2);
+  ok("a V2 URL is recognised", u?.version === "v2");
+  ok("its expiry is absolute", u?.expiresAt?.getTime() === 1700000000 * 1000);
+  ok("and not a duration", u?.expiresSeconds === undefined);
+  fires("a V2 URL", decodeSignedUrl(v2), "SIGNED-URL-V2");
+  fires("a V2 URL from 2023", decodeSignedUrl(v2), "SIGNED-URL-EXPIRED");
+}
+fires("every signed URL", decodeSignedUrl(V4), "SIGNED-URL-BEARER");
+fires("every V4 URL with a credential", decodeSignedUrl(V4), "SIGNED-URL-SIGNER");
+silent("a one hour URL", decodeSignedUrl(V4), "SIGNED-URL-LONG-EXPIRY");
+fires("a two day URL", decodeSignedUrl(V4.replace("X-Goog-Expires=3600", "X-Goog-Expires=172800")), "SIGNED-URL-LONG-EXPIRY");
+{
+  ok("the V4 maximum is seven days", V4_MAX_EXPIRY_SECONDS === 604800);
+  silent("exactly seven days", decodeSignedUrl(V4.replace("X-Goog-Expires=3600", `X-Goog-Expires=${V4_MAX_EXPIRY_SECONDS}`)), "SIGNED-URL-OVER-MAX");
+  fires("one second over", decodeSignedUrl(V4.replace("X-Goog-Expires=3600", `X-Goog-Expires=${V4_MAX_EXPIRY_SECONDS + 1}`)), "SIGNED-URL-OVER-MAX");
+}
+fires("a URL with no host in the signed headers", decodeSignedUrl(V4.replace("X-Goog-SignedHeaders=host", "X-Goog-SignedHeaders=content-type")), "SIGNED-URL-NO-HOST");
+silent("a URL with host signed", decodeSignedUrl(V4), "SIGNED-URL-NO-HOST");
+fires("a truncated URL", decodeSignedUrl(V4.replace("&X-Goog-Signature=abc", "")), "SIGNED-URL-NO-SIGNATURE");
+silent("a complete URL", decodeSignedUrl(V4), "SIGNED-URL-NO-SIGNATURE");
+
 if (failures.length > 0) {
   console.error(`${failures.length} of ${checks} checks failed:`);
   for (const x of failures) console.error(`  - ${x}`);
   process.exit(1);
 }
-console.log(`all ${checks} gcp-resource and gcp-serverless checks pass`);
+console.log(`all ${checks} gcp-resource, gcp-serverless and gcp-storage checks pass`);

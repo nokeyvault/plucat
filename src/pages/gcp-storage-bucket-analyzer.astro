@@ -1,0 +1,111 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A bucket has two access systems and the console shows one",
+  intro:
+    "Without uniform bucket-level access, per-object ACLs apply alongside IAM. An audit of the IAM policy then sees nothing wrong about an object that is public.",
+  sections: [
+    {
+      heading: "Uniform bucket-level access removes the invisible half",
+      body: "With it off, a single object can carry an ACL making it readable by anyone while the bucket's IAM policy grants nothing at all. Objects also inherit a default ACL at upload, so an object written by a client library can be public without anything in the bucket's configuration saying so. Turning uniform access on disables ACLs entirely, which is the only way to have one answer to who can read this.",
+      example: `gcloud storage buckets update gs://BUCKET \\
+  --uniform-bucket-level-access
+
+Objects relying on an ACL stop being readable
+the moment it is on. Check for those first.`,
+    },
+    {
+      heading: "Public access prevention outranks both",
+      body: "Set to enforced, allUsers and allAuthenticatedUsers cannot be granted at all: an attempt fails rather than succeeding quietly, whatever an IAM policy or an ACL says. Left inherited, it follows an organisation policy that may not exist, and then nothing stops a public grant. It is one API call and it closes the whole class.",
+    },
+    {
+      heading: "allAuthenticatedUsers is not your users",
+      body: "It is everyone with a Google account, which is most of the internet with an extra step. It reads like a restriction, and that is what makes it worse than allUsers: somebody chose it believing it meant their own organisation. Both are equally public in any way that matters.",
+    },
+    {
+      heading: "Versioning and soft delete cover different mistakes",
+      body: "Versioning covers an overwrite, which is the shape of most accidental data loss: a job writes a truncated file over a good one. Soft delete covers a delete. A bucket needs both to survive an ordinary afternoon, and neither is on by default on an older bucket.",
+    },
+    {
+      heading: "A locked retention policy is genuinely permanent",
+      body: "Locking cannot be undone. Objects cannot be deleted before the retention period, and the bucket cannot be deleted while it holds any, by anyone, including an organisation administrator. That is the point for a compliance hold and it is worth being certain about, because the only way out is waiting. The period can be extended and never reduced.",
+    },
+    {
+      heading: "The cold classes have a minimum you pay either way",
+      body: "Nearline is 30 days, coldline 90, archive 365. Deleting or overwriting before that is billed for the remainder anyway. With versioning on this compounds: a new version is a new object and the old one starts its own minimum, so a frequently overwritten bucket in a cold class costs far more than its storage figure suggests.",
+      example: `NEARLINE   30 days
+COLDLINE   90 days
+ARCHIVE   365 days
+
+A lifecycle rule that archives at day 30 and
+deletes at day 60 pays for 365 days of archive.`,
+    },
+    {
+      heading: "What this cannot see",
+      body: "The objects. Without uniform bucket-level access an individual object can carry its own ACL, and that is not in the bucket document, so a bucket that looks closed here can still be serving something public. It also cannot see organisation policies above the bucket, which may already enforce public access prevention regardless of what this says, and it cannot see who holds the IAM roles it reports. For the objects, gcloud storage objects list with a full ACL listing is the check.",
+    },
+  ],
+};
+
+const placeholder = `{
+  "name": "my-app-uploads",
+  "location": "US",
+  "storageClass": "NEARLINE",
+  "iamConfiguration": {
+    "uniformBucketLevelAccess": { "enabled": false },
+    "publicAccessPrevention": "inherited"
+  },
+  "versioning": { "enabled": false },
+  "billing": { "requesterPays": false },
+  "bindings": [
+    {
+      "role": "roles/storage.objectViewer",
+      "members": ["allUsers"]
+    },
+    {
+      "role": "roles/storage.objectAdmin",
+      "members": ["serviceAccount:app@my-project.iam.gserviceaccount.com"]
+    }
+  ]
+}`;
+---
+
+<Tool slug="gcp-storage-bucket-analyzer">
+  <span
+    slot="intro"
+    set:html={"Check a Cloud Storage bucket for the access that does not appear in an IAM audit: per-object ACLs alongside IAM, public access prevention left inherited, and allAuthenticatedUsers, which is not your users."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="gcloud storage buckets describe --format=json, with the IAM policy if you have it"
+    accept=".json,.txt"
+    runLabel="Check the bucket"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeBucket } from "../lib/tools/gcp-storage";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP Storage Bucket Analyzer",
+      analyze: analyzeBucket,
+      exportName: "bucket-check",
+    });
+  }
+</script>

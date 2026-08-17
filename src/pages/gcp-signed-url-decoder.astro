@@ -1,0 +1,84 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "A signed URL is a bearer token written into a URL",
+  intro:
+    "Whoever holds it has the access it encodes, with no identity check. Being a URL, it goes where URLs go, and most of those places keep a copy.",
+  sections: [
+    {
+      heading: "Where a signed URL ends up",
+      body: "Browser history. The Referer header on any page it links onwards from. Proxy and load balancer access logs. CDN caches. The chat application somebody pasted it into. None of those are attacks, they are how URLs work, and every one of them is a copy of a working credential.",
+    },
+    {
+      heading: "Seven days is a hard cap on V4, and V2 had none",
+      body: "X-Goog-Expires is a DURATION in seconds from the signing time, and the maximum is 604800. Ask for more and the request is rejected with a 400 that mentions the expiration, which reads as a clock problem. The older V2 scheme carries an absolute epoch second in Expires instead, with no cap at all, so a V2 URL can be valid for years.",
+      example: `V4   X-Goog-Expires=3600        a duration
+V2   Expires=1700000000         an absolute time
+
+Reading one as the other gives an expiry in 1970
+or in the far future, and both look like a number.`,
+    },
+    {
+      heading: "The credential says who signed it, in the clear",
+      body: "X-Goog-Credential is the service account email, the date scope, the location, the service and the request type, separated by slashes. So a signed URL identifies its signer without revealing anything secret. That is useful twice: for tracing where a leaked URL came from, and for checking that the signer is a dedicated service account rather than a default one with broad access.",
+      example: `X-Goog-Credential=
+  signer@project.iam.gserviceaccount.com
+  /20260817/auto/storage/goog4_request`,
+    },
+    {
+      heading: "Revocation is the signer's permissions, and it is all or nothing",
+      body: "Cloud Storage evaluates the SIGNER's access at request time rather than at signing time. So removing that service account's access to the object invalidates every URL it has ever signed, at once. There is no way to revoke one URL, which is an argument for signing with a narrowly scoped account rather than a shared one.",
+    },
+    {
+      heading: "The signature covers more than the path",
+      body: "The signed headers list is part of what was signed, and host is normally in it, which binds the URL to the endpoint it was made for. Anything signed and then changed, the method, a header, the expiry, invalidates the signature, so a URL that fails with a signature mismatch is usually one where something in the request differs from what the signer assumed.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether the signature is valid. Verifying it needs the signer's private key, and nothing on this site should ever be given one. It also cannot tell you whether the object exists, whether the signer still has access, or whether the URL has already been used. Everything read here is what the URL states about itself, which is enough to answer the questions people actually have: how long it lives, who made it, and what it points at.",
+    },
+  ],
+};
+
+const placeholder = `https://storage.googleapis.com/my-bucket/reports/q3.pdf?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=reports-signer%40my-project.iam.gserviceaccount.com%2F20260817%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20260817T120000Z&X-Goog-Expires=604800&X-Goog-SignedHeaders=host&X-Goog-Signature=3f7a9c1d5e2b8a4f6c0d9e7b3a1f5c8d2e4b6a9f7c1d3e5b8a0f2c4d6e9b1a3f5c7d9e2b4a6f8c0d1e3b5a7f9c2d4e6b8a0f1c3d5e7b9a2f4c6d8e0b1a3f5c7d9e`;
+---
+
+<Tool slug="gcp-signed-url-decoder">
+  <span
+    slot="intro"
+    set:html={"Read a Cloud Storage signed URL: which version it is, how long it lives, which service account signed it, and what it points at. Nothing is uploaded and the signature is not verified, because verifying would need the signer's private key."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="A Cloud Storage signed URL"
+    accept=".txt"
+    runLabel="Decode the URL"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodeSignedUrl } from "../lib/tools/gcp-storage";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP Signed URL Decoder",
+      analyze: decodeSignedUrl,
+      exportName: "signed-url",
+    });
+  }
+</script>

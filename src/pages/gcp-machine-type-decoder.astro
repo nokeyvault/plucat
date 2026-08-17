@@ -1,0 +1,95 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "One letter on the series changes the instruction set",
+  intro:
+    "n2-standard-8 is a series, a memory family and a vCPU count. The series is the one that decides whether your binaries run at all.",
+  sections: [
+    {
+      heading: "t2a and c4a are ARM, t2d and n2d are AMD",
+      body: "A trailing a means ARM: x86 binaries do not run, every container image needs an arm64 build, and any agent installed from a vendor's x86 repository will not install. A trailing d means AMD rather than Intel, which is a price and performance difference and not a compatibility one. t2a and t2d sit next to each other in every list and are different architectures.",
+      example: `t2a-standard-4    Ampere Altra, ARM
+t2d-standard-4    AMD EPYC, x86
+n2d-standard-4    AMD EPYC, x86
+c4a-standard-4    Google Axion, ARM`,
+    },
+    {
+      heading: "e2-micro, e2-small and e2-medium are a different product",
+      body: "They are shared-core: a fraction of a vCPU with the ability to burst above it. An e2-medium is one vCPU of guaranteed time spread over two virtual cores. Sustained load falls back to a baseline well below one core, so anything benchmarked on one is measuring the burst rather than the steady state. They are not small versions of e2-standard.",
+    },
+    {
+      heading: "e2 has no guaranteed CPU platform",
+      body: "It runs on whichever host is available, Intel or AMD, and the platform is not selectable. Benchmarks vary between instances of the same type, and anything depending on a specific instruction set extension may or may not find it. That is the trade for the price, and n2, n2d and the c series are where you go when the platform matters.",
+    },
+    {
+      heading: "A custom type has a band, and going over it costs more",
+      body: "Memory must be a multiple of 256 MB and between roughly 0.5 and 8 GB per vCPU on the N series. Below the floor the type is rejected. Above the ceiling it is accepted and billed as extended memory at a higher rate, which is what the -ext suffix marks. So the same total memory can be cheaper on a type with more vCPUs than on one paying the extended premium.",
+      example: `n2-custom-4-32768    8 GB per vCPU, inside the band
+n2-custom-4-65536   16 GB per vCPU, extended memory
+n2-custom-4-8000     not a multiple of 256, rejected
+n2-custom-3-16384    odd vCPU count, rejected`,
+    },
+    {
+      heading: "The memory family is a ratio, not a size",
+      body: "standard is about 4 GB per vCPU, highmem about 8, highcpu about 1. So n2-highcpu-32 has less memory than n2-standard-16 despite having twice the vCPUs, which is the sizing mistake that shows up as an out of memory kill on a machine that looks larger.",
+    },
+    {
+      heading: "Custom types do not exist everywhere",
+      body: "They are available on the general purpose series, e2, n1, n2 and n2d. The compute optimised and memory optimised series offer predefined sizes only, and a custom name against c2 or m1 is rejected rather than rounded to something near it.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether the type exists where you are deploying. Machine types are per zone, the newer series are in far fewer regions than the older ones, and quota is separate again. gcloud compute machine-types list --zones ZONE is the authority and is already filtered to what you can actually create. This reads the name, which is enough to catch the architecture, the band and the shared-core surprise before any of that matters.",
+    },
+  ],
+};
+
+const placeholder = `n2-standard-8
+e2-medium
+t2a-standard-4
+n2-highcpu-32
+e2-custom-4-8192
+n2-custom-4-65536
+c2-standard-16
+a2-highgpu-1g`;
+---
+
+<Tool slug="gcp-machine-type-decoder">
+  <span
+    slot="intro"
+    set:html={"Read a GCP machine type name: the series and its processor, the memory family's ratio, and the vCPU count. Including the trailing letter that means ARM, and the custom memory band that decides whether a type is rejected or billed as extended."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Machine type names, one per line"
+    accept=".txt"
+    runLabel="Decode the types"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodeMachineType } from "../lib/tools/gcp-compute";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GCP Machine Type Decoder",
+      analyze: decodeMachineType,
+      exportName: "machine-type",
+    });
+  }
+</script>

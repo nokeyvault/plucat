@@ -1015,6 +1015,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "aws",
     keyword: "s3 bucket policy analyzer",
+    seeAlso: [
+      {
+        to: "gcp-storage-bucket-analyzer",
+        why: "for the same question on Cloud Storage, where per-object ACLs are a second access system a policy audit does not see",
+      },
+    ],
   },
   {
     slug: "s3-bucket-policy-generator",
@@ -2834,6 +2840,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "aws",
     keyword: "s3 presigned url decoder",
+    seeAlso: [
+      {
+        to: "gcp-signed-url-decoder",
+        why: "for the same job on Cloud Storage, where V4 caps the expiry at seven days and V2 caps it at nothing",
+      },
+    ],
   },
   {
     slug: "lambda-config-analyzer",
@@ -2894,6 +2906,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "aws",
     keyword: "dynamodb capacity calculator",
+    seeAlso: [
+      {
+        to: "azure-cosmos-throughput-calculator",
+        why: "for the same question on Cosmos DB, where throughput is divided evenly across partitions rather than adaptively",
+      },
+    ],
   },
   {
     slug: "aws-resource-name-validator",
@@ -4211,6 +4229,130 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
+    slug: "azure-storage-account-security-analyzer",
+    name: "Azure Storage Account Security Analyzer",
+    short: "Storage account",
+    tagline: "The key makes the rest advisory",
+    description:
+      "Check an Azure storage account: shared key access, public blob access, the network default action of Allow, and the soft delete that does not cover overwrites.",
+    icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7 M15 12l2 2 3-3",
+    status: "live",
+    category: "azure",
+    keyword: "azure storage account security",
+    seeAlso: [
+      {
+        to: "azure-sas-token-decoder",
+        why: "because a SAS signed with the account key outlives every setting on this page, until the key is rotated",
+      },
+      {
+        to: "gcp-storage-bucket-analyzer",
+        why: "for the same question on Cloud Storage, where the invisible half is per-object ACLs rather than a shared key",
+      },
+    ],
+  },
+  {
+    slug: "azure-vm-size-decoder",
+    name: "Azure VM Size Decoder",
+    short: "VM sizes",
+    tagline: "No d means no temp disk",
+    description:
+      "Read an Azure VM size name: family, vCPUs, and what each feature letter means, including the d that is a temporary disk and the s that is premium storage.",
+    icon: "M3 6h18v12H3z M7 10h2 M7 14h6 M17 10v4",
+    status: "live",
+    category: "azure",
+    keyword: "azure vm size naming",
+    seeAlso: [
+      {
+        to: "gcp-machine-type-decoder",
+        why: "for the same job on GCP, where the architecture is a trailing letter on the series rather than a feature letter",
+      },
+    ],
+  },
+  {
+    slug: "azure-cosmos-throughput-calculator",
+    name: "Azure Cosmos DB Throughput Calculator",
+    short: "Cosmos RU/s",
+    tagline: "Divided evenly, not by demand",
+    description:
+      "Work out how many physical partitions a Cosmos container splits into, what one partition key can therefore use, and whether autoscale is cheaper at your utilisation.",
+    icon: "M12 3a9 9 0 1 0 9 9 M12 3v9l7 4 M4 8l8 4",
+    status: "live",
+    category: "azure",
+    keyword: "cosmos db ru per partition",
+    seeAlso: [
+      {
+        to: "dynamodb-capacity-calculator",
+        why: "for the same question on DynamoDB, where a partition also caps at a share of the table's capacity",
+      },
+    ],
+  },
+  {
+    slug: "gcp-storage-bucket-analyzer",
+    name: "GCP Storage Bucket Analyzer",
+    short: "GCS buckets",
+    tagline: "Two access systems, one visible",
+    description:
+      "Check a Cloud Storage bucket for per-object ACLs alongside IAM, public access prevention left inherited, and allAuthenticatedUsers, which is not your users.",
+    icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7 M9 13l2 2 4-4",
+    status: "live",
+    category: "gcp",
+    keyword: "gcs uniform bucket level access",
+    seeAlso: [
+      {
+        to: "gcp-signed-url-decoder",
+        why: "because a signed URL reaches into the bucket regardless of what its IAM policy says about the holder",
+      },
+      {
+        to: "s3-bucket-policy-analyzer",
+        why: "for the same question on S3, where the equivalent of an object ACL is a bucket policy statement",
+      },
+      {
+        to: "azure-storage-account-security-analyzer",
+        why: "for the same question on Azure, where the invisible half is a shared key rather than per-object ACLs",
+      },
+    ],
+  },
+  {
+    slug: "gcp-signed-url-decoder",
+    name: "GCP Signed URL Decoder",
+    short: "Signed URLs",
+    tagline: "A bearer token in a URL",
+    description:
+      "Read a Cloud Storage signed URL: V4 or V2, how long it lives against the seven day cap, which service account signed it, and what it points at.",
+    icon: "M9 13a5 5 0 0 1 7-7l3 3a5 5 0 0 1-7 7 M15 11a5 5 0 0 1-7 7l-3-3a5 5 0 0 1 7-7",
+    status: "live",
+    category: "gcp",
+    keyword: "gcs signed url expires",
+    seeAlso: [
+      {
+        to: "s3-presigned-url-decoder",
+        why: "for the same job on S3, where the expiry is a duration too and the maximum differs by signing method",
+      },
+      {
+        to: "gcp-storage-bucket-analyzer",
+        why: "for the bucket the URL reaches into, whose IAM policy says nothing about whoever holds the URL",
+      },
+    ],
+  },
+  {
+    slug: "gcp-machine-type-decoder",
+    name: "GCP Machine Type Decoder",
+    short: "Machine types",
+    tagline: "The trailing letter is the architecture",
+    description:
+      "Read a GCP machine type: the series and its processor, the memory family's ratio, and the custom memory band that decides rejected from billed as extended.",
+    icon: "M4 4h16v16H4z M9 9h6v6H9z M9 2v2 M15 2v2 M9 20v2 M15 20v2 M2 9h2 M2 15h2 M20 9h2 M20 15h2",
+    status: "live",
+    category: "gcp",
+    keyword: "gcp machine type naming",
+    seeAlso: [
+      {
+        to: "azure-vm-size-decoder",
+        why: "for the same job on Azure, where the architecture is a feature letter rather than part of the series",
+      },
+    ],
+  },
+  {
     slug: "azure-resource-name-validator",
     name: "Azure Resource Name Validator",
     short: "Azure names",
@@ -4419,6 +4561,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "azure",
     keyword: "azure sas token decoder",
+    seeAlso: [
+      {
+        to: "azure-storage-account-security-analyzer",
+        why: "for the account behind the token, where shared key access is what makes a SAS possible at all",
+      },
+    ],
   },
   {
     slug: "gcp-iam-policy-analyzer",

@@ -85,6 +85,11 @@ export const GET: APIRoute = ({ site }) => {
     `- [About](${origin}/about): why the site exists and how it is built.`,
     `- [Privacy](${origin}/privacy): the full version of the no-upload claim above.`,
     `- [Full text](${origin}/llms-full.txt): every tool description and every post in full.`,
+    // Every tool also has a chrome-free Markdown variant at /SLUG.md, which is
+    // the right granularity for a client that has landed on one page rather
+    // than one that wants the whole site.
+    `- Any tool page also exists as Markdown: append \`.md\` to its path, so`
+      + ` ${origin}/jq-filter-tester/ is also ${origin}/jq-filter-tester.md.`,
     "",
   );
 

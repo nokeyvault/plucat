@@ -1,0 +1,97 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The letters carry more than the family does",
+  intro:
+    "Standard_D4ads_v5 is a sentence: a family, a vCPU count, three capabilities and a generation. Two of those letters change what the machine has rather than how fast it is.",
+  sections: [
+    {
+      heading: "No d means no temporary disk at all",
+      body: "From version 4 onwards the local temp disk is opt-in through the d letter. So moving from Dv3 to Dv4 removes /dev/sdb on Linux and the D: drive on Windows, and anything pointing at either, a page file, a SQL Server tempdb, a scratch directory, a Docker data root, stops. The failure is at boot or at first write, not at resize time, and nothing in the size name says it removes a disk.",
+      example: `Standard_D4_v3    has a temp disk
+Standard_D4_v5    has none
+Standard_D4d_v5   has one
+
+The d is the difference. A data disk is the other
+answer, and it survives a deallocate as well.`,
+    },
+    {
+      heading: "No s means no premium storage",
+      body: "The s letter is what makes a size premium storage capable. Without it only Standard HDD and Standard SSD can be attached, so a template asking for a Premium SSD fails to deploy with an error about the disk rather than about the VM size.",
+    },
+    {
+      heading: "A constrained vCPU size is billed for what you do not get",
+      body: "Standard_E32-8s_v5 gives 8 usable vCPUs on a 32 vCPU machine. It exists so a database licensed per core costs a quarter of what it otherwise would, while keeping the memory, disk throughput and network of the larger size. The Azure compute charge is the full 32 vCPU price, and that is the trade.",
+      example: `Standard_E32-8s_v5
+
+  32   vCPUs billed by Azure
+   8   vCPUs the guest sees
+   8   cores your database is licensed for`,
+    },
+    {
+      heading: "p means ARM",
+      body: "The p letter is an Ampere Altra processor. x86 binaries do not run, every container image needs an arm64 build, and any agent or driver from a vendor's x86 repository will not install. It is cheaper per vCPU, which is why it gets chosen without the architecture being noticed.",
+    },
+    {
+      heading: "The B family runs on credits",
+      body: "A burstable machine accrues CPU credits while idle and spends them above a baseline that is a fraction of the vCPU count. Under sustained load the credits run out and it is throttled to that baseline, which for a B2s is 40% of two vCPUs. The symptom is a workload that is fine for an hour and slow forever after, with nothing changed.",
+    },
+    {
+      heading: "The L family's fast disk is not durable",
+      body: "The storage optimised sizes are built around large local NVMe. It is fast and it does not survive a deallocate, a host maintenance event or a resize, and there is no snapshot of it. That is the right trade for a cache or a replicated datastore and the wrong one for a primary copy.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "The SKU. It reads the name, so it cannot tell you whether the size exists in your region, whether your subscription's quota allows it, what it costs, or which accelerator it carries, and Azure withdraws and adds sizes constantly. az vm list-skus --location REGION is the authority, and it reports the real capabilities rather than the ones the name implies. The portal's size picker also shows a display name rather than the API name, and \"D4as v5\" is not a string a template accepts.",
+    },
+  ],
+};
+
+const placeholder = `Standard_D4ads_v5
+Standard_D4_v5
+Standard_E32-8s_v5
+Standard_B2s
+Standard_D4ps_v5
+Standard_L8s_v3
+Standard_NC24ads_A100_v4`;
+---
+
+<Tool slug="azure-vm-size-decoder">
+  <span
+    slot="intro"
+    set:html={"Read an Azure VM size name: the family, the vCPU count, and what each feature letter means. Including the two whose absence matters, the d that is a temporary disk and the s that is premium storage."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="VM size names, one per line"
+    accept=".txt"
+    runLabel="Decode the sizes"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { decodeVmSize } from "../lib/tools/azure-sizing";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Azure VM Size Decoder",
+      analyze: decodeVmSize,
+      exportName: "vm-size",
+    });
+  }
+</script>

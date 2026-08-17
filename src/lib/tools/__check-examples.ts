@@ -245,6 +245,10 @@ import { validateAzureNames } from "./azure-naming";
 import { analyzeBlobLifecyclePolicy } from "./azure-storage";
 import { parseGcpResourceName } from "./gcp-resource";
 import { analyzeCloudRunService, analyzePubSubSubscription } from "./gcp-serverless";
+import { analyzeStorageAccount } from "./azure-storage";
+import { decodeVmSize } from "./azure-sizing";
+import { analyzeBucket, decodeSignedUrl } from "./gcp-storage";
+import { decodeMachineType } from "./gcp-compute";
 import { lintWorkflow } from "./github-actions";
 import { readExplain } from "./postgres";
 import { runJq } from "./jq";
@@ -462,6 +466,11 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "gcp-resource-name-parser": parseGcpResourceName,
   "gcp-cloud-run-config-analyzer": analyzeCloudRunService,
   "gcp-pubsub-subscription-analyzer": analyzePubSubSubscription,
+  "azure-storage-account-security-analyzer": analyzeStorageAccount,
+  "azure-vm-size-decoder": decodeVmSize,
+  "gcp-storage-bucket-analyzer": analyzeBucket,
+  "gcp-signed-url-decoder": decodeSignedUrl,
+  "gcp-machine-type-decoder": decodeMachineType,
   "dmarc-record-checker": analyzeDmarc,
   "github-actions-linter": lintWorkflow,
   "postgres-explain-reader": readExplain,

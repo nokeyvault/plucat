@@ -6,7 +6,7 @@
 
 Key facts:
 
-- 351 tools, all free, no sign-up, no account.
+- 357 tools, all free, no sign-up, no account.
 - Everything runs client-side in the browser. There is no backend, no API route
   and no server to send anything to. Nothing pasted into a tool is uploaded,
   stored, or logged, which is what makes it safe to paste an IAM policy, a
@@ -405,6 +405,9 @@ IAM is an evaluation order, not a list of permissions: an explicit Deny anywhere
 
 Azure RBAC has one rule that is read backwards more often than any other: NotActions is a SUBTRACTION from a single role definition, not a deny. A custom role written to withhold an action withholds it only from that role, so a principal who also holds Contributor still has it, and the only real deny in Azure is a deny assignment, which RBAC cannot create. Storage SAS tokens have the matching property: once issued, an account or service SAS cannot be revoked without rotating the account key.
 
+- [Azure Storage Account Security Analyzer](https://www.cloudopstoolkit.com/azure-storage-account-security-analyzer): Check an Azure storage account: shared key access, public blob access, the network default action of Allow, and the soft delete that does not cover overwrites.
+- [Azure VM Size Decoder](https://www.cloudopstoolkit.com/azure-vm-size-decoder): Read an Azure VM size name: family, vCPUs, and what each feature letter means, including the d that is a temporary disk and the s that is premium storage.
+- [Azure Cosmos DB Throughput Calculator](https://www.cloudopstoolkit.com/azure-cosmos-throughput-calculator): Work out how many physical partitions a Cosmos container splits into, what one partition key can therefore use, and whether autoscale is cheaper at your utilisation.
 - [Azure Resource Name Validator](https://www.cloudopstoolkit.com/azure-resource-name-validator): Check Azure resource names against their own provider's rules: length, character set, and which types are globally unique because they become DNS labels.
 - [Azure Blob Lifecycle Policy Analyzer](https://www.cloudopstoolkit.com/azure-blob-lifecycle-policy-analyzer): Check an Azure blob lifecycle policy for early deletion penalties, rules that match nothing without access tracking, and deletes with no prefix filter.
 - [Azure NSG Rule Analyzer](https://www.cloudopstoolkit.com/azure-nsg-rule-analyzer): Read an Azure NSG in evaluation order: which rule decides each port, which are never reached, and what the default rules at 65000 already allow.
@@ -416,6 +419,9 @@ Azure RBAC has one rule that is read backwards more often than any other: NotAct
 
 GCP IAM is additive down the resource hierarchy and a child cannot revoke what was granted above it, so a resource's own policy tells you what was granted there rather than who can reach it. allAuthenticatedUsers is not your organisation: it is any Google account in existence. And a downloaded service account key is the one credential in Google Cloud with no expiry and no rotation, which is why every alternative Google offers hands you an hour-long token instead.
 
+- [GCP Storage Bucket Analyzer](https://www.cloudopstoolkit.com/gcp-storage-bucket-analyzer): Check a Cloud Storage bucket for per-object ACLs alongside IAM, public access prevention left inherited, and allAuthenticatedUsers, which is not your users.
+- [GCP Signed URL Decoder](https://www.cloudopstoolkit.com/gcp-signed-url-decoder): Read a Cloud Storage signed URL: V4 or V2, how long it lives against the seven day cap, which service account signed it, and what it points at.
+- [GCP Machine Type Decoder](https://www.cloudopstoolkit.com/gcp-machine-type-decoder): Read a GCP machine type: the series and its processor, the memory family's ratio, and the custom memory band that decides rejected from billed as extended.
 - [GCP Resource Name Parser](https://www.cloudopstoolkit.com/gcp-resource-name-parser): Read a GCP resource name in any form: relative, full, self link or service account email. Names the project, the location, and whether it is an ID or a number.
 - [GCP Cloud Run Config Analyzer](https://www.cloudopstoolkit.com/gcp-cloud-run-config-analyzer): Check a Cloud Run service for CPU throttled between requests, memory shared across concurrent requests, and a CPU and memory pairing that will not deploy.
 - [GCP Pub/Sub Subscription Analyzer](https://www.cloudopstoolkit.com/gcp-pubsub-subscription-analyzer): Check a Pub/Sub subscription for the ack deadline behind duplicate delivery, a dead letter policy missing its IAM grants, and an expiration policy that deletes it.
@@ -509,3 +515,4 @@ its own and links to the tool that finds the problem it describes.
 - [About](https://www.cloudopstoolkit.com/about): why the site exists and how it is built.
 - [Privacy](https://www.cloudopstoolkit.com/privacy): the full version of the no-upload claim above.
 - [Full text](https://www.cloudopstoolkit.com/llms-full.txt): every tool description and every post in full.
+- Any tool page also exists as Markdown: append `.md` to its path, so https://www.cloudopstoolkit.com/jq-filter-tester/ is also https://www.cloudopstoolkit.com/jq-filter-tester.md.

@@ -395,6 +395,141 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  "azure-storage-account-security-analyzer": [
+    {
+      label: "An account with nothing set",
+      shows: "Every property is absent, and absent is the old permissive default rather than a safe one: shared key on, public blob access on, TLS 1.0",
+      input: '{"name":"legacystorage","properties":{}}',
+      expectFinding: "STORAGE-SHARED-KEY",
+    },
+    {
+      label: "A private endpoint that closed nothing",
+      shows: "Virtual network rules beside a default action of Allow are decoration, because the public path is still open",
+      input: '{"name":"prodstorage","properties":{"allowSharedKeyAccess":false,"allowBlobPublicAccess":false,"minimumTlsVersion":"TLS1_2","networkAcls":{"defaultAction":"Allow","ipRules":[],"virtualNetworkRules":[{"id":"/subscriptions/x/subnets/app"}]}}}',
+      expectFinding: "STORAGE-NETWORK-OPEN",
+    },
+    {
+      label: "Soft delete on, versioning off",
+      shows: "Soft delete covers a delete and not an overwrite, which is the shape of most accidental data loss",
+      input: '{"name":"prodstorage","properties":{"allowSharedKeyAccess":false,"allowBlobPublicAccess":false,"minimumTlsVersion":"TLS1_2","allowCrossTenantReplication":false,"networkAcls":{"defaultAction":"Deny"},"deleteRetentionPolicy":{"enabled":true,"days":7},"containerDeleteRetentionPolicy":{"enabled":true,"days":7}}}',
+      expectFinding: "STORAGE-NO-VERSIONING",
+    },
+    {
+      label: "A retention policy that is switched off",
+      shows: "enabled:false with a days value looks like protection in a diff and is none, so the finding is the same as having no policy at all",
+      input: '{"name":"prodstorage","properties":{"allowSharedKeyAccess":false,"allowBlobPublicAccess":false,"minimumTlsVersion":"TLS1_2","networkAcls":{"defaultAction":"Deny"},"deleteRetentionPolicy":{"enabled":false,"days":30}}}',
+      expectFinding: "STORAGE-NO-SOFT-DELETE",
+    },
+  ],
+
+  "azure-vm-size-decoder": [
+    {
+      label: "The resize that removes a disk",
+      shows: "Dv5 without the d has no temporary disk at all, so /dev/sdb and D: disappear and anything pointing at them fails at boot",
+      input: "Standard_D4s_v5",
+      expectFinding: "VMSIZE-NO-TEMP-DISK",
+    },
+    {
+      label: "A constrained vCPU size",
+      shows: "Eight usable vCPUs on a machine billed for 32, which cuts a per-core database licence by four and keeps the larger size's memory",
+      input: "Standard_E32-8s_v5",
+      expectFinding: "VMSIZE-CONSTRAINED",
+    },
+    {
+      label: "The cheap size that runs nothing",
+      shows: "The p letter is ARM, so x86 binaries do not run and every container image needs an arm64 build",
+      input: "Standard_D4ps_v5",
+      expectFinding: "VMSIZE-ARM",
+    },
+    {
+      label: "Fine for an hour",
+      shows: "A burstable size runs on CPU credits and is throttled to a fraction of its vCPU count once they are gone",
+      input: "Standard_B2s",
+      expectFinding: "VMSIZE-BURSTABLE",
+    },
+  ],
+
+  "gcp-storage-bucket-analyzer": [
+    {
+      label: "Public, and invisible in the IAM policy",
+      shows: "Uniform bucket-level access off means per-object ACLs apply alongside IAM, and an ACL grant does not appear in an audit of bindings",
+      input: '{"name":"my-uploads","storageClass":"STANDARD","iamConfiguration":{"uniformBucketLevelAccess":{"enabled":false},"publicAccessPrevention":"inherited"},"versioning":{"enabled":true},"acl":[{"entity":"allUsers","role":"READER"}]}',
+      expectFinding: "BUCKET-PUBLIC-ACL",
+    },
+    {
+      label: "allAuthenticatedUsers, which is not your users",
+      shows: "Everyone with a Google account. It reads like a restriction, which is what makes it worse than allUsers.",
+      input: '{"name":"reports","storageClass":"STANDARD","iamConfiguration":{"uniformBucketLevelAccess":{"enabled":true},"publicAccessPrevention":"inherited"},"versioning":{"enabled":true},"bindings":[{"role":"roles/storage.objectViewer","members":["allAuthenticatedUsers"]}]}',
+      expectFinding: "BUCKET-PUBLIC-GRANT",
+    },
+    {
+      label: "A cold class on churning data",
+      shows: "Nearline bills a 30 day minimum whether the object stays or not, and with versioning on each new version starts its own",
+      input: '{"name":"cache","storageClass":"NEARLINE","iamConfiguration":{"uniformBucketLevelAccess":{"enabled":true},"publicAccessPrevention":"enforced"},"versioning":{"enabled":true},"softDeletePolicy":{"retentionDurationSeconds":604800},"logging":{"logBucket":"l"}}',
+      expectFinding: "BUCKET-CLASS-MINIMUM",
+    },
+    {
+      label: "A locked retention policy",
+      shows: "Locking cannot be undone. Nothing can be deleted before the period, by anyone, including an organisation administrator.",
+      input: '{"name":"audit","storageClass":"STANDARD","iamConfiguration":{"uniformBucketLevelAccess":{"enabled":true},"publicAccessPrevention":"enforced"},"versioning":{"enabled":true},"softDeletePolicy":{"retentionDurationSeconds":604800},"logging":{"logBucket":"l"},"retentionPolicy":{"retentionPeriod":"220752000","isLocked":true}}',
+      expectFinding: "BUCKET-RETENTION-LOCKED",
+    },
+  ],
+
+  "gcp-signed-url-decoder": [
+    {
+      label: "A week-long URL",
+      shows: "Seven days is the V4 maximum, and the expiry is the only thing limiting a leaked URL because there is nothing else to check",
+      input: "https://storage.googleapis.com/my-bucket/reports/q3.pdf?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=signer%40my-project.iam.gserviceaccount.com%2F20260817%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20260817T120000Z&X-Goog-Expires=604800&X-Goog-SignedHeaders=host&X-Goog-Signature=abc123",
+      expectFinding: "SIGNED-URL-LONG-EXPIRY",
+    },
+    {
+      label: "Over the seven day cap",
+      shows: "The request is rejected with a 400 mentioning the expiration, which reads as a clock problem rather than a limit",
+      input: "https://storage.googleapis.com/my-bucket/a.pdf?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=signer%40p.iam.gserviceaccount.com%2F20260817%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20260817T120000Z&X-Goog-Expires=1209600&X-Goog-SignedHeaders=host&X-Goog-Signature=abc",
+      expectFinding: "SIGNED-URL-OVER-MAX",
+    },
+    {
+      label: "The older V2 scheme",
+      shows: "V2 carries an absolute epoch second rather than a duration, and has no maximum expiry at all",
+      input: "https://storage.googleapis.com/my-bucket/a.pdf?GoogleAccessId=signer@p.iam.gserviceaccount.com&Expires=1700000000&Signature=abc123",
+      expectFinding: "SIGNED-URL-V2",
+    },
+    {
+      label: "A URL a mail client wrapped",
+      shows: "No signature parameter, which is what a truncated URL looks like, and it grants nothing",
+      input: "https://storage.googleapis.com/my-bucket/a.pdf?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=signer%40p.iam.gserviceaccount.com%2F20260817%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20260817T120000Z&X-Goog-Expires=3600&X-Goog-SignedHeaders=host",
+      expectFinding: "SIGNED-URL-NO-SIGNATURE",
+    },
+  ],
+
+  "gcp-machine-type-decoder": [
+    {
+      label: "One letter from x86",
+      shows: "t2a is ARM and t2d is x86 AMD. They sit next to each other in every list and run different binaries.",
+      input: "t2a-standard-4",
+      expectFinding: "MACHINE-ARM",
+    },
+    {
+      label: "Not a small standard instance",
+      shows: "e2-medium is shared-core: one vCPU of guaranteed time over two virtual cores, with bursting that runs out",
+      input: "e2-medium",
+      expectFinding: "MACHINE-SHARED-CORE",
+    },
+    {
+      label: "A size from a utilisation measurement",
+      shows: "8000 MB is not a multiple of 256 and 3 vCPUs is odd. Both are rejected, and both are what a measurement produces.",
+      input: "n2-custom-3-8000",
+      expectFinding: "MACHINE-CUSTOM-MEMORY-STEP",
+    },
+    {
+      label: "Memory past the band",
+      shows: "16 GB per vCPU is extended memory, billed at a higher rate than the same memory on a type with more vCPUs",
+      input: "n2-custom-4-65536",
+      expectFinding: "MACHINE-EXTENDED-MEMORY",
+    },
+  ],
+
   "azure-resource-name-validator": [
     {
       label: "One convention, three verdicts",

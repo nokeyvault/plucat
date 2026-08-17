@@ -1,0 +1,1 @@
+import{m as e}from"./workbench.C3ZcgYlO.js";import{d as r}from"./azure-sizing.Djc5_8gU.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";import"./redis-capacity.NAq95Ucd.js";const o=document.querySelector("[data-tool-root]");o&&e({root:o,toolName:"Azure VM Size Decoder",analyze:r,exportName:"vm-size"});

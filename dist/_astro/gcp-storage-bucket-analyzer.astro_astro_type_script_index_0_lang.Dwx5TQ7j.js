@@ -1,0 +1,1 @@
+import{m as t}from"./workbench.C3ZcgYlO.js";import{a as e}from"./gcp-storage.DBC-0hax.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";const o=document.querySelector("[data-tool-root]");o&&t({root:o,toolName:"GCP Storage Bucket Analyzer",analyze:e,exportName:"bucket-check"});
