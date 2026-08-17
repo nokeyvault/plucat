@@ -99,12 +99,17 @@ Answer engines and LLMs cite differently from how search ranks. Both matter now.
 | Range | 521 to 823 | 1,180 to 2,123 |
 | Total | 11,000 | **25,057** |
 
-**Two of the sixteen clear the 1,800 word target. Fourteen do not**, sitting
-between 1,180 and 1,725. That is recorded rather than rounded up, because the
+**Six of the twenty clear the 1,800 word target. Fourteen do not**, sitting
+between 1,253 and 1,729. That is recorded rather than rounded up, because the
 gap between a target and a result is the kind of thing that quietly becomes the
 new target. This line said five and eleven until it was re-measured on
-2026-08-02; the count had drifted as posts were added, which is the exact
-failure the sentence above warns about.
+2026-08-02, then two and fourteen; the count drifts every time posts are added,
+which is the exact failure the sentence above warns about. **Re-run the command
+below before editing this paragraph.**
+
+The four posts written on 2026-08-17 all met the bar at the point they were
+written, at 1,835 to 2,077 words, which is what the last line of this file asks
+for. The fourteen short ones are all from the first two batches.
 
 They are, however, all structurally complete: every one carries the production
 symptoms, the wrong instinct dismantled, a trade-off table, a what-changed
@@ -116,6 +121,41 @@ kind of gap to have and the cheaper one to close.
 numeric examples, and more specific production anecdotes. Those are what the
 shorter posts are thinnest on, and they are also the parts most likely to earn
 a citation from an answer engine.
+
+---
+
+## Dates
+
+An SEO audit on 2026-08-17 reported "blog posts all dated the same day". Measured:
+15 of 16 carry `pubDate: 2026-07-30` and one carries 2026-07-27, so the claim was
+nearly right and the diagnosis behind it was wrong.
+
+**The dates are not being changed, and this is the decision, not an oversight.**
+The posts were written on those days. Spreading them across invented dates is a
+claim about when the work happened that is false, and it is checkable in three
+places that have to agree: the `pubDate` in frontmatter, the `datePublished` in
+the `BlogPosting` JSON-LD, and the `lastmod` in the sitemap. All three derive
+from this one field, so a fabricated date is a lie told consistently rather than
+a lie that goes unnoticed.
+
+What a same-day cluster actually costs is small. There is no penalty for
+publishing sixteen posts at once. What it does cost is a freshness signal, and
+the honest way to buy one is to write something new or genuinely revise
+something old.
+
+**Two rules follow:**
+
+1. **`updatedDate` only for a substantive revision.** New sections, corrected
+   facts, added arguments. Not a typo, not a reformat. Four posts got one on
+   2026-08-17 because they gained worked cross-links into the tools that answer
+   the questions they raise, which is a real change to what the page offers.
+   `updatedDate` feeds `dateModified` and the sitemap `lastmod` automatically.
+2. **Stagger new posts.** Publish on the day it is finished rather than banking
+   a batch and releasing it at once. That is what produces a real publishing
+   cadence, and the reason it matters is that a cadence is evidence a site is
+   maintained, which a burst followed by silence is not.
+
+---
 
 **Measure before claiming a post is done:**
 

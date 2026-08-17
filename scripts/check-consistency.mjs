@@ -237,7 +237,15 @@ const CLAIMS = [
   // believes, and it is the one that was wrong.
   // Capitalised, because this one opens a sentence. word() is lowercase, and
   // comparing the two directly failed on the case alone.
-  ["NEXT-SESSION.md", /\*\*([A-Za-z]+) posts\*\*, up from one/,
+  //
+  // The anchor used to include ", up from one", which stopped being true the
+  // moment the sentence was rewritten on 2026-08-17 to describe two batches
+  // instead of one. It reported that it could no longer verify rather than
+  // reporting a wrong number, which is the right failure mode, and the fix is
+  // to loosen the anchor rather than to contort the prose around it. This is
+  // the second time on this file: the live-tools anchor lost a hundreds word
+  // the same way.
+  ["NEXT-SESSION.md", /\*\*([A-Za-z]+) posts\.?\*\*/,
     word(blogPosts).charAt(0).toUpperCase() + word(blogPosts).slice(1)],
   ["NEXT-SESSION.md", /(\d+) harnesses, \d+ blog\s*\n?posts/, String(harnesses.length)],
   ["NEXT-SESSION.md", /\d+ harnesses, (\d+) blog\s*\n?posts/, String(blogPosts)],
@@ -405,6 +413,46 @@ if (built) {
     }
   }
   report("internal links pointing at a page that does not exist", [...dead]);
+
+  // --- internal links that resolve through a 301 ------------------------------
+  //
+  // The canonical form is www with NO trailing slash, and .htaccess rule 4 301s
+  // the slashed form to it. A link written with the slash therefore still works,
+  // which is exactly why this went unnoticed: all 17 inline tool links in the
+  // blog carried one, so the single most valuable internal link in every post
+  // spent a redirect hop before it arrived. The dead-link check above cannot see
+  // it, because it normalises the slash away before resolving.
+  //
+  // This walks EVERY built page rather than the top level. The check above reads
+  // dist/index.html plus one level of directories, so nothing under dist/blog or
+  // dist/category was ever examined by it, which is the other half of why blog
+  // links went unchecked for as long as they did.
+  const allHtml = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) return entry.name === "_astro" ? [] : allHtml(full);
+      return entry.isFile() && entry.name.endsWith(".html") ? [full] : [];
+    });
+
+  const redirecting = new Set();
+  const deadNested = new Set();
+  for (const file of allHtml(p("dist"))) {
+    const source = readFileSync(file, "utf8");
+    const where = file.replace(/.*dist[\\/]/, "");
+    for (const m of source.matchAll(/href="(\/[^"#][^"]*)"/g)) {
+      const href = m[1];
+      if (/\.[a-z0-9]{2,5}$/i.test(href.split(/[?#]/)[0])) continue;
+      if (href !== "/" && href.split(/[?#]/)[0].endsWith("/")) {
+        redirecting.add(`${href} (in ${where})`);
+      }
+      if (!targetExists(href)) deadNested.add(`${href} (in ${where})`);
+    }
+  }
+  report(
+    "internal links written with a trailing slash, which 301 rather than resolving",
+    [...redirecting],
+  );
+  report("internal links from any built page pointing at nothing", [...deadNested]);
 
   // --- interactive markup with nothing to drive it --------------------------
   //
@@ -926,23 +974,135 @@ if (built) {
   console.log("ok  font preload: dist/ is not built, skipped");
 }
 
-// --- page weight, as a ratchet ----------------------------------------------
+// --- llms.txt ----------------------------------------------------------------
+//
+// Both files are generated from the registry, so they cannot drift by hand. What
+// they CAN do is silently stop being generated: they are API routes rather than
+// pages, so a build that fails to emit them still reports success and still
+// builds 355 pages. That is the same failure shape as the dropped <script>
+// recorded in NEXT-SESSION.md, and it is why this checks the OUTPUT rather than
+// trusting the source.
+//
+// Every live tool must appear in both. A file that lists 300 of 312 tools is
+// worse than none, because the twelve missing ones look deliberately excluded.
+if (built) {
+  for (const name of ["llms.txt", "llms-full.txt"]) {
+    const file = p("dist", name);
+    if (!existsSync(file)) {
+      problems += 1;
+      console.log(`XX  ${name} was not emitted by the build`);
+      continue;
+    }
+    const body = readFileSync(file, "utf8");
+    // `live` is an array of slug STRINGS, not tool objects. Reading .slug off
+    // one produced 312 undefined entries and a check that failed on everything
+    // while looking like it had found a real regression.
+    const missing = live.filter((slug) => !body.includes(`/${slug}`));
+    report(`live tools missing from ${name}`, missing);
+  }
+
+  // The claim in llms.txt is a number, and a wrong number in the file an answer
+  // engine reads is a wrong number quoted back at people.
+  const index = existsSync(p("dist/llms.txt")) ? readFileSync(p("dist/llms.txt"), "utf8") : "";
+  const claimed = /- (\d+) tools, all free/.exec(index);
+  if (claimed === null) {
+    problems += 1;
+    console.log("XX  llms.txt no longer states a tool count in the form this check reads");
+  } else if (Number(claimed[1]) !== live.length) {
+    problems += 1;
+    console.log(`XX  llms.txt says ${claimed[1]} tools, measured ${live.length}`);
+  } else {
+    console.log(`ok  llms.txt tool count matches the registry: ${live.length}`);
+  }
+}
+
+// --- em dashes ---------------------------------------------------------------
+//
+// Point 10 of the tool bar bans the em dash everywhere, and 189 were removed on
+// 2026-07-27. By 2026-08-17 there were six back in shipped output and six in the
+// docs, because nothing checked: the individual Kafka harnesses each assert
+// their own module's prose is clean, so eleven modules were covered and every
+// other one, plus every layout and page, was not.
+//
+// Two things this check has to get right, both of which have already cost time:
+//
+// 1. **Match the characters, never a character class in a shell.** `[--]` with
+//    multibyte characters is byte-broken under the shell here: it matches the
+//    individual UTF-8 bytes, so it reports every file in dist as a hit. That is
+//    recorded in HANDOFF.md and it is why this is JavaScript reading the file
+//    rather than a grep. The characters are built with String.fromCharCode for
+//    the same reason: writing them literally in a file whose whole job is to
+//    forbid them makes the file its own first violation.
+//
+// 2. **codec.js legitimately contains both.** The HTML entity decoder has to
+//    know what `&mdash;` decodes to, so the pair in its entity table is data,
+//    not prose, and is the one allowed occurrence.
+if (built) {
+  const EM = String.fromCharCode(0x2014);
+  const EN = String.fromCharCode(0x2013);
+  const dashes = new RegExp(`[${EN}${EM}]`, "g");
+
+  const allFiles = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) return allFiles(full);
+      return /\.(html|js)$/.test(entry.name) ? [full] : [];
+    });
+
+  const dashed = [];
+  for (const file of allFiles(p("dist"))) {
+    const source = readFileSync(file, "utf8")
+      // The entity table, in its minified form. Removing only the mapping means
+      // a dash anywhere else in codec.js is still reported.
+      .replace(new RegExp(`[mn]dash:"[${EN}${EM}]"`, "g"), "")
+      .replace(/&[mn]dash;/g, "");
+    const found = source.match(dashes);
+    if (found) dashed.push(`${file.replace(/.*dist[\\/]/, "")} (${found.length})`);
+  }
+  report("em or en dashes in shipped output, which the house style bans", dashed);
+}
+
+// The same rule covers the markdown docs. A dash inside a code span is allowed,
+// because two files legitimately quote the characters while explaining the byte
+// problem above, and a fenced block is code rather than prose.
+{
+  const EM = String.fromCharCode(0x2014);
+  const EN = String.fromCharCode(0x2013);
+  const docs = readdirSync(p(".")).filter((f) => f.endsWith(".md"));
+  const dashedDocs = [];
+  for (const name of docs) {
+    const lines = readFileSync(p(name), "utf8").split(/\r?\n/);
+    let fenced = false;
+    lines.forEach((line, i) => {
+      if (/^\s*```/.test(line)) { fenced = !fenced; return; }
+      if (fenced) return;
+      const prose = line.replace(/`[^`]*`/g, "");
+      if (prose.includes(EM) || prose.includes(EN)) dashedDocs.push(`${name}:${i + 1}`);
+    });
+  }
+  report("em or en dashes in prose in the root markdown docs", dashedDocs);
+}
+
+// --- page weight ------------------------------------------------------------
 //
 // This was 95 pages over the ceiling. Externalising the stylesheet took it to
 // one, because the 51.6 kB bundle was inlined into every page and was most of
-// what put them over. A gain that large is worth locking: without a ratchet the
-// next few pages to cross the line do it silently, and the item comes back.
+// what put them over.
 //
-// The budget can only go DOWN. If a change takes this to zero, delete the whole
-// block rather than leaving a ratchet at zero, which is just a check.
+// It was a RATCHET at a budget of one until 2026-08-17, when the last page over
+// came under. The remaining page was the homepage, and what fixed it was the
+// same measurement that fixed /tools: per-element Tailwind classes on a card
+// repeated 90 times were 47.8 kB of a 144 kB page, so the card styles moved into
+// one shared `is:global` block. The category pages got the same treatment on the
+// same day, which is what kept Kafka's 73 cards under the line after an intro
+// paragraph and a reading strip were added to every category page.
 //
-// The one page over is the homepage: fifteen categories showing six cards each,
-// with a description on every card. It is a card grid, not the below-fold table
-// problem the original audit item described. Those were the reference pages, and
-// they are 64 to 87 kB now, so that item is closed by measurement.
+// The budget is gone rather than sitting at zero, per the rule it was written
+// with: a ratchet at zero is just a check, so this is now just a check. Any page
+// over the ceiling fails.
 if (built) {
   const CEILING = 120 * 1024;
-  const BUDGET = 1;
+  const BUDGET = 0;
 
   const walk = (dir) =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -959,20 +1119,17 @@ if (built) {
   if (heavy.length > BUDGET) {
     problems += heavy.length - BUDGET;
     console.log(
-      `XX  pages over ${CEILING / 1024} kB of HTML: ${heavy.length}, budget ${BUDGET}. ` +
-        `The ratchet only goes down, so lower the page or do not add it: ` +
+      `XX  pages over ${CEILING / 1024} kB of HTML: ${heavy.length}. ` +
+        `Lower the page or do not add it: ` +
         heavy.map((f) => `${f.file.replace(/.*dist\//, "")} ${Math.round(f.size / 1024)}kB`).join(", "),
-    );
-  } else if (heavy.length < BUDGET) {
-    console.log(
-      `ok  pages over ${CEILING / 1024} kB: ${heavy.length}, under the budget of ${BUDGET}. ` +
-        `LOWER BUDGET to ${heavy.length}` +
-        (heavy.length === 0 ? ", or delete this block: a ratchet at zero is just a check" : ""),
     );
   } else {
+    const largest = walk(p("dist"))
+      .map((file) => ({ file, size: statSync(file).size }))
+      .sort((a, b) => b.size - a.size)[0];
     console.log(
-      `ok  pages over ${CEILING / 1024} kB: ${heavy.length}, at budget. ` +
-        heavy.map((f) => `${f.file.replace(/.*dist\//, "")} ${Math.round(f.size / 1024)}kB`).join(", "),
+      `ok  pages over ${CEILING / 1024} kB: none. ` +
+        `Largest: ${largest.file.replace(/.*dist\//, "")} ${Math.round(largest.size / 1024)}kB`,
     );
   }
 } else {

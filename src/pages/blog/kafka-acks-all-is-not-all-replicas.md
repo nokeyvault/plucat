@@ -226,7 +226,7 @@ you should be getting what you think you are choosing.
   explicitly disabled in configs carried forward.
 - Fix under-replication **before** setting a durability floor.
 
-The [Kafka producer config linter](/kafka-producer-config-linter/) reports the
+The [Kafka producer config linter](/kafka-producer-config-linter) reports the
 `acks` and `min.insync.replicas` pairing, the reordering combinations, and the
 defaults that changed at 3.0, which are the ones most likely to be wrong in a
 config nobody has revisited since the upgrade.

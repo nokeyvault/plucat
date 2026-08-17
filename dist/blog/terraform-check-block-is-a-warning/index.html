@@ -1,0 +1,324 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><script>
+      try {
+        var t = localStorage.getItem("cot-theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {
+        /* Storage can throw in private mode or with cookies blocked. The
+           system preference is a perfectly good answer, so fall through. */
+      }
+    </script><meta name="generator" content="Astro v5.18.2"><!-- Preloaded because the browser cannot otherwise know it needs this until
+         it has downloaded and parsed the stylesheet that declares the
+         @font-face, which is one round trip too late for text that is already
+         laid out. `crossorigin` is REQUIRED even though this is same-origin:
+         fonts are fetched in CORS mode, and a preload without it is treated as
+         a different request, so the font downloads twice and neither hit warms
+         the other. --><link rel="preload" href="/_astro/inter-latin-wght-normal.Dx4kXJAl.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/og.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#fafaf9"><title>A Terraform check block is a warning: precondition, postcondition and check compared | CloudOps Toolkit</title><meta name="description" content="A failed check block prints a warning and the apply succeeds. Preconditions and postconditions are the ones that stop a run. Which to reach for, why self does not work in a precondition, and the version each arrived in."><link rel="canonical" href="https://www.cloudopstoolkit.com/blog/terraform-check-block-is-a-warning"><meta name="robots" content="index, follow"><meta name="googlebot" content="index, follow"><meta property="og:type" content="website"><meta property="og:site_name" content="CloudOps Toolkit"><meta property="og:title" content="A Terraform check block is a warning: precondition, postcondition and check compared | CloudOps Toolkit"><meta property="og:description" content="A failed check block prints a warning and the apply succeeds. Preconditions and postconditions are the ones that stop a run. Which to reach for, why self does not work in a precondition, and the version each arrived in."><meta property="og:url" content="https://www.cloudopstoolkit.com/blog/terraform-check-block-is-a-warning"><meta property="og:locale" content="en_US"><meta property="og:image" content="https://www.cloudopstoolkit.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CloudOps Toolkit: Free browser tools for cloud config"><meta name="twitter:image" content="https://www.cloudopstoolkit.com/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="A Terraform check block is a warning: precondition, postcondition and check compared | CloudOps Toolkit"><meta name="twitter:description" content="A failed check block prints a warning and the apply succeeds. Preconditions and postconditions are the ones that stop a run. Which to reach for, why self does not work in a precondition, and the version each arrived in."><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"CloudOps Toolkit","url":"https://www.cloudopstoolkit.com/","description":"Free browser tools for Kubernetes, Kafka, Redis, Docker and Terraform config. Validate, generate and decode. Nothing you paste is ever uploaded."}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"A Terraform check block is a warning: precondition, postcondition and check compared","description":"A failed check block prints a warning and the apply succeeds. Preconditions and postconditions are the ones that stop a run. Which to reach for, why self does not work in a precondition, and the version each arrived in.","datePublished":"2026-08-17","dateModified":"2026-08-17","publisher":{"@type":"Organization","name":"CloudOps Toolkit"}}</script><link rel="stylesheet" href="/_astro/crashloopbackoff-is-not-an-error.BbDGiGrN.css">
+<style>.prose-tools{color:var(--color-ink-700);line-height:1.75}.prose-tools h2{margin-top:2.5rem;margin-bottom:.75rem;font-size:1.25rem;font-weight:700;color:var(--color-ink-900)}.prose-tools h3{margin-top:2rem;margin-bottom:.5rem;font-size:1rem;font-weight:700;color:var(--color-ink-900)}.prose-tools p,.prose-tools ul,.prose-tools ol{margin-bottom:1.1rem}.prose-tools ul,.prose-tools ol{padding-left:1.25rem}.prose-tools ul{list-style:disc}.prose-tools ol{list-style:decimal}.prose-tools li{margin-bottom:.4rem}.prose-tools a{color:var(--color-brand-600);text-decoration:underline;text-underline-offset:2px}.prose-tools a:hover{color:var(--color-brand-700)}.prose-tools strong{color:var(--color-ink-900);font-weight:600}.prose-tools code{border-radius:.25rem;background-color:var(--color-ink-200);padding:.1rem .35rem;font-family:var(--font-mono);font-size:.85em;color:var(--color-brand-700)}.prose-tools pre{margin-bottom:1.25rem;overflow-x:auto;border-radius:.5rem;border:1px solid var(--color-ink-200);background-color:var(--color-ink-50);padding:1rem;font-size:.8125rem;line-height:1.7}.prose-tools pre code{background:none;padding:0;color:var(--color-ink-800)}.prose-tools blockquote{margin-bottom:1.25rem;border-left:2px solid var(--color-brand-500);padding-left:1rem;color:var(--color-ink-600)}.prose-tools table{width:100%;margin-bottom:1.25rem;border-collapse:collapse;font-size:.875rem}.prose-tools th,.prose-tools td{border-bottom:1px solid var(--color-ink-200);padding:.5rem .75rem;text-align:left}.prose-tools th{font-family:var(--font-mono);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-ink-500)}
+</style></head> <body class="min-h-screen"> <header class="sticky top-0 z-50 border-b border-ink-200/70 bg-white/80 backdrop-blur-md"> <nav class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6"> <a href="/" class="group flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"> <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-onfill shadow-sm shadow-brand-600/25" aria-hidden="true"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"> <path d="m5 8 4 4-4 4M12 16h7"></path> </svg> </span> CloudOps Toolkit </a> <div class="hidden items-center gap-6 md:flex"> <div class="relative" data-nav-menu> <button type="button" data-nav-menu-toggle aria-expanded="false" aria-haspopup="true" class="flex items-center gap-1 text-sm font-medium text-ink-600 transition hover:text-ink-900">
+Tools
+<svg class="h-4 w-4 transition-transform" data-nav-menu-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m6 9 6 6 6-6"></path> </svg> </button> <!-- Categories, not tools. Twenty-five entries was a wall rather than
+             a menu, and a category page answers "kubernetes tools" in a way the
+             hub covering everything never could.
+
+             No blurbs and no counts, both removed deliberately. The blurb under
+             every row turned a scannable list into a page of prose, which is
+             the thing that made this feel cluttered: at this size the category
+             name IS the description, and anyone who needs more detail is one
+             click from a page that has room for it. The counts went because
+             they are a number about how much exists, which is not something
+             this site advertises anywhere any more.
+
+             Separators rather than gaps. Two rules of alignment (a divider
+             between the columns, a hairline between rows) do the work that
+             whitespace alone was failing at. --> <div data-nav-menu-panel hidden class="absolute left-0 top-full z-50 w-[21rem] max-w-[calc(100vw-3rem)] pt-2 lg:w-[32rem]"> <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl shadow-ink-900/10"> <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-ink-100"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kubernetes </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kafka </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Terraform </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Docker </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Redis </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> MCP </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AI infrastructure </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Web security </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div><div class="divide-y divide-ink-100"> <a href="/category/aws" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AWS </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Data formats </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Encode &amp; decode </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cryptography </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Identifiers </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Networking &amp; scheduling </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cost &amp; compliance </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> </div> <!-- Points at /tools, not the homepage. This link has said "Browse
+                 every tool" since the dropdown was built, and until 2026-08-01
+                 it went to a hub that shows a fixed six per category and so
+                 linked 69 of them. The label was right and the target was
+                 wrong. --> <a href="/tools" class="flex items-center justify-center gap-1.5 border-t border-ink-200 bg-ink-50 px-4 py-2.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-100 hover:text-ink-900">
+Browse every tool
+<span aria-hidden="true">→</span> </a> </div> </div> </div> <a href="/blog" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> Blog </a><a href="/about" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> About </a> </div> <div class="ml-auto flex items-center gap-2 sm:gap-3"> <div data-search data-search-dismiss class="relative hidden md:block"> <label class="relative block"> <span class="sr-only">Search every tool</span> <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="11" cy="11" r="8"></circle> <path d="m21 21-4.3-4.3"></path> </svg> <input data-search-input type="search" autocomplete="off" spellcheck="false" placeholder="Search tools" class="w-44 rounded-xl border border-ink-200 bg-white py-2 pl-9 pr-8 text-sm text-ink-900 shadow-sm transition placeholder:text-ink-500 focus:w-64 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10 lg:w-56 lg:focus:w-80"> <button data-search-clear type="button" hidden class="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-500 transition hover:bg-ink-100 hover:text-ink-900">
+Esc
+</button> </label> <div data-search-results hidden class="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-[min(32rem,90vw)] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10"> <p data-search-summary class="text-xs font-semibold uppercase tracking-wide text-ink-500"></p> <div data-search-list class="mt-3 grid gap-2"></div> <p data-search-empty class="mt-2 text-sm leading-relaxed text-ink-600"></p> </div> </div> <!-- Theme toggle. Visible at every width, including mobile, because it
+           sits outside the hamburger: a setting you want is a setting you
+           should not have to open a menu to reach.
+
+           Both icons are in the markup and CSS decides which shows, keyed off
+           the resolved colour scheme. That means the right icon is painted
+           immediately with no JavaScript, which matters because the default
+           state follows the operating system and never touches a script. --> <button type="button" data-theme-toggle class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 text-ink-600 transition hover:border-brand-400 hover:text-brand-600" aria-label="Switch theme"> <svg class="h-[18px] w-[18px] theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="12" cy="12" r="4"></circle> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path> </svg> <svg class="h-[18px] w-[18px] theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path> </svg> </button> </div> <button id="nav-toggle" type="button" class="ml-auto inline-flex items-center justify-center rounded p-2 text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 md:hidden" aria-label="Open menu" aria-controls="mobile-menu" aria-expanded="false"> <svg id="nav-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"></path> </svg> <svg id="nav-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"></path> </svg> </button> </nav> <div id="mobile-menu" class="hidden border-t border-ink-200 bg-white md:hidden"> <div class="px-6 py-2"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kubernetes <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kafka <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Terraform <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Docker <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Redis <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> MCP <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AI infrastructure <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Web security <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/aws" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AWS <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Data formats <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Encode &amp; decode <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cryptography <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Identifiers <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Networking &amp; scheduling <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cost &amp; compliance <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> <div class="mt-3 border-t border-ink-200 pt-3"> <a href="/blog" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> Blog </a><a href="/about" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> About </a> </div> </div> </div> </header> <script type="module">const a="cot-theme",r=()=>{const t=document.documentElement.getAttribute("data-theme");return t==="light"||t==="dark"?t:window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},o=(t,e)=>{t.setAttribute("aria-label",e==="dark"?"Switch to the light theme":"Switch to the dark theme")};for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r()),t.addEventListener("click",()=>{const e=r()==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",e),o(t,e);try{localStorage.setItem(a,e)}catch{}});window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!document.documentElement.hasAttribute("data-theme"))for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r())});</script> <script type="module" src="/_astro/Nav.astro_astro_type_script_index_1_lang.Xout4uu5.js"></script> <script type="module">const c=document.getElementById("nav-toggle"),i=document.getElementById("mobile-menu"),u=document.getElementById("nav-icon-open"),m=document.getElementById("nav-icon-close"),o=e=>{i?.classList.toggle("hidden",!e),u?.classList.toggle("hidden",e),m?.classList.toggle("hidden",!e),c?.setAttribute("aria-expanded",String(e)),c?.setAttribute("aria-label",e?"Close menu":"Open menu")};c?.addEventListener("click",()=>{o(i?.classList.contains("hidden")??!1)});i?.querySelectorAll("a").forEach(e=>{e.addEventListener("click",()=>o(!1))});document.querySelectorAll("[data-nav-menu]").forEach(e=>{const d=e.querySelector("[data-nav-menu-toggle]"),a=e.querySelector("[data-nav-menu-panel]"),r=e.querySelector("[data-nav-menu-chevron]");if(!d||!a)return;let l=0;const n=t=>{window.clearTimeout(l),a.hidden=!t,d.setAttribute("aria-expanded",String(t)),r?.classList.toggle("rotate-180",t)};d.addEventListener("click",()=>n(a.hidden)),e.addEventListener("mouseenter",()=>n(!0)),e.addEventListener("mouseleave",()=>{l=window.setTimeout(()=>n(!1),120)}),e.addEventListener("focusin",()=>n(!0)),e.addEventListener("focusout",t=>{const s=t.relatedTarget;s instanceof Node&&e.contains(s)||n(!1)}),document.addEventListener("keydown",t=>{t.key!=="Escape"||a.hidden||(n(!1),d.focus())}),document.addEventListener("click",t=>{const s=t.target;a.hidden||s instanceof Node&&e.contains(s)||n(!1)})});</script> <main>  <article class="mx-auto max-w-3xl px-6 py-14"> <nav aria-label="Breadcrumb" class="text-sm"> <a href="/blog" class="transition hover:text-brand-700">blog</a> </nav> <h1 class="mt-5 text-4xl font-semibold leading-tight tracking-tight text-ink-900"> A Terraform check block is a warning: precondition, postcondition and check compared </h1> <p class="mt-3 text-sm text-ink-500"> 17 August 2026  </p> <a href="/terraform-check-block-generator" class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4 transition hover:border-brand-300 hover:bg-brand-100"> <span> <span class="block text-base font-semibold text-brand-700">Terraform check and precondition Generator</span> <span class="mt-0.5 block text-sm text-ink-600"> A failed check does not stop the apply. Runs in your browser.
+</span> </span> <span class="font-mono text-xs text-brand-600" aria-hidden="true">open &rarr;</span> </a> <div class="prose-tools mt-10"> <p>Terraform has three ways to assert that something is true, and <strong>only two of
+them stop anything.</strong> A failed <code>check</code> block produces a warning and the apply
+succeeds. That is the opposite of what almost everyone assumes when they add
+one, and it means the guard is in the code, visible in review, and doing
+nothing.</p>
+<h2 id="the-three-and-what-each-one-does">The three, and what each one does</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Block</th><th>Where it lives</th><th>On failure</th><th>Can see the created object</th></tr></thead><tbody><tr><td><code>precondition</code></td><td><code>lifecycle</code> inside a resource or data source</td><td><strong>Stops the plan or apply</strong></td><td>No</td></tr><tr><td><code>postcondition</code></td><td><code>lifecycle</code> inside a resource or data source</td><td><strong>Stops the apply</strong></td><td>Yes, through <code>self</code></td></tr><tr><td><code>check</code></td><td>Top level of a module</td><td><strong>Warning only. The run succeeds</strong></td><td>Yes, through its own data source</td></tr></tbody></table>
+<p>The distinction is not about severity. It is about <strong>what you want to happen to
+the run</strong>, and the answer is different for an assumption than for an
+observation.</p>
+<p>A precondition is a claim about the inputs: this AMI must be for the right
+architecture, this subnet must be in the right VPC, this variable combination
+must make sense. If it is false, creating the resource is a mistake and the run
+should not proceed.</p>
+<p>A check block is a claim about the world: the health endpoint responds, the
+certificate has more than 30 days left, the DNS record resolves. If it is false
+you want to know, and you almost certainly do not want your infrastructure
+pipeline to refuse to deploy an unrelated change because a certificate is
+expiring next week.</p>
+<p><strong>That is the whole design.</strong> The problem is that <code>check</code> reads like the
+strongest of the three and is the weakest.</p>
+<h2 id="what-each-one-looks-like">What each one looks like</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="hcl"><code><span class="line"><span style="color:#B392F0">resource</span><span style="color:#79B8FF"> "aws_instance"</span><span style="color:#79B8FF"> "app"</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#E1E4E8">  ami</span><span style="color:#F97583">           =</span><span style="color:#E1E4E8"> data</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">aws_ami</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">app</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">id</span></span>
+<span class="line"><span style="color:#E1E4E8">  instance_type</span><span style="color:#F97583"> =</span><span style="color:#E1E4E8"> var</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">instance_type</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#B392F0">  lifecycle</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#B392F0">    precondition</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#E1E4E8">      condition</span><span style="color:#F97583">     =</span><span style="color:#E1E4E8"> data</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">aws_ami</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">app</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">architecture </span><span style="color:#F97583">==</span><span style="color:#9ECBFF"> "arm64"</span></span>
+<span class="line"><span style="color:#E1E4E8">      error_message</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "The AMI must be arm64 to match the instance type."</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#B392F0">    postcondition</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#E1E4E8">      condition</span><span style="color:#F97583">     =</span><span style="color:#E1E4E8"> self</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">public_ip </span><span style="color:#F97583">==</span><span style="color:#9ECBFF"> ""</span></span>
+<span class="line"><span style="color:#E1E4E8">      error_message</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "This instance must not receive a public IP."</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#B392F0">check</span><span style="color:#79B8FF"> "endpoint_is_healthy"</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#B392F0">  data</span><span style="color:#79B8FF"> "http"</span><span style="color:#79B8FF"> "app"</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#E1E4E8">    url</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "https://</span><span style="color:#F97583">${</span><span style="color:#E1E4E8">aws_lb</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">app</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">dns_name</span><span style="color:#F97583">}</span><span style="color:#9ECBFF">/healthz"</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#B392F0">  assert</span><span style="color:#E1E4E8"> {</span></span>
+<span class="line"><span style="color:#E1E4E8">    condition</span><span style="color:#F97583">     =</span><span style="color:#E1E4E8"> data</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">http</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">app</span><span style="color:#F97583">.</span><span style="color:#E1E4E8">status_code </span><span style="color:#F97583">==</span><span style="color:#79B8FF"> 200</span></span>
+<span class="line"><span style="color:#E1E4E8">    error_message</span><span style="color:#F97583"> =</span><span style="color:#9ECBFF"> "The load balancer is not serving 200 on /healthz."</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p>Run this with a broken health endpoint and <code>terraform apply</code> reports:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>Warning: Check block assertion failed</span></span>
+<span class="line"><span>  The load balancer is not serving 200 on /healthz.</span></span>
+<span class="line"><span></span></span>
+<span class="line"><span>Apply complete! Resources: 1 added, 0 changed, 0 destroyed.</span></span></code></pre>
+<p>Both lines are printed. The exit code is 0.</p>
+<h2 id="why-self-does-not-work-in-a-precondition">Why <code>self</code> does not work in a precondition</h2>
+<p>This is the second thing people hit, usually within an hour of the first.</p>
+<p>A precondition is evaluated <strong>before</strong> Terraform creates or changes the object.
+That is exactly why it can stop the work: there is nothing to undo yet. It is
+also why it cannot look at the result, because the result does not exist.
+Referring to <code>self</code> there is an error, and referring to the resource by its own
+address is a dependency cycle.</p>
+<p>A postcondition runs <strong>after</strong>, so <code>self.attribute</code> is available and the object
+it describes is real. The cost is that by the time it fails, the resource has
+been created. Terraform marks the run as failed and the object stays in state.
+A postcondition is a tripwire, not a gate.</p>
+<p>The practical rule:</p>
+<ul>
+<li>Checking an <strong>input</strong> or another resource? Precondition.</li>
+<li>Checking the <strong>thing you just made</strong>? Postcondition, through <code>self</code>.</li>
+<li>Checking the <strong>outside world</strong>, and willing to proceed? Check block.</li>
+</ul>
+<h2 id="how-this-shows-up-in-production">How this shows up in production</h2>
+<p><strong>The guard nobody noticed was decorative.</strong> A <code>check</code> block asserting that
+encryption is enabled on a bucket, added during a compliance push, passing
+review, and warning quietly through eleven applies while the bucket was
+unencrypted. Warnings in CI output scroll past. Nothing in the pipeline treats
+them as failure because Terraform does not.</p>
+<p><strong>The postcondition that fails after the damage.</strong> A postcondition on a security
+group asserting no rule allows 0.0.0.0/0 on port 22. It fires after the rule
+exists. The run fails, the alert goes out, and the port is open for however long
+it takes someone to respond. A precondition on the variable that produced the
+rule would have stopped it before the API call.</p>
+<p><strong>The plan that started failing for an unrelated reason.</strong> A top-level
+<code>data "http"</code> probing a service, added to support a condition. Six months later
+that service has a bad afternoon, and every plan in the repository fails,
+including ones that touch nothing near it. <strong>A data source that cannot be read
+fails the plan.</strong> The same data source inside a <code>check</code> block produces a warning
+and the plan continues, which is the actual reason the block can contain one.</p>
+<h2 id="the-wrong-instinct-make-the-check-block-fail-the-run">The wrong instinct: make the check block fail the run</h2>
+<p>Once you discover a <code>check</code> is only a warning, the reflex is to find the setting
+that makes it fatal. There is not one, and looking for it is the wrong
+direction, because it would make the block identical to a precondition and
+remove the only thing it is good for.</p>
+<p>The second reflex is to grep CI output for the word <code>Warning</code> and fail the build
+on it. This is worse than it sounds. Terraform emits warnings for deprecated
+arguments, for provider notices, and for legitimate <code>check</code> failures you
+intended to proceed past. A build that fails on all of them trains everyone to
+add <code>|| true</code>, and then the real ones are invisible again.</p>
+<p><strong>The correct move is to decide what you actually meant</strong> and use the block that
+means it:</p>
+<ul>
+<li>If the run must stop, it was never a <code>check</code>. Move the assertion to a
+precondition on the resource whose creation you want to prevent.</li>
+<li>If you want the failure visible but not blocking, keep the <code>check</code> and read
+the state, not the log. <code>terraform plan -json</code> emits check results as
+structured events, and <code>terraform show -json</code> includes a <code>checks</code> array with
+each check’s status. That is a machine-readable signal you can route to
+monitoring, which is where a non-blocking assertion belongs.</li>
+</ul>
+<p>The distinction is worth stating plainly: <strong>a check block is a monitor, not a
+gate.</strong> Monitoring output belongs in a monitoring system, not in a build
+pipeline’s pass/fail.</p>
+<h2 id="trade-offs">Trade-offs</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Approach</th><th>Cost</th><th>When it is right</th></tr></thead><tbody><tr><td><strong>Precondition</strong></td><td>Fails the run, including runs that were only touching something else in the module. Cannot inspect the result</td><td>Assumptions about inputs and about other resources. This is the one to reach for by default</td></tr><tr><td><strong>Postcondition</strong></td><td>Fails after creation, so the object exists when you find out. Adds a dependency on the resource being fully known</td><td>Guarantees about what was produced, especially attributes the provider computes rather than ones you set</td></tr><tr><td><strong>Check block</strong></td><td>Does not stop anything, so it needs somewhere to be read or it is decoration</td><td>Continuous verification of things outside Terraform’s control. Certificates, endpoints, external DNS</td></tr><tr><td><strong><code>terraform test</code></strong></td><td>A separate command and a separate file, so it does not run on apply</td><td>Module behaviour: what the module does with a given set of inputs. Fixtures rather than production state</td></tr><tr><td><strong>Policy as code (OPA, Sentinel)</strong></td><td>Another tool, another language, and a place to run it</td><td>Organisation-wide rules that must not be editable by the module author. A precondition can be deleted by whoever is adding the resource</td></tr></tbody></table>
+<p>That last row is the one most often skipped and it matters. A precondition lives
+in the same file as the thing it constrains, and the person adding a
+non-compliant resource can remove it in the same commit. If the rule exists so
+that a team cannot do something, it does not belong in that team’s module.</p>
+<h2 id="what-changed-recently">What changed recently</h2>
+<p><strong>Version support is the first thing to check</strong>, because both errors name the
+block rather than the version:</p>
+<ul>
+<li><strong>Preconditions and postconditions: Terraform 1.2.</strong> On anything older, a
+precondition is an unsupported block inside <code>lifecycle</code>.</li>
+<li><strong><code>check</code> blocks: Terraform 1.5.</strong> On anything older, an unsupported top-level
+block.</li>
+<li><strong><code>terraform test</code>: 1.6</strong>, which changed what belongs in a condition at all.
+Assertions about module behaviour with fixture inputs now have a proper home,
+so preconditions can go back to being about the real inputs of a real run.</li>
+<li><strong>Cross-variable validation: 1.9.</strong> A <code>variable</code> block’s <code>validation</code> can now
+reference other variables. A large number of preconditions existed only
+because validation could not do this, and they can move back to the variable,
+which is a better place: the error names the variable rather than a resource
+three files away.</li>
+</ul>
+<p>That 1.9 change is worth acting on. A precondition that only reads <code>var.*</code> and
+nothing else is a validation rule that was in the wrong place because the
+language could not express it, and moving it up makes the failure message point
+at the input the caller controls.</p>
+<h2 id="adopting-this-in-a-module-that-already-exists">Adopting this in a module that already exists</h2>
+<p><strong>1. Grep for <code>check "</code> and audit every one.</strong> For each, ask whether the run
+should stop. Every “yes” is a misplaced assertion and moves to a precondition.</p>
+<p><strong>2. Move input-only preconditions to <code>variable</code> validation.</strong> If the condition
+references nothing but variables and you are on 1.9 or later, it belongs there.
+The error message improves for free, because it fires at the input.</p>
+<p><strong>3. Move top-level probing data sources inside a <code>check</code>.</strong> Any
+<code>data "http"</code>, <code>data "external"</code> or similar that exists to observe rather than
+to configure. This removes a class of plan failure that has nothing to do with
+your change.</p>
+<p><strong>4. Give the surviving check blocks somewhere to be read.</strong> Parse
+<code>terraform show -json</code> for the <code>checks</code> array and send failures to whatever you
+already use for alerts. A check nobody reads is worse than no check, because it
+looks like coverage.</p>
+<p><strong>5. Write <code>error_message</code> as an instruction.</strong> Every one of these blocks fails
+into somebody’s terminal at an inconvenient moment. “The AMI must be arm64 to
+match the instance type” is useful. “condition failed” is not, and the condition
+expression is already printed above it.</p>
+<h2 id="when-this-is-the-wrong-advice">When this is the wrong advice</h2>
+<p><strong>Do not put preconditions on everything.</strong> Each one is an expression evaluated
+on every plan, and a module dense with them is slow to plan and hostile to
+change. The ones that earn their place guard an assumption that is not obvious
+from reading the resource.</p>
+<p><strong>Do not use a precondition where the type system works.</strong> If a variable must be
+one of four strings, that is a <code>validation</code> block with a <code>contains()</code> check, or
+in 1.9 and later an object type constraint. A precondition on a resource is a
+worse version of the same thing, further from the caller.</p>
+<p><strong>Do not reach for a check block if you have real monitoring.</strong> If Datadog or
+Prometheus already alerts on that endpoint, a check block duplicates it in a
+place that only reports during a Terraform run. Continuous verification means
+verified continuously, and Terraform runs on merge.</p>
+<h2 id="the-short-version">The short version</h2>
+<ul>
+<li>A failed <strong><code>check</code> block is a warning</strong>. The apply succeeds and the exit code
+is 0.</li>
+<li><strong>Preconditions and postconditions stop the run.</strong> They are the gates.</li>
+<li>A <strong>precondition runs before</strong> the object exists, so <code>self</code> is unavailable.
+A <strong>postcondition runs after</strong> and can use <code>self.attribute</code>.</li>
+<li>A postcondition fails <strong>after</strong> the resource is created. For anything you must
+prevent, use a precondition.</li>
+<li>A <strong>data source inside a <code>check</code> block is scoped to it</strong>, so its failure
+warns instead of failing the plan. That is the reason to put it there.</li>
+<li>Preconditions arrived in <strong>1.2</strong>, check blocks in <strong>1.5</strong>, <code>terraform test</code> in
+<strong>1.6</strong>, cross-variable validation in <strong>1.9</strong>.</li>
+<li>A precondition can be deleted by whoever is adding the resource. If the rule
+is organisational, it belongs in policy as code.</li>
+</ul>
+<p>The <a href="/terraform-check-block-generator">Terraform check and precondition generator</a>
+produces all three blocks for a resource you name and marks which of them stops
+a run and which only warns, along with the <code>self</code> rule and the minimum version
+each needs. It runs entirely in your browser, so the module you paste goes
+nowhere.</p> </div> <aside class="mt-14 border-t border-ink-200 pt-8"> <h2 class="text-lg font-semibold tracking-tight text-ink-900">Tools for this</h2> <p class="mt-2 text-sm leading-relaxed text-ink-600">
+Everything here runs in your browser. Nothing you paste is uploaded.
+</p> <ul class="mt-5 space-y-3"> <li class="text-sm leading-relaxed text-ink-700"> <a href="/terraform-check-block-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Terraform check and precondition Generator </a>  a failed check does not stop the apply.
+</li> <li class="text-sm leading-relaxed text-ink-700"> <a href="/terraform-dynamic-block-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Terraform dynamic Block Generator </a>  it is ingress.value, not each.value.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/terraform-moved-block-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Terraform moved Block Generator </a>  rename without destroying.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/terraform-provider-block-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Terraform Provider Block Generator </a>  docker is not hashicorp/docker.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/terraform-import-block-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Terraform Import Block Generator </a>  the id is not the name.
+</li> </ul> <a href="/category/terraform" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All terraform tools
+<span aria-hidden="true">&rarr;</span> </a> </aside> </article>  </main> <footer class="mt-24 border-t border-ink-200 bg-ink-50"> <div class="mx-auto max-w-7xl px-6 py-14"> <div class="flex flex-wrap items-baseline justify-between gap-3"> <h2 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+Browse by category
+</h2> <a href="/tools" class="text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All tools
+</a> </div> <ul class="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3"> <li> <a href="/category/kubernetes" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kubernetes </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Validate the manifests you have, or generate the one you need. </span> </a> </li><li> <a href="/category/kafka" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kafka </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The config that decides whether a message survives, and the bytes on the wire. </span> </a> </li><li> <a href="/category/terraform" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Terraform </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Check it parses, and format it the way terraform fmt would. </span> </a> </li><li> <a href="/category/docker" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Docker </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> What the image will actually do once it is built and running. </span> </a> </li><li> <a href="/category/redis" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Redis </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which slot a key lands in, and what the bytes on the wire actually say. </span> </a> </li><li> <a href="/category/mcp" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> MCP </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Why the server will not start, and what the client actually sees. </span> </a> </li><li> <a href="/category/ai" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AI infrastructure </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The bytes on the wire, the schema the API accepts, and what it costs. </span> </a> </li><li> <a href="/category/web" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Web security </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The headers that decide what a browser will let your page do. </span> </a> </li><li> <a href="/category/aws" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AWS </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Policies and buckets: who can actually reach what. </span> </a> </li><li> <a href="/category/data" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Data formats </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Is it valid, where exactly is it wrong, and what does it become. </span> </a> </li><li> <a href="/category/encoding" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Encode &amp; decode </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Read what an encoded string actually says, and what it cost to get there. </span> </a> </li><li> <a href="/category/cryptography" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cryptography </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which algorithm for which job, and what each digest is safe for. </span> </a> </li><li> <a href="/category/secrets" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Identifiers </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Generate a value that has to be unique, and understand what it encodes. </span> </a> </li><li> <a href="/category/general" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Networking &amp; scheduling </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The things you end up looking up on some ad-filled site instead. </span> </a> </li><li> <a href="/category/cloud" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cost &amp; compliance </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Where the money goes, and how far along your controls already are. </span> </a> </li> </ul> <div class="mt-12 border-t border-ink-200 pt-6"> <p class="text-sm leading-relaxed text-ink-600">
+Free, open to everyone, and paid for with time. Nothing here is sold,
+        and nothing you paste ever leaves your browser.
+</p> <div class="mt-4 flex flex-col gap-3 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between"> <p>
+&copy; 2026 CloudOps Toolkit. Everything here runs in your browser.
+</p> <ul class="flex flex-wrap items-center gap-x-1 gap-y-1"> <li class="flex items-center gap-1">  <a href="/privacy" class="transition hover:text-ink-900"> Privacy </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/terms" class="transition hover:text-ink-900"> Terms </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/contact" class="transition hover:text-ink-900"> Contact </a> </li> </ul> </div> </div> </div> </footer> </body></html> 

@@ -1,0 +1,367 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><script>
+      try {
+        var t = localStorage.getItem("cot-theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {
+        /* Storage can throw in private mode or with cookies blocked. The
+           system preference is a perfectly good answer, so fall through. */
+      }
+    </script><meta name="generator" content="Astro v5.18.2"><!-- Preloaded because the browser cannot otherwise know it needs this until
+         it has downloaded and parsed the stylesheet that declares the
+         @font-face, which is one round trip too late for text that is already
+         laid out. `crossorigin` is REQUIRED even though this is same-origin:
+         fonts are fetched in CORS mode, and a preload without it is treated as
+         a different request, so the font downloads twice and neither hit warms
+         the other. --><link rel="preload" href="/_astro/inter-latin-wght-normal.Dx4kXJAl.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/og.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#fafaf9"><title>S3 bucket policy examples that work, and the guardrail each one is missing | CloudOps Toolkit</title><meta name="description" content="Six working bucket policies: HTTPS-only, CloudFront OAC, cross-account, SSE-KMS enforcement, VPC endpoint and public read. Plus why a Deny on an encryption header does nothing since S3 started encrypting by default."><link rel="canonical" href="https://www.cloudopstoolkit.com/blog/s3-bucket-policy-examples"><meta name="robots" content="index, follow"><meta name="googlebot" content="index, follow"><meta property="og:type" content="website"><meta property="og:site_name" content="CloudOps Toolkit"><meta property="og:title" content="S3 bucket policy examples that work, and the guardrail each one is missing | CloudOps Toolkit"><meta property="og:description" content="Six working bucket policies: HTTPS-only, CloudFront OAC, cross-account, SSE-KMS enforcement, VPC endpoint and public read. Plus why a Deny on an encryption header does nothing since S3 started encrypting by default."><meta property="og:url" content="https://www.cloudopstoolkit.com/blog/s3-bucket-policy-examples"><meta property="og:locale" content="en_US"><meta property="og:image" content="https://www.cloudopstoolkit.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CloudOps Toolkit: Free browser tools for cloud config"><meta name="twitter:image" content="https://www.cloudopstoolkit.com/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="S3 bucket policy examples that work, and the guardrail each one is missing | CloudOps Toolkit"><meta name="twitter:description" content="Six working bucket policies: HTTPS-only, CloudFront OAC, cross-account, SSE-KMS enforcement, VPC endpoint and public read. Plus why a Deny on an encryption header does nothing since S3 started encrypting by default."><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"CloudOps Toolkit","url":"https://www.cloudopstoolkit.com/","description":"Free browser tools for Kubernetes, Kafka, Redis, Docker and Terraform config. Validate, generate and decode. Nothing you paste is ever uploaded."}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"S3 bucket policy examples that work, and the guardrail each one is missing","description":"Six working bucket policies: HTTPS-only, CloudFront OAC, cross-account, SSE-KMS enforcement, VPC endpoint and public read. Plus why a Deny on an encryption header does nothing since S3 started encrypting by default.","datePublished":"2026-08-17","dateModified":"2026-08-17","publisher":{"@type":"Organization","name":"CloudOps Toolkit"}}</script><link rel="stylesheet" href="/_astro/crashloopbackoff-is-not-an-error.BbDGiGrN.css">
+<style>.prose-tools{color:var(--color-ink-700);line-height:1.75}.prose-tools h2{margin-top:2.5rem;margin-bottom:.75rem;font-size:1.25rem;font-weight:700;color:var(--color-ink-900)}.prose-tools h3{margin-top:2rem;margin-bottom:.5rem;font-size:1rem;font-weight:700;color:var(--color-ink-900)}.prose-tools p,.prose-tools ul,.prose-tools ol{margin-bottom:1.1rem}.prose-tools ul,.prose-tools ol{padding-left:1.25rem}.prose-tools ul{list-style:disc}.prose-tools ol{list-style:decimal}.prose-tools li{margin-bottom:.4rem}.prose-tools a{color:var(--color-brand-600);text-decoration:underline;text-underline-offset:2px}.prose-tools a:hover{color:var(--color-brand-700)}.prose-tools strong{color:var(--color-ink-900);font-weight:600}.prose-tools code{border-radius:.25rem;background-color:var(--color-ink-200);padding:.1rem .35rem;font-family:var(--font-mono);font-size:.85em;color:var(--color-brand-700)}.prose-tools pre{margin-bottom:1.25rem;overflow-x:auto;border-radius:.5rem;border:1px solid var(--color-ink-200);background-color:var(--color-ink-50);padding:1rem;font-size:.8125rem;line-height:1.7}.prose-tools pre code{background:none;padding:0;color:var(--color-ink-800)}.prose-tools blockquote{margin-bottom:1.25rem;border-left:2px solid var(--color-brand-500);padding-left:1rem;color:var(--color-ink-600)}.prose-tools table{width:100%;margin-bottom:1.25rem;border-collapse:collapse;font-size:.875rem}.prose-tools th,.prose-tools td{border-bottom:1px solid var(--color-ink-200);padding:.5rem .75rem;text-align:left}.prose-tools th{font-family:var(--font-mono);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-ink-500)}
+</style></head> <body class="min-h-screen"> <header class="sticky top-0 z-50 border-b border-ink-200/70 bg-white/80 backdrop-blur-md"> <nav class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6"> <a href="/" class="group flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"> <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-onfill shadow-sm shadow-brand-600/25" aria-hidden="true"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"> <path d="m5 8 4 4-4 4M12 16h7"></path> </svg> </span> CloudOps Toolkit </a> <div class="hidden items-center gap-6 md:flex"> <div class="relative" data-nav-menu> <button type="button" data-nav-menu-toggle aria-expanded="false" aria-haspopup="true" class="flex items-center gap-1 text-sm font-medium text-ink-600 transition hover:text-ink-900">
+Tools
+<svg class="h-4 w-4 transition-transform" data-nav-menu-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m6 9 6 6 6-6"></path> </svg> </button> <!-- Categories, not tools. Twenty-five entries was a wall rather than
+             a menu, and a category page answers "kubernetes tools" in a way the
+             hub covering everything never could.
+
+             No blurbs and no counts, both removed deliberately. The blurb under
+             every row turned a scannable list into a page of prose, which is
+             the thing that made this feel cluttered: at this size the category
+             name IS the description, and anyone who needs more detail is one
+             click from a page that has room for it. The counts went because
+             they are a number about how much exists, which is not something
+             this site advertises anywhere any more.
+
+             Separators rather than gaps. Two rules of alignment (a divider
+             between the columns, a hairline between rows) do the work that
+             whitespace alone was failing at. --> <div data-nav-menu-panel hidden class="absolute left-0 top-full z-50 w-[21rem] max-w-[calc(100vw-3rem)] pt-2 lg:w-[32rem]"> <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl shadow-ink-900/10"> <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-ink-100"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kubernetes </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kafka </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Terraform </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Docker </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Redis </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> MCP </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AI infrastructure </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Web security </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div><div class="divide-y divide-ink-100"> <a href="/category/aws" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AWS </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Data formats </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Encode &amp; decode </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cryptography </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Identifiers </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Networking &amp; scheduling </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cost &amp; compliance </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> </div> <!-- Points at /tools, not the homepage. This link has said "Browse
+                 every tool" since the dropdown was built, and until 2026-08-01
+                 it went to a hub that shows a fixed six per category and so
+                 linked 69 of them. The label was right and the target was
+                 wrong. --> <a href="/tools" class="flex items-center justify-center gap-1.5 border-t border-ink-200 bg-ink-50 px-4 py-2.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-100 hover:text-ink-900">
+Browse every tool
+<span aria-hidden="true">→</span> </a> </div> </div> </div> <a href="/blog" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> Blog </a><a href="/about" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> About </a> </div> <div class="ml-auto flex items-center gap-2 sm:gap-3"> <div data-search data-search-dismiss class="relative hidden md:block"> <label class="relative block"> <span class="sr-only">Search every tool</span> <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="11" cy="11" r="8"></circle> <path d="m21 21-4.3-4.3"></path> </svg> <input data-search-input type="search" autocomplete="off" spellcheck="false" placeholder="Search tools" class="w-44 rounded-xl border border-ink-200 bg-white py-2 pl-9 pr-8 text-sm text-ink-900 shadow-sm transition placeholder:text-ink-500 focus:w-64 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10 lg:w-56 lg:focus:w-80"> <button data-search-clear type="button" hidden class="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-500 transition hover:bg-ink-100 hover:text-ink-900">
+Esc
+</button> </label> <div data-search-results hidden class="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-[min(32rem,90vw)] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10"> <p data-search-summary class="text-xs font-semibold uppercase tracking-wide text-ink-500"></p> <div data-search-list class="mt-3 grid gap-2"></div> <p data-search-empty class="mt-2 text-sm leading-relaxed text-ink-600"></p> </div> </div> <!-- Theme toggle. Visible at every width, including mobile, because it
+           sits outside the hamburger: a setting you want is a setting you
+           should not have to open a menu to reach.
+
+           Both icons are in the markup and CSS decides which shows, keyed off
+           the resolved colour scheme. That means the right icon is painted
+           immediately with no JavaScript, which matters because the default
+           state follows the operating system and never touches a script. --> <button type="button" data-theme-toggle class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 text-ink-600 transition hover:border-brand-400 hover:text-brand-600" aria-label="Switch theme"> <svg class="h-[18px] w-[18px] theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="12" cy="12" r="4"></circle> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path> </svg> <svg class="h-[18px] w-[18px] theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path> </svg> </button> </div> <button id="nav-toggle" type="button" class="ml-auto inline-flex items-center justify-center rounded p-2 text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 md:hidden" aria-label="Open menu" aria-controls="mobile-menu" aria-expanded="false"> <svg id="nav-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"></path> </svg> <svg id="nav-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"></path> </svg> </button> </nav> <div id="mobile-menu" class="hidden border-t border-ink-200 bg-white md:hidden"> <div class="px-6 py-2"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kubernetes <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kafka <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Terraform <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Docker <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Redis <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> MCP <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AI infrastructure <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Web security <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/aws" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AWS <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Data formats <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Encode &amp; decode <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cryptography <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Identifiers <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Networking &amp; scheduling <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cost &amp; compliance <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> <div class="mt-3 border-t border-ink-200 pt-3"> <a href="/blog" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> Blog </a><a href="/about" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> About </a> </div> </div> </div> </header> <script type="module">const a="cot-theme",r=()=>{const t=document.documentElement.getAttribute("data-theme");return t==="light"||t==="dark"?t:window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},o=(t,e)=>{t.setAttribute("aria-label",e==="dark"?"Switch to the light theme":"Switch to the dark theme")};for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r()),t.addEventListener("click",()=>{const e=r()==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",e),o(t,e);try{localStorage.setItem(a,e)}catch{}});window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!document.documentElement.hasAttribute("data-theme"))for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r())});</script> <script type="module" src="/_astro/Nav.astro_astro_type_script_index_1_lang.Xout4uu5.js"></script> <script type="module">const c=document.getElementById("nav-toggle"),i=document.getElementById("mobile-menu"),u=document.getElementById("nav-icon-open"),m=document.getElementById("nav-icon-close"),o=e=>{i?.classList.toggle("hidden",!e),u?.classList.toggle("hidden",e),m?.classList.toggle("hidden",!e),c?.setAttribute("aria-expanded",String(e)),c?.setAttribute("aria-label",e?"Close menu":"Open menu")};c?.addEventListener("click",()=>{o(i?.classList.contains("hidden")??!1)});i?.querySelectorAll("a").forEach(e=>{e.addEventListener("click",()=>o(!1))});document.querySelectorAll("[data-nav-menu]").forEach(e=>{const d=e.querySelector("[data-nav-menu-toggle]"),a=e.querySelector("[data-nav-menu-panel]"),r=e.querySelector("[data-nav-menu-chevron]");if(!d||!a)return;let l=0;const n=t=>{window.clearTimeout(l),a.hidden=!t,d.setAttribute("aria-expanded",String(t)),r?.classList.toggle("rotate-180",t)};d.addEventListener("click",()=>n(a.hidden)),e.addEventListener("mouseenter",()=>n(!0)),e.addEventListener("mouseleave",()=>{l=window.setTimeout(()=>n(!1),120)}),e.addEventListener("focusin",()=>n(!0)),e.addEventListener("focusout",t=>{const s=t.relatedTarget;s instanceof Node&&e.contains(s)||n(!1)}),document.addEventListener("keydown",t=>{t.key!=="Escape"||a.hidden||(n(!1),d.focus())}),document.addEventListener("click",t=>{const s=t.target;a.hidden||s instanceof Node&&e.contains(s)||n(!1)})});</script> <main>  <article class="mx-auto max-w-3xl px-6 py-14"> <nav aria-label="Breadcrumb" class="text-sm"> <a href="/blog" class="transition hover:text-brand-700">blog</a> </nav> <h1 class="mt-5 text-4xl font-semibold leading-tight tracking-tight text-ink-900"> S3 bucket policy examples that work, and the guardrail each one is missing </h1> <p class="mt-3 text-sm text-ink-500"> 17 August 2026  </p> <a href="/s3-bucket-policy-generator" class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4 transition hover:border-brand-300 hover:bg-brand-100"> <span> <span class="block text-base font-semibold text-brand-700">AWS S3 Bucket Policy Generator</span> <span class="mt-0.5 block text-sm text-ink-600"> Pick a pattern, get a safe policy. Runs in your browser.
+</span> </span> <span class="font-mono text-xs text-brand-600" aria-hidden="true">open &rarr;</span> </a> <div class="prose-tools mt-10"> <p>Most bucket policy examples on the internet were written before three things
+changed: Block Public Access became the default, ACLs were turned off, and S3
+started encrypting every object whether you asked or not. <strong>The third one
+silently breaks the most widely copied policy of all</strong>, the Deny that enforces
+SSE-KMS.</p>
+<p>Here are six patterns that work today, each with the guardrail it is usually
+missing.</p>
+<h2 id="1-https-only">1. HTTPS only</h2>
+<p>The one to put on every bucket. It costs nothing and closes a real hole.</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#79B8FF">  "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"DenyInsecureTransport"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Deny"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Principal"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Resource"</span><span style="color:#E1E4E8">: [</span></span>
+<span class="line"><span style="color:#9ECBFF">    "arn:aws:s3:::my-bucket"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#9ECBFF">    "arn:aws:s3:::my-bucket/*"</span></span>
+<span class="line"><span style="color:#E1E4E8">  ],</span></span>
+<span class="line"><span style="color:#79B8FF">  "Condition"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">    "Bool"</span><span style="color:#E1E4E8">: { </span><span style="color:#79B8FF">"aws:SecureTransport"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"false"</span><span style="color:#E1E4E8"> }</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p><strong>Both ARNs.</strong> The bucket and the objects are different resources and
+<code>s3:ListBucket</code> operates on the first while <code>s3:GetObject</code> operates on the
+second. A policy with only the <code>/*</code> form leaves bucket-level actions unprotected,
+and this is the single most common defect in real bucket policies.</p>
+<p><code>aws:SecureTransport</code> is a boolean that is always present, so unlike most
+condition keys this Deny works on anonymous requests too. That is unusual and it
+is why this pattern is safe to write as a Deny with a negation.</p>
+<h2 id="2-enforce-sse-kms-correctly">2. Enforce SSE-KMS, correctly</h2>
+<p>The widely copied version:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#79B8FF">  "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Deny"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Principal"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:PutObject"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Resource"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"arn:aws:s3:::my-bucket/*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Condition"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">    "StringNotEquals"</span><span style="color:#E1E4E8">: { </span><span style="color:#79B8FF">"s3:x-amz-server-side-encryption"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"aws:kms"</span><span style="color:#E1E4E8"> }</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p><strong>Since January 2023, S3 encrypts every new object with SSE-S3 by default.</strong> A
+client that sends no encryption header gets an encrypted object and sends no
+<code>s3:x-amz-server-side-encryption</code> value. Under <code>StringNotEquals</code>, an <strong>absent
+key does not match</strong>, so the condition is false, so the Deny does not apply. The
+policy written to require KMS permits every upload that does not mention
+encryption, which after 2023 is most of them.</p>
+<p>The working version needs both halves:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="color:#E1E4E8">[</span></span>
+<span class="line"><span style="color:#E1E4E8">  {</span></span>
+<span class="line"><span style="color:#79B8FF">    "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"DenyMissingEncryptionHeader"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Deny"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Principal"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:PutObject"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Resource"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"arn:aws:s3:::my-bucket/*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Condition"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">      "Null"</span><span style="color:#E1E4E8">: { </span><span style="color:#79B8FF">"s3:x-amz-server-side-encryption"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"true"</span><span style="color:#E1E4E8"> }</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">  },</span></span>
+<span class="line"><span style="color:#E1E4E8">  {</span></span>
+<span class="line"><span style="color:#79B8FF">    "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"DenyWrongEncryptionAlgorithm"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Deny"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Principal"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:PutObject"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Resource"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"arn:aws:s3:::my-bucket/*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Condition"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">      "StringNotEquals"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">        "s3:x-amz-server-side-encryption"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"aws:kms"</span></span>
+<span class="line"><span style="color:#E1E4E8">      }</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">  },</span></span>
+<span class="line"><span style="color:#E1E4E8">  {</span></span>
+<span class="line"><span style="color:#79B8FF">    "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"DenyWrongKey"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Deny"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Principal"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:PutObject"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Resource"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"arn:aws:s3:::my-bucket/*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">    "Condition"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">      "StringNotEquals"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">        "s3:x-amz-server-side-encryption-aws-kms-key-id"</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#9ECBFF">          "arn:aws:kms:eu-west-1:111122223333:key/abcd-1234"</span></span>
+<span class="line"><span style="color:#E1E4E8">      }</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"><span style="color:#E1E4E8">]</span></span></code></pre>
+<p><code>Null</code> set to <code>"true"</code> means “this key is absent from the request”, which is the
+statement that catches a client sending no header at all.</p>
+<p><strong>These have to be separate statements.</strong> Conditions inside a single block
+combine with <strong>AND</strong>, so putting the <code>Null</code> test next to the <code>StringNotEquals</code>
+would deny only requests that are both missing the header and setting it to
+something other than KMS, which is no request at all. “No header” and “the wrong
+algorithm” are two different uploads and each needs its own Deny.</p>
+<p>Then set <strong>S3 Bucket Keys</strong> on the bucket. Without them, SSE-KMS makes a KMS API
+call per object, which shows up as both latency and a KMS bill that surprises
+people at volume.</p>
+<h2 id="3-cloudfront-with-origin-access-control">3. CloudFront, with origin access control</h2>
+<p>OAC replaced OAI. If your policy contains the string
+<code>CloudFront Origin Access Identity</code>, it is the legacy form:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#79B8FF">  "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"AllowCloudFrontServicePrincipal"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Allow"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Principal"</span><span style="color:#E1E4E8">: { </span><span style="color:#79B8FF">"Service"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"cloudfront.amazonaws.com"</span><span style="color:#E1E4E8"> },</span></span>
+<span class="line"><span style="color:#79B8FF">  "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:GetObject"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Resource"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"arn:aws:s3:::my-bucket/*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Condition"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">    "StringEquals"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">      "AWS:SourceArn"</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#9ECBFF">        "arn:aws:cloudfront::111122223333:distribution/E1ABCDEFGHIJKL"</span></span>
+<span class="line"><span style="color:#E1E4E8">    }</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p><strong>The <code>AWS:SourceArn</code> condition is the whole security of this pattern.</strong> Without
+it you have granted the CloudFront service principal read access, and the
+CloudFront service principal is shared by every CloudFront distribution in every
+AWS account. Anyone could point a distribution at your bucket. This is the
+confused deputy problem, and the condition is what closes it.</p>
+<p>Keep Block Public Access fully on with this pattern. That is the point of it:
+the bucket is private and only the distribution can read it.</p>
+<h2 id="4-cross-account-read">4. Cross-account read</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#79B8FF">  "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"AllowPartnerAccountRead"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Allow"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Principal"</span><span style="color:#E1E4E8">: { </span><span style="color:#79B8FF">"AWS"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"arn:aws:iam::444455556666:role/partner-reader"</span><span style="color:#E1E4E8"> },</span></span>
+<span class="line"><span style="color:#79B8FF">  "Action"</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">"s3:GetObject"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"s3:ListBucket"</span><span style="color:#E1E4E8">],</span></span>
+<span class="line"><span style="color:#79B8FF">  "Resource"</span><span style="color:#E1E4E8">: [</span></span>
+<span class="line"><span style="color:#9ECBFF">    "arn:aws:s3:::my-bucket"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#9ECBFF">    "arn:aws:s3:::my-bucket/*"</span></span>
+<span class="line"><span style="color:#E1E4E8">  ]</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p>Three things that are not obvious:</p>
+<p><strong>A bucket policy alone is not enough.</strong> Cross-account access needs a grant on
+both sides. The other account’s identity policy must also allow the action.
+Neither one grants by itself, and the failure is an AccessDenied that looks like
+a bucket policy problem from your side.</p>
+<p><strong>Name the role, not the account root.</strong> <code>arn:aws:iam::444455556666:root</code> means
+every principal in that account that has a matching identity policy. It is the
+form most examples use and it is far broader than intended.</p>
+<p><strong>Uploads are different from reads.</strong> If the partner writes objects, decide who
+owns them. With Object Ownership set to bucket owner enforced, which has been
+the default for new buckets since April 2023, you own everything written to your
+bucket and ACLs are ignored. On an older bucket the writing account owns the
+object and you can be unable to read your own data.</p>
+<p>For anything organisation-wide, <code>aws:PrincipalOrgID</code> is better than listing
+account ids, because it does not need updating when an account is added.</p>
+<h2 id="5-vpc-endpoint-only">5. VPC endpoint only</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#79B8FF">  "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"DenyOutsideVpce"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Deny"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Principal"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Resource"</span><span style="color:#E1E4E8">: [</span></span>
+<span class="line"><span style="color:#9ECBFF">    "arn:aws:s3:::my-bucket"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#9ECBFF">    "arn:aws:s3:::my-bucket/*"</span></span>
+<span class="line"><span style="color:#E1E4E8">  ],</span></span>
+<span class="line"><span style="color:#79B8FF">  "Condition"</span><span style="color:#E1E4E8">: {</span></span>
+<span class="line"><span style="color:#79B8FF">    "StringNotEqualsIfExists"</span><span style="color:#E1E4E8">: { </span><span style="color:#79B8FF">"aws:SourceVpce"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"vpce-0abc123def456"</span><span style="color:#E1E4E8"> }</span></span>
+<span class="line"><span style="color:#E1E4E8">  }</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p><strong><code>IfExists</code> is the whole difference here.</strong> With a plain <code>StringNotEquals</code>, the
+absent-key rule applies: a request that did not come through any VPC endpoint
+carries no <code>aws:SourceVpce</code>, the condition is false, and the Deny does not apply.
+The statement written to keep the internet out is the one the internet walks
+past.</p>
+<p><code>StringNotEqualsIfExists</code> evaluates <strong>true</strong> when the key is absent, so the Deny
+applies to a request from a different endpoint and to a request from no endpoint
+alike. That is the behaviour people believe they are getting from the plain form.</p>
+<p>Read this one carefully before deploying it, because it is also the pattern most
+likely to lock you out: the stricter version denies the console session you
+would use to undo it.</p>
+<p>Use <code>aws:SourceVpc</code> instead if you want any endpoint in a given VPC rather than
+one specific endpoint. And note that <code>aws:SourceIp</code> does not do this job: traffic
+through a gateway endpoint has no public source IP, which is the third failure
+mode in
+<a href="/blog/s3-bucket-policy-that-denies-nothing">the bucket policy that denies nothing</a>.</p>
+<p>Always leave yourself a break-glass path. An <code>ArnLike</code> exemption on a
+break-glass role, or an <code>aws:PrincipalArn</code> condition naming your admin role, is
+the difference between a tight policy and an incident.</p>
+<h2 id="6-public-read-when-you-actually-mean-it">6. Public read, when you actually mean it</h2>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="json"><code><span class="line"><span style="color:#E1E4E8">{</span></span>
+<span class="line"><span style="color:#79B8FF">  "Sid"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"PublicReadForStaticSite"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Effect"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"Allow"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Principal"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"*"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Action"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"s3:GetObject"</span><span style="color:#E1E4E8">,</span></span>
+<span class="line"><span style="color:#79B8FF">  "Resource"</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">"arn:aws:s3:::my-public-assets/*"</span></span>
+<span class="line"><span style="color:#E1E4E8">}</span></span></code></pre>
+<p>This does nothing while Block Public Access is on, and Block Public Access is on
+by default for every bucket created since April 2023. You have to turn it off
+deliberately, and the policy sits there granting nothing until somebody does.</p>
+<p>That is worth knowing in both directions. It is why so many alarming-looking
+policies are harmless, and it is why the harmless-looking ones become an
+incident the day an unrelated change flips the account setting.</p>
+<p><strong>For a static site, prefer pattern 3.</strong> CloudFront with OAC gives you TLS, a
+cache, and a bucket that is never public. Direct public read on a bucket is
+correct for a small number of genuinely open datasets and almost nothing else.</p>
+<p>Note the <code>Action</code> is <code>s3:GetObject</code> only. Adding <code>s3:ListBucket</code> to a public
+policy makes your object keys enumerable, which turns “you need to know the URL”
+into “here is the index”.</p>
+<h2 id="the-wrong-instinct-add-another-deny">The wrong instinct: add another Deny</h2>
+<p>When a policy is not restricting what it should, the reflex is another Deny
+statement. It usually makes the document harder to reason about without closing
+anything, because the new statement carries the same absent-key or
+literal-match problem as the first.</p>
+<p>Evaluation order explains why:</p>
+<ol>
+<li>An explicit <strong>Deny</strong> anywhere wins, always.</li>
+<li>Otherwise an explicit <strong>Allow</strong> grants.</li>
+<li>Otherwise, implicit deny.</li>
+</ol>
+<p>A Deny that does not match contributes nothing, and stacking more of them adds
+statements that also do not match. The reliable structure is a small number of
+narrow Allows plus one well-tested Deny for the guardrails you cannot express as
+an absence.</p>
+<p>And the bucket policy is one input among several. The effective permission is the
+intersection of the identity policy, the bucket policy, any permissions boundary,
+any SCP, and Block Public Access. Reading one document tells you what it permits,
+not what is possible.</p>
+<h2 id="where-to-put-each-rule">Where to put each rule</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Rule</th><th>Bucket policy</th><th>Identity policy</th><th>SCP</th></tr></thead><tbody><tr><td>HTTPS only</td><td>Yes</td><td>No</td><td>Also, org-wide</td></tr><tr><td>Encryption required</td><td>Yes</td><td>No</td><td>Also, org-wide</td></tr><tr><td>Who may read this bucket</td><td>Yes</td><td>Yes, both needed cross-account</td><td>No</td></tr><tr><td>What one team may do</td><td>No</td><td>Yes</td><td>No</td></tr><tr><td>“No public buckets, ever”</td><td>No</td><td>No</td><td><strong>Yes</strong></td></tr></tbody></table>
+<p>The last row is the one people get wrong. A bucket policy is editable by whoever
+owns the bucket, so it cannot enforce a rule against that person. Organisational
+guardrails belong in an SCP or in Block Public Access at the account level, where
+the bucket owner cannot remove them.</p>
+<h2 id="when-a-permissive-policy-is-fine">When a permissive policy is fine</h2>
+<p><strong>A genuinely public dataset is genuinely public.</strong> Open data, public artefacts,
+a static site’s assets. The risk of public read on a bucket containing only
+things you published is not zero, but it is bounded by what you put in it. Keep
+that bucket separate from everything else and the decision stays simple.</p>
+<p><strong>A wide policy behind a tight network boundary</strong> is a reasonable trade for
+internal tooling, as long as it is a deliberate trade and not the result of
+nobody wanting to work out the narrow version.</p>
+<p><strong>Do not add conditions you cannot test.</strong> An unverified <code>aws:SourceIp</code> list
+maintained by hand across three environments will eventually deny production and
+allow a laptop. A policy nobody understands is not a control.</p>
+<h2 id="the-short-version">The short version</h2>
+<ul>
+<li><strong>Always both ARNs.</strong> Bucket-level actions need the bucket ARN, object-level
+need <code>/*</code>.</li>
+<li><code>aws:SecureTransport</code> is <strong>always present</strong>, so the HTTPS Deny works on
+anonymous requests. Most condition keys are not.</li>
+<li>A Deny on <code>s3:x-amz-server-side-encryption</code> <strong>does nothing on its own</strong> since
+S3 started encrypting by default in January 2023. Add a <code>Null</code> condition.</li>
+<li>CloudFront OAC without an <strong><code>AWS:SourceArn</code> condition</strong> grants read to every
+CloudFront distribution in AWS.</li>
+<li>Cross-account needs a grant <strong>on both sides</strong>, and naming <code>:root</code> is far
+broader than naming the role.</li>
+<li>A VPC endpoint Deny with the <code>Null</code> condition inverted <strong>locks you out of your
+own bucket</strong>.</li>
+<li>Public read grants nothing while <strong>Block Public Access</strong> is on, which is the
+default since April 2023.</li>
+<li>Conditions inside one block combine with <strong>AND</strong>. Different failures need
+different statements.</li>
+</ul>
+<p>The <a href="/s3-bucket-policy-generator">S3 bucket policy generator</a> produces these
+patterns with the guardrails attached: HTTPS-only, SSE-KMS with the <code>Null</code>
+condition, VPC endpoint and organisation scoping, for private, CloudFront,
+cross-account and public-read buckets. Every policy it emits is run back through
+the <a href="/s3-bucket-policy-analyzer">bucket policy analyzer</a> on the way out, so the
+answer to “is this bucket public” is computed rather than claimed. Both run
+entirely in your browser.</p> </div> <aside class="mt-14 border-t border-ink-200 pt-8"> <h2 class="text-lg font-semibold tracking-tight text-ink-900">Tools for this</h2> <p class="mt-2 text-sm leading-relaxed text-ink-600">
+Everything here runs in your browser. Nothing you paste is uploaded.
+</p> <ul class="mt-5 space-y-3"> <li class="text-sm leading-relaxed text-ink-700"> <a href="/s3-bucket-policy-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS S3 Bucket Policy Generator </a>  pick a pattern, get a safe policy.
+</li> <li class="text-sm leading-relaxed text-ink-700"> <a href="/s3-bucket-policy-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS S3 Bucket Policy Analyzer </a>  is this bucket actually public?.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/iam-policy-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS IAM Policy Validator &amp; Analyzer </a>  valid json? and what does it grant?.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/iam-policy-evaluator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS IAM Policy Evaluator </a>  is this actually allowed?.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/s3-lifecycle-policy-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS S3 Lifecycle Policy Analyzer </a>  minimum durations you still pay.
+</li> </ul> <a href="/category/aws" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All aws tools
+<span aria-hidden="true">&rarr;</span> </a> </aside> </article>  </main> <footer class="mt-24 border-t border-ink-200 bg-ink-50"> <div class="mx-auto max-w-7xl px-6 py-14"> <div class="flex flex-wrap items-baseline justify-between gap-3"> <h2 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+Browse by category
+</h2> <a href="/tools" class="text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All tools
+</a> </div> <ul class="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3"> <li> <a href="/category/kubernetes" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kubernetes </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Validate the manifests you have, or generate the one you need. </span> </a> </li><li> <a href="/category/kafka" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kafka </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The config that decides whether a message survives, and the bytes on the wire. </span> </a> </li><li> <a href="/category/terraform" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Terraform </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Check it parses, and format it the way terraform fmt would. </span> </a> </li><li> <a href="/category/docker" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Docker </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> What the image will actually do once it is built and running. </span> </a> </li><li> <a href="/category/redis" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Redis </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which slot a key lands in, and what the bytes on the wire actually say. </span> </a> </li><li> <a href="/category/mcp" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> MCP </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Why the server will not start, and what the client actually sees. </span> </a> </li><li> <a href="/category/ai" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AI infrastructure </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The bytes on the wire, the schema the API accepts, and what it costs. </span> </a> </li><li> <a href="/category/web" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Web security </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The headers that decide what a browser will let your page do. </span> </a> </li><li> <a href="/category/aws" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AWS </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Policies and buckets: who can actually reach what. </span> </a> </li><li> <a href="/category/data" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Data formats </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Is it valid, where exactly is it wrong, and what does it become. </span> </a> </li><li> <a href="/category/encoding" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Encode &amp; decode </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Read what an encoded string actually says, and what it cost to get there. </span> </a> </li><li> <a href="/category/cryptography" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cryptography </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which algorithm for which job, and what each digest is safe for. </span> </a> </li><li> <a href="/category/secrets" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Identifiers </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Generate a value that has to be unique, and understand what it encodes. </span> </a> </li><li> <a href="/category/general" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Networking &amp; scheduling </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The things you end up looking up on some ad-filled site instead. </span> </a> </li><li> <a href="/category/cloud" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cost &amp; compliance </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Where the money goes, and how far along your controls already are. </span> </a> </li> </ul> <div class="mt-12 border-t border-ink-200 pt-6"> <p class="text-sm leading-relaxed text-ink-600">
+Free, open to everyone, and paid for with time. Nothing here is sold,
+        and nothing you paste ever leaves your browser.
+</p> <div class="mt-4 flex flex-col gap-3 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between"> <p>
+&copy; 2026 CloudOps Toolkit. Everything here runs in your browser.
+</p> <ul class="flex flex-wrap items-center gap-x-1 gap-y-1"> <li class="flex items-center gap-1">  <a href="/privacy" class="transition hover:text-ink-900"> Privacy </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/terms" class="transition hover:text-ink-900"> Terms </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/contact" class="transition hover:text-ink-900"> Contact </a> </li> </ul> </div> </div> </div> </footer> </body></html> 

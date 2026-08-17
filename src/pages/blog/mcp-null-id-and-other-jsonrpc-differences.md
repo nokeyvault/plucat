@@ -207,8 +207,8 @@ has a way of stopping being true.
 - A tool failure is `isError: true` in a **result**, so the model can see it.
 
 Paste a frame into the
-[MCP JSON-RPC message validator](/mcp-jsonrpc-message-validator/) and it reports
+[MCP JSON-RPC message validator](/mcp-jsonrpc-message-validator) and it reports
 what the message is and which of the MCP-specific rules it breaks. For the
 session-scoped rules, id reuse and handshake ordering, the
-[stdio session debugger](/mcp-stdio-session-debugger/) reads a whole log, because
+[stdio session debugger](/mcp-stdio-session-debugger) reads a whole log, because
 one message cannot tell you about the one before it.

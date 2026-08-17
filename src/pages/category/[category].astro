@@ -2,6 +2,7 @@
 import Base from "../../layouts/Base.astro";
 import { SITE_NAME } from "../../consts";
 import { TOOL_CATEGORIES, TOOLS } from "../../data/tools";
+import { postsForCategory, formatPostDate } from "../../data/blog";
 
 // One page per category. These exist because the nav dropdown had grown to
 // twenty-five entries and become a wall, and because "kubernetes tools" is a
@@ -27,6 +28,12 @@ const { category } = Astro.props;
 const tools = TOOLS.filter((t) => t.category === category.key);
 const live = tools.filter((t) => t.status === "live");
 const soon = tools.filter((t) => t.status === "soon");
+
+// Posts about any tool in this category, resolved through the registry rather
+// than tagged by hand. A category page that only lists tools is a menu: there
+// is nothing on it to quote and no route into the long-form writing that was
+// produced to support these exact tools.
+const posts = postsForCategory(category.key);
 
 const jsonLd = [
   {
@@ -72,28 +79,33 @@ const jsonLd = [
       <p class="mt-5 max-w-3xl text-lg leading-relaxed text-ink-600">
         {category.blurb}
       </p>
+      <p class="mt-4 max-w-3xl leading-relaxed text-ink-600">
+        {category.intro}
+      </p>
+      <!-- No tool count here. It was drafted with one and removed: a number
+           about how much exists is not something this site advertises, and the
+           reasoning is recorded against the nav dropdown in Nav.astro. -->
+      <p class="mt-4 max-w-3xl text-sm leading-relaxed text-ink-500">
+        Free, with no sign-up. Every one runs entirely in your browser: nothing
+        you paste is uploaded, and there is no server to send it to.
+      </p>
 
     </div>
   </section>
 
   <section class="mx-auto max-w-5xl px-6 pb-16">
-    <div class="grid gap-5 sm:grid-cols-2">
+    <div class="category-grid grid gap-5 sm:grid-cols-2">
       {
         live.map((tool) => (
-          <a
-            href={`/${tool.slug}`}
-            class="card-lift group rounded-2xl border border-ink-200 bg-white p-6 shadow-sm hover:border-brand-300 hover:shadow-lg hover:shadow-ink-900/8"
-          >
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+          <a href={`/${tool.slug}`} class="card-lift">
+            <span>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d={tool.icon} />
               </svg>
             </span>
-            <h2 class="mt-4 text-base font-semibold tracking-tight text-ink-900">
-              {tool.name}
-            </h2>
-            <p class="mt-1 text-sm font-medium text-brand-700">{tool.tagline}</p>
-            <p class="mt-2 text-sm leading-relaxed text-ink-600">{tool.description}</p>
+            <h2>{tool.name}</h2>
+            <p>{tool.tagline}</p>
+            <p>{tool.description}</p>
           </a>
         ))
       }
@@ -121,6 +133,35 @@ const jsonLd = [
       )
     }
 
+    {
+      posts.length > 0 && (
+        <>
+          <h2 class="mt-14 text-xl font-semibold tracking-tight text-ink-900">
+            Reading on {category.name.toLowerCase()}
+          </h2>
+          <p class="mt-2 max-w-3xl text-sm leading-relaxed text-ink-600">
+            The problems these tools check for, argued out at length.
+          </p>
+          <div class="mt-5 grid gap-4 sm:grid-cols-2">
+            {posts.map((post) => (
+              <a
+                href={post.url}
+                class="card-lift rounded-2xl border border-ink-200 bg-white p-5 shadow-sm hover:border-brand-300 hover:shadow-lg hover:shadow-ink-900/8"
+              >
+                <span class="block text-sm font-semibold text-ink-900">{post.title}</span>
+                <span class="mt-2 block text-sm leading-relaxed text-ink-600">
+                  {post.description}
+                </span>
+                <span class="mt-3 block text-xs text-ink-500">
+                  {formatPostDate(post.updatedDate ?? post.pubDate)}
+                </span>
+              </a>
+            ))}
+          </div>
+        </>
+      )
+    }
+
     <h2 class="mt-14 text-xs font-semibold uppercase tracking-wider text-ink-500">
       Other categories
     </h2>
@@ -139,3 +180,66 @@ const jsonLd = [
   </section>
 
 </Base>
+
+<!--
+  Plain CSS for the tool cards, matching what /tools and the homepage hub do and
+  for the same measured reason. The Kafka category renders 73 of these cards, so
+  the per-element utilities were 44.7 kB of class attributes on a 126 kB page.
+
+  This page had headroom before the intro paragraph and the reading strip were
+  added; Kafka went to 123 kB and broke the ratchet at one page over 120 kB. The
+  markup earns its place, so the cost is paid here rather than by dropping it.
+
+  `card-lift` stays as a class on the anchor: it is a shared site-wide
+  interaction defined in global.css, not a repeated utility, so it costs 10
+  bytes a card and is the same rule everywhere it appears.
+-->
+<style is:global>
+  .category-grid > a {
+    border-radius: 1rem;
+    border: 1px solid var(--color-ink-200);
+    background-color: var(--color-white);
+    padding: 1.5rem;
+    /* The utility form was shadow-sm plus hover:shadow-lg hover:shadow-ink-900/8.
+       Written literally as rgb(0 0 0 / 0.05) the build minified it to #0000000d,
+       a hardcoded black that does not follow the theme, so both shadows are
+       mixed from --color-ink-900 instead. That is also what the hover utility
+       asked for and it costs nothing per card. */
+    box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-ink-900) 5%, transparent);
+  }
+  .category-grid > a:hover {
+    border-color: var(--color-brand-300);
+    box-shadow:
+      0 10px 15px -3px color-mix(in oklab, var(--color-ink-900) 8%, transparent),
+      0 4px 6px -4px color-mix(in oklab, var(--color-ink-900) 8%, transparent);
+  }
+  .category-grid > a > span {
+    display: flex;
+    height: 2.5rem;
+    width: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    background-color: var(--color-brand-50);
+    color: var(--color-brand-600);
+  }
+  .category-grid > a > h2 {
+    margin-top: 1rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--color-ink-900);
+  }
+  .category-grid > a > p:first-of-type {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-brand-700);
+  }
+  .category-grid > a > p:last-of-type {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.625;
+    color: var(--color-ink-600);
+  }
+</style>

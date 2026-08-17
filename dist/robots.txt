@@ -1,6 +1,84 @@
+# Everything is open to everything, and that is a decision rather than a default.
+#
+# The AI crawlers are named explicitly below even though "User-agent: *" already
+# allows them. Being explicit is the point: a reader can see the position was
+# taken rather than inherited, and a future edit to the wildcard cannot silently
+# change it.
+#
+# The reasoning, recorded 2026-08-17. This site has no ads, no paywall, no
+# tracking and nothing to sell, so a page view is worth almost nothing on its
+# own. What is worth something is being the answer somebody arrives at, whether
+# that is through a search result or through an assistant citing the tool by
+# name. Blocking the AI crawlers would trade a citation we want for a page view
+# we do not monetise, which is the wrong side of the trade for this site
+# specifically. A publisher funded by impressions should reach the opposite
+# conclusion from the same facts.
+#
+# Nothing here is confidential: every page is a tool that runs in the visitor's
+# browser, and the thing worth protecting is what visitors PASTE, which never
+# leaves their machine and so can never be crawled.
+
 User-agent: *
+Allow: /
+
+# Search
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# Answer engines and model training. Google-Extended governs Gemini and AI
+# Overviews grounding, and is separate from Googlebot: allowing one does not
+# allow the other.
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: CCBot
 Allow: /
 
 # The Sitemap directive has to be an absolute URL, so it hardcodes the
 # production origin rather than following the SITE override.
 Sitemap: https://www.cloudopstoolkit.com/sitemap.xml
+
+# Not a standard directive, and harmless where it is not understood. The two
+# files are the site as plain text: an index of every tool, and the full content.
+# See llmstxt.org.
+# LLM-Index: https://www.cloudopstoolkit.com/llms.txt
+# LLM-Full: https://www.cloudopstoolkit.com/llms-full.txt

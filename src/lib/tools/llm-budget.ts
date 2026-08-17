@@ -285,11 +285,13 @@ export function planContextWindow(input: string): AnalysisResult {
   const bar = (n: number) => "#".repeat(Math.max(0, Math.round(n / context * 40)));
 
   const breakdown = [
-    `${model.label} — ${int(context)} token window`,
+    `${model.label}: ${int(context)} token window`,
     "",
     ...rows.map(([label, v]) =>
       `${label.padEnd(width)}  ${int(v).padStart(9)}  ${(v / context * 100).toFixed(1).padStart(5)}%  ${bar(v)}`),
-    `${"—".repeat(width)}  ${"—".repeat(9)}`,
+    // A rule made of em dashes is still em dashes, and the house rule is
+    // literal. Hyphens draw the same line and survive a grep for the character.
+    `${"-".repeat(width)}  ${"-".repeat(9)}`,
     `${"Prompt total".padEnd(width)}  ${int(promptTokens).padStart(9)}  ${(promptTokens / context * 100).toFixed(1).padStart(5)}%`,
     `${"Reserved for output".padEnd(width)}  ${int(maxTokens).padStart(9)}  ${(maxTokens / context * 100).toFixed(1).padStart(5)}%`,
     `${"Headroom".padEnd(width)}  ${int(headroom).padStart(9)}  ${(headroom / context * 100).toFixed(1).padStart(5)}%`,
@@ -534,7 +536,7 @@ export function calculateApiCost(input: string): AnalysisResult {
   if (!usedOwnRate) findings.push(tableCaveat(model));
 
   const lines = [
-    `${model.label}${usedOwnRate ? " (your rates)" : ""} — ${int(requests)} request${requests === 1 ? "" : "s"}`,
+    `${model.label}${usedOwnRate ? " (your rates)" : ""}: ${int(requests)} request${requests === 1 ? "" : "s"}`,
     "",
     `                        per request        total`,
     `Input       $${inputRate.toFixed(2).padStart(6)}/Mtok  ${int(inputTokens).padStart(10)}  ${usd(inCost).padStart(11)}`,

@@ -25,7 +25,7 @@ import type { Outcome, PolicyKind } from "../lib/tools/iam-evaluate";
 // This file held exactly one shape until 2026-08-01: the IAM policy evaluator's,
 // with `request` and `policies` fields baked into the type. It was described in
 // NEXT-SESSION.md as "the mechanism" for form-shaped tools generally, and it was
-// not one — it was the evaluator's own scenario format, and nothing else could
+// not one: it was the evaluator's own scenario format, and nothing else could
 // use it without inventing an action and a resource it does not have.
 //
 // So `kind` discriminates. `policy` is the evaluator, unchanged. `form` serves
@@ -108,6 +108,57 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
   // calls generateRedisConf with hand-written text, and an engine that trusts its
   // caller because today's UI happens to be a dropdown is one UI change from
   // being wrong.
+  // Each of these demonstrates one of the four errors the tool exists for, and
+  // each one is a configuration somebody actually types. The 128k case is the
+  // important one: it is the only scenario where the KV cache is larger than
+  // the weights, which is the claim every rule of thumb in circulation misses.
+  "gpu-vram-calculator": [
+    {
+      kind: "form",
+      label: "70B at q4 on one 24 GB card",
+      shows:
+        "The most-asked configuration, and it does not fit. The weights alone are 39.8 GiB against 24 GiB of card, so the answer is not close and no amount of KV quantisation reaches it.",
+      fields: {
+        model: "llama-3.1-70b", quant: "q4_K_M", "kv-quant": "fp16",
+        context: "8192", batch: "1", "gpu-vram": "24", "gpu-count": "1",
+      },
+      expectFinding: "VRAM-OVERFLOW",
+    },
+    {
+      kind: "form",
+      label: "8B at 128k context, where the cache wins",
+      shows:
+        "A small model that is nonetheless memory-bound. At 128k tokens the KV cache is several times the size of the quantised weights, so sizing from the model card is sizing for the wrong number.",
+      fields: {
+        model: "llama-3.1-8b", quant: "q4_K_M", "kv-quant": "fp16",
+        context: "131072", batch: "1", "gpu-vram": "24", "gpu-count": "1",
+      },
+      expectFinding: "VRAM-KV-EXCEEDS-WEIGHTS",
+    },
+    {
+      kind: "form",
+      label: "Sixteen GPUs, eight KV heads",
+      shows:
+        "Splitting further to gain memory and losing it instead. A KV head cannot be split across two devices, so past eight GPUs the heads are replicated and the cache grows with the GPU count.",
+      fields: {
+        model: "llama-3.1-70b", quant: "q4_K_M", "kv-quant": "fp16",
+        context: "8192", batch: "1", "gpu-vram": "80", "gpu-count": "16",
+      },
+      expectFinding: "VRAM-TP-REPLICATES-KV",
+    },
+    {
+      kind: "form",
+      label: "Six GPUs, which vLLM will refuse",
+      shows:
+        "64 attention heads do not divide by 6. Tensor parallelism splits heads across devices, so this fails at startup with an arithmetic error rather than running slowly.",
+      fields: {
+        model: "llama-3.1-70b", quant: "q4_K_M", "kv-quant": "fp16",
+        context: "8192", batch: "1", "gpu-vram": "48", "gpu-count": "6",
+      },
+      expectFinding: "VRAM-TP-INDIVISIBLE",
+    },
+  ],
+
   "redis-conf-generator": [
     {
       kind: "form",

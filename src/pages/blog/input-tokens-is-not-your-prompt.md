@@ -239,7 +239,7 @@ profiles, which is usually the comparison you actually wanted.
 - Alert on `cache_read_input_tokens` going to zero. It catches the whole class.
 - Cached tokens are cheap and still count in full against your rate limit.
 
-The [LLM API cost calculator](/llm-api-cost-calculator/) prices cache reads and
+The [LLM API cost calculator](/llm-api-cost-calculator) prices cache reads and
 writes as separate lines rather than folding them into input, and takes your own
 rates rather than a published table, because rates change and a static page
 cannot notice. It will not count tokens for you: that needs the provider's

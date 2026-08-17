@@ -3,6 +3,7 @@ layout: ../../layouts/BlogPost.astro
 title: "The S3 bucket policy that reads like a lockdown and denies nothing"
 description: "A Deny with a condition on a key anonymous requests do not carry. NotPrincipal that exempts the wrong identity. An IP allow-list that VPC endpoint traffic walks past. Each reads as a restriction and permits what it was written to stop."
 pubDate: "2026-07-30"
+updatedDate: "2026-08-17"
 tool: "s3-bucket-policy-analyzer"
 ---
 
@@ -212,7 +213,14 @@ otherwise.
 finds real broken grants as well as real over-grants.
 
 **6. Test with the policy simulator**, using the assumed-role session ARN rather
-than the role ARN, because that is what actually arrives.
+than the role ARN, because that is what actually arrives. If you want to see the
+evaluation order applied to a specific request without an AWS account in front
+of you, the [IAM policy evaluator](/iam-policy-evaluator) answers allow or deny
+for one principal, action and resource against the documents you paste, and
+names the statement that decided it. The
+[ARN decoder](/aws-arn-decoder) is the quickest way to check that a session ARN
+is the shape you think it is, since `assumed-role` ARNs do not look like the
+role ARNs people paste by mistake.
 
 ## When a permissive policy is fine
 
@@ -243,7 +251,7 @@ sync. Decide which layer owns the decision.
 - The effective permission is the intersection of five things. Read them all, or
   run Access Analyzer.
 
-The [S3 bucket policy analyzer](/s3-bucket-policy-analyzer/) evaluates a policy
+The [S3 bucket policy analyzer](/s3-bucket-policy-analyzer) evaluates a policy
 and reports who can actually read, write and list, plus the guardrails it is
 missing: HTTPS-only, SSE-KMS enforcement, and the VPC endpoint and organisation
 conditions above. It runs entirely in your browser, which is the point when the

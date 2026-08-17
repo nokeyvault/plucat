@@ -862,8 +862,8 @@ export const REDIS_CONF_SECTIONS: SpecSection[] = [
         label: "Role",
         type: "select",
         options: [
-          { value: "cache", label: "Cache — data can be rebuilt" },
-          { value: "datastore", label: "Datastore — losing it is data loss" },
+          { value: "cache", label: "Cache: data can be rebuilt" },
+          { value: "datastore", label: "Datastore: losing it is data loss" },
         ],
         value: "cache",
         hint: "A cache defaults to allkeys-lru with no AOF. A datastore defaults to noeviction with AOF on.",

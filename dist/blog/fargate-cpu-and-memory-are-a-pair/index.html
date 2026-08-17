@@ -1,0 +1,298 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><script>
+      try {
+        var t = localStorage.getItem("cot-theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {
+        /* Storage can throw in private mode or with cookies blocked. The
+           system preference is a perfectly good answer, so fall through. */
+      }
+    </script><meta name="generator" content="Astro v5.18.2"><!-- Preloaded because the browser cannot otherwise know it needs this until
+         it has downloaded and parsed the stylesheet that declares the
+         @font-face, which is one round trip too late for text that is already
+         laid out. `crossorigin` is REQUIRED even though this is same-origin:
+         fonts are fetched in CORS mode, and a preload without it is treated as
+         a different request, so the font downloads twice and neither hit warms
+         the other. --><link rel="preload" href="/_astro/inter-latin-wght-normal.Dx4kXJAl.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/og.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#fafaf9"><title>Fargate CPU and memory are a pair, not two numbers | CloudOps Toolkit</title><meta name="description" content="RegisterTaskDefinition rejects most CPU and memory combinations, and the error names one value rather than the pairing. The legal table, why 3 GB with 1 vCPU fails, and the sizing decisions the table quietly makes for you."><link rel="canonical" href="https://www.cloudopstoolkit.com/blog/fargate-cpu-and-memory-are-a-pair"><meta name="robots" content="index, follow"><meta name="googlebot" content="index, follow"><meta property="og:type" content="website"><meta property="og:site_name" content="CloudOps Toolkit"><meta property="og:title" content="Fargate CPU and memory are a pair, not two numbers | CloudOps Toolkit"><meta property="og:description" content="RegisterTaskDefinition rejects most CPU and memory combinations, and the error names one value rather than the pairing. The legal table, why 3 GB with 1 vCPU fails, and the sizing decisions the table quietly makes for you."><meta property="og:url" content="https://www.cloudopstoolkit.com/blog/fargate-cpu-and-memory-are-a-pair"><meta property="og:locale" content="en_US"><meta property="og:image" content="https://www.cloudopstoolkit.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CloudOps Toolkit: Free browser tools for cloud config"><meta name="twitter:image" content="https://www.cloudopstoolkit.com/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Fargate CPU and memory are a pair, not two numbers | CloudOps Toolkit"><meta name="twitter:description" content="RegisterTaskDefinition rejects most CPU and memory combinations, and the error names one value rather than the pairing. The legal table, why 3 GB with 1 vCPU fails, and the sizing decisions the table quietly makes for you."><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"CloudOps Toolkit","url":"https://www.cloudopstoolkit.com/","description":"Free browser tools for Kubernetes, Kafka, Redis, Docker and Terraform config. Validate, generate and decode. Nothing you paste is ever uploaded."}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Fargate CPU and memory are a pair, not two numbers","description":"RegisterTaskDefinition rejects most CPU and memory combinations, and the error names one value rather than the pairing. The legal table, why 3 GB with 1 vCPU fails, and the sizing decisions the table quietly makes for you.","datePublished":"2026-08-17","dateModified":"2026-08-17","publisher":{"@type":"Organization","name":"CloudOps Toolkit"}}</script><link rel="stylesheet" href="/_astro/crashloopbackoff-is-not-an-error.BbDGiGrN.css">
+<style>.prose-tools{color:var(--color-ink-700);line-height:1.75}.prose-tools h2{margin-top:2.5rem;margin-bottom:.75rem;font-size:1.25rem;font-weight:700;color:var(--color-ink-900)}.prose-tools h3{margin-top:2rem;margin-bottom:.5rem;font-size:1rem;font-weight:700;color:var(--color-ink-900)}.prose-tools p,.prose-tools ul,.prose-tools ol{margin-bottom:1.1rem}.prose-tools ul,.prose-tools ol{padding-left:1.25rem}.prose-tools ul{list-style:disc}.prose-tools ol{list-style:decimal}.prose-tools li{margin-bottom:.4rem}.prose-tools a{color:var(--color-brand-600);text-decoration:underline;text-underline-offset:2px}.prose-tools a:hover{color:var(--color-brand-700)}.prose-tools strong{color:var(--color-ink-900);font-weight:600}.prose-tools code{border-radius:.25rem;background-color:var(--color-ink-200);padding:.1rem .35rem;font-family:var(--font-mono);font-size:.85em;color:var(--color-brand-700)}.prose-tools pre{margin-bottom:1.25rem;overflow-x:auto;border-radius:.5rem;border:1px solid var(--color-ink-200);background-color:var(--color-ink-50);padding:1rem;font-size:.8125rem;line-height:1.7}.prose-tools pre code{background:none;padding:0;color:var(--color-ink-800)}.prose-tools blockquote{margin-bottom:1.25rem;border-left:2px solid var(--color-brand-500);padding-left:1rem;color:var(--color-ink-600)}.prose-tools table{width:100%;margin-bottom:1.25rem;border-collapse:collapse;font-size:.875rem}.prose-tools th,.prose-tools td{border-bottom:1px solid var(--color-ink-200);padding:.5rem .75rem;text-align:left}.prose-tools th{font-family:var(--font-mono);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-ink-500)}
+</style></head> <body class="min-h-screen"> <header class="sticky top-0 z-50 border-b border-ink-200/70 bg-white/80 backdrop-blur-md"> <nav class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6"> <a href="/" class="group flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"> <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-onfill shadow-sm shadow-brand-600/25" aria-hidden="true"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"> <path d="m5 8 4 4-4 4M12 16h7"></path> </svg> </span> CloudOps Toolkit </a> <div class="hidden items-center gap-6 md:flex"> <div class="relative" data-nav-menu> <button type="button" data-nav-menu-toggle aria-expanded="false" aria-haspopup="true" class="flex items-center gap-1 text-sm font-medium text-ink-600 transition hover:text-ink-900">
+Tools
+<svg class="h-4 w-4 transition-transform" data-nav-menu-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m6 9 6 6 6-6"></path> </svg> </button> <!-- Categories, not tools. Twenty-five entries was a wall rather than
+             a menu, and a category page answers "kubernetes tools" in a way the
+             hub covering everything never could.
+
+             No blurbs and no counts, both removed deliberately. The blurb under
+             every row turned a scannable list into a page of prose, which is
+             the thing that made this feel cluttered: at this size the category
+             name IS the description, and anyone who needs more detail is one
+             click from a page that has room for it. The counts went because
+             they are a number about how much exists, which is not something
+             this site advertises anywhere any more.
+
+             Separators rather than gaps. Two rules of alignment (a divider
+             between the columns, a hairline between rows) do the work that
+             whitespace alone was failing at. --> <div data-nav-menu-panel hidden class="absolute left-0 top-full z-50 w-[21rem] max-w-[calc(100vw-3rem)] pt-2 lg:w-[32rem]"> <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl shadow-ink-900/10"> <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-ink-100"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kubernetes </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kafka </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Terraform </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Docker </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Redis </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> MCP </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AI infrastructure </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Web security </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div><div class="divide-y divide-ink-100"> <a href="/category/aws" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AWS </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Data formats </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Encode &amp; decode </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cryptography </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Identifiers </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Networking &amp; scheduling </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cost &amp; compliance </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> </div> <!-- Points at /tools, not the homepage. This link has said "Browse
+                 every tool" since the dropdown was built, and until 2026-08-01
+                 it went to a hub that shows a fixed six per category and so
+                 linked 69 of them. The label was right and the target was
+                 wrong. --> <a href="/tools" class="flex items-center justify-center gap-1.5 border-t border-ink-200 bg-ink-50 px-4 py-2.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-100 hover:text-ink-900">
+Browse every tool
+<span aria-hidden="true">→</span> </a> </div> </div> </div> <a href="/blog" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> Blog </a><a href="/about" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> About </a> </div> <div class="ml-auto flex items-center gap-2 sm:gap-3"> <div data-search data-search-dismiss class="relative hidden md:block"> <label class="relative block"> <span class="sr-only">Search every tool</span> <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="11" cy="11" r="8"></circle> <path d="m21 21-4.3-4.3"></path> </svg> <input data-search-input type="search" autocomplete="off" spellcheck="false" placeholder="Search tools" class="w-44 rounded-xl border border-ink-200 bg-white py-2 pl-9 pr-8 text-sm text-ink-900 shadow-sm transition placeholder:text-ink-500 focus:w-64 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10 lg:w-56 lg:focus:w-80"> <button data-search-clear type="button" hidden class="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-500 transition hover:bg-ink-100 hover:text-ink-900">
+Esc
+</button> </label> <div data-search-results hidden class="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-[min(32rem,90vw)] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10"> <p data-search-summary class="text-xs font-semibold uppercase tracking-wide text-ink-500"></p> <div data-search-list class="mt-3 grid gap-2"></div> <p data-search-empty class="mt-2 text-sm leading-relaxed text-ink-600"></p> </div> </div> <!-- Theme toggle. Visible at every width, including mobile, because it
+           sits outside the hamburger: a setting you want is a setting you
+           should not have to open a menu to reach.
+
+           Both icons are in the markup and CSS decides which shows, keyed off
+           the resolved colour scheme. That means the right icon is painted
+           immediately with no JavaScript, which matters because the default
+           state follows the operating system and never touches a script. --> <button type="button" data-theme-toggle class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 text-ink-600 transition hover:border-brand-400 hover:text-brand-600" aria-label="Switch theme"> <svg class="h-[18px] w-[18px] theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="12" cy="12" r="4"></circle> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path> </svg> <svg class="h-[18px] w-[18px] theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path> </svg> </button> </div> <button id="nav-toggle" type="button" class="ml-auto inline-flex items-center justify-center rounded p-2 text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 md:hidden" aria-label="Open menu" aria-controls="mobile-menu" aria-expanded="false"> <svg id="nav-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"></path> </svg> <svg id="nav-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"></path> </svg> </button> </nav> <div id="mobile-menu" class="hidden border-t border-ink-200 bg-white md:hidden"> <div class="px-6 py-2"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kubernetes <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kafka <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Terraform <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Docker <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Redis <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> MCP <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AI infrastructure <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Web security <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/aws" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AWS <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Data formats <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Encode &amp; decode <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cryptography <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Identifiers <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Networking &amp; scheduling <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cost &amp; compliance <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> <div class="mt-3 border-t border-ink-200 pt-3"> <a href="/blog" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> Blog </a><a href="/about" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> About </a> </div> </div> </div> </header> <script type="module">const a="cot-theme",r=()=>{const t=document.documentElement.getAttribute("data-theme");return t==="light"||t==="dark"?t:window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},o=(t,e)=>{t.setAttribute("aria-label",e==="dark"?"Switch to the light theme":"Switch to the dark theme")};for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r()),t.addEventListener("click",()=>{const e=r()==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",e),o(t,e);try{localStorage.setItem(a,e)}catch{}});window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!document.documentElement.hasAttribute("data-theme"))for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r())});</script> <script type="module" src="/_astro/Nav.astro_astro_type_script_index_1_lang.Xout4uu5.js"></script> <script type="module">const c=document.getElementById("nav-toggle"),i=document.getElementById("mobile-menu"),u=document.getElementById("nav-icon-open"),m=document.getElementById("nav-icon-close"),o=e=>{i?.classList.toggle("hidden",!e),u?.classList.toggle("hidden",e),m?.classList.toggle("hidden",!e),c?.setAttribute("aria-expanded",String(e)),c?.setAttribute("aria-label",e?"Close menu":"Open menu")};c?.addEventListener("click",()=>{o(i?.classList.contains("hidden")??!1)});i?.querySelectorAll("a").forEach(e=>{e.addEventListener("click",()=>o(!1))});document.querySelectorAll("[data-nav-menu]").forEach(e=>{const d=e.querySelector("[data-nav-menu-toggle]"),a=e.querySelector("[data-nav-menu-panel]"),r=e.querySelector("[data-nav-menu-chevron]");if(!d||!a)return;let l=0;const n=t=>{window.clearTimeout(l),a.hidden=!t,d.setAttribute("aria-expanded",String(t)),r?.classList.toggle("rotate-180",t)};d.addEventListener("click",()=>n(a.hidden)),e.addEventListener("mouseenter",()=>n(!0)),e.addEventListener("mouseleave",()=>{l=window.setTimeout(()=>n(!1),120)}),e.addEventListener("focusin",()=>n(!0)),e.addEventListener("focusout",t=>{const s=t.relatedTarget;s instanceof Node&&e.contains(s)||n(!1)}),document.addEventListener("keydown",t=>{t.key!=="Escape"||a.hidden||(n(!1),d.focus())}),document.addEventListener("click",t=>{const s=t.target;a.hidden||s instanceof Node&&e.contains(s)||n(!1)})});</script> <main>  <article class="mx-auto max-w-3xl px-6 py-14"> <nav aria-label="Breadcrumb" class="text-sm"> <a href="/blog" class="transition hover:text-brand-700">blog</a> </nav> <h1 class="mt-5 text-4xl font-semibold leading-tight tracking-tight text-ink-900"> Fargate CPU and memory are a pair, not two numbers </h1> <p class="mt-3 text-sm text-ink-500"> 17 August 2026  </p> <a href="/ecs-task-definition-analyzer" class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4 transition hover:border-brand-300 hover:bg-brand-100"> <span> <span class="block text-base font-semibold text-brand-700">AWS ECS Task Definition Analyzer</span> <span class="mt-0.5 block text-sm text-ink-600"> Two roles, and they are not the same. Runs in your browser.
+</span> </span> <span class="font-mono text-xs text-brand-600" aria-hidden="true">open &rarr;</span> </a> <div class="prose-tools mt-10"> <p><code>Invalid setting for memory. The valid values are ...</code> is the error, and it
+arrives on a task definition where the memory looks perfectly reasonable. The
+value is not the problem. <strong>On Fargate, CPU and memory are a matched pair from a
+fixed table, and picking a legal number for one constrains the other.</strong></p>
+<p>The API rejects the combination and reports it as a problem with a single field,
+which sends people to change the value that was fine.</p>
+<h2 id="the-table">The table</h2>
+<p>Seven CPU sizes. Each one permits a range of memory, in a fixed step. Nothing
+outside this is accepted, in any region, on any platform version.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>CPU</th><th>vCPU</th><th>Memory</th><th>Step</th></tr></thead><tbody><tr><td>256</td><td>0.25</td><td>512 MiB, 1 GB, 2 GB</td><td>512 MiB</td></tr><tr><td>512</td><td>0.5</td><td>1 GB to 4 GB</td><td>1 GB</td></tr><tr><td>1024</td><td>1</td><td>2 GB to 8 GB</td><td>1 GB</td></tr><tr><td>2048</td><td>2</td><td>4 GB to 16 GB</td><td>1 GB</td></tr><tr><td>4096</td><td>4</td><td>8 GB to 30 GB</td><td>1 GB</td></tr><tr><td>8192</td><td>8</td><td>16 GB to 60 GB</td><td>4 GB</td></tr><tr><td>16384</td><td>16</td><td>32 GB to 120 GB</td><td>8 GB</td></tr></tbody></table>
+<p>Checked against the AWS Fargate task definition documentation on 2026-07-30. The
+8 and 16 vCPU rows are Linux only and need platform version 1.4.0 or later.
+Windows containers on Fargate are limited to 1, 2 and 4 vCPU.</p>
+<p>Three properties of that table do all the damage:</p>
+<p><strong>The ratio is bounded at both ends.</strong> Every row allows a minimum of 2 GB per
+vCPU and a maximum of 8 GB per vCPU, falling to 7.5 GB on the 4, 8 and 16 vCPU
+rows. You cannot buy 1 vCPU with 16 GB, and you cannot buy 4 vCPU with 2 GB. If
+your workload is genuinely lopsided, Fargate makes you pay for the other axis to
+get there.</p>
+<p><strong>The step is not always 1 GB.</strong> At 8 vCPU it is 4 GB and at 16 vCPU it is 8 GB.
+A task asking for 8 vCPU and 18 GB is inside the range and still illegal,
+because 18 is not 16 plus a multiple of 4.</p>
+<p><strong>The bottom row is not a sequence at all.</strong> 0.25 vCPU takes 512 MiB, 1 GB or
+2 GB and nothing else. There is no 1.5 GB, even though the gap between the first
+two values is 512 MiB and the eye expects the pattern to continue. Every other
+row is an arithmetic sequence and this one is a list, which is the kind of
+detail that survives in documentation and gets lost in anything that models it.</p>
+<h3 id="the-three-cases-that-catch-everyone">The three cases that catch everyone</h3>
+<p><strong>1 vCPU with 3.5 GB.</strong> 3 GB is legal, 3.5 GB is not, because the step is 1 GB
+and there is no half-gigabyte anywhere in the table above the bottom row.</p>
+<p><strong>0.5 vCPU with 512 MiB.</strong> 512 MiB is a legal memory value one row up, so it
+looks like a value the table accepts. The minimum at 512 CPU units is 1 GB. This
+is the common one, because 0.25 vCPU with 512 MiB is the cheapest legal task and
+doubling the CPU while leaving the memory alone is the obvious next move.</p>
+<p><strong>0.25 vCPU with 1.5 GB.</strong> Between two legal values, on what looks like the step,
+and rejected. This one is worth singling out because it is the case a model gets
+wrong rather than a person: anything that stores the row as a minimum plus a step
+accepts it. The tool on this site did exactly that until 2026-08-17, and writing
+this post is what found it.</p>
+<h2 id="how-it-shows-up">How it shows up</h2>
+<p>Not usually at the console. It shows up in a pipeline, because
+<code>RegisterTaskDefinition</code> is what fails and that runs in CI.</p>
+<p>The symptom is a deploy that fails on the register step with a message naming
+<code>memory</code> while the diff in the pull request changed <code>cpu</code>. Someone widens the
+memory, which moves it further from a legal pairing, and the second attempt
+fails with the same error and a different valid-values list.</p>
+<p>The other appearance is subtler and more expensive. A task sized 4 vCPU and
+8 GB because 4 vCPU was needed for a burst, running at 6% CPU for the other
+23 hours of the day, because the 8 GB it actually needed forced the CPU up. Look
+for tasks whose memory sits at the <em>minimum</em> of their row: that is the signature
+of memory driving the choice and CPU being paid for as a side effect.</p>
+<h2 id="the-wrong-instinct-set-memory-at-the-container-level-instead">The wrong instinct: set memory at the container level instead</h2>
+<p>Faced with a rejected task size, the reflex is to move the numbers down into
+<code>containerDefinitions</code>, where <code>memory</code> and <code>cpu</code> are per-container and no table
+applies.</p>
+<p>This does not work on Fargate, and it half-works in a way that is worse than
+failing. <strong>Fargate requires task-level <code>cpu</code> and <code>memory</code>.</strong> They are optional on
+EC2, where container-level values are used and the instance provides the ceiling.
+On Fargate the task size is what gets provisioned, so leaving it out is rejected
+outright.</p>
+<p>What people end up with is task-level values that satisfy the table plus
+container-level values that contradict them. The container-level <code>memory</code> is a
+<strong>hard limit</strong>: exceed it and the container is killed with exit 137, regardless
+of how much room the task has. So a task provisioned with 8 GB, running one
+container with <code>memory: 2048</code>, is a container that dies at 2 GB while 6 GB sits
+unused, and the task-level number is the one everybody looks at.</p>
+<p>The related mistake is setting <code>memory</code> when you meant <code>memoryReservation</code>.
+<code>memoryReservation</code> is the soft limit used for placement; <code>memory</code> is the hard
+kill. A container with a hard limit and no reservation gets no scheduling
+consideration and a guaranteed OOM ceiling, which is the opposite of the intent
+in most task definitions that carry it.</p>
+<h2 id="choosing-a-size-with-the-trade-offs">Choosing a size, with the trade-offs</h2>
+<p>The table forces a decision. These are the three real options.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Approach</th><th>What it costs</th><th>When it is right</th></tr></thead><tbody><tr><td><strong>Size to peak</strong></td><td>You pay the peak rate 24 hours a day. A 4 vCPU task at 6% average utilisation costs about 16x what the work needs</td><td>Latency-critical services where a slow start is a user-visible failure, and single-task workloads with no horizontal option</td></tr><tr><td><strong>Size to steady state, scale out</strong></td><td>Scaling reacts in tens of seconds, so a spike is served slowly before it is served widely. More tasks means more per-task overhead: each one pays its own sidecars, its own JVM heap floor, its own connection pool</td><td>Request-driven work with a load balancer in front. This is the default answer for a web service</td></tr><tr><td><strong>Split the workload</strong></td><td>Two task definitions, two deployments, more operational surface</td><td>A process that is genuinely two shapes, typically an API that also runs a memory-heavy background job. Splitting lets each half sit on the row that fits it</td></tr></tbody></table>
+<p>The numbers that make this concrete, at published us-east-1 Linux/x86 on-demand
+rates as of 2026-08: <strong>$0.04048 per vCPU-hour and $0.004445 per GB-hour</strong>. A
+1 vCPU, 2 GB task is about $0.0494 an hour, or <strong>$36 a month</strong> running
+continuously. The same task at 4 vCPU and 8 GB is about <strong>$144 a month</strong>. Rates
+differ by region and change; price your own before deciding anything.</p>
+<p>Two levers that do not require touching the table:</p>
+<ul>
+<li><strong>ARM64.</strong> Fargate on Graviton is roughly 20% cheaper for the same size and
+needs a multi-arch image. For most interpreted and JVM workloads that is a
+rebuild rather than a port.</li>
+<li><strong>Fargate Spot.</strong> Up to 70% off, with a two-minute interruption warning. Linux
+and x86 only. Correct for queue consumers and batch, wrong for anything that
+cannot be killed mid-request.</li>
+</ul>
+<h2 id="what-changed-recently">What changed recently</h2>
+<p><strong>8 and 16 vCPU sizes exist now</strong>, which they did not for the first several years
+of Fargate. If your sizing rule of thumb predates them, the ceiling you remember
+is wrong: it was 4 vCPU and 30 GB.</p>
+<p><strong>Ephemeral storage is configurable.</strong> The default is 20 GiB and it can be raised
+to 200 GiB with <code>ephemeralStorage</code>. On platform version 1.4.0 and later it is
+encrypted with an AWS-owned key by default. Tasks that used to fail on disk with
+no obvious cause now have a field to set.</p>
+<p><strong><code>stopTimeout</code> is capped at 120 seconds on Fargate</strong>, against 30 seconds by
+default. If your container needs longer than two minutes to drain, Fargate
+cannot give it to you and the design has to change rather than the number.</p>
+<p><strong>Windows on Fargate is limited to 1, 2 and 4 vCPU</strong> and does not support Spot.</p>
+<h2 id="fixing-a-system-already-running">Fixing a system already running</h2>
+<p><strong>1. Find the tasks whose memory is at the minimum of their row.</strong> Those are the
+ones where memory forced the CPU up. They are your over-provisioned tasks, and
+the fix is usually a smaller row plus more replicas rather than a smaller task.</p>
+<p><strong>2. Read actual utilisation before resizing, not the task definition.</strong>
+Container Insights gives per-task CPU and memory utilisation. The number that
+matters for memory is the peak over a full business cycle including deploys,
+because a rolling deploy briefly doubles memory pressure on the node the way
+nothing else does.</p>
+<p><strong>3. Set <code>memoryReservation</code> on every container, and <code>memory</code> only where you
+want a hard kill.</strong> In a single-container task, task-level memory is already the
+ceiling, so a container-level hard limit adds nothing except a lower one.</p>
+<p><strong>4. Change one axis per deploy.</strong> Resizing CPU and memory together makes a
+latency regression impossible to attribute.</p>
+<p><strong>5. Check the execution role at the same time.</strong> It is unrelated to sizing and
+it is the other thing that breaks task definitions in CI: the execution role
+pulls the image and writes logs, the task role is what your application uses to
+call AWS. A task with one role doing both jobs is over-privileged in one
+direction and the failure mode when it is missing is a task that never starts.</p>
+<h2 id="when-to-ignore-all-of-this">When to ignore all of this</h2>
+<p><strong>If the workload runs for ninety seconds a day, sizing is not worth an hour of
+anyone’s time.</strong> A 4 vCPU task that runs briefly on a schedule costs a few cents
+a month. Right-sizing it is a real cost against an imaginary saving.</p>
+<p><strong>If you are near the top of the table, the answer may not be Fargate.</strong> At
+16 vCPU and 120 GB you are paying a serverless premium for a size where EC2
+capacity providers, or EKS, give you bin-packing across tasks that Fargate
+cannot. Fargate’s economics are best when the task is small and the count varies.</p>
+<p><strong>If your workload is genuinely lopsided, the table is a real constraint, not a
+detail to work around.</strong> Something needing 1 vCPU and 40 GB has no legal Fargate
+size. That is a signal to reach for EC2 rather than to accept 8 vCPU you will
+never use.</p>
+<h2 id="the-short-version">The short version</h2>
+<ul>
+<li>CPU and memory are a <strong>pair from a fixed table</strong>. The error names one value and
+the pairing is what is wrong.</li>
+<li>Every row allows <strong>2 GB to 7.5 GB of memory per vCPU</strong>. Lopsided workloads have
+no legal size.</li>
+<li>The step is <strong>4 GB at 8 vCPU and 8 GB at 16 vCPU</strong>, not 1 GB.</li>
+<li><strong>0.5 vCPU cannot take 512 MiB.</strong> Its minimum is 1 GB.</li>
+<li>Task-level <code>cpu</code> and <code>memory</code> are <strong>required</strong> on Fargate, unlike EC2.</li>
+<li>Container-level <code>memory</code> is a <strong>hard limit</strong> and will kill a container inside a
+task with plenty of room. <code>memoryReservation</code> is the soft one.</li>
+<li>Memory sitting at the minimum of its row means <strong>memory chose your CPU</strong>, and
+you are paying for cores you are not using.</li>
+</ul>
+<p>The <a href="/ecs-task-definition-analyzer">ECS task definition analyzer</a> checks a task
+definition against this table and names the pairing rather than the field, along
+with the execution and task role split, hard limits with no reservation, a
+<code>stopTimeout</code> over the Fargate maximum, and container limits that add up to more
+than the task was given. It runs in your browser, which matters here because a
+task definition routinely contains environment variable names you would rather
+not paste into somebody’s backend.</p> </div> <aside class="mt-14 border-t border-ink-200 pt-8"> <h2 class="text-lg font-semibold tracking-tight text-ink-900">Tools for this</h2> <p class="mt-2 text-sm leading-relaxed text-ink-600">
+Everything here runs in your browser. Nothing you paste is uploaded.
+</p> <ul class="mt-5 space-y-3"> <li class="text-sm leading-relaxed text-ink-700"> <a href="/ecs-task-definition-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS ECS Task Definition Analyzer </a>  two roles, and they are not the same.
+</li> <li class="text-sm leading-relaxed text-ink-700"> <a href="/iam-policy-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS IAM Policy Validator &amp; Analyzer </a>  valid json? and what does it grant?.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/s3-bucket-policy-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS S3 Bucket Policy Analyzer </a>  is this bucket actually public?.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/s3-lifecycle-policy-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS S3 Lifecycle Policy Analyzer </a>  minimum durations you still pay.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/lambda-config-analyzer" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> AWS Lambda Configuration Analyzer </a>  memory is the cpu dial.
+</li> </ul> <a href="/category/aws" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All aws tools
+<span aria-hidden="true">&rarr;</span> </a> </aside> </article>  </main> <footer class="mt-24 border-t border-ink-200 bg-ink-50"> <div class="mx-auto max-w-7xl px-6 py-14"> <div class="flex flex-wrap items-baseline justify-between gap-3"> <h2 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+Browse by category
+</h2> <a href="/tools" class="text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All tools
+</a> </div> <ul class="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3"> <li> <a href="/category/kubernetes" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kubernetes </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Validate the manifests you have, or generate the one you need. </span> </a> </li><li> <a href="/category/kafka" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kafka </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The config that decides whether a message survives, and the bytes on the wire. </span> </a> </li><li> <a href="/category/terraform" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Terraform </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Check it parses, and format it the way terraform fmt would. </span> </a> </li><li> <a href="/category/docker" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Docker </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> What the image will actually do once it is built and running. </span> </a> </li><li> <a href="/category/redis" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Redis </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which slot a key lands in, and what the bytes on the wire actually say. </span> </a> </li><li> <a href="/category/mcp" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> MCP </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Why the server will not start, and what the client actually sees. </span> </a> </li><li> <a href="/category/ai" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AI infrastructure </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The bytes on the wire, the schema the API accepts, and what it costs. </span> </a> </li><li> <a href="/category/web" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Web security </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The headers that decide what a browser will let your page do. </span> </a> </li><li> <a href="/category/aws" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AWS </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Policies and buckets: who can actually reach what. </span> </a> </li><li> <a href="/category/data" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Data formats </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Is it valid, where exactly is it wrong, and what does it become. </span> </a> </li><li> <a href="/category/encoding" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Encode &amp; decode </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Read what an encoded string actually says, and what it cost to get there. </span> </a> </li><li> <a href="/category/cryptography" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cryptography </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which algorithm for which job, and what each digest is safe for. </span> </a> </li><li> <a href="/category/secrets" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Identifiers </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Generate a value that has to be unique, and understand what it encodes. </span> </a> </li><li> <a href="/category/general" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Networking &amp; scheduling </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The things you end up looking up on some ad-filled site instead. </span> </a> </li><li> <a href="/category/cloud" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cost &amp; compliance </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Where the money goes, and how far along your controls already are. </span> </a> </li> </ul> <div class="mt-12 border-t border-ink-200 pt-6"> <p class="text-sm leading-relaxed text-ink-600">
+Free, open to everyone, and paid for with time. Nothing here is sold,
+        and nothing you paste ever leaves your browser.
+</p> <div class="mt-4 flex flex-col gap-3 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between"> <p>
+&copy; 2026 CloudOps Toolkit. Everything here runs in your browser.
+</p> <ul class="flex flex-wrap items-center gap-x-1 gap-y-1"> <li class="flex items-center gap-1">  <a href="/privacy" class="transition hover:text-ink-900"> Privacy </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/terms" class="transition hover:text-ink-900"> Terms </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/contact" class="transition hover:text-ink-900"> Contact </a> </li> </ul> </div> </div> </div> </footer> </body></html> 

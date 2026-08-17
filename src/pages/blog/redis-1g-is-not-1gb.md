@@ -210,7 +210,7 @@ that eventually costs something.
 - Set `maxmemory` **below** the container limit, because they measure different
   things.
 
-The [Redis memory calculator](/redis-memory-calculator/) models per-key
+The [Redis memory calculator](/redis-memory-calculator) models per-key
 overhead, jemalloc size classes and the encoding thresholds, and reports the
 element count at which a collection changes representation, which is the cliff
 that turns a linear projection into a wrong one.

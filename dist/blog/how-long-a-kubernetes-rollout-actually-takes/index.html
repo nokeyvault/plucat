@@ -1,0 +1,319 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><script>
+      try {
+        var t = localStorage.getItem("cot-theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {
+        /* Storage can throw in private mode or with cookies blocked. The
+           system preference is a perfectly good answer, so fall through. */
+      }
+    </script><meta name="generator" content="Astro v5.18.2"><!-- Preloaded because the browser cannot otherwise know it needs this until
+         it has downloaded and parsed the stylesheet that declares the
+         @font-face, which is one round trip too late for text that is already
+         laid out. `crossorigin` is REQUIRED even though this is same-origin:
+         fonts are fetched in CORS mode, and a preload without it is treated as
+         a different request, so the font downloads twice and neither hit warms
+         the other. --><link rel="preload" href="/_astro/inter-latin-wght-normal.Dx4kXJAl.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/og.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#fafaf9"><title>How long a Kubernetes rollout actually takes, and why nobody can tell you | CloudOps Toolkit</title><meta name="description" content="The number is spread across five fields in three objects, with counts in some and seconds in others. maxUnavailable rounds down while maxSurge rounds up, a default liveness probe gives a container 30 seconds to start, and a PodDisruptionBudget can block a drain forever with no error."><link rel="canonical" href="https://www.cloudopstoolkit.com/blog/how-long-a-kubernetes-rollout-actually-takes"><meta name="robots" content="index, follow"><meta name="googlebot" content="index, follow"><meta property="og:type" content="website"><meta property="og:site_name" content="CloudOps Toolkit"><meta property="og:title" content="How long a Kubernetes rollout actually takes, and why nobody can tell you | CloudOps Toolkit"><meta property="og:description" content="The number is spread across five fields in three objects, with counts in some and seconds in others. maxUnavailable rounds down while maxSurge rounds up, a default liveness probe gives a container 30 seconds to start, and a PodDisruptionBudget can block a drain forever with no error."><meta property="og:url" content="https://www.cloudopstoolkit.com/blog/how-long-a-kubernetes-rollout-actually-takes"><meta property="og:locale" content="en_US"><meta property="og:image" content="https://www.cloudopstoolkit.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CloudOps Toolkit: Free browser tools for cloud config"><meta name="twitter:image" content="https://www.cloudopstoolkit.com/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="How long a Kubernetes rollout actually takes, and why nobody can tell you | CloudOps Toolkit"><meta name="twitter:description" content="The number is spread across five fields in three objects, with counts in some and seconds in others. maxUnavailable rounds down while maxSurge rounds up, a default liveness probe gives a container 30 seconds to start, and a PodDisruptionBudget can block a drain forever with no error."><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"CloudOps Toolkit","url":"https://www.cloudopstoolkit.com/","description":"Free browser tools for Kubernetes, Kafka, Redis, Docker and Terraform config. Validate, generate and decode. Nothing you paste is ever uploaded."}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How long a Kubernetes rollout actually takes, and why nobody can tell you","description":"The number is spread across five fields in three objects, with counts in some and seconds in others. maxUnavailable rounds down while maxSurge rounds up, a default liveness probe gives a container 30 seconds to start, and a PodDisruptionBudget can block a drain forever with no error.","datePublished":"2026-08-17","dateModified":"2026-08-17","publisher":{"@type":"Organization","name":"CloudOps Toolkit"}}</script><link rel="stylesheet" href="/_astro/crashloopbackoff-is-not-an-error.BbDGiGrN.css">
+<style>.prose-tools{color:var(--color-ink-700);line-height:1.75}.prose-tools h2{margin-top:2.5rem;margin-bottom:.75rem;font-size:1.25rem;font-weight:700;color:var(--color-ink-900)}.prose-tools h3{margin-top:2rem;margin-bottom:.5rem;font-size:1rem;font-weight:700;color:var(--color-ink-900)}.prose-tools p,.prose-tools ul,.prose-tools ol{margin-bottom:1.1rem}.prose-tools ul,.prose-tools ol{padding-left:1.25rem}.prose-tools ul{list-style:disc}.prose-tools ol{list-style:decimal}.prose-tools li{margin-bottom:.4rem}.prose-tools a{color:var(--color-brand-600);text-decoration:underline;text-underline-offset:2px}.prose-tools a:hover{color:var(--color-brand-700)}.prose-tools strong{color:var(--color-ink-900);font-weight:600}.prose-tools code{border-radius:.25rem;background-color:var(--color-ink-200);padding:.1rem .35rem;font-family:var(--font-mono);font-size:.85em;color:var(--color-brand-700)}.prose-tools pre{margin-bottom:1.25rem;overflow-x:auto;border-radius:.5rem;border:1px solid var(--color-ink-200);background-color:var(--color-ink-50);padding:1rem;font-size:.8125rem;line-height:1.7}.prose-tools pre code{background:none;padding:0;color:var(--color-ink-800)}.prose-tools blockquote{margin-bottom:1.25rem;border-left:2px solid var(--color-brand-500);padding-left:1rem;color:var(--color-ink-600)}.prose-tools table{width:100%;margin-bottom:1.25rem;border-collapse:collapse;font-size:.875rem}.prose-tools th,.prose-tools td{border-bottom:1px solid var(--color-ink-200);padding:.5rem .75rem;text-align:left}.prose-tools th{font-family:var(--font-mono);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-ink-500)}
+</style></head> <body class="min-h-screen"> <header class="sticky top-0 z-50 border-b border-ink-200/70 bg-white/80 backdrop-blur-md"> <nav class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6"> <a href="/" class="group flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"> <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-onfill shadow-sm shadow-brand-600/25" aria-hidden="true"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"> <path d="m5 8 4 4-4 4M12 16h7"></path> </svg> </span> CloudOps Toolkit </a> <div class="hidden items-center gap-6 md:flex"> <div class="relative" data-nav-menu> <button type="button" data-nav-menu-toggle aria-expanded="false" aria-haspopup="true" class="flex items-center gap-1 text-sm font-medium text-ink-600 transition hover:text-ink-900">
+Tools
+<svg class="h-4 w-4 transition-transform" data-nav-menu-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m6 9 6 6 6-6"></path> </svg> </button> <!-- Categories, not tools. Twenty-five entries was a wall rather than
+             a menu, and a category page answers "kubernetes tools" in a way the
+             hub covering everything never could.
+
+             No blurbs and no counts, both removed deliberately. The blurb under
+             every row turned a scannable list into a page of prose, which is
+             the thing that made this feel cluttered: at this size the category
+             name IS the description, and anyone who needs more detail is one
+             click from a page that has room for it. The counts went because
+             they are a number about how much exists, which is not something
+             this site advertises anywhere any more.
+
+             Separators rather than gaps. Two rules of alignment (a divider
+             between the columns, a hairline between rows) do the work that
+             whitespace alone was failing at. --> <div data-nav-menu-panel hidden class="absolute left-0 top-full z-50 w-[21rem] max-w-[calc(100vw-3rem)] pt-2 lg:w-[32rem]"> <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl shadow-ink-900/10"> <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-ink-100"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kubernetes </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kafka </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Terraform </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Docker </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Redis </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> MCP </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AI infrastructure </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Web security </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div><div class="divide-y divide-ink-100"> <a href="/category/aws" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AWS </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Data formats </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Encode &amp; decode </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cryptography </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Identifiers </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Networking &amp; scheduling </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cost &amp; compliance </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> </div> <!-- Points at /tools, not the homepage. This link has said "Browse
+                 every tool" since the dropdown was built, and until 2026-08-01
+                 it went to a hub that shows a fixed six per category and so
+                 linked 69 of them. The label was right and the target was
+                 wrong. --> <a href="/tools" class="flex items-center justify-center gap-1.5 border-t border-ink-200 bg-ink-50 px-4 py-2.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-100 hover:text-ink-900">
+Browse every tool
+<span aria-hidden="true">→</span> </a> </div> </div> </div> <a href="/blog" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> Blog </a><a href="/about" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> About </a> </div> <div class="ml-auto flex items-center gap-2 sm:gap-3"> <div data-search data-search-dismiss class="relative hidden md:block"> <label class="relative block"> <span class="sr-only">Search every tool</span> <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="11" cy="11" r="8"></circle> <path d="m21 21-4.3-4.3"></path> </svg> <input data-search-input type="search" autocomplete="off" spellcheck="false" placeholder="Search tools" class="w-44 rounded-xl border border-ink-200 bg-white py-2 pl-9 pr-8 text-sm text-ink-900 shadow-sm transition placeholder:text-ink-500 focus:w-64 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10 lg:w-56 lg:focus:w-80"> <button data-search-clear type="button" hidden class="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-500 transition hover:bg-ink-100 hover:text-ink-900">
+Esc
+</button> </label> <div data-search-results hidden class="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-[min(32rem,90vw)] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10"> <p data-search-summary class="text-xs font-semibold uppercase tracking-wide text-ink-500"></p> <div data-search-list class="mt-3 grid gap-2"></div> <p data-search-empty class="mt-2 text-sm leading-relaxed text-ink-600"></p> </div> </div> <!-- Theme toggle. Visible at every width, including mobile, because it
+           sits outside the hamburger: a setting you want is a setting you
+           should not have to open a menu to reach.
+
+           Both icons are in the markup and CSS decides which shows, keyed off
+           the resolved colour scheme. That means the right icon is painted
+           immediately with no JavaScript, which matters because the default
+           state follows the operating system and never touches a script. --> <button type="button" data-theme-toggle class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 text-ink-600 transition hover:border-brand-400 hover:text-brand-600" aria-label="Switch theme"> <svg class="h-[18px] w-[18px] theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="12" cy="12" r="4"></circle> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path> </svg> <svg class="h-[18px] w-[18px] theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path> </svg> </button> </div> <button id="nav-toggle" type="button" class="ml-auto inline-flex items-center justify-center rounded p-2 text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 md:hidden" aria-label="Open menu" aria-controls="mobile-menu" aria-expanded="false"> <svg id="nav-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"></path> </svg> <svg id="nav-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"></path> </svg> </button> </nav> <div id="mobile-menu" class="hidden border-t border-ink-200 bg-white md:hidden"> <div class="px-6 py-2"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kubernetes <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kafka <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Terraform <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Docker <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Redis <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> MCP <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AI infrastructure <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Web security <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/aws" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AWS <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Data formats <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Encode &amp; decode <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cryptography <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Identifiers <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Networking &amp; scheduling <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cost &amp; compliance <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> <div class="mt-3 border-t border-ink-200 pt-3"> <a href="/blog" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> Blog </a><a href="/about" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> About </a> </div> </div> </div> </header> <script type="module">const a="cot-theme",r=()=>{const t=document.documentElement.getAttribute("data-theme");return t==="light"||t==="dark"?t:window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},o=(t,e)=>{t.setAttribute("aria-label",e==="dark"?"Switch to the light theme":"Switch to the dark theme")};for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r()),t.addEventListener("click",()=>{const e=r()==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",e),o(t,e);try{localStorage.setItem(a,e)}catch{}});window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!document.documentElement.hasAttribute("data-theme"))for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r())});</script> <script type="module" src="/_astro/Nav.astro_astro_type_script_index_1_lang.Xout4uu5.js"></script> <script type="module">const c=document.getElementById("nav-toggle"),i=document.getElementById("mobile-menu"),u=document.getElementById("nav-icon-open"),m=document.getElementById("nav-icon-close"),o=e=>{i?.classList.toggle("hidden",!e),u?.classList.toggle("hidden",e),m?.classList.toggle("hidden",!e),c?.setAttribute("aria-expanded",String(e)),c?.setAttribute("aria-label",e?"Close menu":"Open menu")};c?.addEventListener("click",()=>{o(i?.classList.contains("hidden")??!1)});i?.querySelectorAll("a").forEach(e=>{e.addEventListener("click",()=>o(!1))});document.querySelectorAll("[data-nav-menu]").forEach(e=>{const d=e.querySelector("[data-nav-menu-toggle]"),a=e.querySelector("[data-nav-menu-panel]"),r=e.querySelector("[data-nav-menu-chevron]");if(!d||!a)return;let l=0;const n=t=>{window.clearTimeout(l),a.hidden=!t,d.setAttribute("aria-expanded",String(t)),r?.classList.toggle("rotate-180",t)};d.addEventListener("click",()=>n(a.hidden)),e.addEventListener("mouseenter",()=>n(!0)),e.addEventListener("mouseleave",()=>{l=window.setTimeout(()=>n(!1),120)}),e.addEventListener("focusin",()=>n(!0)),e.addEventListener("focusout",t=>{const s=t.relatedTarget;s instanceof Node&&e.contains(s)||n(!1)}),document.addEventListener("keydown",t=>{t.key!=="Escape"||a.hidden||(n(!1),d.focus())}),document.addEventListener("click",t=>{const s=t.target;a.hidden||s instanceof Node&&e.contains(s)||n(!1)})});</script> <main>  <article class="mx-auto max-w-3xl px-6 py-14"> <nav aria-label="Breadcrumb" class="text-sm"> <a href="/blog" class="transition hover:text-brand-700">blog</a> </nav> <h1 class="mt-5 text-4xl font-semibold leading-tight tracking-tight text-ink-900"> How long a Kubernetes rollout actually takes, and why nobody can tell you </h1> <p class="mt-3 text-sm text-ink-500"> 17 August 2026  </p> <a href="/kubernetes-rollout-timing" class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4 transition hover:border-brand-300 hover:bg-brand-100"> <span> <span class="block text-base font-semibold text-brand-700">Kubernetes Rollout &amp; Probe Timing</span> <span class="mt-0.5 block text-sm text-ink-600"> Restart loops, capacity dips and stuck drains. Runs in your browser.
+</span> </span> <span class="font-mono text-xs text-brand-600" aria-hidden="true">open &rarr;</span> </a> <div class="prose-tools mt-10"> <p>Ask how long a deploy takes and you get a stopwatch answer. Ask how much
+capacity it removes, or how long a container gets to start before something
+kills it, and the honest answer is that <strong>the number is arithmetic across five
+fields in three different objects, and almost nobody has done it.</strong></p>
+<p>The fields are not near each other, the units are seconds in some places and
+counts in others, and every wrong answer shows up as a restart loop or a stuck
+drain rather than as an error.</p>
+<h2 id="the-three-numbers-worth-having">The three numbers worth having</h2>
+<h3 id="1-how-long-a-container-gets-to-start">1. How long a container gets to start</h3>
+<p>A liveness probe kills a container after <code>failureThreshold</code> consecutive
+failures, starting at <code>initialDelaySeconds</code> and repeating every
+<code>periodSeconds</code>. The worst case is:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="plaintext"><code><span class="line"><span>initialDelaySeconds + (periodSeconds x failureThreshold)</span></span></code></pre>
+<p>The defaults are <code>initialDelaySeconds: 0</code>, <code>periodSeconds: 10</code>,
+<code>failureThreshold: 3</code>, <code>timeoutSeconds: 1</code>. <strong>So a liveness probe written with
+no timings gives your container 30 seconds to start, and the first check
+happens immediately.</strong></p>
+<p>An application that needs 45 seconds to warm a cache, connect a pool and load a
+model restarts forever under that probe. The logs show a healthy startup every
+single time, because it is healthy: it is being killed 15 seconds before it
+finishes.</p>
+<p>The tell is the regularity. A real crash varies. A probe-induced loop has
+identical intervals, because the probe executes the container at exactly the
+same point in its startup on every attempt.</p>
+<h3 id="2-how-much-capacity-a-rollout-removes">2. How much capacity a rollout removes</h3>
+<p><code>maxUnavailable</code> and <code>maxSurge</code> both default to 25%. The asymmetry that catches
+people is that <strong><code>maxUnavailable</code> rounds down and <code>maxSurge</code> rounds up</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Replicas</th><th>maxUnavailable (25%, rounds down)</th><th>maxSurge (25%, rounds up)</th><th>Minimum serving</th></tr></thead><tbody><tr><td>2</td><td>0</td><td>1</td><td>2</td></tr><tr><td>3</td><td>0</td><td>1</td><td>3</td></tr><tr><td>4</td><td>1</td><td>1</td><td>3</td></tr><tr><td>8</td><td>2</td><td>2</td><td>6</td></tr><tr><td>10</td><td>2</td><td>3</td><td>8</td></tr></tbody></table>
+<p>That rounding is a safety default and it is why small deployments feel slow:
+at 3 replicas the rollout can only proceed one surge pod at a time, and it
+cannot take anything down until a replacement is ready. It also means the
+percentage you wrote is not the percentage you get, and the difference is
+largest exactly where it matters most, at low replica counts.</p>
+<p>The two values cannot both be zero. If you set <code>maxUnavailable: 0</code> you are
+requiring surge capacity, and the rollout blocks if the cluster cannot schedule
+the extra pod. That is a correct choice for a service that must not lose
+capacity, and it turns a resource shortage from a slow rollout into a stopped
+one.</p>
+<h3 id="3-whether-a-node-drain-can-complete-at-all">3. Whether a node drain can complete at all</h3>
+<p>A PodDisruptionBudget with <code>minAvailable</code> equal to the replica count permits
+zero voluntary disruption. <code>kubectl drain</code> will wait, forever, and report
+nothing that looks like an error. The same is true of <code>maxUnavailable: 0</code>.</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="yaml"><code><span class="line"><span style="color:#85E89D">spec</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#85E89D">  replicas</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">3</span></span>
+<span class="line"><span style="color:#B392F0">---</span></span>
+<span class="line"><span style="color:#85E89D">spec</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#85E89D">  minAvailable</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">3</span><span style="color:#6A737D">   # this blocks every drain, permanently</span></span></code></pre>
+<p>It is a one-character difference from <code>minAvailable: 2</code>, which permits one pod
+to move at a time, and it is written by someone reasoning about availability
+rather than about drains. Cluster upgrades are where it surfaces, usually at
+the worst moment, because that is the first time anybody drains a node.</p>
+<h2 id="how-it-shows-up-in-production">How it shows up in production</h2>
+<p><strong>The rollout that “hangs”.</strong> <code>kubectl rollout status</code> sits there. The new
+ReplicaSet has pods that never become ready, so the old one is never scaled
+down. <code>progressDeadlineSeconds</code> defaults to 600, so it takes ten minutes to
+report a failure, and by then someone has run <code>kubectl rollout undo</code> and the
+evidence is gone.</p>
+<p><strong>The deploy that drops requests.</strong> Users see connection resets during every
+deploy and nobody can reproduce it. This is the shutdown sequence rather than
+the rollout: <strong>pod deletion and endpoint removal are concurrent, not ordered.</strong>
+The kubelet sends SIGTERM at the same moment the endpoints controller starts
+removing the pod from the Service, and every kube-proxy has to catch up
+independently. Traffic arrives at a pod that is already shutting down for as
+long as that propagation takes.</p>
+<p><strong>The cluster upgrade that stops on node three.</strong> A drain that never completes,
+because of a PDB written a year ago by someone who has left.</p>
+<h2 id="the-wrong-instinct-raise-initialdelayseconds">The wrong instinct: raise initialDelaySeconds</h2>
+<p>The container is being killed during startup, so give it longer before the first
+check. It works, and it is the wrong fix, for two reasons.</p>
+<p><strong>It is a magic constant that has to be maintained forever.</strong> It is correct
+until startup gets slower, which it will: a larger dataset, a cold cache, a slow
+dependency, a noisy neighbour. Then it needs a new value, chosen by whoever is
+on call at the time.</p>
+<p><strong>It weakens liveness for the entire life of the pod.</strong> <code>initialDelaySeconds</code>
+delays the first check and nothing else, but the number people actually raise is
+<code>failureThreshold</code>, and that applies forever. A container given 30 failures to
+tolerate startup also gets 300 seconds of being wedged in production before
+anything acts.</p>
+<p><strong>The right fix is a startup probe</strong>, which exists precisely to separate the two
+questions. It runs first, holds liveness off until it passes once, and its
+generous <code>failureThreshold</code> costs nothing after startup:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="yaml"><code><span class="line"><span style="color:#85E89D">startupProbe</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#85E89D">  httpGet</span><span style="color:#E1E4E8">: { </span><span style="color:#85E89D">path</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">/healthz</span><span style="color:#E1E4E8">, </span><span style="color:#85E89D">port</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">8080</span><span style="color:#E1E4E8"> }</span></span>
+<span class="line"><span style="color:#85E89D">  failureThreshold</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">30</span><span style="color:#6A737D">    # 30 x 10s = up to 5 minutes to start</span></span>
+<span class="line"><span style="color:#85E89D">  periodSeconds</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">10</span></span>
+<span class="line"><span style="color:#85E89D">livenessProbe</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#85E89D">  httpGet</span><span style="color:#E1E4E8">: { </span><span style="color:#85E89D">path</span><span style="color:#E1E4E8">: </span><span style="color:#9ECBFF">/healthz</span><span style="color:#E1E4E8">, </span><span style="color:#85E89D">port</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">8080</span><span style="color:#E1E4E8"> }</span></span>
+<span class="line"><span style="color:#85E89D">  periodSeconds</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">10</span></span>
+<span class="line"><span style="color:#85E89D">  failureThreshold</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">3</span><span style="color:#6A737D">     # 30 seconds to act on a wedged process</span></span></code></pre>
+<p>Startup can now vary by five minutes without anybody touching a number.</p>
+<p>Two related things worth fixing at the same time:</p>
+<ul>
+<li><strong><code>successThreshold</code> on a liveness or startup probe must be 1.</strong> Any other
+value is rejected by the API. It is only meaningful on readiness.</li>
+<li><strong><code>timeoutSeconds</code> must be shorter than <code>periodSeconds</code>.</strong> The default timeout
+is 1 second, which is aggressive for anything doing real work in its health
+endpoint, and a timeout longer than the period means checks overlap.</li>
+</ul>
+<h2 id="trade-offs-in-how-fast-to-roll">Trade-offs in how fast to roll</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>Strategy</th><th>Cost</th><th>When it is right</th></tr></thead><tbody><tr><td><strong><code>maxUnavailable: 0</code>, <code>maxSurge: 1</code></strong></td><td>Needs headroom for one extra pod. Slowest option: one pod at a time, and it stops entirely if the cluster cannot schedule the surge</td><td>Anything customer-facing. This is the correct default for a web service</td></tr><tr><td><strong><code>maxUnavailable: 25%</code>, <code>maxSurge: 25%</code></strong></td><td>Serves at 75% capacity mid-rollout, so a rollout during peak is a self-inflicted capacity incident</td><td>Internal services, and anything with autoscaling headroom to spare</td></tr><tr><td><strong><code>Recreate</code></strong></td><td>Full downtime, every deploy</td><td>A workload that genuinely cannot run two versions at once, usually a singleton holding an exclusive lock or a schema migration. Never a default</td></tr></tbody></table>
+<p>The cost of the safe option is real and worth stating: at 20 replicas with
+<code>maxSurge: 1</code>, a rollout is 20 sequential pod starts. If each takes 45 seconds
+to become ready, that is <strong>15 minutes</strong>, plus <code>minReadySeconds</code> per pod if set.
+Deploy frequency and rollout safety trade directly against each other, and the
+lever is <code>maxSurge</code>, not the readiness probe.</p>
+<h2 id="what-changed-recently">What changed recently</h2>
+<p><strong>Native sidecar containers are stable as of Kubernetes 1.33</strong>, having been on
+by default since 1.29. An init container with <code>restartPolicy: Always</code> starts
+before the main containers, stays running, and is terminated after them. This
+changes rollout timing directly: a service mesh proxy as a native sidecar no
+longer races the application on startup or dies before it during shutdown, which
+was a real cause of failed readiness at the start of a rollout and dropped
+connections at the end.</p>
+<p><strong>Probe-level <code>terminationGracePeriodSeconds</code> is GA as of 1.28.</strong> A probe can
+now specify how long the container gets after that probe fails, separately from
+the pod’s own grace period. A liveness failure on a wedged process no longer has
+to wait out a grace period sized for a clean drain.</p>
+<p><strong><code>progressDeadlineSeconds</code> is 600 by default</strong> and is the field that decides
+how long a stuck rollout looks like a slow rollout. Lowering it to 300 on a
+service whose pods normally become ready in under a minute turns a ten minute
+mystery into a five minute failure with a reason attached.</p>
+<h2 id="fixing-a-system-already-running">Fixing a system already running</h2>
+<p><strong>1. Do the probe arithmetic on your slowest service first.</strong> Multiply
+<code>periodSeconds</code> by <code>failureThreshold</code>, add <code>initialDelaySeconds</code>, and compare it
+against p99 startup time from your own logs rather than against a memory of how
+long it takes.</p>
+<p><strong>2. Add a startup probe before touching liveness.</strong> It is additive and safe:
+existing liveness behaviour is unchanged after startup succeeds.</p>
+<p><strong>3. Add a <code>preStop</code> sleep to anything behind a Service.</strong> Five to fifteen
+seconds, doing nothing:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="yaml"><code><span class="line"><span style="color:#85E89D">lifecycle</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#85E89D">  preStop</span><span style="color:#E1E4E8">:</span></span>
+<span class="line"><span style="color:#85E89D">    exec</span><span style="color:#E1E4E8">: { </span><span style="color:#85E89D">command</span><span style="color:#E1E4E8">: [</span><span style="color:#9ECBFF">"/bin/sh"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"-c"</span><span style="color:#E1E4E8">, </span><span style="color:#9ECBFF">"sleep 10"</span><span style="color:#E1E4E8">] }</span></span>
+<span class="line"><span style="color:#85E89D">terminationGracePeriodSeconds</span><span style="color:#E1E4E8">: </span><span style="color:#79B8FF">45</span></span></code></pre>
+<p>The sleep covers the window where the pod is still receiving traffic while
+already being deleted. Then make sure
+<code>terminationGracePeriodSeconds</code> is longer than the sleep plus your actual drain
+time, because the grace period clock starts at deletion, not after the hook.
+A 10 second sleep under the default 30 second grace period leaves 20 seconds to
+finish in-flight work.</p>
+<p><strong>4. Audit every PDB against its workload’s replica count.</strong> <code>minAvailable</code>
+equal to <code>replicas</code>, or <code>maxUnavailable: 0</code>, blocks drains. This is a five
+minute audit that pays for itself the first time a cluster is upgraded.</p>
+<p><strong>5. Change one field per deploy.</strong> Probe timings and rollout parameters both
+affect how long a deploy takes, and changing them together makes a regression
+impossible to attribute.</p>
+<h2 id="when-this-is-the-wrong-advice">When this is the wrong advice</h2>
+<p><strong>A startup probe is wrong for a container that should start fast.</strong> If your
+service starts in two seconds and you give it a five minute startup budget, you
+have removed the signal that would have told you when a dependency made it slow.
+Size the budget to the real worst case, not to the largest number that stops the
+restarts.</p>
+<p><strong><code>maxUnavailable: 0</code> is wrong when you are resource constrained.</strong> It converts
+a capacity shortage into a rollout that never starts. On a cluster running near
+its node limit, <code>maxUnavailable: 1</code> with <code>maxSurge: 0</code> rolls in place and
+completes, and completing is worth more than the one pod of capacity.</p>
+<p><strong>A PodDisruptionBudget is wrong on a workload that can be interrupted.</strong> Batch
+jobs, queue consumers and anything with retry semantics do not need one, and a
+PDB on them is a drain that stalls for no benefit. The budget is for workloads
+where the disruption is visible to a user.</p>
+<p><strong>All of this is wrong for a StatefulSet.</strong> Ordered rollouts have their own
+rules: <code>podManagementPolicy</code>, partitioned updates, and per-pod ordering that the
+Deployment arithmetic above does not describe.</p>
+<h2 id="the-short-version">The short version</h2>
+<ul>
+<li>Default liveness timings give a container <strong>30 seconds</strong> to start:
+<code>0 + 10 x 3</code>.</li>
+<li><code>maxUnavailable</code> <strong>rounds down</strong>, <code>maxSurge</code> <strong>rounds up</strong>. At 3 replicas,
+25% means 0 and 1.</li>
+<li><code>minAvailable</code> equal to the replica count <strong>blocks every drain, forever</strong>,
+with no error.</li>
+<li>Pod deletion and endpoint removal are <strong>concurrent</strong>. Without a <code>preStop</code>
+sleep you drop in-flight requests on every deploy.</li>
+<li><code>progressDeadlineSeconds</code> is <strong>600</strong>, so a stuck rollout looks slow for ten
+minutes before it looks failed.</li>
+<li>Fix startup problems with a <strong>startup probe</strong>, not a bigger
+<code>initialDelaySeconds</code> and not a bigger <code>failureThreshold</code>.</li>
+<li>Native sidecars are <strong>stable in 1.33</strong> and remove a real class of rollout race.</li>
+</ul>
+<p>The <a href="/kubernetes-rollout-timing">Kubernetes rollout and probe timing tool</a> reads
+a manifest and does this arithmetic: how long each container gets before its
+liveness probe acts, how much capacity the rollout removes at your replica
+count, whether your PodDisruptionBudget permits a drain, and whether the grace
+period is long enough for the <code>preStop</code> hook in front of it. It runs entirely in
+your browser.</p> </div> <aside class="mt-14 border-t border-ink-200 pt-8"> <h2 class="text-lg font-semibold tracking-tight text-ink-900">Tools for this</h2> <p class="mt-2 text-sm leading-relaxed text-ink-600">
+Everything here runs in your browser. Nothing you paste is uploaded.
+</p> <ul class="mt-5 space-y-3"> <li class="text-sm leading-relaxed text-ink-700"> <a href="/kubernetes-rollout-timing" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Kubernetes Rollout &amp; Probe Timing </a>  restart loops, capacity dips and stuck drains.
+</li> <li class="text-sm leading-relaxed text-ink-700"> <a href="/kubernetes-probe-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Kubernetes Probe Generator </a>  how long it gets to start before liveness kills it.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/kubernetes-yaml-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Kubernetes YAML Generator </a>  answer a few questions, get a manifest.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/kubernetes-yaml-validator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Kubernetes YAML Validator </a>  is this yaml valid, and where is it wrong?.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/kubernetes-service-checker" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> Kubernetes Service Checker </a>  will this service have any endpoints?.
+</li> </ul> <a href="/category/kubernetes" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All kubernetes tools
+<span aria-hidden="true">&rarr;</span> </a> </aside> </article>  </main> <footer class="mt-24 border-t border-ink-200 bg-ink-50"> <div class="mx-auto max-w-7xl px-6 py-14"> <div class="flex flex-wrap items-baseline justify-between gap-3"> <h2 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+Browse by category
+</h2> <a href="/tools" class="text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All tools
+</a> </div> <ul class="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3"> <li> <a href="/category/kubernetes" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kubernetes </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Validate the manifests you have, or generate the one you need. </span> </a> </li><li> <a href="/category/kafka" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kafka </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The config that decides whether a message survives, and the bytes on the wire. </span> </a> </li><li> <a href="/category/terraform" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Terraform </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Check it parses, and format it the way terraform fmt would. </span> </a> </li><li> <a href="/category/docker" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Docker </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> What the image will actually do once it is built and running. </span> </a> </li><li> <a href="/category/redis" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Redis </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which slot a key lands in, and what the bytes on the wire actually say. </span> </a> </li><li> <a href="/category/mcp" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> MCP </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Why the server will not start, and what the client actually sees. </span> </a> </li><li> <a href="/category/ai" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AI infrastructure </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The bytes on the wire, the schema the API accepts, and what it costs. </span> </a> </li><li> <a href="/category/web" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Web security </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The headers that decide what a browser will let your page do. </span> </a> </li><li> <a href="/category/aws" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AWS </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Policies and buckets: who can actually reach what. </span> </a> </li><li> <a href="/category/data" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Data formats </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Is it valid, where exactly is it wrong, and what does it become. </span> </a> </li><li> <a href="/category/encoding" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Encode &amp; decode </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Read what an encoded string actually says, and what it cost to get there. </span> </a> </li><li> <a href="/category/cryptography" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cryptography </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which algorithm for which job, and what each digest is safe for. </span> </a> </li><li> <a href="/category/secrets" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Identifiers </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Generate a value that has to be unique, and understand what it encodes. </span> </a> </li><li> <a href="/category/general" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Networking &amp; scheduling </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The things you end up looking up on some ad-filled site instead. </span> </a> </li><li> <a href="/category/cloud" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cost &amp; compliance </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Where the money goes, and how far along your controls already are. </span> </a> </li> </ul> <div class="mt-12 border-t border-ink-200 pt-6"> <p class="text-sm leading-relaxed text-ink-600">
+Free, open to everyone, and paid for with time. Nothing here is sold,
+        and nothing you paste ever leaves your browser.
+</p> <div class="mt-4 flex flex-col gap-3 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between"> <p>
+&copy; 2026 CloudOps Toolkit. Everything here runs in your browser.
+</p> <ul class="flex flex-wrap items-center gap-x-1 gap-y-1"> <li class="flex items-center gap-1">  <a href="/privacy" class="transition hover:text-ink-900"> Privacy </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/terms" class="transition hover:text-ink-900"> Terms </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/contact" class="transition hover:text-ink-900"> Contact </a> </li> </ul> </div> </div> </div> </footer> </body></html> 

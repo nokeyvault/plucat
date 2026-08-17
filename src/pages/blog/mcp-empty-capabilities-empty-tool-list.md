@@ -211,6 +211,6 @@ intended rather than a bug.
 - `instructions` is paid on every turn, not once.
 
 Paste your `initialize` request and result into the
-[MCP capability negotiation checker](/mcp-capability-negotiation-checker/) and
+[MCP capability negotiation checker](/mcp-capability-negotiation-checker) and
 it reports the negotiated revision, what each side may now call, and the
 declarations that commit you to work you may not have done.

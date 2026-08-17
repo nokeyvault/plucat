@@ -3,6 +3,7 @@ layout: ../../layouts/BlogPost.astro
 title: "CrashLoopBackOff is not an error: reading the status Kubernetes actually gave you"
 description: "The status tells you the kubelet is waiting before the next restart. The logs you need are from the previous container, the exit code is in describe, and exit 0 on a Deployment is the most confusing case there is."
 pubDate: "2026-07-30"
+updatedDate: "2026-08-17"
 tool: "crashloopbackoff-guide"
 ---
 
@@ -46,7 +47,9 @@ and the answer is in the exit code instead.
 ## Reading the exit code
 
 In `kubectl describe pod`, look for `Last State: Terminated` and the `Exit Code`
-beside it.
+beside it. The codes are the container runtime's rather than Kubernetes' own, so
+the [Docker exit code explainer](/docker-exit-code-reference) covers the same
+numbers, including the two very different things 137 can mean.
 
 | Exit code | Almost always means | Where to look next |
 |---|---|---|
@@ -88,7 +91,11 @@ workload finished. The object type is wrong.
 If `Reason: OOMKilled` appears next to it, the container exceeded its memory
 limit. Raise the limit, or find the leak. Note that the limit is enforced
 against the whole cgroup, so a JVM or a Go runtime sized against the *node's*
-memory rather than the container's limit will do this reliably.
+memory rather than the container's limit will do this reliably. The
+[Kubernetes resource calculator](/kubernetes-resource-calculator) shows what a
+given requests and limits pair means for scheduling and for the QoS class the
+pod lands in, which is what decides whether it is evicted first under node
+pressure.
 
 If `Reason: OOMKilled` is **absent**, something else sent SIGKILL, and on a
 CrashLoopBackOff the overwhelmingly likely candidate is a failing liveness
@@ -133,7 +140,10 @@ livenessProbe:
 
 Startup time can now vary by five minutes without anybody touching a number,
 and a genuinely hung process is still killed within thirty seconds once it is
-up.
+up. The [Kubernetes probe generator](/kubernetes-probe-generator) works the
+other way round from most: give it how long your container takes to start and
+how quickly you want a wedged one killed, and it produces the three probes with
+thresholds that agree with each other.
 
 While you are there: **liveness and readiness are different questions.**
 Liveness asks "should this container be killed", readiness asks "should traffic
@@ -173,7 +183,10 @@ image. The container never started, so there are no logs and no exit code.
 Check the tag exists, the registry is reachable from the node, and
 `imagePullSecrets` is set on the *pod's service account* or the pod spec.
 Private registries in a different namespace from the one you tested in are the
-classic.
+classic. If the reference itself is in doubt, the
+[container image reference parser](/container-image-reference-parser) splits it
+into registry, namespace, repository, tag and digest, fully qualified, which is
+where an implicit `docker.io` or a missing tag becomes visible.
 
 **`CreateContainerConfigError`** means a referenced ConfigMap or Secret does not
 exist, or a key inside it does not. The kubelet cannot construct the container,
@@ -247,7 +260,7 @@ will not resolve itself, and the exit code is where to start.
 - `ImagePullBackOff` and `CreateContainerConfigError` are different problems
   wearing a similar hat.
 
-The [CrashLoopBackOff guide](/crashloopbackoff-guide/) walks the exit codes,
+The [CrashLoopBackOff guide](/crashloopbackoff-guide) walks the exit codes,
 the probe interactions and the config failures in the order that eliminates the
 most possibilities per step, which is not the order they appear in `describe`
 output.

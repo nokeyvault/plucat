@@ -47,7 +47,7 @@ export const reportOutput = (result: AnalysisResult): string => {
 
 /** Findings as note lines, most severe first, already sorted by the analyzer. */
 export const reportNotes = (result: AnalysisResult): string[] => [
-  `${result.verdict.title} — ${result.verdict.detail}`,
+  `${result.verdict.title}: ${result.verdict.detail}`,
   ...result.findings.map(noteFor),
 ];
 

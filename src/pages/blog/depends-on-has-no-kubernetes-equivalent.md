@@ -3,6 +3,7 @@ layout: ../../layouts/BlogPost.astro
 title: "depends_on has no Kubernetes equivalent, and your converter will not mention it"
 description: "Compose starts containers in dependency order. Kubernetes starts everything at once and expects your application to cope. The conversion succeeds, the manifests are valid, and the ordering guarantee is silently gone."
 pubDate: "2026-07-30"
+updatedDate: "2026-08-17"
 tool: "docker-compose-to-kubernetes"
 ---
 
@@ -180,7 +181,15 @@ service rather than all of them.
 **5. Add what the converter cannot know**: resource requests, probes, a
 security context, a PodDisruptionBudget. Requests first: a pod with none is
 invisible to the scheduler and is the main cause of an over-provisioned,
-under-utilised cluster.
+under-utilised cluster. Each of those has a generator here that fills in the
+fields a conversion leaves empty: the
+[probe generator](/kubernetes-probe-generator) for the healthchecks you wrote in
+step 1, the [security context generator](/kubernetes-security-context-generator),
+and the [resource calculator](/kubernetes-resource-calculator) to see what the
+requests you picked add up to across replicas. Run the result through the
+[Kubernetes YAML validator](/kubernetes-yaml-validator) before it reaches a
+cluster, because a converted manifest is exactly the kind that carries a
+removed `apiVersion`.
 
 ## When not to migrate at all
 
@@ -218,6 +227,6 @@ sequencing is what Kubernetes does not do.
 - Add resource requests. The converter cannot, and their absence is the usual
   reason the cluster costs too much.
 
-The [Compose to Kubernetes converter](/docker-compose-to-kubernetes/) emits the
+The [Compose to Kubernetes converter](/docker-compose-to-kubernetes) emits the
 Deployments, Services and PVCs, and names every directive that has no
 equivalent rather than dropping it silently.

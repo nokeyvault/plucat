@@ -203,7 +203,7 @@ are not obvious, which is most of them past about six tools.
 - Annotations are for the client's confirmation prompt, not for the model.
 
 Paste a `tools/list` response into the
-[MCP tool definition linter](/mcp-tool-definition-linter/) and it flags
+[MCP tool definition linter](/mcp-tool-definition-linter) and it flags
 descriptions with no trigger condition, pairs whose vocabulary overlaps enough
 that a model has nothing to discriminate on, names that will not survive
 prefixing, contradictory annotations, and the exact byte cost of the whole set.

@@ -17,82 +17,125 @@
  * together regardless of whether it validates or generates. Grouping by verb
  * was tried first and split the two Kubernetes tools across the menu, which is
  * precisely where someone would expect to find them side by side.
+ *
+ * **`blurb` and `intro` are two different things and neither substitutes for
+ * the other.** The blurb is one line, used as the subhead and folded into the
+ * meta description, so it is written to the 160 character ceiling in
+ * SEO-STANDARDS.md. The intro is body copy for the category page itself.
+ *
+ * The intro exists because a category page with a heading, a one-line subhead
+ * and a grid of cards is a menu, not a page: there is nothing on it that an
+ * answer engine can quote and nothing that tells a visitor what the category
+ * covers before they start reading tool names. Each one names the real
+ * entities (the setting, the format, the specification) because that is what
+ * both an answer engine and a reader match on. Keep them specific, and do not
+ * pad one to match the length of another.
  */
 export const TOOL_CATEGORIES = [
   {
     key: "kubernetes",
     name: "Kubernetes",
     blurb: "Validate the manifests you have, or generate the one you need.",
+    intro:
+      "Most Kubernetes failures are decided before anything reaches the cluster: an apiVersion removed two releases ago, a selector that matches no pods, a memory limit below the request, a probe that restarts a container while it is still starting. These tools read the YAML you already have and name the exact line, and the generators produce manifests with probes, limits and security context filled in rather than left out.",
   },
   {
     key: "kafka",
     name: "Kafka",
     blurb: "The config that decides whether a message survives, and the bytes on the wire.",
+    intro:
+      "Kafka's durability is a property of three settings agreeing, not one: acks on the producer, min.insync.replicas on the topic, and the replication factor it is checked against. Get the combination wrong and you lose messages on a broker failure with nothing in the logs to say so. These tools check producer, broker, topic and Connect config against Kafka's own generated ConfigDef data for versions 2.5 through 4.1, decode what is actually on the wire, and size partitions, segments and rebalance timing.",
   },
   {
     key: "terraform",
     name: "Terraform",
     blurb: "Check it parses, and format it the way terraform fmt would.",
+    intro:
+      "Terraform tells you about a syntax error at plan time and about everything else much later. These tools parse HCL in your browser to catch what a plan will not: a dynamic block iterating the wrong collection, a moved block that will not match, a variable with no validation, a provider constraint that lets a major version through. Rules fire only on literal values, so anything behind a variable or a module input is reported as unknown rather than guessed at.",
   },
   {
     key: "docker",
     name: "Docker",
     blurb: "What the image will actually do once it is built and running.",
+    intro:
+      "A Dockerfile that builds is not a Dockerfile that is right. The layer order that invalidates your cache on every commit, the shell form of CMD that swallows SIGTERM, the implicit :latest tag, and depends_on meaning something different in Compose than anything in Kubernetes are all silent at build time. These tools read Dockerfiles, Compose files and image references, and convert between docker run, Compose and Kubernetes manifests.",
   },
   {
     key: "redis",
     name: "Redis",
     blurb: "Which slot a key lands in, and what the bytes on the wire actually say.",
+    intro:
+      "Redis memory is not the sum of your values. Encoding decides it, and crossing a threshold like hash-max-listpack-entries can multiply the footprint of the same data several times over. In a cluster, which of the 16384 slots a key hashes to decides whether a multi-key command runs at all. These tools calculate slots and memory, decode RESP2 and RESP3, read INFO, SLOWLOG and MEMORY output, and generate redis.conf, ACL and sentinel config from a form rather than a blank file.",
   },
   {
     key: "mcp",
     name: "MCP",
     blurb: "Why the server will not start, and what the client actually sees.",
+    intro:
+      "Model Context Protocol servers fail in ways that produce no error: a stray print statement corrupts the stdio transport because stdout is the transport, an empty capabilities object means the client lists no tools, and a null id that base JSON-RPC 2.0 allows is forbidden in MCP. These tools validate MCP client config, check the initialize handshake, lint tool definitions, and decode the JSON-RPC frames on both sides of the connection.",
   },
   {
     key: "ai",
     name: "AI infrastructure",
     blurb: "The bytes on the wire, the schema the API accepts, and what it costs.",
+    intro:
+      "The deterministic half of running a model in production: the SSE frames a streaming endpoint sends, the JSON Schema subset a strict tool call accepts, the difference between max_tokens and the context window, and what a cache write costs against a cache read. These tools take token counts as input rather than estimating them, because an approximate token count is wrong by an unpredictable margin on code and a confidently wrong number is worse than none.",
   },
   {
     key: "web",
     name: "Web security",
     blurb: "The headers that decide what a browser will let your page do.",
+    intro:
+      "A Content-Security-Policy that parses is not a policy that protects anything. unsafe-inline in script-src defeats the header's main purpose, a missing default-src leaves every undeclared directive open, and object-src or base-uri left unset are the two most commonly forgotten. These tools read the header you are actually sending and say which directives are doing work and which are decorative.",
   },
   {
     key: "aws",
     name: "AWS",
     blurb: "Policies and buckets: who can actually reach what.",
+    intro:
+      "IAM is an evaluation order, not a list of permissions: an explicit Deny anywhere wins, a Condition that never matches makes an Allow dead, and a wildcard in a Principal on a resource policy opens it to every account in AWS. These tools evaluate a request against real policy documents rather than scoring them, decode ARNs and presigned URLs, and generate S3 bucket policies whose output is fed back through the analyzer on this site.",
   },
   {
     key: "data",
     name: "Data formats",
     blurb: "Is it valid, where exactly is it wrong, and what does it become.",
+    intro:
+      "The answer that matters is which line and column is wrong and why, in words. These tools parse JSON, YAML, Avro and protobuf with their own linters rather than reporting whatever the runtime happened to say, because a JSON error message that changes between Node versions and never mentions a trailing comma is not good enough for a tool whose whole job is naming the broken line.",
   },
   {
     key: "encoding",
     name: "Encode & decode",
     blurb: "Read what an encoded string actually says, and what it cost to get there.",
+    intro:
+      "Every encoder here handles the case that breaks the naive one: UTF-8 rather than Latin-1 in base64, the difference between encodeURIComponent and a form-encoded space, base64url against standard base64 in a JWT, and the Unicode that punycode turns into a lookalike domain. Each tool says what the string decodes to and what it cannot tell you, so a clean decode never implies the contents were verified.",
   },
   {
     key: "cryptography",
     name: "Cryptography",
     blurb: "Which algorithm for which job, and what each digest is safe for.",
+    intro:
+      "Hashing a password with SHA-256 is fast, which is exactly what makes it the wrong choice. These tools identify a hash or a password hash from its shape alone, compute digests with the Web Crypto API in your browser, and say which algorithm belongs to which job: bcrypt, scrypt or Argon2 for passwords, SHA-256 for integrity, HMAC for authentication, and why MD5 and SHA-1 survive in checksums but not in signatures.",
   },
   {
     key: "secrets",
     name: "Identifiers",
     blurb: "Generate a value that has to be unique, and understand what it encodes.",
+    intro:
+      "A UUID carries its version in one nibble and, in v1 and v7, a timestamp you can read back out. Which version you pick decides whether your values sort by creation time and how badly they fragment a database index. Generation here uses crypto.getRandomValues with rejection sampling rather than Math.random and a modulo, because a modulo over a random byte quietly makes the low values more likely.",
   },
   {
     key: "general",
     name: "Networking & scheduling",
     blurb: "The things you end up looking up on some ad-filled site instead.",
+    intro:
+      "Two things nobody does in their head correctly: what a CIDR block actually contains, and when a cron expression will next fire. A /26 gives you 59 usable addresses in a VPC rather than 62, because AWS reserves five per subnet. A cron expression with both day-of-month and day-of-week set runs on either, not both, which is the single most misread rule in crontab. These tools show the answer against a real address space and a real timeline.",
   },
   {
     key: "cloud",
     name: "Cost & compliance",
     blurb: "Where the money goes, and how far along your controls already are.",
+    intro:
+      "Cloud waste is mostly a small number of resource types left running: unattached volumes, idle load balancers, old snapshots, and instances sized for a launch that never came. The calculator here takes your own rates and excludes any category you give a count for without one, rather than estimating from a bundled price list that would rot with nothing to notice. The tagging validator checks a policy against the key rules that actually bite, starting with tag keys being case sensitive on every major provider.",
   },
 ] as const;
 
@@ -3956,6 +3999,24 @@ export const TOOLS: Tool[] = [
     keyword: "llm structured output schema checker",
   },
   {
+    slug: "gpu-vram-calculator",
+    name: "GPU VRAM Calculator for LLM Inference",
+    short: "VRAM calculator",
+    tagline: "Weights, KV cache and what actually fits",
+    description:
+      "Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.",
+    icon: "M4 6h16v12H4z M8 10h8v4H8z M7 3v3 M12 3v3 M17 3v3 M7 18v3 M12 18v3 M17 18v3",
+    status: "live",
+    category: "ai",
+    keyword: "how much vram for a 70b model",
+    seeAlso: [
+      {
+        to: "llm-context-window-planner",
+        why: "if the question is whether a prompt fits the model's context window rather than whether the model fits your card",
+      },
+    ],
+  },
+  {
     slug: "llm-context-window-planner",
     name: "LLM Context Window Planner",
     short: "Context window planner",
@@ -3966,6 +4027,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "ai",
     keyword: "llm context window calculator",
+    seeAlso: [
+      {
+        to: "gpu-vram-calculator",
+        why: "if you are running the model yourself, because the limit there is the card's memory rather than the model's window",
+      },
+    ],
   },
   {
     slug: "llm-prompt-caching-planner",

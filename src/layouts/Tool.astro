@@ -4,10 +4,12 @@ import { SITE_NAME } from "../consts";
 import ToolExamples from "../components/ToolExamples.astro";
 import ToolScenarios from "../components/ToolScenarios.astro";
 import ToolMistakes from "../components/ToolMistakes.astro";
-import { TOOLS, getTool } from "../data/tools";
+import { TOOLS, TOOL_CATEGORIES, getTool } from "../data/tools";
 import { TOOL_EXAMPLES } from "../data/tool-examples";
 import { TOOL_SCENARIOS } from "../data/tool-scenarios";
 import { TOOL_MISTAKES } from "../data/tool-mistakes";
+import { relatedTools } from "../data/related";
+import { postsForTool, formatPostDate } from "../data/blog";
 
 // There is deliberately no `faq` prop. The Questions accordion was removed from
 // every tool page on 2026-07-28: see "No Questions section" in
@@ -32,12 +34,24 @@ const mistakes = TOOL_MISTAKES[slug] ?? [];
 // than one document. A slug has one kind or the other, never both.
 const scenarios = TOOL_SCENARIOS[slug] ?? [];
 const meta = description ?? tool.description;
-const siblings = TOOLS.filter(
-  (t) => t.slug !== slug && t.status === "live" && t.category === tool.category,
-);
+
+// The closest siblings, ranked, rather than every tool in the category. See
+// src/data/related.ts for why a flat list of 72 was worse than six: it made the
+// same claim on every page in the category, which is that nothing is more
+// related to this tool than anything else.
+const { related, siblingCount } = relatedTools(slug);
+const categoryName =
+  TOOL_CATEGORIES.find((c) => c.key === tool.category)?.name ?? tool.category;
+
 const others = TOOLS.filter(
   (t) => t.slug !== slug && t.status === "live" && t.category !== tool.category,
 ).slice(0, 4);
+
+// Posts written about this tool. This is the return leg of the blog's link to
+// the tool, and it is derived from the post's own frontmatter rather than from
+// a field on the tool, so adding a post wires both directions at once and
+// there is no way to set one end without the other.
+const posts = postsForTool(slug);
 
 // Mistakable tools, resolved from the registry so a rename cannot leave a dead
 // link here. A slug that is not live is dropped rather than rendered, and
@@ -149,16 +163,45 @@ const jsonLd: Record<string, unknown>[] = [
 
   <slot />
 
+  {
+    posts.length > 0 && (
+      <section class="border-t border-ink-200 bg-ink-50">
+        <div class="mx-auto max-w-5xl px-6 py-12">
+          <h2 class="text-xl font-semibold tracking-tight text-ink-900">Further reading</h2>
+          <p class="mt-2 text-sm leading-relaxed text-ink-600">
+            The problem this tool checks for, written up in full.
+          </p>
+          <div class="mt-5 grid gap-4 sm:grid-cols-2">
+            {posts.map((post) => (
+              <a
+                href={post.url}
+                class="card-lift rounded-2xl border border-ink-200 bg-white p-5 shadow-sm hover:border-brand-300 hover:shadow-lg hover:shadow-ink-900/8"
+              >
+                <span class="block text-sm font-semibold text-ink-900">{post.title}</span>
+                <span class="mt-2 block text-sm leading-relaxed text-ink-600">
+                  {post.description}
+                </span>
+                <span class="mt-3 block text-xs text-ink-500">
+                  {formatPostDate(post.updatedDate ?? post.pubDate)}
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
   <section class="border-t border-ink-200">
     <div class="mx-auto max-w-5xl px-6 py-14">
       {
-        siblings.length > 0 && (
+        related.length > 0 && (
           <>
             <h2 class="text-xl font-semibold tracking-tight text-ink-900">
-              More {tool.category} tools
+              Related {categoryName.toLowerCase()} tools
             </h2>
             <div class="mt-5 grid gap-4 sm:grid-cols-2">
-              {siblings.map((other) => (
+              {related.map((other) => (
                 <a
                   href={`/${other.slug}`}
                   class="card-lift rounded-2xl border border-ink-200 bg-white p-5 shadow-sm hover:border-brand-300 hover:shadow-lg hover:shadow-ink-900/8"
@@ -168,6 +211,15 @@ const jsonLd: Record<string, unknown>[] = [
                 </a>
               ))}
             </div>
+            {siblingCount > related.length && (
+              <a
+                href={`/category/${tool.category}`}
+                class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700"
+              >
+                All {siblingCount + 1} {categoryName.toLowerCase()} tools
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+            )}
           </>
         )
       }

@@ -1,0 +1,81 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { VRAM_SECTIONS, ARCH_CHECKED } from "../lib/tools/llm-vram";
+
+const explainer = {
+  title: "Two numbers, and only one of them is the model",
+  intro: "Weights are a fixed cost you can look up. The KV cache is the one that moves, and past a certain context length it is the larger of the two. Almost every VRAM rule of thumb in circulation only describes the first.",
+  sections: [
+    {
+      heading: "The KV cache is sized by KV heads, not attention heads",
+      body: "This is the most common error in published guidance, and it is not a small one. Llama 3.1 70B has 64 attention heads and 8 KV heads, because grouped-query attention shares one K and V across eight queries. An estimate built on 64 heads is eight times too large. Anything modern uses GQA, so if a calculation anywhere multiplies by the attention head count, it is wrong by the GQA ratio.",
+    },
+    {
+      heading: "A 4-bit quantisation is not four bits per weight",
+      body: "GGUF K-quants are mixed precision by design: attention and embedding tensors keep more accuracy than the name implies. q4_K_M averages about 4.85 bits per weight, so a 70B model is roughly 39.8 GiB rather than the 32.9 GiB that four bits would give. That 7 GiB gap is the difference between fitting on a 48 GiB pair of cards and not. Even q8_0 is 8.5 bits, because each block of 32 weights carries a 16-bit scale.",
+    },
+    {
+      heading: "Context and batch multiply the cache, not the weights",
+      body: "The KV cache is linear in both. Doubling the context doubles it exactly; serving two concurrent requests doubles it again. A Llama 3.1 8B at 128k context needs several times more memory for its cache than for its quantised weights, which is why a small model can still be the thing that runs out of VRAM. Quantising the cache to q8_0 halves it for a small quality cost, and it is usually the cheapest lever available.",
+    },
+    {
+      heading: "Adding a GPU can cost memory rather than saving it",
+      body: "Tensor parallelism splits attention heads across devices, so the head count has to divide by the number of GPUs, and vLLM refuses to start when it does not. Worse, a KV head cannot be split: when there are more GPUs than KV heads, the heads are replicated and the total cache grows with the GPU count. Eight KV heads across sixteen GPUs is twice the cache of eight across eight.",
+    },
+    {
+      heading: "A card sold as 24 GB holds 24 GiB",
+      body: "Vendors print GB and allocators work in GiB, and the two differ by 7.4%. That is larger than the margin most of these decisions come down to, and it runs in the direction that helps: 24 GiB is 25.77 GB of the unit a model file is sometimes quoted in. Every figure on this page is GiB, which is the unit that decides whether an allocation succeeds.",
+    },
+    {
+      heading: "What this cannot see",
+      body: `This is a budget computed from published architecture, not a measurement of your runtime. Weights and KV cache are exact arithmetic and the architectures were checked on ${ARCH_CHECKED}. The overhead figure is an allowance you set, because the real number depends on the CUDA context, the allocator, activation buffers during a long prefill, and whether the framework preallocates: vLLM takes a fraction of the card up front through gpu_memory_utilization, which defaults to 0.9. Treat the total as a floor, and note that fitting is not the same as being fast.`,
+    },
+  ],
+};
+---
+
+<Tool slug="gpu-vram-calculator">
+  <span
+    slot="intro"
+    set:html={"Work out whether a model fits, and what to change when it does not. The weights are the easy half: this sizes the KV cache from the model's real architecture, at your context length and batch size, which is the half that moves."}
+  />
+
+  <SpecForm slot="tool" sections={VRAM_SECTIONS} filename="vram-budget.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planVram, VRAM_SECTIONS } from "../lib/tools/llm-vram";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(VRAM_SECTIONS, planVram),
+      checkedBy: "Arithmetic on the published architecture, not a measurement of your runtime",
+      filename: () => "vram-budget.txt",
+    });
+  }
+
+  // The second mount. Without it the scenario cards render and their buttons do
+  // nothing, and npm run check counts the tool unservable, which is what catches
+  // the omission.
+  //
+  // It takes the scenarios ELEMENT, not the slug. Passing the slug built and
+  // shipped cleanly and threw `querySelectorAll is not a function` the moment
+  // the page ran, which is the "a green build is not evidence" trap in
+  // NEXT-SESSION.md: only drive-form-scenarios.mjs caught it.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

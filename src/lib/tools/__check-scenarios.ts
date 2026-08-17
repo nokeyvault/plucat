@@ -32,6 +32,8 @@ import {
 } from "./redis-command-build";
 import { STS_ASSUME_ROLE_SECTIONS, stsAssumeRoleForm, buildAssumeRole } from "./aws-identity";
 import { OCI_LABELS_SECTIONS, ociLabelsForm, generateOciLabels } from "./docker-config-gen";
+import { VRAM_SECTIONS, planVram } from "./llm-vram";
+import { formGeneratorFor } from "./spec-form";
 import type { SpecSection } from "./spec-form";
 
 let checks = 0;
@@ -82,6 +84,7 @@ const FORM_TOOLS: Record<string, FormTool> = {
   "redis-zrange-builder": reg(REDIS_ZRANGE_SECTIONS, redisZrangeForm, buildZrange),
   "sts-assume-role-builder": reg(STS_ASSUME_ROLE_SECTIONS, stsAssumeRoleForm, buildAssumeRole),
   "oci-image-labels-generator": reg(OCI_LABELS_SECTIONS, ociLabelsForm, generateOciLabels),
+  "gpu-vram-calculator": reg(VRAM_SECTIONS, formGeneratorFor(VRAM_SECTIONS, planVram), planVram),
 };
 
 const checkFormScenario = (slug: string, s: FormScenario, where: string): void => {

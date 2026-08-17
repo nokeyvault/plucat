@@ -90,7 +90,7 @@ const dateOf = (iso: string) =>
             post is the one most likely to be worth their time.
           */}
           <a
-            href={`${lead.url}/`}
+            href={lead.url}
             class="group block rounded-2xl border border-ink-200 bg-white p-8 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
           >
             <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
@@ -135,7 +135,7 @@ const dateOf = (iso: string) =>
               {rest.map((post) => (
                 <li class="h-full">
                   <a
-                    href={`${post.url}/`}
+                    href={post.url}
                     class="group flex h-full flex-col rounded-2xl border border-ink-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
                   >
                     <div class="flex flex-wrap items-center gap-2 text-xs font-medium">

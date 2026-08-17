@@ -306,7 +306,7 @@ const s3Rules = (statements: Statement[], exposure: Exposure): Finding[] => {
         "low",
         "Uploads are not required to be encrypted with a key you choose",
         "S3 applies SSE-S3 by default now, so data is encrypted at rest either way. What is missing is the ability to say which key protects it, which is what an auditor asks for on regulated data.",
-        'Add a Deny on s3:PutObject with a StringNotEquals condition on s3:x-amz-server-side-encryption, set to "aws:kms".',
+        'Add TWO Deny statements on s3:PutObject: one with Null on s3:x-amz-server-side-encryption set to "true", which catches a request that sends no header at all and is stored as SSE-S3, and one with StringNotEquals on the same key set to "aws:kms". A single StringNotEquals misses the first case, because an absent key does not match.',
       ),
     );
   }
@@ -510,8 +510,31 @@ export const generateS3Policy = (input: S3PolicySpec): string => {
   }
 
   if (input.enforceKms) {
+    // TWO statements, and the second one is the half that was missing.
+    //
+    // s3:x-amz-server-side-encryption reflects the REQUEST HEADER, not the
+    // encryption the object ends up with. Since January 2023 S3 encrypts every
+    // new object with SSE-S3 whether or not the client asks, so a PUT that sends
+    // no header succeeds and carries no such key in its request context. A
+    // StringNotEquals on an absent key does not match, so the Deny does not
+    // apply, so the policy written to require KMS permits exactly the uploads
+    // people write it to stop.
+    //
+    // Conditions inside ONE block combine with AND, so these cannot be merged:
+    // "the header is missing" and "the header says something else" are two
+    // different requests and each needs its own statement.
     statements.push({
-      Sid: "DenyUnencryptedUploads",
+      Sid: "DenyMissingEncryptionHeader",
+      Effect: "Deny",
+      Principal: "*",
+      Action: "s3:PutObject",
+      Resource: objectArn,
+      Condition: {
+        Null: { "s3:x-amz-server-side-encryption": "true" },
+      },
+    });
+    statements.push({
+      Sid: "DenyWrongEncryptionAlgorithm",
       Effect: "Deny",
       Principal: "*",
       Action: "s3:PutObject",
@@ -537,6 +560,18 @@ export const generateS3Policy = (input: S3PolicySpec): string => {
     }
   }
 
+  // IfExists on both of these, and it is load-bearing rather than defensive.
+  //
+  // aws:SourceVpce is absent on a request that did not come through a VPC
+  // endpoint, and aws:PrincipalOrgID is absent on an anonymous request. Under a
+  // plain StringNotEquals an absent key does not match, so the Deny does not
+  // apply, and the statement written to keep the internet out is precisely the
+  // one the internet walks past.
+  //
+  // The ...IfExists form evaluates TRUE when the key is absent, so the Deny
+  // applies. That is what makes the accompanying note honest: it says every
+  // request not arriving through the endpoint is denied, and with the plain
+  // operator that sentence was false.
   if (input.vpceId.trim() !== "") {
     statements.push({
       Sid: "DenyOutsideVpcEndpoint",
@@ -544,7 +579,7 @@ export const generateS3Policy = (input: S3PolicySpec): string => {
       Principal: "*",
       Action: "s3:*",
       Resource: [bucketArn, objectArn],
-      Condition: { StringNotEquals: { "aws:SourceVpce": input.vpceId.trim() } },
+      Condition: { StringNotEqualsIfExists: { "aws:SourceVpce": input.vpceId.trim() } },
     });
   }
 
@@ -555,7 +590,12 @@ export const generateS3Policy = (input: S3PolicySpec): string => {
       Principal: "*",
       Action: "s3:*",
       Resource: [bucketArn, objectArn],
-      Condition: { StringNotEquals: { "aws:PrincipalOrgID": input.orgId.trim() } },
+      Condition: {
+        StringNotEqualsIfExists: { "aws:PrincipalOrgID": input.orgId.trim() },
+        // Without this, the Deny also catches AWS service principals such as
+        // CloudTrail and Config writing to the bucket, which carry no org id.
+        BoolIfExists: { "aws:PrincipalIsAWSService": "false" },
+      },
     });
   }
 

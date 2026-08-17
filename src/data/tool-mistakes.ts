@@ -3651,6 +3651,34 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "gpu-vram-calculator": [
+    {
+      mistake: "Multiplying parameters by 0.5 bytes for a 4-bit quantisation",
+      why: "GGUF K-quants are mixed precision, so `q4_K_M` averages about 4.85 bits per weight. On a 70B model that is 39.8 GiB rather than 32.9 GiB, and the 7 GiB difference decides whether it fits.",
+      instead: "Use the real average for the quantisation you are running. Even `q8_0` is 8.5 bits, because every block of 32 weights carries a 16-bit scale.",
+    },
+    {
+      mistake: "Sizing the KV cache from the attention head count",
+      why: "Grouped-query attention shares one K and V across several queries, so the cache is sized by KV heads. Llama 3.1 70B has 64 attention heads and 8 KV heads, so the attention count overstates the cache eightfold.",
+      instead: "Use `num_key_value_heads` from the model's config, not `num_attention_heads`.",
+    },
+    {
+      mistake: "Budgeting the weights and treating the cache as a rounding error",
+      why: "The KV cache is linear in context length and in concurrent sequences, while the weights are fixed. At 128k context an 8B model needs several times more memory for its cache than for its weights.",
+      instead: "Budget at the context and concurrency you intend to serve, not at the default. Quantising the cache to `q8_0` halves it and is usually the cheapest lever.",
+    },
+    {
+      mistake: "Assuming another GPU always buys more usable memory",
+      why: "Tensor parallelism needs the attention head count to divide by the GPU count, and a KV head cannot be split at all. With more GPUs than KV heads the heads are replicated and the total cache grows rather than shrinking.",
+      instead: "Keep the tensor-parallel size at or below the KV head count and use pipeline parallelism above it.",
+    },
+    {
+      mistake: "Filling the card to the last gigabyte",
+      why: "vLLM reserves a fraction of the device up front through `gpu_memory_utilization`, which defaults to 0.9, and a long prefill allocates activation buffers this arithmetic does not model.",
+      instead: "Leave a real margin. A plan that needs the final 5% of the card will not start under default settings.",
+    },
+  ],
+
   "llm-context-window-planner": [
     {
       mistake: "Sizing the prompt against the context window and stopping there",

@@ -196,7 +196,7 @@ document in one response is not going to start working.
 - Adaptive thinking now defaults on for some models. Re-check `max_tokens` on
   routes that never set it.
 
-The [context window planner](/llm-context-window-planner/) breaks a request
+The [context window planner](/llm-context-window-planner) breaks a request
 down across system prompt, tools, history, documents and reserved output, and
 reports the headroom against both the window and the model's separate output
 ceiling. It will not count tokens for you, for the reason above.

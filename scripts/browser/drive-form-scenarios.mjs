@@ -33,6 +33,7 @@ const PAGES = [
   "redis-zrange-builder",
   "sts-assume-role-builder",
   "oci-image-labels-generator",
+  "gpu-vram-calculator",
 ];
 
 const { ok, done } = tally();

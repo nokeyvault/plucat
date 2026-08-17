@@ -23,13 +23,25 @@ const empty = (what: string, hint: string): AnalysisResult => ({
 });
 
 /**
- * The legal Fargate pairings, as CPU units to the memory range and step, in
- * MiB. Checked against the AWS Fargate task definition documentation on this
- * date. Everything outside these is rejected by RegisterTaskDefinition.
+ * The legal Fargate pairings, as CPU units to the legal memory values in MiB.
+ * Checked against the AWS Fargate task definition documentation on this date.
+ * Everything outside these is rejected by RegisterTaskDefinition.
+ *
+ * Six of the seven rows are a range on a fixed step. **The 0.25 vCPU row is
+ * not**, and modelling it as one was a bug: AWS documents exactly 512 MiB, 1 GB
+ * and 2 GB there, with no 1.5 GB. A `{min: 512, max: 2048, step: 512}` model
+ * accepts 1536, so the tool called a task definition legal that
+ * RegisterTaskDefinition rejects.
+ *
+ * That is the worst direction for this check to be wrong in. A false finding
+ * costs trust; a missing finding on a VALIDITY question costs the visitor the
+ * deploy they came here to avoid. So the row carries explicit values, and any
+ * future row that is not an arithmetic sequence can do the same.
  */
-const FARGATE_CHECKED = "2026-07-30";
-const FARGATE_SIZES: Record<number, { min: number; max: number; step: number }> = {
-  256: { min: 512, max: 2048, step: 512 },
+const FARGATE_CHECKED = "2026-08-17";
+type FargateRow = { values: number[] } | { min: number; max: number; step: number };
+const FARGATE_SIZES: Record<number, FargateRow> = {
+  256: { values: [512, 1024, 2048] },
   512: { min: 1024, max: 4096, step: 1024 },
   1024: { min: 2048, max: 8192, step: 1024 },
   2048: { min: 4096, max: 16384, step: 1024 },
@@ -37,6 +49,22 @@ const FARGATE_SIZES: Record<number, { min: number; max: number; step: number }> 
   8192: { min: 16384, max: 61440, step: 4096 },
   16384: { min: 32768, max: 122880, step: 8192 },
 };
+
+/** Whether a memory value is legal for a row, and how to describe the row. */
+const fargateAllows = (row: FargateRow, memory: number): boolean =>
+  "values" in row
+    ? row.values.includes(memory)
+    : memory >= row.min && memory <= row.max && (memory - row.min) % row.step === 0;
+
+const fargateRange = (row: FargateRow): string =>
+  "values" in row
+    ? `only ${row.values.join(", ")} MiB are legal`
+    : `memory runs from ${row.min} to ${row.max} MiB in steps of ${row.step}`;
+
+const fargateFix = (row: FargateRow): string =>
+  "values" in row
+    ? `Use ${row.values.join(", ")} MiB, or raise the CPU.`
+    : `Use a value in that range on a ${row.step} MiB step, or raise the CPU.`;
 
 /** Environment variable names whose value does not belong in a task definition. */
 const SECRET_NAME = /(pass(word|wd)?|secret|token|api[-_]?key|credential|private[-_]?key|access[-_]?key)/i;
@@ -222,15 +250,15 @@ export const analyzeTaskDefinition = (src: string): AnalysisResult => {
           detail: `Fargate takes ${Object.keys(FARGATE_SIZES).join(", ")} and nothing between them.`,
           fix: `Use the next size up. Checked against the AWS documentation on ${FARGATE_CHECKED}.`,
         });
-      } else if (memory < size.min || memory > size.max || (memory - size.min) % size.step !== 0) {
+      } else if (!fargateAllows(size, memory)) {
         add({
           id: "AWS_ECS_FARGATE_MEMORY_NOT_ALLOWED",
           severity: "high",
           lens: "validity",
           title: `${memory} MiB is not a legal memory for ${cpu} CPU units`,
           resource: family,
-          detail: `At ${cpu} units, memory runs from ${size.min} to ${size.max} MiB in steps of ${size.step}. The API rejects the registration with an error naming the memory value rather than the pairing, so it reads as though the number itself were wrong.`,
-          fix: `Use a value in that range on a ${size.step} MiB step, or raise the CPU. Checked against the AWS documentation on ${FARGATE_CHECKED}.`,
+          detail: `At ${cpu} units, ${fargateRange(size)}. The API rejects the registration with an error naming the memory value rather than the pairing, so it reads as though the number itself were wrong.`,
+          fix: `${fargateFix(size)} Checked against the AWS documentation on ${FARGATE_CHECKED}.`,
         });
       }
     }

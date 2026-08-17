@@ -274,7 +274,7 @@ numbers.
 - Cached tokens are cheap and still count against your rate limit.
 
 If you want the arithmetic against your own numbers, the
-[prompt caching planner](/llm-prompt-caching-planner/) takes your prefix size,
+[prompt caching planner](/llm-prompt-caching-planner) takes your prefix size,
 reuse, TTL and rates and reports whether the write is repaid and by how much. It
 checks the prefix against the specific model's minimum too, which is the check
 most worth running before concluding that caching does not work for you.

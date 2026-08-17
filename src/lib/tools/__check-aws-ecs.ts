@@ -119,6 +119,16 @@ const illegal = (cpu: number, memory: number) =>
 legal(256, 512);
 legal(256, 1024);
 legal(256, 2048);
+// 1536 is the whole reason this row carries explicit values rather than a step.
+// AWS documents 512 MiB, 1 GB and 2 GB at 0.25 vCPU and nothing between, so the
+// row is NOT an arithmetic sequence. Modelled as {min: 512, step: 512} the tool
+// called 1536 legal and RegisterTaskDefinition rejected it, which is a validity
+// check failing in the direction that costs the visitor a deploy.
+//
+// The three assertions above all passed the whole time it was wrong. They were
+// picked from the documented values, and the bug lived in the gap BETWEEN two
+// of them, which is the case nobody thought to write down.
+illegal(256, 1536);
 illegal(256, 4096); // the next tier's territory
 illegal(256, 256); // below the floor
 illegal(256, 768); // between two legal values
@@ -152,7 +162,7 @@ ok(
 );
 ok(
   "and the table is dated",
-  (find(sized(8192, 17408), "AWS_ECS_FARGATE_MEMORY_NOT_ALLOWED")?.fix ?? "").includes("2026-07-30"),
+  (find(sized(8192, 17408), "AWS_ECS_FARGATE_MEMORY_NOT_ALLOWED")?.fix ?? "").includes("2026-08-17"),
 );
 
 // The same numbers written the way a console shows them. Asserted on the

@@ -53,7 +53,7 @@ textarea by the time they see it.
 
 Do not use `seeAlso` as a related-tools field. Steps 8 and 9 already do that, for
 free, from the category. `seeAlso` is for pairs that are genuinely mistakable,
-and each entry has to say WHY somebody would switch — a bare link disambiguates
+and each entry has to say WHY somebody would switch, because a bare link disambiguates
 nothing. See "Tier 3, consolidation" in `SEO-STANDARDS.md`.
 
 ---

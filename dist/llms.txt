@@ -1,0 +1,443 @@
+# CloudOps Toolkit
+
+> Free browser-based developer tools for cloud configuration: Kubernetes, Kafka,
+> Terraform, Docker, Redis, MCP, AWS and more. Every tool validates, generates or
+> decodes a config file and runs entirely in the visitor's browser.
+
+Key facts:
+
+- 313 tools, all free, no sign-up, no account.
+- Everything runs client-side in the browser. There is no backend, no API route
+  and no server to send anything to. Nothing pasted into a tool is uploaded,
+  stored, or logged, which is what makes it safe to paste an IAM policy, a
+  Kubernetes Secret or a Terraform file.
+- No telemetry, no analytics script, no cookies. The only browser storage is a
+  single key holding the light or dark theme choice.
+- Rules come from specifications and upstream sources rather than received
+  wisdom: Kafka's own generated ConfigDef data across 16 versions, the Avro and
+  protobuf specifications, Kubernetes' deprecated API migration guide, and
+  published RFC test vectors. Where a fact could not be checked against
+  something external, the page says so.
+- Every generator feeds its own output back through the matching validator on
+  this site and reports the result.
+
+## Kubernetes
+
+Most Kubernetes failures are decided before anything reaches the cluster: an apiVersion removed two releases ago, a selector that matches no pods, a memory limit below the request, a probe that restarts a container while it is still starting. These tools read the YAML you already have and name the exact line, and the generators produce manifests with probes, limits and security context filled in rather than left out.
+
+- [Kubernetes YAML Generator](https://www.cloudopstoolkit.com/kubernetes-yaml-generator): Generate Kubernetes manifests from a short form: Deployment, Service, Ingress, PVC and HPA, with probes and resource limits filled in sensibly.
+- [Kubernetes YAML Validator](https://www.cloudopstoolkit.com/kubernetes-yaml-validator): Validate Kubernetes YAML and get the exact line and column of any syntax error, in plain language.
+- [Kubernetes Rollout & Probe Timing](https://www.cloudopstoolkit.com/kubernetes-rollout-timing): Work out how long a Kubernetes rollout really takes, and how long a container gets to start before the liveness probe kills it.
+- [Kubernetes Service Checker](https://www.cloudopstoolkit.com/kubernetes-service-checker): Find out why a Kubernetes Service has no endpoints. Compares the selector against the pod template labels and names the key that is wrong.
+- [Kubernetes Network Policy Viewer](https://www.cloudopstoolkit.com/kubernetes-network-policy-viewer): Resolve NetworkPolicies to see what they actually permit and which pods they flip to default-deny.
+- [Kubernetes Manifest Diff](https://www.cloudopstoolkit.com/kubernetes-manifest-diff): Compare two sets of Kubernetes manifests by meaning, not by text. Key order and fields the cluster wrote itself are ignored.
+- [Kubernetes Resource Calculator](https://www.cloudopstoolkit.com/kubernetes-resource-calculator): Add up Kubernetes CPU and memory requests across every container and replica, with the QoS class per workload and the nodes it needs.
+- [Kubernetes RBAC Viewer](https://www.cloudopstoolkit.com/kubernetes-rbac-viewer): See who can actually do what from Kubernetes Roles and bindings, with the routes to cluster-admin named: impersonate, escalate and bind.
+- [Kubernetes Deployment Generator](https://www.cloudopstoolkit.com/kubernetes-deployment-generator): Generate a Deployment and see the capacity envelope your rollout settings actually produce, drawn to scale.
+- [Kubernetes Service Generator](https://www.cloudopstoolkit.com/kubernetes-service-generator): Generate a Kubernetes Service with the port fields explained: targetPort defaults to port, not to your container's, which breaks quietly.
+- [Kubernetes StatefulSet Generator](https://www.cloudopstoolkit.com/kubernetes-statefulset-generator): Generate a StatefulSet with its volume claim template and the headless Service it requires.
+- [Kubernetes QoS Class Calculator](https://www.cloudopstoolkit.com/kubernetes-qos-class-calculator): Work out whether a pod is Guaranteed, Burstable or BestEffort, and which container demoted it.
+- [Kubernetes Node Capacity Planner](https://www.cloudopstoolkit.com/kubernetes-node-capacity-calculator): Work out what a Kubernetes node can really schedule once kube-reserved, system-reserved and the eviction threshold are taken out.
+- [Kubernetes Max Pods per Node Calculator](https://www.cloudopstoolkit.com/kubernetes-max-pods-calculator): Find the real pod ceiling for a Kubernetes node. On EKS the VPC CNI caps it by ENIs per instance type, not by the 110 default.
+- [Kubernetes Label Selector Tester](https://www.cloudopstoolkit.com/kubernetes-label-selector-tester): Test a label selector against a set of objects and see exactly which key failed and why.
+- [Kubernetes Taint & Toleration Tester](https://www.cloudopstoolkit.com/kubernetes-taint-toleration-tester): Work out which pods can schedule onto which tainted nodes, and what toleration would fix a rejection.
+- [Kubernetes Resource Name Validator](https://www.cloudopstoolkit.com/kubernetes-name-validator): Check Kubernetes object names against the rule that actually applies to them.
+- [Kubernetes Label & Annotation Validator](https://www.cloudopstoolkit.com/kubernetes-label-validator): Validate label keys, label values and annotations against their real limits.
+- [Kubernetes CrashLoopBackOff Guide](https://www.cloudopstoolkit.com/crashloopbackoff-guide): Where to actually look when a pod is in CrashLoopBackOff, in the order that finds it fastest.
+- [Kubernetes TLS Certificate Decoder](https://www.cloudopstoolkit.com/kubernetes-tls-certificate-decoder): Decode a certificate or a Kubernetes TLS Secret in your browser: expiry, subject alternative names, key size and chain order.
+- [Kubernetes ServiceAccount Token Decoder](https://www.cloudopstoolkit.com/kubernetes-service-account-token-decoder): Decode a Kubernetes ServiceAccount token and see which account it belongs to, which pod it is bound to, and when it expires.
+- [Kubernetes imagePullSecret Generator](https://www.cloudopstoolkit.com/kubernetes-image-pull-secret-generator): Build a Kubernetes imagePullSecret that works. Docker Hub must be written as https://index.docker.io/v1/ and nothing else, or the pull is anonymous.
+- [Kubernetes cert-manager Certificates](https://www.cloudopstoolkit.com/cert-manager-certificate-generator): Generate a Kubernetes cert-manager Certificate and Issuer. issuerRef never crosses namespaces, and the Let's Encrypt rate limit costs a week.
+- [Kubernetes Flux HelmRelease Generator](https://www.cloudopstoolkit.com/flux-helmrelease-generator): Generate a Flux HelmRelease together with its HelmRepository or GitRepository source.
+- [Kubernetes Helm Chart Generator](https://www.cloudopstoolkit.com/helm-chart-generator): Scaffold a Kubernetes Helm chart with templates that indent correctly, and the difference between version and appVersion explained.
+- [Kubernetes Argo CD Application Generator](https://www.cloudopstoolkit.com/argocd-application-generator): Generate an Argo CD Application with pruning, self-healing and the delete finalizer set deliberately.
+- [Kubernetes Ingress Generator](https://www.cloudopstoolkit.com/kubernetes-ingress-generator): Generate an Ingress with the required pathType on every path, an ingressClassName rather than the deprecated annotation, and TLS wired correctly.
+- [Kubernetes HPA Generator](https://www.cloudopstoolkit.com/kubernetes-hpa-generator): Generate a Kubernetes HPA on autoscaling/v2. CPU targets are a percentage of the request, so a pod without one reports unknown and never scales.
+- [Kubernetes SecurityContext Generator](https://www.cloudopstoolkit.com/kubernetes-security-context-generator): Generate a hardened Kubernetes securityContext, with which fields exist at pod level, which at container level, and which one wins.
+- [Kubernetes Probe Generator](https://www.cloudopstoolkit.com/kubernetes-probe-generator): Generate liveness, readiness and startup probes, with the startup budget worked out and drawn to scale.
+- [Kubernetes PVC Generator](https://www.cloudopstoolkit.com/kubernetes-pvc-generator): Generate a PersistentVolumeClaim, with the access mode checked against what real storage backends support.
+- [Kubernetes ResourceQuota Generator](https://www.cloudopstoolkit.com/kubernetes-resource-quota-generator): Generate a ResourceQuota with the matching LimitRange, because the two are only safe together.
+- [Kubernetes CronJob Generator](https://www.cloudopstoolkit.com/kubernetes-cronjob-generator): Generate a CronJob with a timezone, a starting deadline and a hard timeout.
+- [Kubernetes NetworkPolicy Generator](https://www.cloudopstoolkit.com/kubernetes-network-policy-generator): Generate a Kubernetes NetworkPolicy that does not break DNS, with the cloud metadata endpoint excluded from broad CIDR rules.
+- [Kubernetes RBAC Generator](https://www.cloudopstoolkit.com/kubernetes-rbac-generator): Generate a Role or ClusterRole with its binding, checked by our own RBAC analyzer.
+- [Kubernetes PodDisruptionBudget Generator](https://www.cloudopstoolkit.com/kubernetes-pdb-generator): Generate a PodDisruptionBudget and find out how many pods it actually leaves evictable.
+- [Kubernetes API Deprecation Checker](https://www.cloudopstoolkit.com/kubernetes-api-deprecation-checker): Paste your manifests, pick a target version, and see which objects stop applying and which break later.
+- [Kubernetes Kubeconfig Viewer](https://www.cloudopstoolkit.com/kubeconfig-viewer): See every context, cluster and user in a kubeconfig, with client certificate expiry decoded from the certificate itself.
+- [Kubernetes Quantity Parser](https://www.cloudopstoolkit.com/kubernetes-quantity-parser): Convert and validate Kubernetes resource quantities: millicores to cores, Mi to MB, and every suffix the API server accepts.
+- [Kubernetes Multi-Document YAML Splitter](https://www.cloudopstoolkit.com/kubernetes-yaml-splitter): Split a multi-document manifest into one file per object, with the original text preserved comment for comment.
+- [Kubernetes .env to ConfigMap & Secret](https://www.cloudopstoolkit.com/env-to-configmap): Turn a .env file into a Kubernetes ConfigMap and Secret, with credentials split out automatically and the keys envFrom silently drops named.
+- [Kubernetes Secret Decoder](https://www.cloudopstoolkit.com/kubernetes-secret-decoder): Decode the base64 in a Kubernetes Secret manifest and see every value in plain text, with the credentials it recognises called out.
+- [Kubernetes Ingress to Gateway API](https://www.cloudopstoolkit.com/ingress-to-gateway-api): Convert a Kubernetes Ingress to Gateway API, with every controller annotation classified: direct equivalent, filter, or no equivalent at all.
+- [Kubernetes Manifest Visualizer](https://www.cloudopstoolkit.com/kubernetes-manifest-visualizer): See the object graph in a bundle of Kubernetes manifests: what points at what, and every reference that points at nothing.
+- [Kubernetes Patch Tester](https://www.cloudopstoolkit.com/kubernetes-patch-tester): Apply a patch to a Kubernetes object as strategic, merge or json and see the resulting object plus every field that changed.
+- [Kubernetes kubectl JSONPath Tester](https://www.cloudopstoolkit.com/kubectl-jsonpath-tester): Test a kubectl -o jsonpath template against real kubectl get output and see exactly what it would print.
+- [Kubernetes Node Affinity Tester](https://www.cloudopstoolkit.com/kubernetes-node-affinity-tester): Describe your nodes, paste a pod, and see which nodes it can land on and why the rest cannot.
+- [Kubernetes Helm Values Diff](https://www.cloudopstoolkit.com/helm-values-diff): Compare two Kubernetes Helm values.yaml files by leaf path rather than by line, so a key moved in the file is not reported as a change.
+- [Kubernetes Pod and Service CIDR](https://www.cloudopstoolkit.com/kubernetes-pod-service-cidr-calculator): Pod and service CIDR sizing, the per-node mask and the node ceiling that falls out of them.
+- [Kubernetes Secret Encoder](https://www.cloudopstoolkit.com/kubernetes-secret-encoder): base64-encode values into a Secret manifest, in your browser and nowhere else.
+- [Kubernetes API Version Checker](https://www.cloudopstoolkit.com/kubernetes-api-version-checker): Check every apiVersion in a manifest against a target cluster version.
+- [Kubernetes Go Template Tester](https://www.cloudopstoolkit.com/kubernetes-go-template-tester): Render a Helm template against values in your browser, with a subset of Go text/template plus about forty Sprig functions.
+- [Kubernetes Cluster Cost Estimator](https://www.cloudopstoolkit.com/kubernetes-cluster-cost-estimator): What a Kubernetes cluster costs a month at rates you supply. No bundled price table, because any price list in a tool is stale.
+- [Kubernetes Kustomize Build](https://www.cloudopstoolkit.com/kustomize-build): Build a Kubernetes kustomization and see the result. Transformers run in kustomize's fixed order, not the order you wrote them.
+- [Kubernetes Helm Chart Validator](https://www.cloudopstoolkit.com/helm-chart-validator): Check a Kubernetes Helm chart's Chart.yaml, values.yaml and schema against each other. version must be SemVer; appVersion need not be.
+
+## Kafka
+
+Kafka's durability is a property of three settings agreeing, not one: acks on the producer, min.insync.replicas on the topic, and the replication factor it is checked against. Get the combination wrong and you lose messages on a broker failure with nothing in the logs to say so. These tools check producer, broker, topic and Connect config against Kafka's own generated ConfigDef data for versions 2.5 through 4.1, decode what is actually on the wire, and size partitions, segments and rebalance timing.
+
+- [Kafka Confluent Wire Format Decoder](https://www.cloudopstoolkit.com/confluent-wire-format-decoder): Decode the five bytes in front of a Kafka payload: the magic byte, the big-endian schema id, and where the Avro actually starts.
+- [Kafka Key to Partition Mapper](https://www.cloudopstoolkit.com/kafka-key-partition-mapper): Work out which Kafka partition a key lands on. murmur2 over the UTF-8 bytes, and why adding partitions breaks ordering for existing keys.
+- [Kafka Topic Name Validator](https://www.cloudopstoolkit.com/kafka-topic-name-validator): Check Kafka topic names for the offending character, the 249 limit, and the dot-versus-underscore collision that breaks JMX metrics.
+- [Kafka Replication Safety Checker](https://www.cloudopstoolkit.com/kafka-replication-safety-checker): Work out exactly how many broker failures a topic survives before writes are refused and before an acknowledged write is lost, from replication.
+- [Kafka Producer Config Linter](https://www.cloudopstoolkit.com/kafka-producer-config-linter): Check a Kafka producer config for the settings that lose records: acks=1, idempotence without acks=all, and silent batch reordering.
+- [Kafka Message Payload Decoder](https://www.cloudopstoolkit.com/kafka-message-decoder): Decode a Kafka record payload from base64 or hex and find out what it actually is.
+- [Kafka Connect Source Connector Generator](https://www.cloudopstoolkit.com/kafka-connect-source-generator): Generate the JSON for a Kafka Connect source connector, with the task count you will actually get rather than the one you asked for.
+- [Kafka Connect Sink Connector Generator](https://www.cloudopstoolkit.com/kafka-connect-sink-generator): Generate the JSON for a Kafka Connect sink connector with a dead letter queue that is actually diagnosable.
+- [Kafka Connect SMT Chain Builder](https://www.cloudopstoolkit.com/kafka-connect-smt-builder): Build a single message transform chain and see what each transform does to a record that does not match its expectations.
+- [Kafka MirrorMaker 2 Config Generator](https://www.cloudopstoolkit.com/mirrormaker2-config-generator): Generate a MirrorMaker 2 configuration, and see what your topics are called on the other side.
+- [Kafka Partition Reassignment Generator](https://www.cloudopstoolkit.com/kafka-reassignment-json-generator): Generate the reassignment JSON and the three commands that go with it, including the throttle.
+- [Strimzi Kafka Resource Generator](https://www.cloudopstoolkit.com/strimzi-resource-generator): Generate Strimzi Kafka, KafkaTopic and KafkaUser resources. Without the strimzi.io/cluster label the operator ignores them silently.
+- [Kafka mTLS Config Generator](https://www.cloudopstoolkit.com/kafka-mtls-config-generator): Generate the keytool and openssl commands for a Kafka mTLS client, plus the config, with no password in it.
+- [Kafka Schema Registry Config Generator](https://www.cloudopstoolkit.com/schema-registry-config-generator): Generate a Confluent Schema Registry configuration, with the compatibility level explained as what it actually decides: which side you can deploy first.
+- [Kafka Exactly-Once Config Generator](https://www.cloudopstoolkit.com/kafka-exactly-once-config-generator): Generate the complete set of configuration exactly-once needs: the broker settings, the producer, the consumer, and the part that cannot be configured at all.
+- [Kafka Broker and KRaft Config Generator](https://www.cloudopstoolkit.com/kafka-broker-config-generator): Generate a Kafka server.properties, including the internal topic replication factors that stop a single-broker cluster working.
+- [Kafka Quota Generator](https://www.cloudopstoolkit.com/kafka-quota-generator): Generate Kafka client quotas. Byte rates are per broker, not per cluster, so a 10 MB/s quota on six brokers permits 60 MB/s.
+- [Kafka Streams Config Generator](https://www.cloudopstoolkit.com/kafka-streams-config-generator): Generate a Kafka Streams config. application.id is the group id, the internal topic prefix and the state directory all at once.
+- [Kafka Connect Worker Config Generator](https://www.cloudopstoolkit.com/kafka-connect-worker-generator): Generate a Kafka Connect worker config. Security has to be set three times, or the source and sink tasks fail to connect.
+- [Kafka Retention and Unit Converter](https://www.cloudopstoolkit.com/kafka-unit-converter): Paste Kafka settings and see each duration and size converted, with the unit that setting actually takes.
+- [Kafka Timestamp Converter](https://www.cloudopstoolkit.com/kafka-timestamp-converter): Convert Kafka record timestamps, which are milliseconds since the epoch, from whichever unit you have.
+- [Kafka .properties to YAML Converter](https://www.cloudopstoolkit.com/kafka-properties-to-yaml): Turn a Kafka .properties file into YAML for a ConfigMap or Strimzi, with dotted keys kept flat because Kafka reads them literally.
+- [Kafka Streams Internal Topic Predictor](https://www.cloudopstoolkit.com/kafka-streams-topic-predictor): Predict the changelog and repartition topics a Kafka Streams application will create, from its application.
+- [Kafka ACL Generator](https://www.cloudopstoolkit.com/kafka-acl-generator): Generate Kafka ACLs, including the grant people forget: a consumer needs READ on the group as well as on the topic, or it cannot join.
+- [Kafka Topic Config Generator](https://www.cloudopstoolkit.com/kafka-topic-config-generator): Generate Kafka topic config. min.insync.replicas is the setting that provides durability; the replication factor alone does not.
+- [Kafka client.properties Generator](https://www.cloudopstoolkit.com/kafka-client-properties-generator): Generate the Kafka client.properties every CLI tool asks for, with SASL and TLS set correctly and no password written into the file.
+- [Kafka Producer Config Generator](https://www.cloudopstoolkit.com/kafka-producer-config-generator): Generate a Kafka producer config with no password field, on purpose. Covers acks, idempotence and the retry settings that reorder records.
+- [Kafka Consumer Config Generator](https://www.cloudopstoolkit.com/kafka-consumer-config-generator): Generate a Kafka consumer config where the commit mode decides your delivery semantics, and auto-commit quietly means at-most-once.
+- [Kafka Disk and Retention Calculator](https://www.cloudopstoolkit.com/kafka-storage-calculator): Work out the disk a Kafka topic needs from its throughput, retention and replication factor, and the retention.
+- [Kafka Partition Count Calculator](https://www.cloudopstoolkit.com/kafka-partition-calculator): Choose a partition count from target throughput, per-partition throughput and consumer group size, and see which of the three actually binds.
+- [Kafka Cluster Sizing Calculator](https://www.cloudopstoolkit.com/kafka-cluster-sizing-calculator): Size a Kafka cluster on network, disk and the replication floor at once, and see which binds.
+- [Kafka Consumer Lag Catch-Up Calculator](https://www.cloudopstoolkit.com/kafka-consumer-lag-calculator): Work out how long a Kafka consumer backlog takes to clear, and whether it clears at all.
+- [Kafka Producer Batching Calculator](https://www.cloudopstoolkit.com/kafka-batching-calculator): Work out how large your producer batches actually get, and which of batch.
+- [Kafka Segment and Index Sizing](https://www.cloudopstoolkit.com/kafka-segment-size-calculator): Work out when a Kafka segment actually rolls, and why retention.ms is a lower bound rather than a promise about deletion.
+- [Kafka Rebalance Duration Estimator](https://www.cloudopstoolkit.com/kafka-rebalance-time-calculator): How long a consumer group rebalance takes, split into detecting the departure, waiting for the slowest member to poll, and assigning.
+- [Kafka Cost Estimator](https://www.cloudopstoolkit.com/kafka-cost-estimator): What a Kafka cluster costs a month at rates you supply, split into storage, cross-zone replication and consumer egress.
+- [Kafka Config Explorer by Version](https://www.cloudopstoolkit.com/kafka-config-explorer): Look up a Kafka setting in a specific release: type, default, valid values and update mode, because defaults move between versions.
+- [Kafka Default Config Reference](https://www.cloudopstoolkit.com/kafka-default-config-reference): Every Kafka default for a release you choose, filterable by name and importance, or narrowed to just the defaults that changed from the previous release.
+- [Kafka OAuth Bearer Token Decoder](https://www.cloudopstoolkit.com/kafka-oauth-token-decoder): Decode a Kafka SASL/OAUTHBEARER token and check the claims Kafka reads, including which one supplies the principal for ACLs.
+- [Kafka Record Header Viewer](https://www.cloudopstoolkit.com/kafka-record-header-viewer): Decode Kafka record headers and see what each costs on the wire, including the varint lengths the broker writes.
+- [Kafka Topic Regex Subscription Tester](https://www.cloudopstoolkit.com/kafka-topic-regex-tester): Test a Kafka pattern subscription against real topic names. Kafka calls Matcher.matches(), so the pattern must match the whole name.
+- [Kafka ACL Permission Matrix Viewer](https://www.cloudopstoolkit.com/kafka-acl-viewer): Turn kafka-acls output into a principal-by-resource matrix, with denials kept separate because a DENY beats every ALLOW.
+- [Kafka Connect Config Validator](https://www.cloudopstoolkit.com/kafka-connect-config-validator): Check a Kafka Connect config for what Connect accepts and you did not mean, like a Filter with no predicate dropping every record.
+- [Kafka Consumer Group Id Validator](https://www.cloudopstoolkit.com/kafka-group-id-validator): Work out which __consumer_offsets partition a group id hashes to, and therefore which broker coordinates it, using Kafka's own String.
+- [Kafka Partition Assignment Visualizer](https://www.cloudopstoolkit.com/kafka-partition-assignment-visualizer): See how partition replicas and leadership sit across your brokers, from a reassignment JSON or kafka-topics --describe output.
+- [Kafka Consumer Assignment Visualizer](https://www.cloudopstoolkit.com/kafka-consumer-assignment-visualizer): Which partitions each consumer would get, under RangeAssignor, RoundRobinAssignor and CooperativeStickyAssignor, computed with Kafka's real algorithms.
+- [Kafka ZooKeeper to KRaft Config Converter](https://www.cloudopstoolkit.com/zookeeper-to-kraft-converter): Convert a Kafka ZooKeeper server.properties to KRaft, sorted into what carries across, what is renamed and what has no equivalent.
+- [Kafka Config to Strimzi](https://www.cloudopstoolkit.com/kafka-config-to-strimzi): Turn a Kafka server.properties into Strimzi resources, splitting the settings the operator owns from the ones you still set.
+- [Kafka Docker Compose Generator (KRaft)](https://www.cloudopstoolkit.com/kafka-docker-compose-generator): A Kafka KRaft Docker Compose file with the dual-listener setup that makes brokers reachable from inside the network and from your host.
+- [Kafka JAAS Config Decoder](https://www.cloudopstoolkit.com/kafka-jaas-config-decoder): Decode a Kafka sasl.jaas.config value without printing the password back, and find the missing semicolon that stops SASL working.
+- [Kafka CRC32C Calculator](https://www.cloudopstoolkit.com/kafka-crc32c-calculator): Compute CRC32C and CRC32 over any bytes, or paste a whole record batch and have its stored checksum verified.
+- [Kafka Config Upgrade Checker](https://www.cloudopstoolkit.com/kafka-config-upgrade-checker): Pick the Kafka version you run and the one you are moving to, and see which settings are removed, renamed or change their default.
+- [Kafka Config Diff](https://www.cloudopstoolkit.com/kafka-config-diff): Compare two Kafka configs by what they mean rather than by their text.
+- [Kafka Consumer Config Linter](https://www.cloudopstoolkit.com/kafka-consumer-config-linter): Check a Kafka consumer config for the rebalance and offset problems: auto-commit losing records, and max.poll.interval.ms timing out.
+- [Kafka Avro Schema Validator](https://www.cloudopstoolkit.com/avro-schema-validator): Check an Avro schema and get the exact path to what is wrong, not a bare message.
+- [Kafka Schema Compatibility Checker](https://www.cloudopstoolkit.com/schema-compatibility-checker): Will the Schema Registry accept this Avro version? Reader and writer resolution worked through, before you try to register it.
+- [Kafka Avro Schema Diff](https://www.cloudopstoolkit.com/avro-schema-diff): Two Avro schemas compared as schemas rather than as text, with the direction each change breaks worked out from Avro's resolution rules.
+- [Kafka Compression Comparison](https://www.cloudopstoolkit.com/kafka-compression-comparison): Measure real gzip, snappy and lz4 ratios on your own Kafka records, because compression ratio depends almost entirely on the data.
+- [Kafka Delivery Semantics](https://www.cloudopstoolkit.com/kafka-delivery-semantics): At-most-once, at-least-once and exactly-once, with the settings that actually produce each.
+- [Kafka ksqlDB Query Builder](https://www.cloudopstoolkit.com/ksqldb-query-builder): Build a ksqlDB statement with the rules attached to the choices that trigger them.
+- [Kafka Connect SMT Predicate Tester](https://www.cloudopstoolkit.com/kafka-smt-predicate-tester): Describe a record, paste your predicate config, and get told which transforms actually run.
+- [Kafka Streams Topology Viewer](https://www.cloudopstoolkit.com/kafka-streams-topology-viewer): Paste Kafka Streams topology.describe() output and see its shape. The number that matters is the sub-topology count, not the nodes.
+- [Kafka Connect Pipeline Visualizer](https://www.cloudopstoolkit.com/kafka-connect-pipeline-visualizer): See a Kafka Connect pipeline in execution order, which is the transforms list rather than the order the properties appear in the file.
+- [Kafka Protobuf Binary Decoder](https://www.cloudopstoolkit.com/protobuf-binary-decoder): Decode a protobuf payload with or without the .proto. The wire format carries a field number and a type, so every reading is shown.
+- [Kafka Protobuf JSON Converter](https://www.cloudopstoolkit.com/protobuf-to-json-converter): Check a JSON document against a .proto and get canonical proto3 back, including why int64 is encoded as a string rather than a number.
+- [Kafka Protobuf to Avro Schema](https://www.cloudopstoolkit.com/protobuf-to-avro-schema): Convert a .proto to an Avro schema and see what was lost. uint64 and fixed64 have no Avro type, and proto3 has no null.
+- [Kafka Avro Binary Decoder](https://www.cloudopstoolkit.com/avro-binary-decoder): Decode an Avro payload against its schema, byte by byte with an offset per field.
+- [Kafka Avro JSON Converter](https://www.cloudopstoolkit.com/avro-to-json-converter): Convert between the Avro JSON encoding and plain JSON, in either direction, against a schema.
+- [Kafka Avro Sample Data Generator](https://www.cloudopstoolkit.com/avro-schema-to-sample-data): Generate sample records from an Avro schema, one JSON document per line, in either the plain form or the Avro JSON encoding a producer takes.
+- [Kafka JSON to Avro Schema](https://www.cloudopstoolkit.com/json-to-avro-schema): Infer an Avro schema from sample JSON, with what JSON cannot tell you named: int versus long, and which fields are really optional.
+- [Kafka JSON Schema to Avro](https://www.cloudopstoolkit.com/json-schema-to-avro): Convert a JSON Schema to an Avro schema, with every keyword that has no Avro equivalent listed rather than dropped quietly.
+- [Kafka SASL JAAS Generator](https://www.cloudopstoolkit.com/kafka-sasl-jaas-generator): The same Kafka SASL login module written four ways: client properties, a JAAS file, a broker KafkaServer stanza and Kubernetes.
+- [Kafka CLI Command Builder](https://www.cloudopstoolkit.com/kcat-command-builder): Build the exact kcat, kafka-topics.sh or kafka-consumer-groups.sh command. kcat is librdkafka, so the property names are not Kafka's.
+
+## Terraform
+
+Terraform tells you about a syntax error at plan time and about everything else much later. These tools parse HCL in your browser to catch what a plan will not: a dynamic block iterating the wrong collection, a moved block that will not match, a variable with no validation, a provider constraint that lets a major version through. Rules fire only on literal values, so anything behind a variable or a module input is reported as unknown rather than guessed at.
+
+- [Terraform Validator & Formatter](https://www.cloudopstoolkit.com/terraform-scanner): Check Terraform for syntax errors and get the exact line: unclosed braces, unterminated strings and heredocs.
+- [Terraform dynamic Block Generator](https://www.cloudopstoolkit.com/terraform-dynamic-block-generator): Convert repeated nested Terraform blocks into a dynamic block, with the iterator named correctly and the meta-argument blocks that cannot be dynamic flagged.
+- [Terraform check and precondition Generator](https://www.cloudopstoolkit.com/terraform-check-block-generator): Generate Terraform precondition, postcondition and check blocks, and see which of them actually stops a run and which only warns.
+- [Terraform variables.tf Generator](https://www.cloudopstoolkit.com/terraform-variables-generator): Generate variables.tf from the var. references in a Terraform file, with the type inferred from usage and labelled as the guess it is.
+- [Terraform Unused Declaration Linter](https://www.cloudopstoolkit.com/terraform-linter): Find Terraform variables, locals and data sources that are declared and never used, plus references with no declaration behind them.
+- [Terraform Atlantis YAML Generator](https://www.cloudopstoolkit.com/atlantis-yaml-generator): Generate an atlantis.yaml for Terraform projects, with the when_modified paths that shared modules need or a module change plans nothing.
+- [Terraform Function Tester and HCL Console](https://www.cloudopstoolkit.com/terraform-function-tester): Evaluate Terraform expressions and built-in functions in your browser. No init, no state, no provider, and nothing leaves the page.
+- [Terraform for Expression Tester](https://www.cloudopstoolkit.com/terraform-for-expression-tester): Test a Terraform for expression against real data and find the duplicate keys that silently drop elements when it feeds a for_each.
+- [Terraform Interpolation Tester](https://www.cloudopstoolkit.com/terraform-interpolation-tester): Test Terraform string interpolation and see what each part converts to, including the null that silently renders as nothing.
+- [Terraform templatefile Tester](https://www.cloudopstoolkit.com/terraform-templatefile-tester): Render a Terraform template with its variables, including the if and for directives, and find the shell syntax that collides with interpolation.
+- [Terraform Resource Count Calculator](https://www.cloudopstoolkit.com/terraform-resource-count-calculator): Work out how many instances Terraform count and for_each expressions actually create, and catch the ones that expand to zero.
+- [Terraform count to for_each Converter](https://www.cloudopstoolkit.com/terraform-count-to-foreach): Convert Terraform count to for_each and get the moved blocks the change needs, so the refactor does not destroy every existing instance.
+- [Terraform moved Block Generator](https://www.cloudopstoolkit.com/terraform-moved-block-generator): Generate Terraform moved blocks from old and new addresses, with the cycles, type changes and redundant module moves that Terraform rejects flagged first.
+- [Terraform state mv Command Builder](https://www.cloudopstoolkit.com/terraform-state-mv-builder): Build terraform state mv commands with correct shell quoting, plus the backup command to run first, because state mv takes effect immediately.
+- [Terraform target Flag Builder](https://www.cloudopstoolkit.com/terraform-target-flag-builder): Build quoted terraform -target and -replace flags from a list of addresses, with the reason Terraform calls targeting an escape hatch.
+- [Terraform outputs.tf Generator](https://www.cloudopstoolkit.com/terraform-outputs-generator): Generate outputs.tf from Terraform resource blocks, with the resources whose outputs need sensitive = true called out first.
+- [Terraform Remote State Data Source Generator](https://www.cloudopstoolkit.com/terraform-remote-state-generator): Generate a terraform_remote_state data source from a backend block, and see why passing values through a parameter store is usually better.
+- [Terraform Provider Block Generator](https://www.cloudopstoolkit.com/terraform-provider-block-generator): Generate required_providers and provider blocks from the resource types in your Terraform, with the providers that are not published by HashiCorp named.
+- [Terraform .gitignore Generator and Checker](https://www.cloudopstoolkit.com/terraform-gitignore-generator): Check a Terraform .gitignore for the pattern that excludes .terraform.lock.hcl, plus the state, plan and tfvars files that must not be committed.
+- [Terraform to OpenTofu Migration Checker](https://www.cloudopstoolkit.com/terraform-to-opentofu-migration): Check what a Terraform configuration needs before moving to OpenTofu: the state format at the 1.5 fork point, the lock file, and the cloud block.
+- [Terraform tfvars to JSON Converter](https://www.cloudopstoolkit.com/tfvars-to-json-converter): Convert a .tfvars file to terraform.tfvars.json. The JSON form is loaded after the HCL form, so leaving both in place changes which values apply.
+- [Terraform Version Constraint Parser](https://www.cloudopstoolkit.com/terraform-version-constraint-parser): Spell out what a Terraform version constraint allows. ~> 1.2 and ~> 1.2.0 permit different things, and this shows the range for each.
+- [Terraform Resource Address Parser](https://www.cloudopstoolkit.com/terraform-resource-address-parser): Break a Terraform resource address into its parts, and find the two things that break CLI commands: an attribute on the end and unquoted brackets.
+- [Terraform cidrsubnet Calculator](https://www.cloudopstoolkit.com/terraform-cidrsubnet-calculator): Resolve cidrsubnet, cidrhost and cidrnetmask exactly, and catch the mistake that breaks every plan: newbits is added to the prefix, not the prefix you want.
+- [Terraform Import Block Generator](https://www.cloudopstoolkit.com/terraform-import-block-generator): Turn resource blocks into Terraform import blocks, with the id format named for each type. An SQS queue imports by URL, an IAM role by name.
+- [Terraform Lock File Viewer](https://www.cloudopstoolkit.com/terraform-lock-file-viewer): Read .terraform.lock.hcl and find the missing platform hashes that make init fail on Linux after working on a Mac.
+- [Terraform Variables Checker](https://www.cloudopstoolkit.com/terraform-variables-checker): Compare variables.tf against your tfvars: find the required variable that will make Terraform prompt, and the typo'd key Terraform only warns about.
+- [Terraform tfvars to Env Vars Converter](https://www.cloudopstoolkit.com/tfvars-to-env-vars): Convert a .tfvars file to TF_VAR_ exports. Lists and maps must be JSON, and env vars lose to any tfvars file in the directory.
+- [Terraform Deprecated Syntax Checker](https://www.cloudopstoolkit.com/terraform-deprecation-checker): Find Terraform syntax that a current version rejects or warns on: quoted types, list() and map(), template_file, and interpolation-only strings.
+- [Terraform State File Viewer](https://www.cloudopstoolkit.com/terraform-state-viewer): Read a terraform.tfstate in your browser: resources, tainted and deposed instances, and which attributes hold credentials in plaintext.
+- [Terraform Plan JSON Viewer](https://www.cloudopstoolkit.com/terraform-plan-json-viewer): Read terraform show -json output: what is destroyed, which attribute forces each replacement, and the sensitive values the JSON does not redact.
+- [Terraform HCL to JSON Converter](https://www.cloudopstoolkit.com/hcl-to-json-converter): Convert Terraform HCL to its JSON syntax, with the expressions that become strings named rather than silently changed.
+- [Terraform Module Source Validator](https://www.cloudopstoolkit.com/terraform-module-source-validator): Check Terraform module sources for the pinning mistakes that let a module change under you: version on a git source, a branch ref, or no constraint at all.
+- [Terraform Backend Config Decoder](https://www.cloudopstoolkit.com/terraform-backend-config-decoder): Read a Terraform backend block and find the missing state lock, the absent encryption, and the interpolation that can never work.
+- [Terraform Naming Convention Validator](https://www.cloudopstoolkit.com/terraform-naming-convention-validator): Check Terraform resource, variable and output names for the hyphen that breaks every reference, duplicates across files, and names that repeat their own type.
+
+## Docker
+
+A Dockerfile that builds is not a Dockerfile that is right. The layer order that invalidates your cache on every commit, the shell form of CMD that swallows SIGTERM, the implicit :latest tag, and depends_on meaning something different in Compose than anything in Kubernetes are all silent at build time. These tools read Dockerfiles, Compose files and image references, and convert between docker run, Compose and Kubernetes manifests.
+
+- [Docker Container Image Reference Parser](https://www.cloudopstoolkit.com/container-image-reference-parser): Break an image reference into registry, namespace, repository, tag and digest, fully qualified.
+- [Dockerfile Linter](https://www.cloudopstoolkit.com/dockerfile-linter): Check a Dockerfile for what costs you later: unpinned base images, containers running as root, and credentials baked into a layer forever.
+- [docker run to Kubernetes YAML](https://www.cloudopstoolkit.com/docker-run-to-kubernetes): Turn a docker run command into a Kubernetes Deployment and Service, with the flags that have no equivalent named rather than dropped.
+- [Docker Compose to Kubernetes](https://www.cloudopstoolkit.com/docker-compose-to-kubernetes): Turn a docker-compose.yml into Kubernetes Deployments, Services and PVCs, with the parts that do not translate named rather than dropped.
+- [Docker Logging Driver Generator](https://www.cloudopstoolkit.com/docker-logging-driver-generator): Generate Docker logging configuration with rotation, because the default json-file driver grows until the disk is full and takes the daemon with it.
+- [Dockerfile Non-Root USER Generator](https://www.cloudopstoolkit.com/dockerfile-nonroot-user-generator): Generate the USER, group and ownership lines a Dockerfile needs to run as a non-root user, for Debian, Alpine or distroless bases.
+- [Docker OCI Image Labels Generator](https://www.cloudopstoolkit.com/oci-image-labels-generator): Generate org.opencontainers.image.* labels for a Dockerfile, including the source label that links a GHCR package to its repository.
+- [Docker Hub Pull Rate Limit Calculator](https://www.cloudopstoolkit.com/docker-hub-rate-limit-calculator): Work out whether your pull volume fits Docker Hub's rate limits, and why a cached image still costs a pull.
+- [Docker Registry Storage Calculator](https://www.cloudopstoolkit.com/docker-registry-storage-calculator): Work out what a registry actually stores. Layers are shared by digest, so fifty tags of one app cost far less than fifty images.
+- [Docker Build Context Analyzer](https://www.cloudopstoolkit.com/docker-build-context-analyzer): Find what is making a Docker build context large. Everything in it is sent to the daemon before the first instruction, whether or not it is copied.
+- [Docker Compose to docker run Converter](https://www.cloudopstoolkit.com/compose-to-docker-run): Convert a Compose file into docker run commands, including the network you have to create yourself for service names to resolve.
+- [Docker Compose Version Migrator](https://www.cloudopstoolkit.com/compose-version-migrator): Migrate a Compose file to the Compose Specification: drop the obsolete version key, and fix links, container_name and short-form depends_on.
+- [Docker Compose Network and Port Viewer](https://www.cloudopstoolkit.com/compose-network-viewer): See which Compose services can reach each other and which ports are published to the host, including the ones bound to every interface.
+- [Docker Command Explainer](https://www.cloudopstoolkit.com/docker-command-explainer): Paste a docker run command and get every flag explained, with the ones that give a container control of the host called out.
+- [Docker BuildKit Cache Mount Generator](https://www.cloudopstoolkit.com/buildkit-cache-mount-generator): Add BuildKit cache mounts to a Dockerfile's install steps, including the two lines Debian images need before an apt cache mount does anything.
+- [Docker BuildKit Secret Mount Generator](https://www.cloudopstoolkit.com/buildkit-secret-mount-generator): Replace build-time ARG and ENV credentials with BuildKit secret mounts, so the value never enters a layer or the image metadata.
+- [Docker .dockerignore Pattern Tester](https://www.cloudopstoolkit.com/dockerignore-pattern-tester): Test .dockerignore patterns against real paths. Docker uses Go's glob dialect, where a single star never crosses a slash and braces are not expanded.
+- [Docker Image Manifest Viewer](https://www.cloudopstoolkit.com/docker-manifest-viewer): Read a Docker or OCI image manifest: which platforms it covers, and why the unknown/unknown entries are attestations rather than faults.
+- [Docker Image Config Viewer](https://www.cloudopstoolkit.com/docker-image-config-viewer): Read an image config: the user it runs as, its environment, and why diff_ids never match the manifest's layer digests.
+- [Docker Registry Token Decoder](https://www.cloudopstoolkit.com/docker-registry-token-decoder): Decode a Docker registry bearer token and see exactly which repositories and actions it grants, without sending it anywhere.
+- [Docker HEALTHCHECK Generator](https://www.cloudopstoolkit.com/docker-healthcheck-generator): Generate a Docker HEALTHCHECK with the time-to-unhealthy worked out, and see why plain Docker never restarts an unhealthy container.
+- [Docker Network Subnet Calculator](https://www.cloudopstoolkit.com/docker-network-subnet-calculator): Work out how many Docker networks the default address pools allow, and whether they collide with a VPN or corporate range.
+- [Docker History Analyzer](https://www.cloudopstoolkit.com/docker-history-analyzer): Read docker history output to find which layer added the size, and why deleting the files in a later layer made no difference.
+- [Docker Run to Compose Converter](https://www.cloudopstoolkit.com/docker-run-to-compose): Convert a docker run command into a Compose service, with the flags that describe the invocation rather than the service called out.
+- [Docker CMD and ENTRYPOINT Tester](https://www.cloudopstoolkit.com/docker-cmd-entrypoint-tester): See what a Dockerfile's ENTRYPOINT and CMD actually run, and whether PID 1 is your process or a shell that ignores SIGTERM.
+- [Docker Port Mapping Tester](https://www.cloudopstoolkit.com/docker-port-mapping-tester): Resolve Docker -p port mappings, and find the ones published on every interface that bypass ufw and firewalld entirely.
+- [Docker -v to --mount Converter](https://www.cloudopstoolkit.com/docker-volume-mount-converter): Convert Docker -v mounts to --mount syntax. The difference that matters: -v creates a missing host path, --mount refuses to start.
+- [Docker Restart Policy Simulator](https://www.cloudopstoolkit.com/docker-restart-policy-simulator): See when Docker will restart a container, how the backoff grows, and why a container that survives ten seconds never backs off at all.
+- [Docker Exit Code Explainer](https://www.cloudopstoolkit.com/docker-exit-code-reference): Look up a Docker container exit code. 137 is either the OOM killer or a stop timeout, and docker inspect is the only thing that tells them apart.
+- [Docker CPU Limit Converter](https://www.cloudopstoolkit.com/docker-cpu-limit-converter): Convert between Docker --cpus, --cpu-quota and --cpu-shares, and see why a quota throttles bursty work that looks well under its limit.
+- [Docker Memory Limit Calculator](https://www.cloudopstoolkit.com/docker-memory-limit-calculator): Work out what a Docker memory limit actually allows. Without --memory-swap the container gets twice the limit before anything is killed.
+- [Docker Compose Interpolation Tester](https://www.cloudopstoolkit.com/compose-variable-interpolation-tester): Test Docker Compose ${VAR} interpolation with real .env values, including the difference between :- and - that only shows on empty values.
+- [Docker Environment Variable Precedence Tester](https://www.cloudopstoolkit.com/docker-env-precedence-tester): Work out which environment variable wins between Dockerfile ENV, env_file, environment and -e, and why your shell is not on the list.
+- [Docker Compose Override Merge Previewer](https://www.cloudopstoolkit.com/compose-override-merge-previewer): See what docker compose -f a.yml -f b.yml produces. Some lists are appended and some are replaced, in the same merge.
+- [Dockerfile Multi-Stage Build Analyzer](https://www.cloudopstoolkit.com/dockerfile-multi-stage-analyzer): Graph the stages in a multi-stage Dockerfile: what reaches the final image, what is dead, and which COPY --from targets do not resolve.
+- [Dockerignore Validator](https://www.cloudopstoolkit.com/dockerignore-validator): Check a .dockerignore file: negation ordering, the leading slash that does nothing, and the entries that keep your build context small.
+
+## Redis
+
+Redis memory is not the sum of your values. Encoding decides it, and crossing a threshold like hash-max-listpack-entries can multiply the footprint of the same data several times over. In a cluster, which of the 16384 slots a key hashes to decides whether a multi-key command runs at all. These tools calculate slots and memory, decode RESP2 and RESP3, read INFO, SLOWLOG and MEMORY output, and generate redis.conf, ACL and sentinel config from a form rather than a blank file.
+
+- [Redis Hash Slot Calculator](https://www.cloudopstoolkit.com/redis-hash-slot-calculator): CRC16 of the key, masked to 16,384 slots, exactly as Redis Cluster routes it.
+- [Redis Hash Tag Tester](https://www.cloudopstoolkit.com/redis-hash-tag-tester): Check whether Redis keys are genuinely co-located before using them in one MGET, transaction or Lua script, or Redis answers CROSSSLOT.
+- [Redis RESP Protocol Decoder](https://www.cloudopstoolkit.com/resp-protocol-decoder): Decode RESP2 and RESP3 into the structure redis-cli would print, with byte offsets.
+- [Redis RESP2 vs RESP3 Reply Decoder](https://www.cloudopstoolkit.com/resp3-decoder): Decode a Redis reply and see which parts need RESP3, and what a RESP2 client would have received instead after a library upgrade.
+- [Redis Command to RESP](https://www.cloudopstoolkit.com/redis-command-to-resp): Turn a redis-cli command into the RESP bytes a client actually sends, with the byte count.
+- [Redis Glob Pattern Tester](https://www.cloudopstoolkit.com/redis-glob-pattern-tester): Test a KEYS or SCAN MATCH pattern against real key names, using Redis's own matcher.
+- [Redis Connection URL Parser](https://www.cloudopstoolkit.com/redis-url-parser): Break a redis:// or rediss:// URL into its parts and flag what is wrong with it.
+- [Redis Memory Unit Converter](https://www.cloudopstoolkit.com/redis-memory-unit-converter): Convert redis.conf memory values and see the trap quantified: 1g is decimal and 1gb is binary, a difference of 73 MB per gigabyte.
+- [Redis TTL Converter](https://www.cloudopstoolkit.com/redis-ttl-converter): Convert TTL values between seconds, milliseconds and human durations, and get the EXPIRE or PEXPIRE command to set them.
+- [Redis Stream ID Parser](https://www.cloudopstoolkit.com/redis-stream-id-parser): Parse stream IDs into a timestamp and a sequence, and explain the special forms.
+- [redis.conf Validator](https://www.cloudopstoolkit.com/redis-conf-validator): Parse a redis.conf and find what stops Redis starting or silently does nothing, like a directive set twice where only the last counts.
+- [Redis Production Config Linter](https://www.cloudopstoolkit.com/redis-config-linter): Check a redis.conf against the failures that actually happen: no password on an exposed bind, no maxmemory, and noeviction on a cache.
+- [redis.conf to CONFIG SET](https://www.cloudopstoolkit.com/redis-conf-to-config-set): Turn a redis.conf into the CONFIG SET commands that apply it to a running server, with the restart-only directives commented out rather than silently included.
+- [Redis ACL Rule Decoder](https://www.cloudopstoolkit.com/redis-acl-decoder): Read an ACL rule set the way Redis does, left to right, and see what each rule contributes.
+- [Redis ACL Validator](https://www.cloudopstoolkit.com/redis-acl-validator): Audit Redis ACL rules for the ones that do nothing, like a revocation overwritten by a later +@all, which grants everything.
+- [Redis INFO Analyzer](https://www.cloudopstoolkit.com/redis-info-analyzer): Paste INFO output and get the derived values: hit ratio, memory against maxmemory, and whether the fragmentation ratio means swapping.
+- [Redis SLOWLOG Analyzer](https://www.cloudopstoolkit.com/redis-slowlog-analyzer): Paste SLOWLOG GET output to group slow commands by type, rank them by total blocking time, and get the known cause for each.
+- [Redis CLUSTER NODES Parser](https://www.cloudopstoolkit.com/redis-cluster-nodes-parser): Parse CLUSTER NODES output into a readable topology and check slot coverage.
+- [Redis Cluster Slot Distribution](https://www.cloudopstoolkit.com/redis-cluster-slot-visualizer): Show how the 16,384 slots are shared across primaries, how far each is from an even split, and exactly which ranges nobody owns.
+- [Redis Keyspace Notification Flags](https://www.cloudopstoolkit.com/redis-keyspace-notification-flags): Decode a Redis notify-keyspace-events string. A on its own publishes nothing, because it selects event classes but no channel.
+- [Redis Memory Calculator](https://www.cloudopstoolkit.com/redis-memory-calculator): Estimate Redis memory as a range. The encoding a collection lands in changes the answer by two to three times, and it flips on a threshold.
+- [Redis Key Count to Memory](https://www.cloudopstoolkit.com/redis-key-memory-calculator): How much memory N Redis keys take. Every key costs roughly 100 bytes before its value, which is why a million tiny keys is bookkeeping.
+- [Redis Encoding Threshold Calculator](https://www.cloudopstoolkit.com/redis-encoding-threshold-calculator): Find the exact point where a hash, set or sorted set stops using the compact encoding. Crossing it costs 1.5 to 3.4 times the memory, and nothing warns you.
+- [Redis Bitmap Memory Calculator](https://www.cloudopstoolkit.com/redis-bitmap-memory-calculator): A Redis bitmap is a plain string, so SETBIT at offset one million allocates 125 KB immediately even with one bit set.
+- [Redis HyperLogLog Calculator](https://www.cloudopstoolkit.com/redis-hyperloglog-calculator): Compare a HyperLogLog against an exact set for counting distinct values. The size is capped at 12 KB and the error is fixed at 0.81%, whatever the cardinality.
+- [Redis Cluster Sizing](https://www.cloudopstoolkit.com/redis-cluster-sizing-calculator): Work out how many primaries and replicas a dataset needs. The usable fraction of each node is the assumption most cluster plans get wrong.
+- [Redis RDB and AOF Size Calculator](https://www.cloudopstoolkit.com/redis-persistence-size-calculator): Estimate RDB and AOF disk needs, including the peak during a rewrite when both copies exist.
+- [Redis Replication Bandwidth Calculator](https://www.cloudopstoolkit.com/redis-replication-bandwidth-calculator): Work out replication traffic per replica and how many seconds of disconnection the backlog covers before a full resync of the whole dataset is forced.
+- [Redis Connection Pool Calculator](https://www.cloudopstoolkit.com/redis-connection-pool-calculator): Size a client connection pool against maxclients and against what a single-threaded server can actually do.
+- [Redis Pipeline Calculator](https://www.cloudopstoolkit.com/redis-pipeline-calculator): Compare sequential Redis commands against pipelined batches. The saving is network round trips, not server work.
+- [Redis Cache Hit Rate Calculator](https://www.cloudopstoolkit.com/redis-cache-hit-rate-calculator): Translate a cache hit rate into backend request rate and average latency.
+- [Redis Eviction Policy Simulator](https://www.cloudopstoolkit.com/redis-eviction-simulator): Work out what happens at maxmemory under each policy. The trap is volatile-lru with keys that have no TTL, which silently behaves exactly like refusing writes.
+- [Redis Cost Estimator](https://www.cloudopstoolkit.com/redis-cost-estimator): Estimate the monthly cost of a Redis deployment from rates you supply. No price table is bundled, because any table shipped in a tool is wrong within months.
+- [Redis Config File Generator](https://www.cloudopstoolkit.com/redis-conf-generator): Generate a commented redis.conf for a cache or a datastore, with the eviction and persistence choices explained and no password in the file.
+- [Redis ACL Generator](https://www.cloudopstoolkit.com/redis-acl-generator): Generate a Redis ACL SETUSER rule with key patterns and command categories, in the order that makes it restrictive rather than a superuser.
+- [Redis Maxmemory Config Generator](https://www.cloudopstoolkit.com/redis-maxmemory-config-generator): Work out a Redis maxmemory value from the machine size, with the eviction policy and the headroom that replication buffers and the save fork need.
+- [Redis Persistence Config Generator](https://www.cloudopstoolkit.com/redis-persistence-config-generator): Generate Redis AOF and RDB settings from how much data loss you can accept, with the memory and disk the rewrite actually needs.
+- [Redis Lua Script Generator](https://www.cloudopstoolkit.com/redis-lua-script-generator): Generate a Redis Lua script for a common atomic operation, with every key passed through KEYS so it still routes correctly on a cluster.
+- [Redis TLS Config Generator](https://www.cloudopstoolkit.com/redis-tls-config-generator): Generate Redis TLS settings including replication and the cluster bus, and close the plaintext port, which setting tls-port alone does not do.
+- [Redis Sentinel Config Generator](https://www.cloudopstoolkit.com/redis-sentinel-config-generator): Generate a Redis Sentinel config with a quorum that works, and the majority rule that decides whether a failover can happen at all.
+- [Redis Cluster Config Generator](https://www.cloudopstoolkit.com/redis-cluster-config-generator): Generate a Redis Cluster config with the slot layout, the replica count, and the bus port that is a separate firewall rule from the client port.
+- [Redis Docker Compose Generator](https://www.cloudopstoolkit.com/redis-docker-compose-generator): Generate a Docker Compose file for Redis with a named volume and a port bound to localhost rather than to every interface on the host.
+- [Redis Client Config Generator](https://www.cloudopstoolkit.com/redis-client-config-generator): Generate Redis client settings for redis-py, ioredis, Lettuce or go-redis, with the timeouts that stop a partition hanging a thread forever.
+- [Redis MEMORY STATS Analyzer](https://www.cloudopstoolkit.com/redis-memory-stats-analyzer): Read Redis MEMORY STATS output and find what is using memory, including the fragmentation ratio below 1.0 that means swapping.
+- [Redis Bigkeys Output Analyzer](https://www.cloudopstoolkit.com/redis-bigkeys-analyzer): Read redis-cli --bigkeys or --memkeys output, and see why the biggest key by element count is often not the one using the most memory.
+- [Redis CLIENT LIST Analyzer](https://www.cloudopstoolkit.com/redis-client-list-analyzer): Read Redis CLIENT LIST output to find MONITOR sessions, slow consumers with large output buffers, and connection leaks.
+- [Redis LATENCY Report Analyzer](https://www.cloudopstoolkit.com/redis-latency-analyzer): Read Redis LATENCY LATEST output and see what caused each spike, including why an empty report usually means the monitor was never enabled.
+- [Redis Keyspace Prefix Analyzer](https://www.cloudopstoolkit.com/redis-keyspace-analyzer): Group a list of Redis keys by prefix to find which family dominates the keyspace and which ones are missing an expiry.
+- [Redis SET Command Builder](https://www.cloudopstoolkit.com/redis-set-command-builder): Build a Redis SET command with EX, NX, XX, KEEPTTL and GET, and see which combinations need Redis 7 and which silently drop an expiry.
+- [Redis ZRANGE Query Builder](https://www.cloudopstoolkit.com/redis-zrange-builder): Build a Redis ZRANGE query by index, score or lex, with REV and LIMIT, and avoid the reversed bounds that silently return nothing.
+- [Redis SCAN Iteration Planner](https://www.cloudopstoolkit.com/redis-scan-planner): Plan a Redis SCAN iteration with COUNT, MATCH and TYPE, and understand the duplicate guarantee that breaks naive key counting.
+- [Redis Key Name Validator](https://www.cloudopstoolkit.com/redis-key-name-validator): Check Redis key names for whitespace, control characters, inconsistent separators and hash tags that put the whole keyspace in one slot.
+- [Redis Cluster Compatibility Checker](https://www.cloudopstoolkit.com/redis-cluster-compatibility-checker): Check Redis commands for cluster mode problems: cross-slot multi-key operations, SELECT, and per-node commands read as cluster-wide.
+
+## MCP
+
+Model Context Protocol servers fail in ways that produce no error: a stray print statement corrupts the stdio transport because stdout is the transport, an empty capabilities object means the client lists no tools, and a null id that base JSON-RPC 2.0 allows is forbidden in MCP. These tools validate MCP client config, check the initialize handshake, lint tool definitions, and decode the JSON-RPC frames on both sides of the connection.
+
+- [MCP Server Config Generator](https://www.cloudopstoolkit.com/mcp-server-config-generator): Generate an MCP server config for Claude Desktop, VS Code or .mcp.json, with the absolute-path and env-inheritance traps that stop a server starting.
+- [MCP Server Config Validator](https://www.cloudopstoolkit.com/mcp-server-config-validator): Validate an MCP server config and find why the server never starts: a relative command path, npx without -y, or env the process never inherits.
+- [MCP Tool Schema Validator](https://www.cloudopstoolkit.com/mcp-tool-schema-validator): Validate an MCP tool inputSchema against the JSON Schema subset clients actually support, and catch the keywords that are silently ignored.
+- [MCP Tool Definition Linter](https://www.cloudopstoolkit.com/mcp-tool-definition-linter): Lint an MCP tools/list response for naming collisions, missing parameter descriptions and the token cost your tool definitions add to every request.
+- [MCP JSON-RPC Message Validator](https://www.cloudopstoolkit.com/mcp-jsonrpc-message-validator): Validate an MCP JSON-RPC message: the id rules that separate a request from a notification, and the method names the protocol actually defines.
+- [MCP stdio Session Debugger](https://www.cloudopstoolkit.com/mcp-stdio-session-debugger): Debug an MCP stdio session log and find the stdout writes that corrupt the JSON-RPC stream, the framing errors, and an out-of-order handshake.
+- [MCP Capability Negotiation Checker](https://www.cloudopstoolkit.com/mcp-capability-negotiation-checker): Check an MCP initialize handshake: protocol version mismatch, and the capabilities a client declares but never honours.
+- [MCP Resource URI Validator](https://www.cloudopstoolkit.com/mcp-resource-uri-validator): Validate an MCP resource URI or RFC 6570 template, expand it against variables, and catch the scheme and encoding mistakes that return nothing.
+
+## AI infrastructure
+
+The deterministic half of running a model in production: the SSE frames a streaming endpoint sends, the JSON Schema subset a strict tool call accepts, the difference between max_tokens and the context window, and what a cache write costs against a cache read. These tools take token counts as input rather than estimating them, because an approximate token count is wrong by an unpredictable margin on code and a confidently wrong number is worse than none.
+
+- [LLM SSE Stream Decoder](https://www.cloudopstoolkit.com/llm-sse-stream-decoder): Decode a raw LLM SSE stream from the Anthropic or OpenAI API, reassemble the message, and see exactly where a truncated response stopped.
+- [LLM Tool Definition Converter](https://www.cloudopstoolkit.com/llm-tool-definition-converter): Convert an LLM tool definition between Anthropic, OpenAI and MCP formats, with the fields that have no equivalent named rather than dropped.
+- [LLM JSON Schema Strict Mode Checker](https://www.cloudopstoolkit.com/llm-json-schema-strict-checker): Check whether an LLM JSON schema survives strict structured output: recursion, minimum and maxLength are rejected, additionalProperties must be false.
+- [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/gpu-vram-calculator): Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.
+- [LLM Context Window Planner](https://www.cloudopstoolkit.com/llm-context-window-planner): Plan an LLM context window budget across system prompt, tools, history and output, and find where max_tokens truncates the answer instead of the input.
+- [LLM Prompt Caching Planner](https://www.cloudopstoolkit.com/llm-prompt-caching-planner): Plan LLM prompt caching breakpoints and get the break-even read count: cache writes cost 1.25x at five minutes and 2x at one hour, reads cost 0.1x.
+- [LLM API Cost Calculator](https://www.cloudopstoolkit.com/llm-api-cost-calculator): Calculate LLM API cost from your own token volumes and rates, including cache reads and writes, so the number matches the invoice rather than a guess.
+- [LLM Model Cost Comparison](https://www.cloudopstoolkit.com/llm-model-cost-comparison): Compare LLM model cost side by side across Anthropic, OpenAI, Google and more, with your own rates overriding the table on either side.
+- [LLM API Rate Limit Planner](https://www.cloudopstoolkit.com/llm-rate-limit-planner): Plan around LLM API rate limits: what your request shape costs in tokens per minute, and which of RPM, input TPM or output TPM you hit first.
+
+## Web security
+
+A Content-Security-Policy that parses is not a policy that protects anything. unsafe-inline in script-src defeats the header's main purpose, a missing default-src leaves every undeclared directive open, and object-src or base-uri left unset are the two most commonly forgotten. These tools read the header you are actually sending and say which directives are doing work and which are decorative.
+
+- [CSP Evaluator](https://www.cloudopstoolkit.com/csp-evaluator): Paste a Content-Security-Policy header and find out what it really enforces.
+
+## AWS
+
+IAM is an evaluation order, not a list of permissions: an explicit Deny anywhere wins, a Condition that never matches makes an Allow dead, and a wildcard in a Principal on a resource policy opens it to every account in AWS. These tools evaluate a request against real policy documents rather than scoring them, decode ARNs and presigned URLs, and generate S3 bucket policies whose output is fed back through the analyzer on this site.
+
+- [AWS IAM Policy Validator & Analyzer](https://www.cloudopstoolkit.com/iam-policy-analyzer): Validate an AWS IAM policy and see what it actually grants: wildcards, escalation paths, and the exact line and column of any JSON error.
+- [AWS IAM Policy Evaluator](https://www.cloudopstoolkit.com/iam-policy-evaluator): Paste your IAM policies, name an action, resource and principal, and get a straight allowed or denied with the exact statement that decided it.
+- [AWS S3 Bucket Policy Analyzer](https://www.cloudopstoolkit.com/s3-bucket-policy-analyzer): Paste an S3 bucket policy and get a straight answer on whether anyone on the internet can read, write or list it, plus the guardrails it is missing.
+- [AWS S3 Bucket Policy Generator](https://www.cloudopstoolkit.com/s3-bucket-policy-generator): Generate an S3 bucket policy for private, CloudFront, cross-account or public-read access, with HTTPS-only, SSE-KMS, VPC endpoint and organization guardrails.
+- [AWS ARN Decoder](https://www.cloudopstoolkit.com/aws-arn-decoder): Break an AWS ARN into its fields and catch what makes one silently match nothing: wrong partition, missing region, or bucket versus object.
+- [AWS ECS Task Definition Analyzer](https://www.cloudopstoolkit.com/ecs-task-definition-analyzer): Check an AWS ECS task definition for the execution role, the legal Fargate CPU and memory pairings, secrets in the environment and blocking log writes.
+- [AWS S3 Lifecycle Policy Analyzer](https://www.cloudopstoolkit.com/s3-lifecycle-policy-analyzer): Check an AWS S3 lifecycle configuration for minimum billable durations, abandoned multipart uploads and rules that expire nothing on a versioned bucket.
+- [AWS S3 Presigned URL Decoder](https://www.cloudopstoolkit.com/s3-presigned-url-decoder): Decode an AWS S3 presigned URL: who signed it, when it expires, and why a temporary credential makes X-Amz-Expires a number that does not apply.
+- [AWS Lambda Configuration Analyzer](https://www.cloudopstoolkit.com/lambda-config-analyzer): Check an AWS Lambda function's configuration for deprecated runtimes, a reserved concurrency of zero, secrets in environment variables and the VPC trap.
+- [AWS SQS Visibility Timeout Calculator](https://www.cloudopstoolkit.com/sqs-visibility-timeout-calculator): Work out an AWS SQS visibility timeout from the consumer's timeout, and see why a dead letter queue with the same retention catches nothing.
+- [AWS EventBridge Pattern Tester](https://www.cloudopstoolkit.com/eventbridge-pattern-tester): Test an AWS EventBridge event pattern against an event in your browser, with prefix, suffix, numeric, anything-but, exists, wildcard and $or all evaluated.
+- [AWS DynamoDB Capacity Calculator](https://www.cloudopstoolkit.com/dynamodb-capacity-calculator): Work out AWS DynamoDB read and write capacity units from item size and rate, including the index multiplier and the per-partition ceiling.
+- [AWS Resource Name Validator](https://www.cloudopstoolkit.com/aws-resource-name-validator): Check AWS resource names against the per-service rules for S3, Lambda, DynamoDB, IAM, ECR, SQS and CloudFormation before something rejects them.
+- [AWS CLI Profile Analyzer](https://www.cloudopstoolkit.com/aws-cli-profile-analyzer): Check an AWS CLI config or credentials file for the profile prefix rule, broken role chains, missing regions and permanent keys held on disk.
+- [AWS IAM Trust Policy Analyzer](https://www.cloudopstoolkit.com/iam-trust-policy-analyzer): Check an AWS IAM role's trust policy: who can actually assume the role, and whether the OIDC subject and confused deputy conditions are there.
+- [AWS Access Key ID Identifier](https://www.cloudopstoolkit.com/aws-access-key-identifier): Identify what an AWS access key ID actually is from its prefix: a permanent credential, a temporary session, or an id that is not a credential at all.
+- [AWS STS Assume Role Command Builder](https://www.cloudopstoolkit.com/sts-assume-role-builder): Build an aws sts assume-role command or a config profile, with the session duration rules that are not documented where you look for them.
+- [AWS KMS Key Policy Analyzer](https://www.cloudopstoolkit.com/kms-key-policy-analyzer): Check an AWS KMS key policy for the two mistakes that lock a key permanently: no IAM delegation, and no principal able to change the policy.
+- [AWS Security Group Analyzer](https://www.cloudopstoolkit.com/aws-security-group-analyzer): Check AWS security group rules for ports open to the internet, and see why a security group needs no return-traffic rule and cannot block anything.
+- [AWS Network ACL Return Traffic Checker](https://www.cloudopstoolkit.com/aws-nacl-return-traffic-checker): Check AWS network ACL rules for the missing ephemeral port range that drops return traffic while the security group looks perfectly correct.
+
+## Data formats
+
+The answer that matters is which line and column is wrong and why, in words. These tools parse JSON, YAML, Avro and protobuf with their own linters rather than reporting whatever the runtime happened to say, because a JSON error message that changes between Node versions and never mentions a trailing comma is not good enough for a tool whose whole job is naming the broken line.
+
+- [JSON Validator & Formatter](https://www.cloudopstoolkit.com/json-validator): Validate and format JSON with the exact line and column of any error, named for what it actually is: trailing comma, single quotes, unquoted key, comment.
+- [YAML Validator](https://www.cloudopstoolkit.com/yaml-validator): Validate any YAML and get the exact position of a syntax error in plain language.
+- [YAML to JSON Converter](https://www.cloudopstoolkit.com/yaml-json-converter): Convert YAML to JSON or back, with the direction detected automatically and key order preserved.
+
+## Encode & decode
+
+Every encoder here handles the case that breaks the naive one: UTF-8 rather than Latin-1 in base64, the difference between encodeURIComponent and a form-encoded space, base64url against standard base64 in a JWT, and the Unicode that punycode turns into a lookalike domain. Each tool says what the string decodes to and what it cannot tell you, so a clean decode never implies the contents were verified.
+
+- [Base64 Encoder & Decoder](https://www.cloudopstoolkit.com/base64-encode-decode): Encode or decode base64 with the direction detected for you. Non-ASCII survives the round trip and both alphabets are handled.
+- [Unix Timestamp Converter](https://www.cloudopstoolkit.com/unix-timestamp-converter): Convert a Unix timestamp or a date into every other representation, in UTC and your own timezone.
+- [JWT Decoder & Inspector](https://www.cloudopstoolkit.com/jwt-decoder): Decode a JWT header and payload in your browser, with every timestamp turned into a real date and a plain answer on whether it has expired.
+- [URL Encoder and Decoder](https://www.cloudopstoolkit.com/url-encoder-decoder): Encode or decode a URL, and see the difference between encodeURI and encodeURIComponent that turns one query parameter into two.
+- [HTML Entity Encoder and Decoder](https://www.cloudopstoolkit.com/html-entity-encoder-decoder): Encode or decode HTML entities, with the escaping context that decides whether five characters are enough or nowhere near.
+- [Hex Encoder and Decoder](https://www.cloudopstoolkit.com/hex-encoder-decoder): Convert text to hex or hex to text, with a byte dump, and the UTF-8 byte count that is not the character count.
+- [Base32 Encoder and Decoder](https://www.cloudopstoolkit.com/base32-encoder-decoder): Encode or decode base32 in both the RFC 4648 and Crockford alphabets, which overlap enough that one string is valid in both.
+- [String Escape Converter](https://www.cloudopstoolkit.com/string-escape-converter): Escape a string for JSON, JavaScript, shell, SQL, regex and CSV at once, including the shell quote that is command injection when written the obvious way.
+- [Punycode and IDN Converter](https://www.cloudopstoolkit.com/punycode-converter): Convert a domain between Unicode and punycode, and detect the mixed scripts that make one name render identically to another.
+
+## Cryptography
+
+Hashing a password with SHA-256 is fast, which is exactly what makes it the wrong choice. These tools identify a hash or a password hash from its shape alone, compute digests with the Web Crypto API in your browser, and say which algorithm belongs to which job: bcrypt, scrypt or Argon2 for passwords, SHA-256 for integrity, HMAC for authentication, and why MD5 and SHA-1 survive in checksums but not in signatures.
+
+- [Hash Generator](https://www.cloudopstoolkit.com/hash-generator): Generate MD5, SHA-1, SHA-256, SHA-384 and SHA-512 digests of any text in your browser.
+- [Which Algorithm Should I Use?](https://www.cloudopstoolkit.com/which-cryptography-algorithm): Which cryptographic algorithm for which job, with real parameters: password storage, API keys, encryption at rest, signing, key derivation, MACs and randomness.
+- [Hash Identifier](https://www.cloudopstoolkit.com/hash-identifier): Identify a hash from its length, with every algorithm that shares it, because SHA-256, SHA3-256 and BLAKE2s-256 are all 32 bytes.
+- [Password Hash Inspector](https://www.cloudopstoolkit.com/password-hash-inspector): Read a bcrypt, Argon2, PBKDF2 or shadow hash and get its real cost parameters, plus the bcrypt limit that silently truncates at 72 bytes.
+
+## Identifiers
+
+A UUID carries its version in one nibble and, in v1 and v7, a timestamp you can read back out. Which version you pick decides whether your values sort by creation time and how badly they fragment a database index. Generation here uses crypto.getRandomValues with rejection sampling rather than Math.random and a modulo, because a modulo over a random byte quietly makes the low values more likely.
+
+- [UUID Generator](https://www.cloudopstoolkit.com/uuid-generator): Generate UUIDs in bulk, version 4 or the newer time-ordered version 7, in any format you need.
+
+## Networking & scheduling
+
+Two things nobody does in their head correctly: what a CIDR block actually contains, and when a cron expression will next fire. A /26 gives you 59 usable addresses in a VPC rather than 62, because AWS reserves five per subnet. A cron expression with both day-of-month and day-of-week set runs on either, not both, which is the single most misread rule in crontab. These tools show the answer against a real address space and a real timeline.
+
+- [VPC Subnet & CIDR Calculator](https://www.cloudopstoolkit.com/cidr-calculator): Work out network, broadcast, netmask and usable hosts for any IPv4 CIDR, with the AWS host count that is five lower than the standard one.
+- [Cron Expression Explainer](https://www.cloudopstoolkit.com/cron-expression-parser): Turn a cron expression into a sentence with its next six run times, and catch the trap: day-of-month and day-of-week are ORed, not ANDed.
+- [VPC Subnet Planner](https://www.cloudopstoolkit.com/vpc-subnet-planner): Lay out every subnet in an AWS VPC at once, with the five addresses AWS reserves per subnet already taken off the usable count.
+- [Cron Expression Generator](https://www.cloudopstoolkit.com/cron-expression-generator): Build a cron expression from a form, optionally wrapped in a complete Kubernetes CronJob with hardened defaults.
+
+## Cost & compliance
+
+Cloud waste is mostly a small number of resource types left running: unattached volumes, idle load balancers, old snapshots, and instances sized for a launch that never came. The calculator here takes your own rates and excludes any category you give a count for without one, rather than estimating from a bundled price list that would rot with nothing to notice. The tagging validator checks a policy against the key rules that actually bite, starting with tag keys being case sensitive on every major provider.
+
+- [Cloud Waste Calculator](https://www.cloudopstoolkit.com/cloud-waste-calculator): Estimate what idle instances, unattached disks, stale snapshots and orphaned IPs cost you, priced at rates you enter rather than a table that goes stale.
+- [Cloud Tagging Policy Validator](https://www.cloudopstoolkit.com/cloud-tagging-policy-validator): Check an AWS Organizations tag policy or a tag list against your naming rules, and find the resources that will fall out of cost allocation.
+
+## Writing
+
+Long-form posts on the failure modes the tools check for. Each one stands on
+its own and links to the tool that finds the problem it describes.
+
+- [Fargate CPU and memory are a pair, not two numbers](https://www.cloudopstoolkit.com/blog/fargate-cpu-and-memory-are-a-pair): RegisterTaskDefinition rejects most CPU and memory combinations, and the error names one value rather than the pairing. The legal table, why 3 GB with 1 vCPU fails, and the sizing decisions the table quietly makes for you.
+- [How long a Kubernetes rollout actually takes, and why nobody can tell you](https://www.cloudopstoolkit.com/blog/how-long-a-kubernetes-rollout-actually-takes): The number is spread across five fields in three objects, with counts in some and seconds in others. maxUnavailable rounds down while maxSurge rounds up, a default liveness probe gives a container 30 seconds to start, and a PodDisruptionBudget can block a drain forever with no error.
+- [S3 bucket policy examples that work, and the guardrail each one is missing](https://www.cloudopstoolkit.com/blog/s3-bucket-policy-examples): Six working bucket policies: HTTPS-only, CloudFront OAC, cross-account, SSE-KMS enforcement, VPC endpoint and public read. Plus why a Deny on an encryption header does nothing since S3 started encrypting by default.
+- [A Terraform check block is a warning: precondition, postcondition and check compared](https://www.cloudopstoolkit.com/blog/terraform-check-block-is-a-warning): A failed check block prints a warning and the apply succeeds. Preconditions and postconditions are the ones that stop a run. Which to reach for, why self does not work in a precondition, and the version each arrived in.
+- [CrashLoopBackOff is not an error: reading the status Kubernetes actually gave you](https://www.cloudopstoolkit.com/blog/crashloopbackoff-is-not-an-error): The status tells you the kubelet is waiting before the next restart. The logs you need are from the previous container, the exit code is in describe, and exit 0 on a Deployment is the most confusing case there is.
+- [depends_on has no Kubernetes equivalent, and your converter will not mention it](https://www.cloudopstoolkit.com/blog/depends-on-has-no-kubernetes-equivalent): Compose starts containers in dependency order. Kubernetes starts everything at once and expects your application to cope. The conversion succeeds, the manifests are valid, and the ordering guarantee is silently gone.
+- [Your LLM cost dashboard is wrong, and it gets worse as caching improves](https://www.cloudopstoolkit.com/blog/input-tokens-is-not-your-prompt): input_tokens is the uncached remainder, not the prompt. A dashboard built on it under-reports by exactly as much as your cache is working, so the day someone fixes an invalidation bug the graph falls off a cliff and the invoice does not move.
+- [acks=all does not wait for all replicas, and the ISR shrinks under load](https://www.cloudopstoolkit.com/blog/kafka-acks-all-is-not-all-replicas): It waits for the in-sync replicas, and that set contracts exactly when you need it most. Without min.insync.replicas, acks=all can mean one broker: the same durability as acks=1, with more latency and a false sense of safety.
+- [The prompt fits and the request still fails: max_tokens comes out of the same window](https://www.cloudopstoolkit.com/blog/max-tokens-is-not-the-context-window): max_tokens reserves space in the context window the prompt occupies, thinking spends that reservation before the answer starts, and a truncated response is textually identical to a complete one unless you read stop_reason.
+- [Your MCP tools are missing because you never declared them](https://www.cloudopstoolkit.com/blog/mcp-empty-capabilities-empty-tool-list): A client does not call tools/list for a capability the server did not declare. A server that implements four tools perfectly and returns an empty capabilities object gets an empty tool list, correctly, in every client that follows the spec.
+- [Three MCP rules your JSON-RPC library will happily break](https://www.cloudopstoolkit.com/blog/mcp-null-id-and-other-jsonrpc-differences): A null id is legal JSON-RPC 2.0 and forbidden in MCP. Batching was valid in 2025-03-26 and removed in 2025-06-18. Ids must be unique for the whole session, not merely among the requests currently in flight.
+- [One print statement breaks an MCP server, and the client will not tell you](https://www.cloudopstoolkit.com/blog/mcp-server-stdout-is-the-transport): On stdio, stdout is the transport. A startup banner, a dependency's warning, or a console.log lands mid-frame and desynchronises the reader for everything after it. Here is why it survives testing and how to find it.
+- [Write when to call the tool, not what it does](https://www.cloudopstoolkit.com/blog/mcp-tool-descriptions-are-the-interface): A description that states capability under-triggers. The lift comes from the trigger condition in the tool's own description, not the system prompt. And two tools described in the same vocabulary are chosen at random.
+- [Prompt caching made our bill go up: the write premium nobody budgets for](https://www.cloudopstoolkit.com/blog/prompt-cache-write-costs-more): A cache write costs 1.25x the input rate, not 1x. Below two requests caching is a loss, the minimum prefix is not the same on every model, and a timestamp in your system prompt can produce a 0% hit rate that nothing reports.
+- [In redis.conf, 1g and 1gb are different numbers](https://www.cloudopstoolkit.com/blog/redis-1g-is-not-1gb): A suffix without the b is decimal. maxmemory 1g is 1,000,000,000 bytes; 1gb is 1,073,741,824. Seven percent below the capacity plan, no error, and eviction starts earlier than anyone modelled.
+- [A plain Redis SET deletes the expiry you set earlier, and nothing tells you](https://www.cloudopstoolkit.com/blog/redis-set-clears-the-ttl): SET without KEEPTTL discards any TTL the key already had. On volatile-lru the leaked keys become ineligible for eviction, so Redis evicts your well-behaved data and keeps the leaked entries until writes start failing.
+- [The S3 bucket policy that reads like a lockdown and denies nothing](https://www.cloudopstoolkit.com/blog/s3-bucket-policy-that-denies-nothing): A Deny with a condition on a key anonymous requests do not carry. NotPrincipal that exempts the wrong identity. An IP allow-list that VPC endpoint traffic walks past. Each reads as a restriction and permits what it was written to stop.
+- [The same JSON schema is accepted in one mode and rejected in the other](https://www.cloudopstoolkit.com/blog/same-schema-accepted-and-rejected): Without strict mode, maxLength is ignored and your tool receives a violating value. With strict mode, the identical keyword is a schema error before the request runs. Same document, opposite failures, and neither is what the author expected.
+- [CostCenter and costcenter are two different tags, and the history never comes back](https://www.cloudopstoolkit.com/blog/tag-keys-are-case-sensitive): AWS tag keys are case-sensitive. A report grouped by one silently omits every resource carrying the other, the grand total is unchanged so nothing looks wrong, and cost allocation data is not restated retroactively.
+- [Friday the 13th does not exist in cron](https://www.cloudopstoolkit.com/blog/cron-day-of-month-and-day-of-week): When day-of-month and day-of-week are both restricted, cron ORs them instead of ANDing them. 0 0 13 * 5 runs about 64 times a year, not once. It is decades old, documented, and still catches people who have used cron for years.
+
+## Optional
+
+- [All tools on one page](https://www.cloudopstoolkit.com/tools): every tool grouped by platform.
+- [About](https://www.cloudopstoolkit.com/about): why the site exists and how it is built.
+- [Privacy](https://www.cloudopstoolkit.com/privacy): the full version of the no-upload claim above.
+- [Full text](https://www.cloudopstoolkit.com/llms-full.txt): every tool description and every post in full.

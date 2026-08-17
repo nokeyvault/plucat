@@ -201,7 +201,7 @@ has ever grouped by.
 - Fix the tags, not the dashboard.
 
 Paste a policy or a plain `Key=Value` list into the
-[cloud tagging policy validator](/cloud-tagging-policy-validator/) and it
+[cloud tagging policy validator](/cloud-tagging-policy-validator) and it
 reports case collisions across rules, case variants inside a single allow-list,
 whitespace you cannot see, reserved `aws:` prefixes, and rules defined without
 enforcement.

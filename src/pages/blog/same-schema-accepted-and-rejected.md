@@ -238,7 +238,7 @@ Strict mode is a good default for a stable tool surface. It is not free, and
   read `maximum`.
 - `strict` goes on the tool definition, not on `tool_choice`.
 
-The [strict mode schema checker](/llm-json-schema-strict-checker/) separates
+The [strict mode schema checker](/llm-json-schema-strict-checker) separates
 what a constrained decoder rejects outright from what it merely ignores, and
 walks nested objects rather than only the root, which is where the
 `additionalProperties` failures actually live.

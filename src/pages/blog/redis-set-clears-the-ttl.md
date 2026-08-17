@@ -239,7 +239,7 @@ for code paths that forget the option entirely.
 - `KEEPTTL` preserves the deadline; `EX` restarts it. They are different
   products and you have to choose.
 
-The [Redis SET command builder](/redis-set-command-builder/) flags any `SET`
+The [Redis SET command builder](/redis-set-command-builder) flags any `SET`
 you describe that has neither an expiry nor `KEEPTTL`, along with the version
 requirements for each option and the ownership check a lock release needs. It
 runs entirely in your browser, which matters when the value you are pasting is

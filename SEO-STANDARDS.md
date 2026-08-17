@@ -172,7 +172,7 @@ Notes worth keeping:
 
 ## Settled
 
-### Tier 3, consolidation — CLOSED 2026-08-01
+### Tier 3, consolidation: CLOSED 2026-08-01
 
 All five were judged. **Nothing was merged**, and two slugs were renamed. The
 timing mattered: the domain was still unpointed, so no URL was indexed and a
@@ -206,7 +206,7 @@ The three "keep both" calls all needed cross-links, and the strip under every
 tool page is category-only, so it can never connect four decoders sitting in
 four categories. Hence **`seeAlso` in the registry**: a target plus the REASON a
 visitor might be on the wrong page, because a bare link disambiguates nothing.
-Three checks guard it, all mutation-tested — dead target, self-reference, and a
+Three checks guard it, all mutation-tested: dead target, self-reference, and a
 link with no return link.
 
 Two traps this hit, both now written into the code:
@@ -223,7 +223,7 @@ have one, as rule 0 in `.htaccess`, placed first so an old slug takes one hop
 from any scheme or host rather than being handed to the HTTPS rule and
 redirected twice.
 
-### Tier 4, performance — CLOSED 2026-08-01
+### Tier 4, performance: CLOSED 2026-08-01
 
 The item that mattered was not on the list. **The stylesheet was inlined into
 every page**, `inlineStylesheets: "always"` in `astro.config.mjs`, with no
@@ -277,7 +277,7 @@ preload is worse than useless.
 
 **One casualty worth recording.** Externalising the CSS broke 9 of the 29 checks
 in `scripts/browser/drive-theme.mjs`, which read theme rules out of the inline
-`<style>` block only. The theme was fine — every rule was present in the chunk,
+`<style>` block only. The theme was fine, every rule was present in the chunk,
 byte for byte. That script is the mirror image of the trap in
 `src/lib/tools/README.md`: that one warns "do not grep only the chunks, Astro
 inlines small scripts", this one was "do not grep only the inline block, Astro

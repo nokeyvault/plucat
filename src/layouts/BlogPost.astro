@@ -1,9 +1,33 @@
 ---
 import Base from "./Base.astro";
 import { SITE_NAME } from "../consts";
+import { TOOLS, TOOL_CATEGORIES } from "../data/tools";
+import { relatedTools } from "../data/related";
 
 const { frontmatter } = Astro.props;
 const { title, description, pubDate, updatedDate, tool } = frontmatter;
+
+// The tool is resolved from the registry rather than rendered from the slug.
+//
+// The card used to read "There is a tool for this on the site", which is the
+// single most valuable internal link on a post and it named nothing: no tool,
+// no keyword, nothing for a reader deciding whether to click or for a crawler
+// deciding what the target is about. Anchor text is the one part of a link
+// that describes the destination, and this one described the site.
+//
+// A slug that is not a live tool renders no card at all. Half a card pointing
+// at a 404 is worse than none, and check-consistency.mjs fails on the typo
+// separately so it cannot pass unnoticed.
+const subject = TOOLS.find((t) => t.slug === tool && t.status === "live");
+const subjectCategory = subject
+  ? TOOL_CATEGORIES.find((c) => c.key === subject.category)
+  : undefined;
+
+// Sibling tools of the one the post is about. A post argues about a whole
+// problem, not a single utility, so the reader who got to the end of 2,000
+// words on Redis hash slots wants the cluster tools too. Ranked, so these are
+// the closest ones rather than the first few in registry order.
+const alsoUseful = subject ? relatedTools(subject.slug, 4).related : [];
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -38,15 +62,18 @@ const formatted = (value: string) =>
     </p>
 
     {
-      tool && (
+      subject && (
         <a
-          href={`/${tool}`}
+          href={`/${subject.slug}`}
           class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4 transition hover:border-brand-300 hover:bg-brand-100"
         >
-          <span class="text-sm font-medium text-brand-600">
-            There is a tool for this on the site
+          <span>
+            <span class="block text-base font-semibold text-brand-700">{subject.name}</span>
+            <span class="mt-0.5 block text-sm text-ink-600">
+              {subject.tagline}. Runs in your browser.
+            </span>
           </span>
-          <span class="font-mono text-xs text-brand-600" aria-hidden="true">open →</span>
+          <span class="font-mono text-xs text-brand-600" aria-hidden="true">open &rarr;</span>
         </a>
       )
     }
@@ -54,6 +81,48 @@ const formatted = (value: string) =>
     <div class="prose-tools mt-10">
       <slot />
     </div>
+
+    {
+      subject && (
+        <aside class="mt-14 border-t border-ink-200 pt-8">
+          <h2 class="text-lg font-semibold tracking-tight text-ink-900">Tools for this</h2>
+          <p class="mt-2 text-sm leading-relaxed text-ink-600">
+            Everything here runs in your browser. Nothing you paste is uploaded.
+          </p>
+          <ul class="mt-5 space-y-3">
+            <li class="text-sm leading-relaxed text-ink-700">
+              <a
+                href={`/${subject.slug}`}
+                class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"
+              >
+                {subject.name}
+              </a>{" "}
+              {subject.tagline.toLowerCase()}.
+            </li>
+            {alsoUseful.map((other) => (
+              <li class="text-sm leading-relaxed text-ink-700">
+                <a
+                  href={`/${other.slug}`}
+                  class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"
+                >
+                  {other.name}
+                </a>{" "}
+                {other.tagline.toLowerCase()}.
+              </li>
+            ))}
+          </ul>
+          {subjectCategory && (
+            <a
+              href={`/category/${subjectCategory.key}`}
+              class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700"
+            >
+              All {subjectCategory.name.toLowerCase()} tools
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+          )}
+        </aside>
+      )
+    }
   </article>
 </Base>
 

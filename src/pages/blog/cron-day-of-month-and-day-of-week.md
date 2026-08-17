@@ -3,6 +3,7 @@ layout: ../../layouts/BlogPost.astro
 title: "Friday the 13th does not exist in cron"
 description: "When day-of-month and day-of-week are both restricted, cron ORs them instead of ANDing them. 0 0 13 * 5 runs about 64 times a year, not once. It is decades old, documented, and still catches people who have used cron for years."
 pubDate: "2026-07-27"
+updatedDate: "2026-08-17"
 tool: "cron-expression-parser"
 ---
 
@@ -140,6 +141,16 @@ grep -rhoE 'schedule: *"[^"]+"' . \
 
 Every line it prints is either a deliberate OR, which is rare, or a bug.
 
+For any expression that survives the grep, the
+[cron expression parser](/cron-expression-parser) prints the next firings on a
+timeline, which is the fastest way to see an unintended OR: the extra dates show
+up as firings nobody expected. Going the other way, the
+[cron expression generator](/cron-expression-generator) builds the expression
+from the schedule you describe, and the
+[Kubernetes CronJob generator](/kubernetes-cronjob-generator) emits the whole
+resource with `concurrencyPolicy` and `startingDeadlineSeconds` set rather than
+left to their defaults.
+
 For each one: decide which field expresses the real intent, restrict the
 schedule to that, move the other into the job as a guard, and write the intent
 in a comment. The next reader will have the same instinct you did.
@@ -172,6 +183,6 @@ rather than a behaviour change.
 - Audit: any five-field expression where fields 3 and 5 are both not `*`.
 - If the OR is deliberate, write that down.
 
-The [cron expression parser](/cron-expression-parser/) reads an expression back
+The [cron expression parser](/cron-expression-parser) reads an expression back
 in plain language, lists the next runs, and flags the two-day-field case
 explicitly, which is the one that reads correctly and is not.

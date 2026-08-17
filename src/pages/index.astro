@@ -2,8 +2,16 @@
 import Base from "../layouts/Base.astro";
 import { SITE_NAME } from "../consts";
 import { TOOLS, TOOLS_BY_CATEGORY } from "../data/tools";
+import { recentPosts, formatPostDate } from "../data/blog";
 
 const live = TOOLS.filter((t) => t.status === "live");
+
+// Four, not more. This page is already the heaviest on the site at 135 kB and
+// the ratchet in check-consistency.mjs holds the over-budget count at one, so
+// the strip is deliberately a route into /blog rather than a second index of
+// it. Its job is that the blog is reachable from the page everything links to,
+// which it was not: the only paths in were the nav and the footer.
+const posts = recentPosts(4);
 
 
 /**
@@ -55,13 +63,22 @@ const jsonLd = {
   <section class="relative overflow-hidden">
     <div class="hero-wash pointer-events-none absolute inset-0 -z-10"></div>
     <div class="relative mx-auto max-w-5xl px-6 pb-16 pt-20 sm:pt-24">
+      <!-- The H1 names the platforms on purpose.
+           It read "Validate, format and generate the config cloud work runs
+           on", which is a good line and a bad heading: the strongest heading on
+           the site carried no entity a reader or an answer engine could match
+           on, while the subhead underneath listed six. The verb structure is
+           kept because it is accurate, and the vague half is now the specific
+           half. -->
       <h1 class="max-w-3xl text-4xl font-semibold leading-[1.1] tracking-tight text-ink-900 sm:text-6xl">
         Validate, format and generate
-        <span class="gradient-text">the config cloud work runs on.</span>
+        <span class="gradient-text">Kubernetes, Kafka, Terraform and Redis config.</span>
       </h1>
       <p class="mt-6 max-w-2xl text-lg leading-relaxed text-ink-600">
-        Terraform, Kubernetes YAML, IAM and S3 policies, ARNs, CIDR blocks and
-        cron. Paste a file, get the exact line that is wrong and why, in plain
+        Free browser-based tools for the config files cloud work runs on:
+        Kubernetes YAML, Kafka and Redis settings, Terraform, Docker and
+        Compose, MCP servers, IAM and S3 policies, ARNs, CIDR blocks and cron.
+        Paste a file, get the exact line that is wrong and why, in plain
         language. Everything runs in this tab: no account, no upload, nothing
         stored.
       </p>
@@ -88,7 +105,7 @@ const jsonLd = {
         >
           Browse every tool on one page
         </a>
-        <span class="ml-1">— or pick a platform below.</span>
+        <span class="ml-1">, or pick a platform below.</span>
       </p>
     </div>
   </section>
@@ -113,23 +130,16 @@ const jsonLd = {
           )}
         </div>
 
-        <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="hub-grid mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {group.shown.map((tool) =>
             tool.status === "live" ? (
-              <a
-                href={`/${tool.slug}`}
-                class="group flex flex-col rounded-2xl border border-ink-200 bg-white p-5 transition hover:border-brand-300 hover:bg-white"
-              >
-                <div class="flex items-start justify-between gap-3">
-                  <h3 class="text-sm font-bold text-ink-900">{tool.name}</h3>
-                  <span class="mt-0.5 text-brand-600 opacity-0 transition group-hover:opacity-100" aria-hidden="true">
-                    →
-                  </span>
+              <a href={`/${tool.slug}`}>
+                <div>
+                  <h3>{tool.name}</h3>
+                  <span aria-hidden="true">&rarr;</span>
                 </div>
-                <p class="mt-1 text-xs font-medium text-brand-600">{tool.tagline}</p>
-                <p class="mt-3 flex-1 text-sm leading-relaxed text-ink-600">
-                  {tool.description}
-                </p>
+                <p>{tool.tagline}</p>
+                <p>{tool.description}</p>
               </a>
             ) : (
               <div class="flex flex-col rounded-2xl border border-dashed border-ink-300 bg-ink-50/50 p-6">
@@ -191,6 +201,44 @@ const jsonLd = {
     </div>
   </section>
 
+  {
+    posts.length > 0 && (
+      <section class="border-t border-ink-200">
+        <div class="mx-auto max-w-7xl px-6 py-14">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ink-200 pb-4">
+            <h2 class="text-2xl font-semibold tracking-tight text-ink-900">From the blog</h2>
+            <a
+              href="/blog"
+              class="ml-auto text-sm font-medium text-brand-600 transition hover:text-brand-700"
+            >
+              All posts
+              <span aria-hidden="true"> &rarr;</span>
+            </a>
+          </div>
+          <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {posts.map((post) => (
+              <a
+                href={post.url}
+                class="group flex flex-col rounded-2xl border border-ink-200 bg-white p-5 transition hover:border-brand-300"
+              >
+                {post.categoryName && (
+                  <span class="text-xs font-medium text-brand-600">{post.categoryName}</span>
+                )}
+                <h3 class="mt-1 text-sm font-bold leading-snug text-ink-900">{post.title}</h3>
+                <p class="mt-3 flex-1 text-sm leading-relaxed text-ink-600">
+                  {post.description}
+                </p>
+                <span class="mt-3 text-xs text-ink-500">
+                  {formatPostDate(post.updatedDate ?? post.pubDate)}
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
   <section class="border-t border-ink-200 bg-ink-50">
     <div class="mx-auto max-w-3xl px-6 py-16">
       <h2 class="text-xl font-bold tracking-tight text-ink-900">
@@ -209,4 +257,72 @@ const jsonLd = {
     </div>
   </section>
 </Base>
+
+<!--
+  The hub cards are plain CSS rather than per-element Tailwind classes, for the
+  same measured reason /tools is: this page renders 90 of them, at roughly 300
+  bytes of repeated class attributes each, which was 27 kB of the page. Class
+  attributes were 47.8 kB of a 144 kB page before this block existed.
+
+  It matters here specifically because the page-weight ratchet in
+  check-consistency.mjs is at one page over 120 kB and this is that page.
+  Adding the blog strip pushed it from 135 kB to 141 kB, and the honest way to
+  add markup to a page already at its budget is to pay for it somewhere.
+
+  `is:global` rather than scoped, and `> a` rather than a bare descendant
+  selector: scoping stamps a data-astro-cid attribute onto every matched
+  element, which would put most of the saving straight back, and the child
+  combinator keeps these rules off the dashed "soon" card, which is a div and
+  keeps its own utilities.
+
+  Colours are the same --color-* tokens as everywhere else, so this themes
+  through light-dark() with no dark variant. The repo bans `dark:`.
+-->
+<style is:global>
+  .hub-grid > a {
+    display: flex;
+    flex-direction: column;
+    border-radius: 1rem;
+    border: 1px solid var(--color-ink-200);
+    background-color: var(--color-white);
+    padding: 1.25rem;
+    transition: border-color 150ms;
+  }
+  .hub-grid > a:hover {
+    border-color: var(--color-brand-300);
+  }
+  .hub-grid > a > div {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .hub-grid > a h3 {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-ink-900);
+  }
+  .hub-grid > a > div > span {
+    margin-top: 0.125rem;
+    color: var(--color-brand-600);
+    opacity: 0;
+    transition: opacity 150ms;
+  }
+  .hub-grid > a:hover > div > span {
+    opacity: 1;
+  }
+  .hub-grid > a > p:first-of-type {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-brand-600);
+  }
+  .hub-grid > a > p:last-of-type {
+    margin-top: 0.75rem;
+    flex: 1;
+    font-size: 0.875rem;
+    line-height: 1.625;
+    color: var(--color-ink-600);
+  }
+</style>
 

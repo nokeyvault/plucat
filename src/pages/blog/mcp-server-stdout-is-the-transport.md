@@ -232,7 +232,7 @@ never started. Rule the config out before you go looking for a print statement.
   not framing.
 
 Paste a capture into the
-[MCP stdio session debugger](/mcp-stdio-session-debugger/) and it names the
+[MCP stdio session debugger](/mcp-stdio-session-debugger) and it names the
 polluting lines, the requests that were never answered, the reused ids and an
 out-of-order handshake, which are the four things a session log can prove and a
 client's error message cannot.
