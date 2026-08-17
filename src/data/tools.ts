@@ -89,6 +89,13 @@ export const TOOL_CATEGORIES = [
       "The deterministic half of running a model in production: the SSE frames a streaming endpoint sends, the JSON Schema subset a strict tool call accepts, the difference between max_tokens and the context window, and what a cache write costs against a cache read. These tools take token counts as input rather than estimating them, because an approximate token count is wrong by an unpredictable margin on code and a confidently wrong number is worse than none.",
   },
   {
+    key: "email",
+    name: "Email authentication",
+    blurb: "One line of DNS that decides whether your mail is delivered.",
+    intro:
+      "SPF and DMARC are single TXT records, and both fail in ways that look like success. SPF has a hard limit of ten DNS lookups counted recursively through every include, and exceeding it is a permerror, which means receivers ignore the record entirely: it stops authorising your own mail as well as blocking anyone else's. DMARC at p=none reports and enforces nothing, which is the correct place to start and where most domains stop. These tools read the record and name what it actually does.",
+  },
+  {
     key: "web",
     name: "Web security",
     blurb: "The headers that decide what a browser will let your page do.",
@@ -4006,6 +4013,84 @@ export const TOOLS: Tool[] = [
     keyword: "llm structured output schema checker",
   },
   {
+    slug: "otel-collector-config-validator",
+    name: "OpenTelemetry Collector Config Validator",
+    short: "Collector validator",
+    tagline: "The exporter no pipeline references",
+    description:
+      "Check how an OpenTelemetry Collector config is wired: which declared components are inert because no pipeline uses them, and whether processor order works.",
+    icon: "M4 6h4v4H4z M16 6h4v4h-4z M10 14h4v4h-4z M8 8h8 M12 10v4",
+    status: "live",
+    category: "observability",
+    keyword: "otel collector config validator",
+  },
+  {
+    slug: "spf-record-checker",
+    name: "SPF Record Checker",
+    short: "SPF checker",
+    tagline: "Ten lookups and it stops working",
+    description:
+      "Check an SPF record against RFC 7208: the ten DNS lookup limit that silently disables it, mechanisms after all, and the qualifiers that authorise everyone.",
+    icon: "M3 7h18v10H3z M3 7l9 6 9-6",
+    status: "live",
+    category: "email",
+    keyword: "spf record checker lookup limit",
+    seeAlso: [
+      {
+        to: "dmarc-record-checker",
+        why: "because SPF on its own enforces nothing, and DMARC is what turns an SPF failure into a decision",
+      },
+    ],
+  },
+  {
+    slug: "dmarc-record-checker",
+    name: "DMARC Record Checker",
+    short: "DMARC checker",
+    tagline: "p=none protects nothing",
+    description:
+      "Check a DMARC record against RFC 7489: whether the policy enforces anything, whether reports go anywhere, and whether pct is letting spoofed mail through.",
+    icon: "M4 5h16v14H4z M8 9h8 M8 13h5 M17 17l3-3-3-3",
+    status: "live",
+    category: "email",
+    keyword: "dmarc record checker",
+    seeAlso: [
+      {
+        to: "spf-record-checker",
+        why: "because DMARC checks SPF alignment, and an SPF record over the lookup limit fails it for every sender",
+      },
+    ],
+  },
+  {
+    slug: "cors-preflight-explainer",
+    name: "CORS Preflight Explainer",
+    short: "CORS explainer",
+    tagline: "Why the browser blocked it",
+    description:
+      "Work out whether a browser will let your JavaScript read a cross-origin response, whether it preflights first, and which header is the reason if not.",
+    icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18",
+    status: "live",
+    category: "web",
+    keyword: "cors preflight checker",
+  },
+  {
+    slug: "rag-chunking-planner",
+    name: "RAG Chunking and Embedding Planner",
+    short: "RAG chunk planner",
+    tagline: "Overlap costs more than it looks",
+    description:
+      "Plan RAG chunking: how many chunks a corpus becomes, how much overlap adds to the tokens embedded, and whether the retrieved passages fit your context budget.",
+    icon: "M4 5h16v4H4z M4 11h16v4H4z M4 17h10v3H4z",
+    status: "live",
+    category: "ai",
+    keyword: "rag chunk size calculator",
+    seeAlso: [
+      {
+        to: "llm-token-counter",
+        why: "to measure the tokens per document exactly, because characters divided by four is off by up to 69% on real content",
+      },
+    ],
+  },
+  {
     slug: "promql-linter",
     name: "PromQL Linter and Explainer",
     short: "PromQL linter",
@@ -4056,6 +4141,10 @@ export const TOOLS: Tool[] = [
       {
         to: "llm-context-window-planner",
         why: "once you have the count, because that is where it goes: prompt plus max_tokens against the window",
+      },
+      {
+        to: "rag-chunking-planner",
+        why: "if you are counting a corpus rather than a prompt, because that turns a token count into a chunk count and an embedding cost",
       },
     ],
   },

@@ -3651,6 +3651,146 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "otel-collector-config-validator": [
+    {
+      mistake: "Assuming a configured component is a running component",
+      why: "The top-level blocks only DECLARE. A component that no pipeline references is inert: the Collector starts, validates, logs nothing, and an unreferenced exporter means telemetry is silently discarded.",
+      instead: "Reference every component in a pipeline, or delete the declaration so the config says what it does.",
+    },
+    {
+      mistake: "Putting `memory_limiter` anywhere but first",
+      why: "Processors run in list order, so a limiter after another processor cannot protect memory that processor already allocated. The Collector is still killed by the allocation the limiter exists to prevent.",
+      instead: "`memory_limiter` first, `batch` last, and anything that filters or samples in between.",
+    },
+    {
+      mistake: "Declaring an extension and not listing it under `service.extensions`",
+      why: "Extensions are enabled by the service block. A `health_check` that is only declared does not listen, so a readiness probe against it fails and the pod never becomes ready.",
+      instead: "Add every extension you want running to `service.extensions`.",
+    },
+    {
+      mistake: "Copying a config that uses the `logging` exporter",
+      why: "It became `debug` in v0.86.0 and the alias was removed in v0.92.0, so a current build refuses to start. Most tutorials still show the old name.",
+      instead: "Use the `debug` exporter.",
+    },
+    {
+      mistake: "Relying on the OTLP receiver's default endpoint",
+      why: "It moved from `0.0.0.0` to `localhost`. In a container that stops it accepting traffic from anywhere else, and the Collector reports itself healthy while receiving nothing.",
+      instead: "Set `endpoint` explicitly. The default has moved once already.",
+    },
+  ],
+
+  "spf-record-checker": [
+    {
+      mistake: "Adding one more include to a record already near the limit",
+      why: "Ten DNS lookups is a hard cap counted recursively through every `include`. Over it is a permerror, and a permerror means receivers ignore SPF completely, so your own mail stops being authorised too.",
+      instead: "Flatten the stable includes to `ip4` and `ip6`, which cost nothing, and leave headroom for vendors adding lookups of their own.",
+    },
+    {
+      mistake: "Treating a softfail as protection",
+      why: "`~all` asks receivers to accept the message and mark it. On its own it blocks nothing at all.",
+      instead: "Use it while you are still finding senders, then move to `-all`, and publish DMARC so a failure becomes a decision.",
+    },
+    {
+      mistake: "Adding a second SPF TXT record for a new vendor",
+      why: "RFC 7208 permits exactly one per domain. Two is a permerror, so both records stop working and the mail that breaks is the mail that was already working.",
+      instead: "Merge into one record with an `include:` per sender.",
+    },
+    {
+      mistake: "Appending a sender after the `all` mechanism",
+      why: "Mechanisms are evaluated left to right and `all` matches everything, so nothing after it is ever reached. The new sender is simply not authorised.",
+      instead: "Add it before the `all` mechanism.",
+    },
+    {
+      mistake: "Keeping `ptr` in the record",
+      why: "RFC 7208 says it should not be published. It is slow, several large receivers ignore it, and it still costs one of your ten lookups.",
+      instead: "Replace it with `ip4`, `ip6` or an `include` for that sender.",
+    },
+  ],
+
+  "dmarc-record-checker": [
+    {
+      mistake: "Publishing `p=none` and considering DMARC done",
+      why: "Monitoring mode enforces nothing. Every message that fails DMARC is delivered exactly as before, so the domain is as spoofable as it was without a record.",
+      instead: "Read the aggregate reports until every legitimate sender aligns, then move to quarantine and then reject.",
+    },
+    {
+      mistake: "Publishing a policy with no `rua` address",
+      why: "Aggregate reports are the only thing that tells you which senders would break under enforcement. Without them there is never a safe moment to raise the policy.",
+      instead: "Add `rua=mailto:` before anything else. Reports are daily XML, so a processing service is worth having.",
+    },
+    {
+      mistake: "Leaving `pct` below 100 on a reject policy",
+      why: "`pct` applies only to the policy, never to reporting. `pct=25` with `p=reject` means three quarters of spoofed mail falls back to the weaker policy and has a good chance of arriving.",
+      instead: "Use it to roll out, then remove it. A record left at `pct=25` is not enforcing.",
+    },
+    {
+      mistake: "Expecting an SPF pass to be a DMARC pass",
+      why: "DMARC checks ALIGNMENT: whether the domain that passed SPF matches the From header the recipient sees. A vendor sending as you with their own return path passes SPF and fails DMARC.",
+      instead: "Check alignment in the aggregate reports, and use DKIM signing with your own domain for vendors that cannot align SPF.",
+    },
+    {
+      mistake: "Omitting `sp` and assuming subdomains are covered",
+      why: "They inherit `p`, which is usually right and is worth stating. Inheritance also silently breaks any subdomain that sends mail it cannot align, and a subdomain nobody watches is the easiest way to spoof a brand.",
+      instead: "Set `sp=reject` explicitly if no subdomain sends mail.",
+    },
+  ],
+
+  "cors-preflight-explainer": [
+    {
+      mistake: "Using a wildcard origin on a request that sends credentials",
+      why: "The browser rejects `Access-Control-Allow-Origin: *` outright when credentials are involved, so the response is blocked even though the server allowed everyone. The error mentions none of this.",
+      instead: "Echo the origin literally, set `Access-Control-Allow-Credentials: true`, and add `Vary: Origin`.",
+    },
+    {
+      mistake: "Not routing OPTIONS on the path",
+      why: "A JSON content type triggers a preflight, and a router that only handles POST answers the preflight with 404 or 405. The real request is never sent, so the server logs show nothing at all.",
+      instead: "Handle OPTIONS on every path a browser calls cross-origin, and set `Access-Control-Max-Age` so it is not repeated per request.",
+    },
+    {
+      mistake: "Forgetting to list `Authorization` in Allow-Headers",
+      why: "It is a non-safelisted request header like any other. It both triggers the preflight and has to be named in the response, and it feels like part of the protocol rather than something you added.",
+      instead: "List every custom header explicitly. With credentials, `*` is taken literally and matches nothing.",
+    },
+    {
+      mistake: "Echoing the origin without `Vary: Origin`",
+      why: "Any shared cache stores the first origin's response and serves it to the next. That breaks the second origin and can hand one tenant a response authorised for another.",
+      instead: "Send `Vary: Origin` whenever the allowed origin is computed from the request.",
+    },
+    {
+      mistake: "Expecting to read any response header from JavaScript",
+      why: "Only seven are readable cross-origin. Everything else is on the wire and visible in the network tab while `headers.get()` returns null, which reads as the server not sending it.",
+      instead: "Add the header to `Access-Control-Expose-Headers`.",
+    },
+  ],
+
+  "rag-chunking-planner": [
+    {
+      mistake: "Treating overlap as a percentage added to the corpus",
+      why: "The window advances by size minus overlap, so the stride divides the corpus. 512 with 128 of overlap embeds a third more tokens, not a quarter more, and it is paid again on every full re-index.",
+      instead: "Compute from the stride. Split on structure so boundaries fall between paragraphs, which needs far less overlap than a fixed window.",
+    },
+    {
+      mistake: "Sizing chunks against the embedding model's input limit",
+      why: "A model with an 8,000 token window will embed 8,000 token chunks happily. Retrieving five of them then needs 40,000 tokens of context, and the truncation happens at request time.",
+      instead: "Size against the context you reserved for retrieved text, divided by how many chunks you retrieve.",
+    },
+    {
+      mistake: "Chunking with no overlap at all",
+      why: "A passage spanning a boundary is split, and neither half contains the whole answer, so neither retrieves well. It presents as the model being unable to answer a question whose answer is definitely in the corpus.",
+      instead: "Ten to twenty percent of the chunk size, or split on structure.",
+    },
+    {
+      mistake: "Budgeting the vectors and forgetting the index",
+      why: "An HNSW graph adds a neighbour list per node, and the working set has to be resident in memory for queries to be fast rather than merely correct.",
+      instead: "Budget both. float16 halves the vectors and product quantisation cuts further, both at a recall cost worth measuring.",
+    },
+    {
+      mistake: "Estimating tokens per document from the character count",
+      why: "Characters divided by four is off by up to 69% on real content, and the whole plan is built on that one number.",
+      instead: "Measure it with a real tokenizer. The token counter on this site does it in your browser.",
+    },
+  ],
+
   "promql-linter": [
     {
       mistake: "Writing a label matcher regex as a substring search",

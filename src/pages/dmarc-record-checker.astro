@@ -1,0 +1,77 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "p=none is a monitoring mode, not a policy",
+  intro:
+    "DMARC is where SPF and DKIM become a decision. Publishing a record is the easy half; the half that matters is moving off p=none, and most domains that publish DMARC never do.",
+  sections: [
+    {
+      heading: "The three policies, and what each one actually does",
+      body: "p=none means deliver as before and send me reports. p=quarantine means treat a failure as suspicious, which in practice is the spam folder. p=reject means refuse the message at SMTP time. Only the last two stop anyone spoofing the domain, and a record sitting at none provides exactly as much protection as no record at all.",
+      example: `v=DMARC1; p=none; rua=mailto:dmarc@example.com        monitoring
+v=DMARC1; p=quarantine; pct=25; rua=mailto:...        rolling out
+v=DMARC1; p=reject; sp=reject; rua=mailto:...         enforcing`,
+    },
+    {
+      heading: "Without rua there is no path to enforcement",
+      body: "Aggregate reports are the only thing that tells you which senders would break under a policy. Publishing p=none with no rua is monitoring that monitors nothing: you get the delay of the monitoring phase and none of the information, and there is never a safe moment to move to quarantine.",
+    },
+    {
+      heading: "pct is a rollout control and applies only to the policy",
+      body: "pct=25 with p=reject rejects a quarter of failing mail and falls back to quarantine for the rest, so a spoofed message has a good chance of arriving. Reporting is unaffected: reports always cover everything. It is a way to move gradually, not a destination, and a record left at pct=25 for a year is not enforcing.",
+    },
+    {
+      heading: "Alignment is what SPF and DKIM are being checked for",
+      body: "DMARC does not care whether SPF passed. It cares whether the domain SPF passed for aligns with the From header the recipient sees. Relaxed alignment, the default, accepts a subdomain; strict requires an exact match. A vendor sending as you with their own return path passes SPF and fails DMARC, which is the most common surprise when a policy is first enforced.",
+    },
+    {
+      heading: "sp decides what happens to subdomains",
+      body: "Without sp, subdomains inherit p. That is usually right, and being explicit is better: a subdomain nobody is watching is the easiest way to spoof a brand, and inheritance will also silently break any subdomain that sends mail it cannot align. If no subdomain sends mail, sp=reject says so.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the record and nothing else. It performs no DNS lookups, so it cannot confirm the record is published at _dmarc.yourdomain, cannot check that the rua address accepts reports from other domains, and cannot tell you whether your senders align. Alignment is only answerable from real aggregate reports, which is exactly why rua matters more than any other tag here.",
+    },
+  ],
+};
+---
+
+<Tool slug="dmarc-record-checker">
+  <span
+    slot="intro"
+    set:html={"Check a DMARC record against RFC 7489: whether the policy enforces anything, whether reports are going anywhere, and whether pct is quietly letting most spoofed mail through."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder="v=DMARC1; p=none; pct=100; rua=mailto:dmarc-reports@example.com; adkim=r; aspf=r"
+    label="DMARC record"
+    accept=".txt"
+    runLabel="Check the record"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeDmarc } from "../lib/tools/email-auth";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "DMARC Record Checker",
+      analyze: analyzeDmarc,
+      exportName: "dmarc-check",
+    });
+  }
+</script>

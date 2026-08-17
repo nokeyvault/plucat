@@ -34,6 +34,8 @@ const PAGES = [
   "sts-assume-role-builder",
   "oci-image-labels-generator",
   "gpu-vram-calculator",
+  "cors-preflight-explainer",
+  "rag-chunking-planner",
 ];
 
 const { ok, done } = tally();

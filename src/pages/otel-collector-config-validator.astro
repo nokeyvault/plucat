@@ -1,0 +1,109 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Declaring a component does not switch it on",
+  intro:
+    "The Collector's config has two halves that look like one. The top-level blocks declare components. service.pipelines is what makes them run. A perfectly written exporter that no pipeline references starts, validates, logs nothing, and drops everything it was meant to send.",
+  sections: [
+    {
+      heading: "The inert component is the failure that has no symptom",
+      body: "There is no warning for it. The Collector reads the config, finds it valid, reports itself healthy, and the component simply never runs. For a receiver that means no data arrives. For an exporter it means data arrives and is thrown away. Both look like a problem somewhere else entirely, which is why this check leads.",
+      example: `exporters:
+  otlphttp:      # declared
+    endpoint: https://backend.example.com
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: []   # and never used, so nothing is exported`,
+    },
+    {
+      heading: "Processor order is the order of the list",
+      body: "memory_limiter belongs first. A limiter placed after another processor cannot protect the memory that processor has already allocated, so the Collector can still be killed by exactly the allocation the limiter exists to prevent. batch belongs last, after anything that filters or samples, so you are not batching records you are about to discard.",
+    },
+    {
+      heading: "Extensions are enabled by service.extensions",
+      body: "Declaring health_check is not enough. Until it is listed under service.extensions it does not listen, so a readiness probe pointed at it fails and the pod never becomes ready. The config looks complete and the deployment does not work.",
+    },
+    {
+      heading: "Two components that were renamed out from under everyone",
+      body: "The logging exporter became debug in v0.86.0 and the alias was removed in v0.92.0, so a current build refuses to start on a config that most tutorials still show. The Jaeger receiver and exporter were removed once Jaeger adopted OTLP natively.",
+    },
+    {
+      heading: "The OTLP receiver stopped listening on all interfaces",
+      body: "Its default endpoint moved from 0.0.0.0 to localhost. In a container that means it stops accepting traffic from anything outside the container, and the symptom is a Collector that is healthy and receives nothing. Set the endpoint explicitly whichever you want: the default has already moved once.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It checks structure and wiring, not component settings. There are hundreds of components and their options change every release, so a bundled schema would be wrong within weeks and would be wrong silently. It cannot tell you an endpoint is unreachable, a credential is invalid, or a processor's configuration is malformed. Run otelcol validate against the real binary for that; this catches the class of mistake that binary accepts.",
+    },
+  ],
+};
+
+const placeholder = `receivers:
+  otlp:
+    protocols:
+      grpc:
+
+processors:
+  batch: {}
+  memory_limiter:
+    limit_mib: 512
+
+exporters:
+  logging:
+    verbosity: detailed
+  otlphttp:
+    endpoint: https://backend.example.com
+
+extensions:
+  health_check: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, memory_limiter]
+      exporters: [logging]`;
+---
+
+<Tool slug="otel-collector-config-validator">
+  <span
+    slot="intro"
+    set:html={"Check how an OpenTelemetry Collector config is wired: which declared components no pipeline references and are therefore inert, which pipeline references something that does not exist, and whether the processors are in an order that works."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Collector configuration"
+    accept=".yml,.yaml"
+    runLabel="Check the wiring"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeOtelConfig } from "../lib/tools/otel-collector";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "OpenTelemetry Collector Config Validator",
+      analyze: analyzeOtelConfig,
+      exportName: "otel-collector-check",
+    });
+  }
+</script>

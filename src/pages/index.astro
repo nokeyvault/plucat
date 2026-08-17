@@ -31,13 +31,23 @@ const posts = recentPosts(4);
  * be kept in sync.
  *
  * A category over the limit gets two links to its page, which looks redundant
- * on a wide screen and is not. Six cards is two rows on desktop and six full
- * screens-worth stacked on a phone, so by the time the last card is read the
- * heading link is long gone. They are worded differently for that reason: the
- * one by the heading is for scanning past, the one underneath is for someone
- * who has just read all six and wants the rest.
+ * on a wide screen and is not. Stacked on a phone the heading link is long gone
+ * by the time the last card is read. They are worded differently for that
+ * reason: the one by the heading is for scanning past, the one underneath is for
+ * someone who has read the lot and wants the rest.
+ *
+ * **Six until 2026-08-17, then three, and the reason is a measurement.** The
+ * site reached 17 categories, and at six cards each that is 102 cards, which put
+ * the homepage at 123 kB against the 120 kB ceiling the check enforces. Three is
+ * exactly one row of the three-column grid, so it is still never ragged, which
+ * was the original reason for choosing six.
+ *
+ * Nothing is lost from the link graph: /tools lists all of them and is linked
+ * from the hero, the nav and the footer, and every category page lists its own
+ * in full. The hub's job is to show what KINDS of thing are here, and three
+ * examples do that as well as six.
  */
-const HUB_LIMIT = 6;
+const HUB_LIMIT = 3;
 
 const groups = TOOLS_BY_CATEGORY.map((group) => ({
   ...group,

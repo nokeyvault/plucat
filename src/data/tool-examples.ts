@@ -395,6 +395,141 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  "otel-collector-config-validator": [
+    {
+      label: "The exporter no pipeline uses",
+      shows: "A correctly written otlphttp exporter that no pipeline references, so it never runs. The Collector starts, validates, logs nothing, and every span goes to the debug exporter instead of the backend.",
+      input: `receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+processors:
+  batch: {}
+exporters:
+  debug: {}
+  otlphttp:
+    endpoint: https://backend.example.com
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]`,
+      expectFinding: "OTEL-UNUSED-EXPORTERS",
+    },
+    {
+      label: "memory_limiter in the wrong place",
+      shows: "Processors run in list order, so a limiter placed after batch cannot protect the memory batch already allocated.",
+      input: `receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+processors:
+  batch: {}
+  memory_limiter:
+    limit_mib: 512
+exporters:
+  debug: {}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch, memory_limiter]
+      exporters: [debug]`,
+      expectFinding: "OTEL-LIMITER-NOT-FIRST",
+    },
+    {
+      label: "The renamed logging exporter",
+      shows: "It became debug in v0.86.0 and the alias was removed in v0.92.0, so a current build refuses to start on this. Most tutorials still show it.",
+      input: `receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+exporters:
+  logging:
+    verbosity: detailed
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [logging]`,
+      expectFinding: "OTEL-RENAMED-COMPONENT",
+    },
+    {
+      label: "An OTLP receiver relying on the old default",
+      shows: "The default endpoint moved from 0.0.0.0 to localhost, so in a container this stops accepting traffic from anywhere else while reporting itself healthy.",
+      input: `receivers:
+  otlp:
+    protocols:
+      grpc:
+exporters:
+  debug: {}
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [debug]`,
+      expectFinding: "OTEL-OTLP-DEFAULT-HOST",
+    },
+  ],
+
+  "spf-record-checker": [
+    {
+      label: "Eleven lookups, so the record is ignored",
+      shows: "Over the ten lookup cap. Receivers return a permerror, which means SPF is not evaluated at all: this record stops authorising your own senders as well as blocking anyone else.",
+      input: "v=spf1 include:_spf.google.com include:sendgrid.net include:mailgun.org include:servers.mcsv.net include:spf.protection.outlook.com include:amazonses.com include:_spf.salesforce.com include:spf.mandrillapp.com include:helpscoutemail.com mx a ptr ~all",
+      expectFinding: "SPF-LOOKUP-LIMIT",
+    },
+    {
+      label: "A sender added after all",
+      shows: "Mechanisms are evaluated left to right and all matches everything, so the include appended at the end is never reached and that sender is not authorised.",
+      input: "v=spf1 include:_spf.google.com -all include:sendgrid.net",
+      expectFinding: "SPF-AFTER-ALL",
+    },
+    {
+      label: "The record that authorises the internet",
+      shows: "A plus qualifier on all. Every host anywhere passes SPF for this domain, and it hands DMARC alignment to anyone who wants it.",
+      input: "v=spf1 include:_spf.google.com +all",
+      expectFinding: "SPF-PLUS-ALL",
+    },
+    {
+      label: "Two records, which is the same as none",
+      shows: "RFC 7208 permits exactly one. Two is a permerror, so both stop working, and this usually appears when a second vendor adds its own TXT record.",
+      input: "v=spf1 include:_spf.google.com ~all\nv=spf1 include:sendgrid.net ~all",
+      expectFinding: "SPF-MULTIPLE",
+    },
+  ],
+
+  "dmarc-record-checker": [
+    {
+      label: "Monitoring that monitors nothing",
+      shows: "p=none with no rua. Nothing is enforced and no reports are collected, so there is never any information on which to raise the policy.",
+      input: "v=DMARC1; p=none",
+      expectFinding: "DMARC-NO-RUA",
+    },
+    {
+      label: "A reject policy that mostly does not reject",
+      shows: "pct applies only to the policy and never to reporting, so three quarters of spoofed mail falls back to the weaker policy and is likely delivered.",
+      input: "v=DMARC1; p=reject; pct=25; rua=mailto:dmarc@example.com; sp=reject",
+      expectFinding: "DMARC-PARTIAL-REJECT",
+    },
+    {
+      label: "A bare address in rua",
+      shows: "RFC 7489 requires a URI. A bare address is a syntax error and the record can be discarded entirely, which leaves the domain with no policy.",
+      input: "v=DMARC1; p=quarantine; rua=dmarc@example.com",
+      expectFinding: "DMARC-RUA-SCHEME",
+    },
+    {
+      label: "Enforcing, with subdomains left implicit",
+      shows: "Inheritance is usually right and worth stating. A subdomain nobody watches is the easiest way to spoof a brand.",
+      input: "v=DMARC1; p=reject; rua=mailto:dmarc@example.com",
+      expectFinding: "DMARC-NO-SP",
+    },
+  ],
+
   "promql-linter": [
     {
       label: "The anchored matcher that returns nothing",

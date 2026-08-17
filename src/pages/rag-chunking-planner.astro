@@ -1,0 +1,77 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CHUNKING_SECTIONS } from "../lib/tools/rag-chunking";
+
+const explainer = {
+  title: "The stride, not the chunk size, decides the count",
+  intro:
+    "Chunking arithmetic is short, and skipping it is why an ingestion run costs a third more than expected and why five retrieved passages will not fit in the context reserved for them.",
+  sections: [
+    {
+      heading: "Overlap multiplies the chunk count, it does not add to it",
+      body: "The window advances by size minus overlap, so that stride is what divides the corpus. At 512 tokens with 128 of overlap the stride is 384, which means you embed a third more tokens than the corpus contains, not a quarter more. The extra is paid on every chunk and paid again in full on every re-index, whether that re-index is a chunking change, a model change or a corpus refresh.",
+      example: `document 2000 tokens, chunk 512, overlap 64
+stride = 512 - 64 = 448
+chunks = 1 + ceil((2000 - 512) / 448) = 5
+embedded = 5 x 512 = 2560 tokens, for 2000 tokens of text`,
+    },
+    {
+      heading: "The retrieval budget bounds the chunk size, not the model",
+      body: "An embedding model with an 8,000 token input window will happily embed 8,000 token chunks. Then you retrieve five of them and need 40,000 tokens of context for the passages alone. The binding constraint is what you reserved in the prompt for retrieved text, and the failure shows up at request time as truncation rather than at ingestion time as an error.",
+    },
+    {
+      heading: "Chunk size trades precision against context",
+      body: "A single vector represents the whole chunk. Make it long and it averages several topics together, matching everything weakly and spending most of the retrieved passage on text that is not relevant. Make it short and it embeds a sentence with no surrounding meaning, so it matches on wording rather than subject. 256 to 512 tokens suits prose; small chunks suit dense reference material where each entry is self-contained.",
+    },
+    {
+      heading: "The index usually costs more memory than the vectors",
+      body: "Raw float32 vectors are the part people budget for. An HNSW index adds a neighbour list per node, roughly M times two links at the base layer with M commonly 16, and the working set has to be resident for queries to be fast rather than merely correct. float16 halves the vectors, product quantisation cuts much further, and both cost recall.",
+    },
+    {
+      heading: "No overlap is a real failure mode, not a saving",
+      body: "A passage that spans a boundary ends up split, and neither half contains the whole answer, so neither retrieves well on its own. This is the bug that presents as a model unable to answer a question whose answer is definitely in the corpus. Splitting on structure, so boundaries fall between paragraphs, achieves the same thing with far less overlap than a fixed window needs.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It does arithmetic on the numbers you give it. The token count per document is the input that matters most and is the one most often estimated: characters divided by four is wrong by up to 69% on real content, so measure it with the token counter on this site rather than guessing. No price list is bundled, deliberately, so the cost figure appears only when you supply your own rate. Nothing here predicts retrieval quality, which depends on your embedding model, your queries and your corpus, and is only answerable by evaluating against real questions.",
+    },
+  ],
+};
+---
+
+<Tool slug="rag-chunking-planner">
+  <span
+    slot="intro"
+    set:html={"Work out how many chunks a corpus becomes, how much the overlap adds to the tokens you actually embed, whether the retrieved passages fit the context you reserved, and what the vectors and index cost in memory."}
+  />
+
+  <SpecForm slot="tool" sections={CHUNKING_SECTIONS} filename="chunking-plan.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planChunking, CHUNKING_SECTIONS } from "../lib/tools/rag-chunking";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(CHUNKING_SECTIONS, planChunking),
+      checkedBy: "Arithmetic on the numbers you entered, with no bundled price list",
+      filename: () => "chunking-plan.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

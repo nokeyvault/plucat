@@ -33,6 +33,8 @@ import {
 import { STS_ASSUME_ROLE_SECTIONS, stsAssumeRoleForm, buildAssumeRole } from "./aws-identity";
 import { OCI_LABELS_SECTIONS, ociLabelsForm, generateOciLabels } from "./docker-config-gen";
 import { VRAM_SECTIONS, planVram } from "./llm-vram";
+import { CORS_SECTIONS, analyzeCors } from "./cors";
+import { CHUNKING_SECTIONS, planChunking } from "./rag-chunking";
 import { formGeneratorFor } from "./spec-form";
 import type { SpecSection } from "./spec-form";
 
@@ -85,6 +87,8 @@ const FORM_TOOLS: Record<string, FormTool> = {
   "sts-assume-role-builder": reg(STS_ASSUME_ROLE_SECTIONS, stsAssumeRoleForm, buildAssumeRole),
   "oci-image-labels-generator": reg(OCI_LABELS_SECTIONS, ociLabelsForm, generateOciLabels),
   "gpu-vram-calculator": reg(VRAM_SECTIONS, formGeneratorFor(VRAM_SECTIONS, planVram), planVram),
+  "cors-preflight-explainer": reg(CORS_SECTIONS, formGeneratorFor(CORS_SECTIONS, analyzeCors), analyzeCors),
+  "rag-chunking-planner": reg(CHUNKING_SECTIONS, formGeneratorFor(CHUNKING_SECTIONS, planChunking), planChunking),
 };
 
 const checkFormScenario = (slug: string, s: FormScenario, where: string): void => {

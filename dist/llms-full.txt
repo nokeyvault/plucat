@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 316 free browser-based developer tools for cloud configuration,
+> 321 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -462,6 +462,14 @@ Check a Kubernetes Helm chart's Chart.yaml, values.yaml and schema against each 
 ## Observability
 
 Prometheus fails quietly. A relabel regex is anchored at both ends, so a rule written as a substring search drops every target with nothing logged. A replace whose regex does not match changes nothing and reports nothing. A label beginning with a double underscore is discarded when relabeling finishes, so a value that was built correctly is simply absent. These tools trace what the configuration actually does, rule by rule, against the labels a target really arrives with.
+
+### OpenTelemetry Collector Config Validator
+
+URL: https://www.cloudopstoolkit.com/otel-collector-config-validator
+Summary: The exporter no pipeline references.
+Search intent: otel collector config validator
+
+Check how an OpenTelemetry Collector config is wired: which declared components are inert because no pipeline uses them, and whether processor order works.
 
 ### PromQL Linter and Explainer
 
@@ -2167,6 +2175,14 @@ Search intent: llm structured output schema checker
 
 Check whether an LLM JSON schema survives strict structured output: recursion, minimum and maxLength are rejected, additionalProperties must be false.
 
+### RAG Chunking and Embedding Planner
+
+URL: https://www.cloudopstoolkit.com/rag-chunking-planner
+Summary: Overlap costs more than it looks.
+Search intent: rag chunk size calculator
+
+Plan RAG chunking: how many chunks a corpus becomes, how much overlap adds to the tokens embedded, and whether the retrieved passages fit your context budget.
+
 ### LLM Token Counter
 
 URL: https://www.cloudopstoolkit.com/llm-token-counter
@@ -2223,6 +2239,26 @@ Search intent: llm api rate limit calculator
 
 Plan around LLM API rate limits: what your request shape costs in tokens per minute, and which of RPM, input TPM or output TPM you hit first.
 
+## Email authentication
+
+SPF and DMARC are single TXT records, and both fail in ways that look like success. SPF has a hard limit of ten DNS lookups counted recursively through every include, and exceeding it is a permerror, which means receivers ignore the record entirely: it stops authorising your own mail as well as blocking anyone else's. DMARC at p=none reports and enforces nothing, which is the correct place to start and where most domains stop. These tools read the record and name what it actually does.
+
+### SPF Record Checker
+
+URL: https://www.cloudopstoolkit.com/spf-record-checker
+Summary: Ten lookups and it stops working.
+Search intent: spf record checker lookup limit
+
+Check an SPF record against RFC 7208: the ten DNS lookup limit that silently disables it, mechanisms after all, and the qualifiers that authorise everyone.
+
+### DMARC Record Checker
+
+URL: https://www.cloudopstoolkit.com/dmarc-record-checker
+Summary: p=none protects nothing.
+Search intent: dmarc record checker
+
+Check a DMARC record against RFC 7489: whether the policy enforces anything, whether reports go anywhere, and whether pct is letting spoofed mail through.
+
 ## Web security
 
 A Content-Security-Policy that parses is not a policy that protects anything. unsafe-inline in script-src defeats the header's main purpose, a missing default-src leaves every undeclared directive open, and object-src or base-uri left unset are the two most commonly forgotten. These tools read the header you are actually sending and say which directives are doing work and which are decorative.
@@ -2234,6 +2270,14 @@ Summary: Does this policy actually stop anything?.
 Search intent: content security policy checker
 
 Paste a Content-Security-Policy header and find out what it really enforces.
+
+### CORS Preflight Explainer
+
+URL: https://www.cloudopstoolkit.com/cors-preflight-explainer
+Summary: Why the browser blocked it.
+Search intent: cors preflight checker
+
+Work out whether a browser will let your JavaScript read a cross-origin response, whether it preflights first, and which header is the reason if not.
 
 ## AWS
 

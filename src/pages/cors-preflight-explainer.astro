@@ -1,0 +1,78 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { CORS_SECTIONS } from "../lib/tools/cors";
+
+const explainer = {
+  title: "The browser blocked it, and then told you nothing",
+  intro:
+    "A failed CORS check surfaces as a network error with no status and no body, which is why it reads as a server outage from the client and as a successful request in the server's logs. Both are true. The request was sent and processed; the browser then refused to hand the response to your JavaScript.",
+  sections: [
+    {
+      heading: "A wildcard and credentials cannot be combined",
+      body: "This is the single most common CORS failure. When the request is made with credentials, the browser rejects Access-Control-Allow-Origin: * outright, even though the server said yes to everyone. The origin has to be echoed literally instead, and once it is echoed the response varies per origin, so it needs Vary: Origin as well. The error message mentions none of this.",
+      example: `credentials: include  +  Allow-Origin: *              BLOCKED
+credentials: include  +  Allow-Origin: https://app.x  ok
+                      +  Allow-Credentials: true
+                      +  Vary: Origin`,
+    },
+    {
+      heading: "The preflight is triggered by three things, and JSON is one",
+      body: "A non-simple method, a header outside the safelist, or a content type that is not form-encoded, multipart or plain text. That last one catches everyone: posting JSON preflights, and posting exactly the same data as a form does not. It cannot be avoided for a JSON API, so the server has to answer OPTIONS on that path. A router that only handles POST returns 404 to the preflight and the real request is never sent.",
+    },
+    {
+      heading: "Authorization is not a special case",
+      body: "It is a request header outside the safelist like any other, so it triggers a preflight and it has to be named in Access-Control-Allow-Headers. It feels like part of the protocol rather than something you added, which is why it is the header people forget to list.",
+    },
+    {
+      heading: "Echoing the origin without Vary poisons shared caches",
+      body: "A CDN or a corporate proxy stores the response for the first origin that asks and serves it to the next one. That breaks the second origin, and in a multi-tenant setup it can hand one tenant a response that was authorised for another. Any time the allowed origin is computed from the request, the response has to declare that it varies on it.",
+    },
+    {
+      heading: "Only seven response headers are readable",
+      body: "Cache-Control, Content-Language, Content-Length, Content-Type, Expires, Last-Modified and Pragma. Everything else is on the wire, visible in the network tab, and returns null from headers.get(), which is why this looks like a server that is not sending the header at all. Access-Control-Expose-Headers is what makes the rest readable.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It makes no requests, so the response headers are the ones you enter rather than the ones your server actually sends. That distinction matters more than it sounds: a proxy, a CDN or a framework middleware can add, replace or strip these headers, and the commonest cause of a CORS problem that survives a correct server config is something in front of the server adding a second Allow-Origin header. Read the real ones from the network tab, then bring them here. It also does not model private network access or the older allow-list behaviour of some CDNs.",
+    },
+  ],
+};
+---
+
+<Tool slug="cors-preflight-explainer">
+  <span
+    slot="intro"
+    set:html={"Describe the request and the response headers, and get a straight answer on whether the browser will let your JavaScript read the response, whether it preflights first, and which header is the reason if not."}
+  />
+
+  <SpecForm slot="tool" sections={CORS_SECTIONS} filename="cors-decision.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { analyzeCors, CORS_SECTIONS } from "../lib/tools/cors";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(CORS_SECTIONS, analyzeCors),
+      checkedBy: "Decided from the headers you entered, not from a request to your server",
+      filename: () => "cors-decision.txt",
+    });
+  }
+
+  // The scenarios mount takes the ELEMENT, not the slug.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

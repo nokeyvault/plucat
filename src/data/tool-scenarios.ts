@@ -108,6 +108,116 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
   // calls generateRedisConf with hand-written text, and an engine that trusts its
   // caller because today's UI happens to be a dropdown is one UI change from
   // being wrong.
+  "cors-preflight-explainer": [
+    {
+      kind: "form",
+      label: "The wildcard that blocks a credentialed request",
+      shows:
+        "The commonest CORS failure. The server allowed every origin, and because the request carries cookies the browser rejects the wildcard outright. The error message says nothing about credentials.",
+      fields: {
+        origin: "https://app.example.com", method: "GET", credentials: true,
+        "allow-origin": "*", "allow-credentials": true,
+      },
+      expectFinding: "CORS-WILDCARD-CREDENTIALS",
+    },
+    {
+      kind: "form",
+      label: "A JSON POST with no OPTIONS answer",
+      shows:
+        "application/json triggers a preflight where the same body as a form post would not. Without Allow-Methods the preflight fails and the real request is never sent, so the server logs show nothing at all.",
+      fields: {
+        origin: "https://app.example.com", method: "POST", "content-type": "application/json",
+        "allow-origin": "*",
+      },
+      expectFinding: "CORS-NO-ALLOW-METHODS",
+    },
+    {
+      kind: "form",
+      label: "Authorization not listed in Allow-Headers",
+      shows:
+        "It feels like part of the protocol rather than a header you added, which is why it is the one people forget. It both triggers the preflight and has to be named in the response.",
+      fields: {
+        origin: "https://app.example.com", method: "POST", "content-type": "application/json",
+        "request-headers": "authorization", "allow-origin": "*", "allow-methods": "POST",
+        "max-age": "600",
+      },
+      expectFinding: "CORS-HEADER-NOT-ALLOWED",
+    },
+    {
+      kind: "form",
+      label: "An echoed origin with no Vary",
+      shows:
+        "A shared cache stores the first origin's response and serves it to the next, which breaks that origin and can hand one tenant a response authorised for another.",
+      fields: {
+        origin: "https://app.example.com", method: "GET",
+        "allow-origin": "https://app.example.com",
+      },
+      expectFinding: "CORS-NO-VARY-ORIGIN",
+    },
+    {
+      kind: "form",
+      label: "A header the browser will not let you read",
+      shows:
+        "Only seven response headers are readable cross-origin. The rest are visible in the network tab and return null from headers.get(), which reads as the server not sending them.",
+      fields: {
+        origin: "https://app.example.com", method: "GET", "allow-origin": "*",
+        "read-headers": "x-request-id",
+      },
+      expectFinding: "CORS-HEADER-NOT-EXPOSED",
+    },
+  ],
+
+  "rag-chunking-planner": [
+    {
+      kind: "form",
+      label: "Half the tokens are overlap",
+      shows:
+        "A 256 token overlap on a 512 token chunk halves the stride, so you embed roughly twice the corpus. The cost is paid on every chunk and again in full on every re-index.",
+      fields: {
+        documents: "10000", "tokens-per-document": "2000", "chunk-size": "512",
+        overlap: "256", "top-k": "3", "context-budget": "8000",
+        model: "text-embedding-3-small",
+      },
+      expectFinding: "RAG-OVERLAP-COST",
+    },
+    {
+      kind: "form",
+      label: "Chunks that will not fit the prompt",
+      shows:
+        "The embedding model accepts 8,000 tokens happily. Five 2,000 token chunks then need 10,000 tokens of context, and the truncation happens at request time rather than at ingestion.",
+      fields: {
+        documents: "5000", "tokens-per-document": "20000", "chunk-size": "2000",
+        overlap: "200", "top-k": "5", "context-budget": "8000",
+        model: "text-embedding-3-small",
+      },
+      expectFinding: "RAG-RETRIEVAL-OVER-BUDGET",
+    },
+    {
+      kind: "form",
+      label: "A chunk over the embedding model's limit",
+      shows:
+        "Cohere's embed-english-v3.0 takes 512 tokens. A larger chunk is rejected by the API rather than truncated, so the ingestion run fails partway and leaves the index half built.",
+      fields: {
+        documents: "1000", "tokens-per-document": "4000", "chunk-size": "1024",
+        overlap: "128", "top-k": "3", "context-budget": "8000",
+        model: "cohere-embed-v3",
+      },
+      expectFinding: "RAG-CHUNK-OVER-MODEL-LIMIT",
+    },
+    {
+      kind: "form",
+      label: "No overlap at all",
+      shows:
+        "A passage spanning a boundary is split, and neither half holds the whole answer. This presents as the model being unable to answer a question whose answer is definitely in the corpus.",
+      fields: {
+        documents: "10000", "tokens-per-document": "2000", "chunk-size": "512",
+        overlap: "0", "top-k": "5", "context-budget": "8000",
+        model: "text-embedding-3-small",
+      },
+      expectFinding: "RAG-NO-OVERLAP",
+    },
+  ],
+
   // Each of these demonstrates one of the four errors the tool exists for, and
   // each one is a configuration somebody actually types. The 128k case is the
   // important one: it is the only scenario where the KV cache is larger than

@@ -1,0 +1,79 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Ten lookups, and then the record stops working",
+  intro:
+    "SPF is one line of text with a hard limit hidden inside it. Exceed ten DNS lookups and receivers return a permerror, and a permerror means the record is ignored: it stops authorising your own mail as well as blocking anyone else's.",
+  sections: [
+    {
+      heading: "The limit counts recursively, through every include",
+      body: "include, a, mx, ptr, exists and redirect each cost one lookup. So does everything inside an include, and everything inside that. A record showing five mechanisms can already be at eleven once the vendors expand, and the vendors change their own records without telling you. That is why an SPF setup that worked for two years breaks on a Tuesday with no change on your side.",
+      example: `v=spf1 include:_spf.google.com include:sendgrid.net mx a -all
+         costs 1          costs 1        1  1
+
+plus every lookup inside each include, recursively,
+which is the part you cannot see from the record itself`,
+    },
+    {
+      heading: "ip4 and ip6 are free, which is the way out",
+      body: "They resolve nothing, so they cost nothing against the limit. Flattening a stable include into its addresses is the standard fix, and the standard cost is that you now own keeping those addresses current. Flatten the vendors that rarely change and keep includes for the ones that do.",
+    },
+    {
+      heading: "A softfail does nothing on its own",
+      body: "Softfail asks the receiver to accept the message and mark it. Without DMARC on top, that is the whole effect: mail from anywhere is still delivered. It is the right setting while you are still finding senders, and it is not protection. DMARC is what turns an SPF failure into a decision.",
+    },
+    {
+      heading: "Two records is the same as no records",
+      body: "RFC 7208 permits exactly one SPF record per domain. Publishing two is a permerror, so both stop working. It happens when a second vendor is onboarded and adds its own TXT record rather than an include, and the mail that breaks is the mail that was working before.",
+    },
+    {
+      heading: "Order matters, and ptr should not be there",
+      body: "Mechanisms are evaluated left to right, and all matches everything, so anything after all is never reached. A sender appended to the end of a record is simply not authorised. Separately, RFC 7208 says ptr should not be published at all: it is slow, several large receivers ignore it, and it still costs one of your ten.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It makes no DNS queries, because nothing on this site does. That means the lookup count here is a FLOOR: it counts the mechanisms in the record you paste and cannot expand what is inside each include. A record showing eight visible lookups may well be over the limit already. Use a resolver that expands includes for the true total, and use this to understand the record and find the structural problems.",
+    },
+  ],
+};
+---
+
+<Tool slug="spf-record-checker">
+  <span
+    slot="intro"
+    set:html={"Check an SPF record against RFC 7208: the ten DNS lookup limit that silently disables it, mechanisms after all that are never reached, a qualifier that authorises the whole internet, and the deprecated ones."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder="v=spf1 include:_spf.google.com include:sendgrid.net include:mailgun.org include:servers.mcsv.net include:spf.protection.outlook.com mx a ptr ~all"
+    label="SPF record"
+    accept=".txt"
+    runLabel="Check the record"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { analyzeSpf } from "../lib/tools/email-auth";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "SPF Record Checker",
+      analyze: analyzeSpf,
+      exportName: "spf-check",
+    });
+  }
+</script>
