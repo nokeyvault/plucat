@@ -1,0 +1,103 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The regex is anchored, and that is most of it",
+  intro:
+    "Relabeling is a small language with one rule that catches almost everybody. Paste the labels a target arrives with and the rules you intend to apply, and this shows what each rule matched, what it changed, and whether the target survived.",
+  sections: [
+    {
+      heading: "Every regex is wrapped as ^(?:...)$ before it is matched",
+      body: "This is the one to internalise. `regex: api` does not match `api-server`, because Prometheus anchors the pattern at both ends. On a `keep` rule that means every target is dropped, with nothing logged and nothing to see except an empty target list, which sends people to look at service discovery. Write `.*api.*` when you mean a substring search.",
+      example: `regex: api            does NOT match "api-server"
+regex: .*api.*        matches
+regex: api-.*         matches
+regex: api|db         matches "api" or "db", nothing else`,
+    },
+    {
+      heading: "A replace that does not match is a silent no-op",
+      body: "It does not clear the target label and it does not error. The label keeps whatever it already had, the rule appears in the config looking correct, and the only symptom is a value that is subtly wrong or unchanged. The trace above shows matched or not for every rule, which is the fastest way to find the one that quietly did nothing.",
+    },
+    {
+      heading: "An empty replacement deletes the label",
+      body: "That is the documented way to remove a label, and it is also how one disappears by accident. The trap is that `$1` is the DEFAULT replacement: a regex with no capture group expands `$1` to nothing, so a rule that looks like a straightforward copy removes the target instead. A reference to a group that does not exist, like `$2` against a one-group regex, does the same.",
+      example: `source_labels: [job]
+regex: node             # no capture group
+target_label: copy      # replacement defaults to $1
+                        # -> $1 is empty -> "copy" is DELETED
+
+regex: (node)           # with the group, "copy" = "node"`,
+    },
+    {
+      heading: "labeldrop and labelkeep match names, not values",
+      body: "They ignore `source_labels` entirely and test the regex against each label NAME. This is one of the few cases where Prometheus refuses to start rather than behaving unexpectedly: a config that gives either of them `source_labels` is rejected at load. `labelkeep` is the more dangerous of the two, because it removes everything the regex does not match, including `__name__` if you forget it.",
+    },
+    {
+      heading: "Labels starting with __ are discarded when relabeling finishes",
+      body: "Every one of them, with `__name__` the single exception. That is what makes `__tmp_` the convention for intermediate values, and it is why a carefully constructed `__my_label` is missing from the stored series. If a value needs to survive, copy it to a name without the prefix before the end. The trace shows the label set both before and after this discard, because the difference is where the confusion lives.",
+    },
+    {
+      heading: "Multiple source labels are joined before matching",
+      body: "They are concatenated with the separator, which defaults to a semicolon, and the regex is matched against the whole joined string. A rule with two source labels and a regex written for one value never matches. A label that does not exist contributes an empty string rather than failing, so a missing name gives you `value;` and matches the default `(.*)` perfectly well while producing nothing useful.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It applies the rules you paste to the labels you paste, and that is all. It does not know what your service discovery actually produces, so a `__meta_` label you invented will be traced exactly as if it existed. It also does not distinguish `relabel_configs` from `metric_relabel_configs`: the semantics are identical, but `__meta_` labels only exist during the first, so a rule that works in one and not the other is a stage problem this page cannot detect. Prometheus uses RE2, which has no backreferences or lookahead; a pattern using either would be rejected by Prometheus and accepted here.",
+    },
+  ],
+};
+
+const placeholder = `labels:
+  __address__: 10.0.0.1:9100
+  __meta_kubernetes_pod_name: api-server-7d9f
+  __meta_kubernetes_namespace: production
+  job: kubernetes-pods
+
+relabel_configs:
+  - source_labels: [__meta_kubernetes_namespace]
+    regex: production
+    action: keep
+  - source_labels: [__meta_kubernetes_pod_name]
+    regex: '(.+)-[a-z0-9]+'
+    target_label: app
+    replacement: $1`;
+---
+
+<Tool slug="prometheus-relabel-tester">
+  <span
+    slot="intro"
+    set:html={"Trace a Prometheus relabel_configs block rule by rule: what each one matched, what it changed, and whether the target survived. The regex is anchored, which is the reason most rules do not do what they look like they do."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Labels and relabel_configs"
+    accept=".yml,.yaml"
+    runLabel="Trace the rules"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { traceRelabel } from "../lib/tools/prometheus-relabel";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Prometheus Relabel Config Tester",
+      analyze: traceRelabel,
+      exportName: "relabel-trace",
+    });
+  }
+</script>

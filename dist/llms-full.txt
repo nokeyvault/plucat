@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 314 free browser-based developer tools for cloud configuration,
+> 316 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -458,6 +458,26 @@ Summary: version is SemVer, appVersion is not.
 Search intent: helm chart validator chart.yaml semver appversion kubeversion values schema dependencies
 
 Check a Kubernetes Helm chart's Chart.yaml, values.yaml and schema against each other. version must be SemVer; appVersion need not be.
+
+## Observability
+
+Prometheus fails quietly. A relabel regex is anchored at both ends, so a rule written as a substring search drops every target with nothing logged. A replace whose regex does not match changes nothing and reports nothing. A label beginning with a double underscore is discarded when relabeling finishes, so a value that was built correctly is simply absent. These tools trace what the configuration actually does, rule by rule, against the labels a target really arrives with.
+
+### PromQL Linter and Explainer
+
+URL: https://www.cloudopstoolkit.com/promql-linter
+Summary: The queries that return the wrong number.
+Search intent: promql query checker
+
+Parse a PromQL query and catch what still returns a number: anchored matchers, rate outside its aggregation, and a histogram quantile over raw counters.
+
+### Prometheus Relabel Config Tester
+
+URL: https://www.cloudopstoolkit.com/prometheus-relabel-tester
+Summary: Which rule dropped the target.
+Search intent: prometheus relabel_config tester
+
+Trace a Prometheus relabel_configs block rule by rule against real labels. The regex is anchored, which is why most rules do not match what you expect.
 
 ## Kafka
 

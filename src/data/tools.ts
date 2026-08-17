@@ -40,6 +40,13 @@ export const TOOL_CATEGORIES = [
       "Most Kubernetes failures are decided before anything reaches the cluster: an apiVersion removed two releases ago, a selector that matches no pods, a memory limit below the request, a probe that restarts a container while it is still starting. These tools read the YAML you already have and name the exact line, and the generators produce manifests with probes, limits and security context filled in rather than left out.",
   },
   {
+    key: "observability",
+    name: "Observability",
+    blurb: "Why the target is not scraped, and why the query returns nothing.",
+    intro:
+      "Prometheus fails quietly. A relabel regex is anchored at both ends, so a rule written as a substring search drops every target with nothing logged. A replace whose regex does not match changes nothing and reports nothing. A label beginning with a double underscore is discarded when relabeling finishes, so a value that was built correctly is simply absent. These tools trace what the configuration actually does, rule by rule, against the labels a target really arrives with.",
+  },
+  {
     key: "kafka",
     name: "Kafka",
     blurb: "The config that decides whether a message survives, and the bytes on the wire.",
@@ -3997,6 +4004,42 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "ai",
     keyword: "llm structured output schema checker",
+  },
+  {
+    slug: "promql-linter",
+    name: "PromQL Linter and Explainer",
+    short: "PromQL linter",
+    tagline: "The queries that return the wrong number",
+    description:
+      "Parse a PromQL query and catch what still returns a number: anchored matchers, rate outside its aggregation, and a histogram quantile over raw counters.",
+    icon: "M4 18h16 M4 18V6 M8 14l4-5 3 3 4-6",
+    status: "live",
+    category: "observability",
+    keyword: "promql query checker",
+    seeAlso: [
+      {
+        to: "prometheus-relabel-tester",
+        why: "if no series come back at all, because a relabel rule can drop the target before a query ever sees it, and its regex is anchored the same way",
+      },
+    ],
+  },
+  {
+    slug: "prometheus-relabel-tester",
+    name: "Prometheus Relabel Config Tester",
+    short: "Relabel tester",
+    tagline: "Which rule dropped the target",
+    description:
+      "Trace a Prometheus relabel_configs block rule by rule against real labels. The regex is anchored, which is why most rules do not match what you expect.",
+    icon: "M4 19h16 M4 19V5 M8 15l3-4 3 3 5-7",
+    status: "live",
+    category: "observability",
+    keyword: "prometheus relabel_config tester",
+    seeAlso: [
+      {
+        to: "promql-linter",
+        why: "if the target is scraped and the query still returns nothing, because a label matcher regex is anchored exactly as these rules are",
+      },
+    ],
   },
   {
     slug: "llm-token-counter",

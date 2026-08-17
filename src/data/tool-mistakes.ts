@@ -3651,6 +3651,62 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "promql-linter": [
+    {
+      mistake: "Writing a label matcher regex as a substring search",
+      why: "Prometheus anchors matcher regexes as `^(?:...)$`, so `{job=~\"api\"}` does not match `api-server`. The query returns no series and nothing errors.",
+      instead: "Use `{job=~\".*api.*\"}` for a substring, or `{job=\"api\"}` for an exact match, which is faster because it uses the index.",
+    },
+    {
+      mistake: "Aggregating counters and then taking the rate",
+      why: "Counter resets are per series. Summing first means one process restarting drags the total down, and the reset correction cannot tell that from a genuine decrease. The query runs and returns wrong numbers exactly during a deploy.",
+      instead: "Rate first, aggregate second: `sum(rate(x[5m]))`, never `rate(sum(x)[5m:])`.",
+    },
+    {
+      mistake: "Passing raw bucket counters to histogram_quantile",
+      why: "Bucket series are cumulative since process start, so the quantile describes every request ever served. It barely moves, which during an incident looks like stability.",
+      instead: "`histogram_quantile(0.99, sum by (le) (rate(x_bucket[5m])))`. The `le` label is the bucket boundary and the function cannot work without it.",
+    },
+    {
+      mistake: "Choosing a range window without checking the scrape interval",
+      why: "rate() needs two samples in the window to compute anything. At a 15s scrape, `[15s]` holds one and returns nothing, and `[30s]` empties whenever a single scrape is missed.",
+      instead: "At least four times the scrape interval, so `[1m]` at 15s. That survives one missed scrape.",
+    },
+    {
+      mistake: "Using a bare comparison on a graph",
+      why: "`up > 5` filters rather than returning true or false: series that do not satisfy it disappear entirely, which reads as missing data rather than as a low value.",
+      instead: "Add `bool` to get 1 and 0. Leave it off for alerting rules, where an empty result correctly means no alert.",
+    },
+  ],
+
+  "prometheus-relabel-tester": [
+    {
+      mistake: "Writing a relabel regex as a substring search",
+      why: "Prometheus anchors every regex as `^(?:...)$`, so `regex: api` does not match `api-server`. On a `keep` rule that drops every target, with nothing logged.",
+      instead: "Write `.*api.*` when you mean a substring, or match the whole value. This is the single most common relabeling mistake.",
+    },
+    {
+      mistake: "Assuming a replace rule that does not match will clear the label",
+      why: "It is a silent no-op. The target label keeps whatever it already had, nothing is logged, and the config reads as correct.",
+      instead: "Check the source value against the regex in the trace. An empty source value usually means the source label does not exist on that target.",
+    },
+    {
+      mistake: "Using a regex with no capture group and the default replacement",
+      why: "The default `replacement` is `$1`. With no group in the regex, `$1` expands to an empty string, and an empty replacement DELETES the target label rather than setting it.",
+      instead: "Add the capture group, or set `replacement` explicitly to the literal you want.",
+    },
+    {
+      mistake: "Giving labeldrop or labelkeep source_labels",
+      why: "Both match against label NAMES and ignore values. Prometheus rejects the whole configuration at load rather than ignoring the field, so the server does not start.",
+      instead: "Use the regex alone. It selects which label names are removed or kept.",
+    },
+    {
+      mistake: "Building a label that starts with a double underscore and expecting it to survive",
+      why: "Every `__` label is discarded once relabeling finishes, with `__name__` the only exception. That is why `__tmp_` is the convention for scratch values.",
+      instead: "Copy the value to a name without the prefix in a later rule if it needs to be stored.",
+    },
+  ],
+
   "llm-token-counter": [
     {
       mistake: "Budgeting from characters divided by four",

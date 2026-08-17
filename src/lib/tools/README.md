@@ -185,6 +185,195 @@ license comment in the CSS. Do not "fix" them.
 | `iam-evaluate.ts` | Local evaluation of an authorisation decision: AWS's precedence order, condition operators, cross-account rules. Pure, and where the logic is tested |
 | `policy-evaluator.ts` | `mountPolicyEvaluator`, the rendering half. Wired to `components/PolicyEvaluator.astro` |
 | `s3-policy.ts` | S3 exposure assessment (read / write / list / control) and bucket-policy generation |
+| `promql.ts` | PromQL: a real tokenizer and recursive-descent parser, then lint rules over the syntax tree. A parser rather than regexes because point 4 of the bar is never invent a finding, and a regex checker cannot tell `sum(rate(x[5m]))` from `rate(sum(x)[5m:])`, nor `rate(` in a string from a call |
+| `prometheus-relabel.ts` | Prometheus relabel_config, traced rule by rule. The load-bearing detail is that Prometheus ANCHORS every regex as `^(?:...)# Tool engine
+
+> Split out of the Nuvozy marketing site on 2026-07-27 into its own project.
+> Tools now live at the root of this site (`/terraform-scanner/`), not under a
+> `/tools/` prefix. See the [project README](../../../README.md) for the site
+> as a whole.
+
+Client-side developer tools. Every one runs
+**entirely in the visitor's browser**: no fetch, no upload, no storage, nothing
+to delete afterwards. That is not only a privacy stance, it is what makes the
+tools safe to publish at all, because what they take (a Terraform file, an IAM
+policy, a manifest containing a `Secret`) is exactly what nobody should paste
+into a stranger's backend.
+
+## The one rule
+
+**These are validators first.** The verdict, with an exact line and column and
+a plain-language cause, is the product. Security and cost analysis is a second
+act that the visitor can filter away by severity.
+
+This was got wrong once. The first version shipped as security scanners, and
+the ask was "like a JSON validator: is this valid, what is malformed". If you
+add a tool here, lead with validity.
+
+## The invariant: after deploy, every tool is static and client side
+
+**There is no backend, and nothing may ever call one.** This is the invariant the
+whole site rests on, and it must hold for every tool added from here.
+
+**The hard rule, no exceptions: a tool must never make a request to our own
+server.** No API route, no data endpoint, no serverless function, no form post,
+no "just fetch this JSON from our origin". The only thing the host is ever asked
+for is the static assets the page already references: its HTML, its hashed
+`/_astro/` chunks, the fonts and the sitemap. The server serves files and holds
+nothing. Anything a tool needs must be **bundled into it at build time**, which
+is what `src/data/` is for.
+
+That rule is about ownership, not just privacy. A backend is a thing that can be
+breached, subpoenaed, misconfigured, rate-limited or billed for, and the reason
+these tools are safe to publish is that none of that exists. Adding one endpoint
+retires the promise.
+
+Also required, in anything that ships to a page:
+
+- **No storage of anything you put in.** No `localStorage`, no
+  `sessionStorage`, no `indexedDB`, no cookies for anything a visitor types,
+  pastes, uploads or generates. Nothing to leak later and nothing to have to
+  delete.
+
+  There is exactly **one** exception, added on 2026-07-30 with the theme
+  toggle: the key `cot-theme`, holding the string `light` or `dark`. It is a UI
+  preference, it is not derived from anything anyone pasted, and it never
+  leaves the browser. It is written in one place, the toggle's script in
+  `Nav.astro`, and read in one place, the inline replay script in `Base.astro`.
+
+  The reason to write the rule this way rather than keeping it absolute: the
+  promise that has value is that *your input is never stored*, and that one is
+  still whole. "We store nothing at all" was a simpler sentence and it was
+  costing a setting people reasonably expect. If a second key is ever proposed,
+  the question to ask is whether it could be reconstructed from tool input. If
+  it could, the answer is no.
+
+  `npm run check` enforces this: it scans the built `dist/` for every storage
+  API in both the chunks **and** the inlined HTML, and fails on any key other
+  than `cot-theme`.
+- **No third-party subresource.** No CDN script, no external stylesheet, no
+  remote font, no analytics, no embedded iframe. Fonts are self-hosted and
+  bundled. A third party that *loads on the page* sees the visitor's IP and the
+  URL whether or not it is asked to, which is different from a request the
+  visitor chose to make.
+- **No form that can submit.** Every form has no `action`, every `<button>` in
+  one is `type="button"`, and all three mounts (`workbench.ts`,
+  `generator.ts`, `value-generator.ts`) call `preventDefault` on `submit`. This
+  is not cosmetic: a form with no action submits a GET to the current URL, which
+  writes the field values into the query string, the browser history and the
+  host's access log.
+
+### A tool may talk to a third party directly from the browser
+
+This is **allowed** where a tool genuinely needs live data, because the request
+goes from the visitor's browser to that third party and our server is not in the
+path. A JWKS fetched from an issuer to verify a signature, or a registry queried
+for a tag list, would be legitimate this way and impossible any other way.
+
+It is a deliberate exception, not a default, and it comes with conditions:
+
+1. **Never to our origin.** The moment it needs a proxy, a CORS shim or an API
+   key kept server-side, it is a backend and the answer is no. If a third party
+   cannot be called directly from a browser, the tool does not ship.
+2. **Never send what the visitor pasted**, unless sending it *is* the tool's
+   entire purpose and the page says so before they click. A validator that
+   quietly posts the manifest somewhere is the thing this site exists to be an
+   alternative to.
+3. **The visitor starts it.** A distinct action, not on page load and not on
+   every keystroke. Nothing fires while somebody is typing.
+4. **Say so on the page, in the tool, before the request.** Name the host being
+   contacted and what is sent. "Runs entirely in your browser" stops being true
+   for that tool and the copy has to stop saying it.
+5. **Work without it.** The request enriches an answer; it must not be the only
+   path to one. It can fail, be blocked by CORS, or be offline, and the tool
+   still has to return a verdict.
+
+Every tool as of 2026-07-28 needs none of this, and the checks below are all
+clean. A tool that takes the exception must say so in its row here.
+
+**Build time is not the same thing and is not a loophole.**
+`scripts/scrape-kafka-configdef.mjs` fetches kafka.apache.org, on the
+developer's machine, before deploy. Its output is JSON compiled into a static
+chunk, and the visitor's browser makes no request for it. Gathering a dataset
+that way is the preferred answer whenever the data is not genuinely live: it
+costs the visitor nothing and it cannot fail in production.
+
+Two things this does **not** claim, because overclaiming is worse than the gap:
+
+- The host keeps ordinary HTTP access logs, which record that a page was
+  requested and from which IP. That is inherent to web hosting and covers URLs,
+  never pasted content. It is the reason the form rule above matters.
+- There are no outbound links to a parent product any more: the Nuvozy references were removed on 2026-07-29 and the closing band on every tool page is now a support ask. The only outbound link on the site is the payment link on the support page, and it is a plain `<a href>` for the reason below.
+- A payment widget would be the one piece of third-party code here, and there is now none: the Stripe support feature was removed on 2026-07-29 because Stripe India is invite-only and business-only. If contributions are ever revisited, a HOSTED link is the only shape that keeps this guarantee whole. An embedded checkout puts a script from another origin and an outbound request into a shipped chunk, which is exactly what checks 1b and 3 exist to catch.
+- The old note said the outbound link omitted `noreferrer`, so a visitor who
+  clicks it sends the referring page URL. That is a user-initiated navigation
+  and a deliberate decision recorded in HANDOFF.md, not a background call.
+
+Verify it rather than trusting it. This is the whole check, and it should be run
+against `dist/` before a deploy:
+
+```bash
+# 1. no storage API except the theme key.
+#
+# NOTE the HTML. The original version of this check looked only at
+# dist/_astro/*.js and would have missed the theme toggle entirely, because
+# Astro INLINES a small component script into the page rather than emitting a
+# chunk for it. A sweep that greps only the chunks is not a sweep of the site.
+# `npm run check` now does this automatically; this is the manual form.
+grep -rhoE "(localStorage|sessionStorage)\.[a-zA-Z]+\([\"'][^\"']*" dist/ \
+  --include=*.js --include=*.html | sort -u
+# Expect exactly two lines, both naming cot-theme. Anything else is a failure.
+
+grep -rlE "indexedDB|document\.cookie" dist/_astro/*.js dist/**/*.html
+
+# 1b. any network API at all. Today this is empty. If it is ever not, every hit
+# must be a tool that took the third-party exception above and documented it,
+# and none of them may target our own origin: a relative URL, a leading slash,
+# or cloudopstoolkit.com in a fetch is the failure this check exists to catch.
+grep -rlE "fetch\(|XMLHttpRequest|sendBeacon|new WebSocket|EventSource" dist/_astro/*.js
+grep -rhoE "fetch\(\s*[\"'\`][^\"'\`]*" dist/_astro/*.js   # inspect every target by hand
+
+# 2. every script is same-origin. Expect only /_astro/ paths.
+grep -rhoE '<script[^>]*src="[^"]*"' dist/ --include=*.html | grep -v '"/_astro/' 
+
+# 3. no off-origin subresource and no preconnect. Expect no output.
+grep -rhoE '<(script|link|img|iframe|source|video|audio|embed|object)[^>]*(src|href)="https?://[^"]*"' dist/ --include=*.html \
+  | grep -v 'rel="canonical"'
+
+# 4. no form can submit. Expect no output.
+grep -rnoE '<form[^>]*>' dist/ --include=*.html | grep -E 'action=|method='
+```
+
+Checks 1 through 4 were all clean on 2026-07-28. `schema.org` and
+`tailwindcss.com` do appear in the built output and are inert: the first is a
+JSON-LD `@context` identifier, which is never requested, and the second is a
+license comment in the CSS. Do not "fix" them.
+
+## Layout
+
+| File | Job |
+|---|---|
+| `findings.ts` | `Finding` / `Verdict` / `AnalysisResult` types, severity ordering, the card and verdict renderers, `buildExcerpt()`, markdown export |
+| `workbench.ts` | Behaviour for the paste-and-check tools. Wired to `components/ToolWorkbench.astro` through `data-tool-*` attributes. `analyze` may be async |
+| `generator.ts` | `mountFormGenerator`, shared by both generators, plus their per-tool wiring |
+| `value-generator.ts` | `mountValueGenerator`, for tools that produce values from options rather than reading an input. Wired to `components/ValueGenerator.astro` |
+| `diagram.ts` | `Diagram` types and `renderDiagram`: to-scale proportional bars for the tools whose output is really a shape. Flex boxes with percentage widths, no charting library |
+| `yaml-lint.ts` | YAML parse verdict + line-based style rules + whitespace-only fixer |
+| `json-lint.ts` | Hand-written strict JSON parser with positions and named mistakes |
+| `hcl-lint.ts` | HCL delimiter/heredoc/string checking + a `terraform fmt` implementation |
+| `hcl.ts` | Forgiving HCL2 parser producing blocks and literal attribute values |
+| `kubernetes.ts` | Kubernetes object rules (deprecated APIs, pod security, RBAC, requests/limits) |
+| `rbac.ts` | Resolves bindings to subjects and reports effective permissions plus the escalation paths. Different question from `kubernetes.ts`, which checks one Role in isolation |
+| `netpol.ts` | NetworkPolicy resolution: policyTypes inference, the DNS trap, empty-versus-absent selectors, metadata-endpoint egress |
+| `k8s-diff.ts` | Semantic diff of two manifest sets: matches objects by kind/namespace/name, lists by name, and ignores cluster-written and server-defaulted fields |
+| `manifest-diff.ts` | `mountManifestDiff`, the two-pane shell for any comparison of two documents. Takes the comparison as a parameter, defaulting to `diffManifests`, so the Kafka config diff reuses it. Wired to `components/ManifestDiff.astro`, whose labels and button are props |
+| `k8s-resources.ts` | Requests and limits summed across replicas, QoS classification, node fit, and the reserved-versus-burstable gap |
+| `terraform.ts` | AWS / `azurerm` / `google` security and cost rules |
+| `iam.ts` | IAM policy rules, shared by the IAM tool, the S3 analyzer, and Terraform heredoc policies. Exports the glob helpers the evaluator reuses |
+| `iam-evaluate.ts` | Local evaluation of an authorisation decision: AWS's precedence order, condition operators, cross-account rules. Pure, and where the logic is tested |
+| `policy-evaluator.ts` | `mountPolicyEvaluator`, the rendering half. Wired to `components/PolicyEvaluator.astro` |
+| `s3-policy.ts` | S3 exposure assessment (read / write / list / control) and bucket-policy generation |
+, which is why a rule written as a substring search silently drops every target. Implements all eleven actions, FNV-1a 64 for hashmod, and the `__` discard that happens after relabeling finishes |
 | `llm-tokens.ts` | Exact token counting with a real BPE vocabulary, loaded as a DYNAMIC import so it is fetched on the Count press and never on page load. This reverses the 2026-07-30 decision against a token counter: the size objection was correct and the answer was delivery, not arithmetic. Measured, cl100k_base is 352 kB brotli and o200k_base is 866 kB, against 1,624 kB for the WASM build usually recommended |
 | `llm-vram.ts` | VRAM for local LLM inference: weights at a real bits-per-weight figure, plus the KV cache sized from KV heads rather than attention heads. Carries an architecture table, which is safe to bundle where a price table is not, because a shipped model's layer count never changes |
 | `arn.ts` | ARN parsing, field validation and plain-language explanation |
@@ -1187,6 +1376,8 @@ What exists today, and none of these are scratch:
 | `__check-scenarios.ts` | 70 checks over 6 scenarios. `expectOutcome` is to a scenario what `expectFinding` is to an example: every one is run through the real `evaluate()`, so a card labelled "an explicit Deny wins" that evaluates to allowed fails the build. It also asserts the `data-eval-*` markup contract the loader writes into, which no unit test would catch |
 | `__check-aws-ecs.ts` | 108 checks, 58 of 58 mutations killed. The Fargate table is asserted at every tier's floor, ceiling and step, in BOTH directions, because 512 MiB is legal at 256 CPU units and not at 512 |
 | `__check-aws-s3-tools.ts` | 94 checks, 47 of 47 mutations killed. The minimum-duration arithmetic is pinned at the boundary in both directions, since firing one day late would tell people to keep data longer for nothing |
+| `__check-promql.ts` | 113 checks, 6 of 6 mutations killed. Every rule has a NEGATIVE assertion beside its positive one, plus near-misses built to trip a regex implementation: `rate(` inside a string literal, and a correct `sum(rate(...))` that a naive nesting check flags. Two parser bugs were found this way, both real PromQL that failed to parse: a leading colon swallowed the `:5m` of a subquery, and a subquery over an EXPRESSION rather than a selector. A surviving mutation also exposed two unreachable guards in the anchored-regex rule, which were dead code dressed as caution |
+| `__check-prometheus-relabel.ts` | 78 checks, 5 of 5 mutations killed. Anchoring is asserted in BOTH directions, because a one-directional check passes against an implementation that never anchors. hashmod is pinned to PUBLISHED FNV-1a 64 vectors rather than to this code's own output: a wrong hash still produces a number and still distributes targets, it just disagrees with Prometheus, so every shard would scrape the wrong set with nothing looking broken. Three assertions here were wrong before the code was: two used a regex with no capture group against the default `$1` replacement, which correctly deletes the label |
 | `__check-llm-tokens.ts` | 46 checks, 3 of 3 mutations killed. Counts are PUBLISHED VECTORS rather than values recorded from a run: hello world is [15339, 1917] in cl100k_base and [24912, 2375] in o200k_base, which are facts about the vocabularies and not about this code. Asserts the special-literal path in both directions, because the encoder THROWS on `<|endoftext|>` by default and a visitor pasting a real prompt would otherwise get a stack trace instead of a count. Also checks the page's claim that o200k is cheaper on Japanese, rather than repeating it |
 | `__check-llm-vram.ts` | 80 checks, 3 of 3 mutations killed. The strongest assertion RECOMPUTES each architecture row's parameter count from its dimensions and compares it against the published total, which the dimensions never feed into. A wrong layer count, hidden size or vocab moves the computed total by billions, so a row that reproduces its own advertised size is almost certainly right. The KV arithmetic is pinned to a hand-worked figure: 70B at 8k fp16 is exactly 2,684,354,560 bytes |
 | `__check-s3-policy.ts` | 34 checks, 3 of 3 mutations killed. Added 2026-08-17 because `generateS3Policy` had NO harness, which is how three guardrails shipped in a form that does not guard. All three were the absent-key rule: a Deny built on a plain `StringNotEquals` does not match when the key is missing, so the SSE-KMS statement permitted every header-less upload and the VPC endpoint and organization statements permitted the internet. Each assertion names the operator rather than grepping for a keyword, because "the policy mentions Null" passes on a Null in the wrong statement |

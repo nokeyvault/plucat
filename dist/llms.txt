@@ -6,7 +6,7 @@
 
 Key facts:
 
-- 314 tools, all free, no sign-up, no account.
+- 316 tools, all free, no sign-up, no account.
 - Everything runs client-side in the browser. There is no backend, no API route
   and no server to send anything to. Nothing pasted into a tool is uploaded,
   stored, or logged, which is what makes it safe to paste an IAM policy, a
@@ -80,6 +80,13 @@ Most Kubernetes failures are decided before anything reaches the cluster: an api
 - [Kubernetes Cluster Cost Estimator](https://www.cloudopstoolkit.com/kubernetes-cluster-cost-estimator): What a Kubernetes cluster costs a month at rates you supply. No bundled price table, because any price list in a tool is stale.
 - [Kubernetes Kustomize Build](https://www.cloudopstoolkit.com/kustomize-build): Build a Kubernetes kustomization and see the result. Transformers run in kustomize's fixed order, not the order you wrote them.
 - [Kubernetes Helm Chart Validator](https://www.cloudopstoolkit.com/helm-chart-validator): Check a Kubernetes Helm chart's Chart.yaml, values.yaml and schema against each other. version must be SemVer; appVersion need not be.
+
+## Observability
+
+Prometheus fails quietly. A relabel regex is anchored at both ends, so a rule written as a substring search drops every target with nothing logged. A replace whose regex does not match changes nothing and reports nothing. A label beginning with a double underscore is discarded when relabeling finishes, so a value that was built correctly is simply absent. These tools trace what the configuration actually does, rule by rule, against the labels a target really arrives with.
+
+- [PromQL Linter and Explainer](https://www.cloudopstoolkit.com/promql-linter): Parse a PromQL query and catch what still returns a number: anchored matchers, rate outside its aggregation, and a histogram quantile over raw counters.
+- [Prometheus Relabel Config Tester](https://www.cloudopstoolkit.com/prometheus-relabel-tester): Trace a Prometheus relabel_configs block rule by rule against real labels. The regex is anchored, which is why most rules do not match what you expect.
 
 ## Kafka
 

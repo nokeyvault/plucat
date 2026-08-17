@@ -395,6 +395,98 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  "promql-linter": [
+    {
+      label: "The anchored matcher that returns nothing",
+      shows: "A regex label matcher written as a substring search. Prometheus anchors it, so it matches the job called exactly \"api\" and no series come back.",
+      input: 'sum by (job) (rate(http_requests_total{job=~"api"}[5m]))',
+      expectFinding: "PROMQL-REGEX-ANCHORED",
+    },
+    {
+      label: "rate() outside the aggregation",
+      shows: "Counters summed before the rate is taken. Counter resets are per series, so one process restarting drags the total down and the correction cannot tell that from a real decrease.",
+      input: "rate(sum(http_requests_total)[5m:])",
+      expectFinding: "PROMQL-RATE-AFTER-AGGREGATION",
+    },
+    {
+      label: "A histogram quantile over raw counters",
+      shows: "Bucket series are cumulative since process start, so this is the 99th percentile of every request the process has ever served. It barely moves, which reads as stability.",
+      input: "histogram_quantile(0.99, http_request_duration_seconds_bucket)",
+      expectFinding: "PROMQL-HISTOGRAM-NO-RATE",
+    },
+    {
+      label: "A range too short to hold two samples",
+      shows: "rate() computes a slope and needs two points. At the default 15 second scrape interval this window holds one, so the graph is empty and the exporter gets blamed.",
+      input: "rate(http_requests_total[15s])",
+      expectFinding: "PROMQL-RANGE-TOO-SHORT",
+    },
+    {
+      label: "An aggregation that drops le",
+      shows: "le is the bucket boundary. Aggregating by job instead of le leaves the quantile function nothing to work with.",
+      input: "histogram_quantile(0.99, sum by (job) (rate(http_request_duration_seconds_bucket[5m])))",
+      expectFinding: "PROMQL-HISTOGRAM-NO-LE",
+    },
+  ],
+
+  "prometheus-relabel-tester": [
+    {
+      label: "The anchored regex that drops everything",
+      shows: "A keep rule written as a substring search. Prometheus anchors it, so it matches nothing and every target is dropped, with nothing logged to say why.",
+      input: `labels:
+  __meta_kubernetes_pod_name: api-server-7d9f
+  __meta_kubernetes_namespace: production
+  job: kubernetes-pods
+
+relabel_configs:
+  - source_labels: [__meta_kubernetes_pod_name]
+    regex: api
+    action: keep`,
+      expectFinding: "RELABEL-ANCHORED",
+    },
+    {
+      label: "The replace that silently did nothing",
+      shows: "A mistyped regex. The rule does not match, so the target label keeps its old value, nothing errors, and the wrong value ships.",
+      input: `labels:
+  __address__: 10.0.0.1:9100
+  instance: old-value
+  job: node
+
+relabel_configs:
+  - source_labels: [__address__]
+    regex: '([^;]+);.*'
+    target_label: instance
+    replacement: \$1`,
+      expectFinding: "RELABEL-REPLACE-NOOP",
+    },
+    {
+      label: "The scratch label that vanishes",
+      shows: "A value built into a __ label, which is discarded when relabeling finishes. Only __name__ survives the prefix.",
+      input: `labels:
+  __meta_kubernetes_pod_annotation_team: payments
+  job: kubernetes-pods
+
+relabel_configs:
+  - source_labels: [__meta_kubernetes_pod_annotation_team]
+    regex: (.+)
+    target_label: __team
+    replacement: \$1`,
+      expectFinding: "RELABEL-UNDERSCORE-DISCARDED",
+    },
+    {
+      label: "labeldrop given source_labels",
+      shows: "One of the few relabeling mistakes Prometheus refuses to start on rather than doing something surprising. These actions match label names and take no source_labels at all.",
+      input: `labels:
+  __meta_kubernetes_pod_label_app: web
+  job: k8s
+
+relabel_configs:
+  - action: labeldrop
+    source_labels: [job]
+    regex: __meta_.*`,
+      expectFinding: "RELABEL-LABELDROP-SOURCE",
+    },
+  ],
+
   "llm-token-counter": [
     {
       label: "A special token in pasted text",

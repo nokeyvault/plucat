@@ -1,0 +1,86 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The queries that return numbers and mean nothing",
+  intro:
+    "PromQL fails in two ways. A syntax error tells you immediately. Everything else returns a perfectly plausible number that is wrong, and a graph that looks fine is the hardest kind of bug to notice. This parses the expression and checks the second kind.",
+  sections: [
+    {
+      heading: "Label matcher regexes are anchored, exactly as in relabel_config",
+      body: "`{job=~\"api\"}` matches the job called `api` and nothing else. It does not match `api-server`. Prometheus wraps every matcher regex as `^(?:...)$`, the same rule that makes relabeling surprising, and the symptom is the same: the query returns no series and everything looks correct. Write `.*api.*` for a substring match. If you meant an exact match, use `=` instead, which is faster because it can use the index directly.",
+      example: `{job=~"api"}        matches only "api"
+{job=~".*api.*"}    matches "api-server"
+{job="api"}         the same as the first, and faster
+{job=~""}           matches series with NO job label at all`,
+    },
+    {
+      heading: "rate() goes inside the aggregation, never outside",
+      body: "Counter resets are per series. `sum(rate(x[5m]))` computes each series' rate, correcting its own resets, and then adds them. `rate(sum(x)[5m:])` adds the counters first, so a single process restarting drags the sum down and the reset correction cannot tell that from a real decrease. The second form parses, runs, and returns numbers that are wrong precisely when a deploy happens, which is when you are looking at the graph.",
+      example: `sum(rate(http_requests_total[5m]))      correct
+sum by (job) (rate(http_requests_total[5m]))
+
+rate(sum(http_requests_total)[5m:])     wrong, and it runs`,
+    },
+    {
+      heading: "A range needs to hold at least two samples, and really four",
+      body: "rate() computes a slope, so it needs two points inside the window or it returns nothing at all. At a 15 second scrape interval, `[15s]` holds one sample and the graph is empty, which sends people to check the exporter. Two or three samples is worse in a way: it computes, and then a single missed scrape empties the window, so the line flickers and reads as an intermittent target. Four times the scrape interval is the usual floor.",
+    },
+    {
+      heading: "histogram_quantile needs a rate, and it needs le",
+      body: "Bucket series are cumulative counters that only increase since process start. `histogram_quantile(0.99, http_request_duration_seconds_bucket)` therefore describes every request the process has ever served: it barely moves, and during an incident it looks reassuringly stable. Wrap the buckets in a rate. The other half is that `le` is the bucket boundary and the function cannot work without it, so an aggregation must be `sum by (le)` and not `sum by (job)`.",
+      example: `histogram_quantile(0.99,
+  sum by (le) (rate(http_request_duration_seconds_bucket[5m])))`,
+    },
+    {
+      heading: "A comparison filters rather than returning true or false",
+      body: "`up > 5` does not give you ones and zeros. It drops every series that does not satisfy the comparison. For an alert that is exactly right, because an empty result is no alert. On a graph it means a line vanishes rather than going to zero, which reads as missing data. The `bool` modifier gives you 1 and 0 instead.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It has no metrics and no metadata, so it cannot know whether a name is a counter or a gauge. Where that matters it says so: a rate() over a name that does not end in `_total` is reported as a naming hint rather than as a verdict, because a gauge called `queue_depth_total` would defeat any rule built on the convention. It also does not evaluate anything, so it cannot tell you a query returns no data because the series does not exist. The scrape interval used for the range checks is 15 seconds, which is the Prometheus default; if yours differs, read those two findings against your own number.",
+    },
+  ],
+};
+
+const placeholder = `histogram_quantile(0.99, sum by (job) (rate(http_request_duration_seconds_bucket{job=~"api"}[15s])))`;
+---
+
+<Tool slug="promql-linter">
+  <span
+    slot="intro"
+    set:html={"Parse a PromQL expression and check the mistakes that still return a number: an anchored label matcher that silently matches nothing, a rate() outside its aggregation, a histogram quantile over raw counters, and a range too short to hold two samples."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="PromQL expression"
+    accept=".promql,.txt"
+    runLabel="Parse and check"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { lintPromQL } from "../lib/tools/promql";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "PromQL Linter",
+      analyze: (input) => lintPromQL(input),
+      exportName: "promql-check",
+    });
+  }
+</script>
