@@ -1,0 +1,1 @@
+import{m as r}from"./workbench.C3ZcgYlO.js";import{r as t}from"./postgres.REj1fIJ_.js";import"./preload-helper.BlTxHScW.js";import"./findings.CUtssuxi.js";import"./diagram.BCX9_qi-.js";import"./redis-capacity.NAq95Ucd.js";const o=document.querySelector("[data-tool-root]");o&&r({root:o,toolName:"Postgres EXPLAIN Reader",analyze:t,exportName:"explain-analysis"});

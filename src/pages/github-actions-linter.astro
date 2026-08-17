@@ -1,0 +1,99 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "Two of these let a stranger run code with your secrets",
+  intro:
+    "Most workflow problems are untidiness. Two are remote code execution, they look exactly like ordinary CI, and they are both reachable by anyone who can open a pull request.",
+  sections: [
+    {
+      heading: "pull_request_target plus a checkout of the fork's code",
+      body: "That trigger exists so a workflow can label and comment on pull requests from forks, so by design it runs in the base repository's context with your secrets and a writable token. Checking out the fork's ref and then running anything from it, a build, a test, an npm install with a lifecycle script, hands those secrets to whoever opened the pull request. There is no approval gate on this trigger for first-time contributors, which is the whole point of it and the whole problem.",
+      example: `on: pull_request_target        # has secrets
+steps:
+  - uses: actions/checkout@v4
+    with:
+      ref: \${{ github.event.pull_request.head.sha }}   # untrusted code
+  - run: npm ci && npm test                            # runs it`,
+    },
+    {
+      heading: "Untrusted event data interpolated into run:",
+      body: "The expression is substituted into the script text before the shell ever sees it, so the value becomes part of the command rather than an argument to it. A pull request title, an issue body, a comment and a branch name are all written by strangers. A title of a semicolon followed by a command runs that command with the runner's token and whatever is in the environment.",
+      example: `run: echo "\${{ github.event.pull_request.title }}"   # injectable
+
+env:                                                  # safe
+  TITLE: \${{ github.event.pull_request.title }}
+run: echo "$TITLE"`,
+    },
+    {
+      heading: "A tag is a pointer the author can move",
+      body: "Pinning a third-party action to v4 means running whatever v4 points at today. The tj-actions/changed-files compromise in 2025 reached thousands of repositories in hours by retagging, and every one of them was pinned to a tag exactly as the documentation suggests. A 40 character commit SHA cannot be moved. Dependabot updates SHA pins, so the maintenance cost is close to zero.",
+    },
+    {
+      heading: "The default token permissions are per repository, not per workflow",
+      body: "With no permissions block the token gets whatever the repository or organisation default is, and on anything created before 2023 that is read and write on every scope. So a workflow that is harmless in one repository is a write-capable token in the next, and nothing in the file tells you which. Declare contents: read at the top and add what each job needs.",
+    },
+    {
+      heading: "The two settings that cost money rather than security",
+      body: "A job with no timeout-minutes inherits a six hour limit, so a hung test bills for 360 minutes, or 3,600 on a macOS runner. A workflow with no concurrency group runs every push to completion, including the two that were superseded before they finished. Neither is visible until the invoice.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads one file. It cannot see the repository's default token permissions, which is why the permissions finding is about the absence of a declaration rather than about a value, and it cannot follow a reusable workflow or a composite action to check what that does with the inputs you pass it. It does not resolve whether an action reference is actually a SHA that exists. For a workflow that calls others, check each one: a caller that declares tight permissions can still pass secrets to a called workflow that does not.",
+    },
+  ],
+};
+
+const placeholder = `name: CI
+on:
+  pull_request_target:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.event.pull_request.head.sha }}
+      - uses: some-vendor/setup@v2
+      - run: echo "Testing \${{ github.event.pull_request.title }}"
+      - run: npm ci && npm test`;
+---
+
+<Tool slug="github-actions-linter">
+  <span
+    slot="intro"
+    set:html={"Check a GitHub Actions workflow for the mistakes that let someone else run code with your secrets, the actions pinned to a ref their author can move, and the two defaults that quietly bill for six hours."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Workflow file"
+    accept=".yml,.yaml"
+    runLabel="Check the workflow"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { lintWorkflow } from "../lib/tools/github-actions";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "GitHub Actions Workflow Linter",
+      analyze: lintWorkflow,
+      exportName: "workflow-check",
+    });
+  }
+</script>

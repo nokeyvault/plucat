@@ -1,0 +1,74 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { ACTIONS_COST_SECTIONS, GHA_PRICING_CHECKED } from "../lib/tools/github-actions";
+
+const explainer = {
+  title: "A three-platform matrix is thirteen times a Linux run",
+  intro:
+    "Two rules decide the Actions bill and neither is visible in the workflow file: minutes are multiplied by platform, and they are rounded up per job.",
+  sections: [
+    {
+      heading: "Windows is twice and macOS is ten times",
+      body: "The multiplier applies to the included allowance and to the per-minute price, so it is not a headline rate that softens at volume. A matrix across Linux, Windows and macOS is not three times a Linux run, it is thirteen: one plus two plus ten. That single fact usually explains a bill nobody can account for.",
+      example: `same 4 minute job, per run:
+  ubuntu-latest    4 charged minutes
+  windows-latest   8
+  macos-latest    40
+  all three       52`,
+    },
+    {
+      heading: "Rounding is per job, not per run",
+      body: "A job that takes twenty seconds bills as one minute. So ten small parallel jobs bill as ten minutes while the same work in one job bills as four. Splitting a job to parallelise it is worth doing when it saves wall-clock time and costs money when each piece lands under a minute.",
+    },
+    {
+      heading: "Public repositories are free, and larger runners are not",
+      body: "Standard runners cost nothing on a public repository. Larger runners are billed everywhere, including on public repositories, and they do not draw on any included allowance at all: they are always on the invoice.",
+    },
+    {
+      heading: "The cheapest minutes are the ones you do not run",
+      body: "Three settings usually recover more than any runner change. A concurrency group cancels superseded runs on the same branch. A branch filter on the push trigger stops every pull request running the whole workflow twice, once for push and once for pull_request. And a timeout-minutes stops a hung job billing the full six hour default.",
+    },
+    {
+      heading: "What this cannot see",
+      body: `It multiplies the numbers you give it. It has no access to your usage, so the runs, jobs and minutes are yours to supply, and the accuracy of the answer is entirely the accuracy of those three figures: take them from the Actions usage report rather than estimating. The rate table was checked on ${GHA_PRICING_CHECKED} and is a dated snapshot, not a feed, which is why there is an override field for the number on your own invoice. Larger runners, self-hosted runners, storage and data transfer are not modelled.`,
+    },
+  ],
+};
+---
+
+<Tool slug="github-actions-minutes-calculator">
+  <span
+    slot="intro"
+    set:html={"Work out what GitHub Actions actually costs: the platform multiplier that makes a macOS minute ten Linux minutes, the per-job rounding that bills a twenty second job as one minute, and where that lands against your included allowance."}
+  />
+
+  <SpecForm slot="tool" sections={ACTIONS_COST_SECTIONS} filename="actions-cost.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { estimateActionsCost, ACTIONS_COST_SECTIONS } from "../lib/tools/github-actions";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(ACTIONS_COST_SECTIONS, estimateActionsCost),
+      checkedBy: "Arithmetic on the numbers you entered, against a dated rate table",
+      filename: () => "actions-cost.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

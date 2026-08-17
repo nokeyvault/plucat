@@ -31,7 +31,13 @@ const source = readFileSync(p("src/data/tools.ts"), "utf8");
 
 /** Category key to display name, read from TOOL_CATEGORIES so it cannot drift. */
 const categoryNames = new Map();
-const catBlock = /export const TOOL_CATEGORIES = \[([\s\S]*?)\n\];/.exec(source);
+// `\r?\n` throughout, not `\n`. On a Windows checkout git hands you CRLF, and a
+// regex written with a bare `\n` then matches nothing: the split below produced
+// a single chunk, so this script cheerfully rewrote the README table with ZERO
+// categories and zero tools rather than failing. A generator that silently
+// empties its own output is worse than one that crashes, and npm run check
+// caught it only because the emptied table no longer matched the registry.
+const catBlock = /export const TOOL_CATEGORIES = \[([\s\S]*?)\r?\n\];/.exec(source);
 if (catBlock === null) {
   console.error("could not find TOOL_CATEGORIES in src/data/tools.ts");
   process.exit(1);
@@ -42,7 +48,7 @@ for (const m of catBlock[1].matchAll(/key: "([a-z]+)",\s*\n\s*name: "([^"]+)"/g)
 
 /** Every live tool, in registry order, with its short name and category. */
 const byCategory = new Map();
-for (const block of source.split(/\n  \{\n/).slice(1)) {
+for (const block of source.split(/\r?\n  \{\r?\n/).slice(1)) {
   const slug = /slug: "([^"]+)"/.exec(block);
   const short = /short: "([^"]+)"/.exec(block);
   const name = /name: "([^"]+)"/.exec(block);

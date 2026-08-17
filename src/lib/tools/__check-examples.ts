@@ -236,6 +236,9 @@ import { traceRelabel } from "./prometheus-relabel";
 import { lintPromQL } from "./promql";
 import { analyzeOtelConfig } from "./otel-collector";
 import { analyzeSpf, analyzeDmarc } from "./email-auth";
+import { lintWorkflow } from "./github-actions";
+import { readExplain } from "./postgres";
+import { runJq } from "./jq";
 import { analyzeCron } from "./cron";
 import { analyzeCidrs } from "./cidr";
 import { analyzeArns } from "./arn";
@@ -437,6 +440,9 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "otel-collector-config-validator": analyzeOtelConfig,
   "spf-record-checker": analyzeSpf,
   "dmarc-record-checker": analyzeDmarc,
+  "github-actions-linter": lintWorkflow,
+  "postgres-explain-reader": readExplain,
+  "jq-filter-tester": runJq,
   "cron-expression-parser": analyzeCron,
   "cidr-calculator": analyzeCidrs,
   "csp-evaluator": analyzeCsp,

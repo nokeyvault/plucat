@@ -1,0 +1,91 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SUPPORTED } from "../lib/tools/jq";
+
+const explainer = {
+  title: "A filter produces a stream, not a value",
+  intro:
+    "Almost every jq surprise comes from one design decision: a filter emits zero, one or many results, and everything downstream runs once per result. Once that lands, the rest of the language stops being strange.",
+  sections: [
+    {
+      heading: "That is why .[] gives you lines rather than an array",
+      body: "`.items[] | .name` emits three separate results, printed one per line. It is not an array and piping it into a function applies that function to each item rather than to the collection. Wrapping the whole filter in square brackets collects the stream back into one array, which is almost always what a program consuming the output needs.",
+      example: `.items[] | .name        "alpha"
+                        "beta"
+                        "gamma"     three results
+
+[.items[] | .name]      ["alpha","beta","gamma"]   one result`,
+    },
+    {
+      heading: "select emits nothing rather than false",
+      body: "When the condition is false it produces zero results, not `false` and not `null`. That is what makes it compose, and it is also why an empty output is ambiguous: a filter that matches nothing and a filter that is wrong look identical. Test the pieces left to right, and wrap in brackets so an empty result shows as `[]` rather than as nothing at all.",
+    },
+    {
+      heading: "A missing key is null, and a wrong type is fatal",
+      body: "`.foo` on an object without `foo` is `null`, and a chain through it stays `null` all the way down, so a misspelled path produces no error at all. But `.foo` on a NUMBER is an error. The same filter is therefore silent on missing data and fatal on data of the wrong shape, which is exactly why a filter that worked in testing fails on the third document in production.",
+      example: `{} | .a.b.c          null,   no error
+5  | .a              error:  cannot index number
+5  | .a?             nothing, the ? makes it optional
+.items[] | objects | .name    skips anything not an object`,
+    },
+    {
+      heading: "Object construction multiplies over streams",
+      body: "`{n: .items[].name}` does not build one object with three names. Each value is a stream, so the result is the cartesian product: three objects with one name each. It is consistent with everything above and it catches everyone once.",
+    },
+    {
+      heading: "What this cannot do, and it will tell you",
+      body: `jq is a complete language with variables, reduce, foreach, if, try and user-defined functions. This implements a documented subset, and anything outside it is reported as an error naming what was not understood rather than being quietly ignored. That distinction is the whole point: a playground that skips a construct gives you an answer that looks like jq's and is not. Supported: ${SUPPORTED.join(", ")}. Everything here was checked against real jq, 82 filters over one document with complete agreement.`,
+    },
+  ],
+};
+
+const placeholder = `filter: [.items[] | select(.active) | .name]
+{
+  "items": [
+    { "name": "alpha", "qty": 3, "tags": ["red", "blue"], "active": true },
+    { "name": "beta",  "qty": 10, "tags": [], "active": false },
+    { "name": "gamma", "qty": 7, "tags": ["blue"], "active": true }
+  ],
+  "total": 20,
+  "meta": { "region": "eu-west-1" }
+}`;
+---
+
+<Tool slug="jq-filter-tester">
+  <span
+    slot="intro"
+    set:html={"Run a jq filter against a JSON document in your browser. Put the filter on a line beginning <code>filter:</code> and the JSON below it. Anything outside the supported subset is reported rather than silently ignored."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="Filter and JSON"
+    accept=".json,.txt,.jq"
+    runLabel="Run the filter"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { runJq } from "../lib/tools/jq";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "jq Filter Tester",
+      analyze: runJq,
+      exportName: "jq-output",
+    });
+  }
+</script>

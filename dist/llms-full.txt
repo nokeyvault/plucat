@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 321 free browser-based developer tools for cloud configuration,
+> 326 free browser-based developer tools for cloud configuration,
 > plus 20 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -1359,6 +1359,46 @@ Search intent: terraform naming convention validator
 
 Check Terraform resource, variable and output names for the hyphen that breaks every reference, duplicates across files, and names that repeat their own type.
 
+## CI and automation
+
+A GitHub Actions workflow is a program that runs with a token and your secrets, triggered by events that people outside your repository control. Two configurations turn that into remote code execution and both look like ordinary CI: pull_request_target checking out the fork's code, and untrusted event data interpolated into a shell script. The bill has its own surprises, because minutes are multiplied by platform and rounded up per job, so a macOS matrix leg costs ten times a Linux one.
+
+### GitHub Actions Workflow Linter
+
+URL: https://www.cloudopstoolkit.com/github-actions-linter
+Summary: Who else can run code with your secrets.
+Search intent: github actions workflow security linter
+
+Check a GitHub Actions workflow for script injection, pull_request_target running fork code with your secrets, and actions pinned to a movable ref.
+
+### GitHub Actions Minutes and Cost Calculator
+
+URL: https://www.cloudopstoolkit.com/github-actions-minutes-calculator
+Summary: macOS is ten Linux minutes.
+Search intent: github actions minutes cost calculator
+
+Work out GitHub Actions minutes and cost, with the platform multiplier and the per-job rounding that bills a twenty second job as a full minute.
+
+## Postgres
+
+Two questions, both answerable with arithmetic that almost nobody does. work_mem is allocated per sort or hash node rather than per connection, so a query with three sorts takes it three times and a server sized on connections alone has a margin that does not exist. And in an EXPLAIN plan the time printed on a node is per loop, so a node showing under a millisecond across two thousand loops is where the query actually went.
+
+### Postgres Connection Pool Calculator
+
+URL: https://www.cloudopstoolkit.com/postgres-connection-pool-calculator
+Summary: work_mem is per sort, not per connection.
+Search intent: postgres max_connections calculator
+
+Size a Postgres connection pool against real memory. work_mem is charged per sort node rather than per connection, which is the term that causes OOM.
+
+### Postgres EXPLAIN Plan Reader
+
+URL: https://www.cloudopstoolkit.com/postgres-explain-reader
+Summary: Node times are per loop.
+Search intent: postgres explain analyze reader
+
+Read a Postgres EXPLAIN plan and find where the time went. Node times are per loop, so this multiplies them out and names the bad estimates.
+
 ## Docker
 
 A Dockerfile that builds is not a Dockerfile that is right. The layer order that invalidates your cache on every commit, the shell form of CMD that swallows SIGTERM, the implicit :latest tag, and depends_on meaning something different in Compose than anything in Kubernetes are all silent at build time. These tools read Dockerfiles, Compose files and image references, and convert between docker run, Compose and Kubernetes manifests.
@@ -2470,6 +2510,14 @@ Summary: Either direction, and what it costs.
 Search intent: yaml to json converter
 
 Convert YAML to JSON or back, with the direction detected automatically and key order preserved.
+
+### jq Filter Tester
+
+URL: https://www.cloudopstoolkit.com/jq-filter-tester
+Summary: A filter is a stream, not a value.
+Search intent: jq filter tester online
+
+Run a jq filter against JSON in your browser. Verified against real jq, with anything outside the supported subset reported rather than ignored.
 
 ## Encode & decode
 

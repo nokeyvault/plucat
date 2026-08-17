@@ -36,6 +36,8 @@ const PAGES = [
   "gpu-vram-calculator",
   "cors-preflight-explainer",
   "rag-chunking-planner",
+  "github-actions-minutes-calculator",
+  "postgres-connection-pool-calculator",
 ];
 
 const { ok, done } = tally();

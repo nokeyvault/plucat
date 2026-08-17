@@ -1,0 +1,87 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+
+const explainer = {
+  title: "The time on a node is per loop",
+  intro:
+    "An EXPLAIN plan is readable once you know which numbers are totals and which are not. One of them is not, and misreading it sends the investigation to the wrong node almost every time.",
+  sections: [
+    {
+      heading: "Multiply by loops before comparing anything",
+      body: "actual time and rows on a node are per execution of that node. A node showing 0.8 ms with loops=2000 accounted for 1.6 seconds, and a node showing 45 ms with loops=1 accounted for 45. Scanning the plan for the largest printed time finds the second one and misses the first, which is why a nested loop over a large outer side so often hides in plain sight.",
+      example: `->  Index Scan on items  (actual time=0.800..1.598 rows=1 loops=2000)
+                                            ^^^^^^^^^^^^^^^^^^^^^^
+    printed  1.598 ms
+    real     1.598 x 2000 = 3,196 ms`,
+    },
+    {
+      heading: "An estimate out by an order of magnitude is the root cause",
+      body: "The planner picks every join method and order from its row estimates. When it expects one row and gets a thousand, it does not merely run one node slowly, it chooses the wrong shape for the whole query: a nested loop where a hash join belonged. Fixing the plan usually means fixing the estimate, with ANALYZE, a higher statistics target, or CREATE STATISTICS for columns that correlate.",
+    },
+    {
+      heading: "Rows Removed by Filter is the missing index",
+      body: "A sequential scan that reads two hundred thousand rows to return nine hundred is doing the filtering after the reading. A sequential scan is the right plan when it returns most of the table and the wrong one when it discards nearly all of it, and the ratio between rows returned and rows removed is the clearest signal in the whole plan.",
+    },
+    {
+      heading: "A spill to disk is a work_mem problem and an estimate problem",
+      body: "Sort Method: external merge, or Batches greater than one on a hash, means the operation did not fit in work_mem and went to temporary files, typically an order of magnitude slower. It also means the planner sized it from a row estimate that was too low, so there are usually two things to fix rather than one.",
+    },
+    {
+      heading: "EXPLAIN without ANALYZE tells you nothing about time",
+      body: "The costs are arbitrary units and the row counts are guesses. A plan can look excellent and run badly and there is no way to tell which from that output. EXPLAIN (ANALYZE, BUFFERS) executes the query and gives real numbers, so run it inside a transaction you roll back for anything that writes.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It reads the text output you paste and nothing else. It does not have your schema, your indexes, your statistics or your table sizes, so it can point at a node and say what the numbers mean, and it cannot tell you which index to create. It parses the TEXT format rather than JSON, because that is what people copy out of psql, and it reads the node lines and the detail lines beneath them; unusual node types and extension plans may parse as generic nodes. BUFFERS output is not interpreted, and buffer counts are often the fastest route to a cache problem this page will not mention.",
+    },
+  ],
+};
+
+const placeholder = `Nested Loop  (cost=0.42..8234.19 rows=1 width=64) (actual time=0.031..1612.443 rows=980 loops=1)
+  ->  Seq Scan on orders  (cost=0.00..4521.00 rows=1000 width=32) (actual time=0.010..45.221 rows=980 loops=1)
+        Filter: (status = 'open'::text)
+        Rows Removed by Filter: 199020
+  ->  Index Scan using idx_items_order on items  (cost=0.42..3.70 rows=1 width=32) (actual time=0.800..1.598 rows=1 loops=2000)
+        Index Cond: (order_id = orders.id)
+Planning Time: 0.180 ms
+Execution Time: 1615.220 ms`;
+---
+
+<Tool slug="postgres-explain-reader">
+  <span
+    slot="intro"
+    set:html={"Read a Postgres EXPLAIN plan and find where the time went. Node times are PER LOOP, so this multiplies them out, and then points at the bad estimates, the filters that should be indexes, and the sorts that spilled to disk."}
+  />
+
+  <ToolWorkbench
+    slot="tool"
+    placeholder={placeholder}
+    label="EXPLAIN output"
+    accept=".txt,.sql"
+    runLabel="Read the plan"
+    layout="split"
+  />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { readExplain } from "../lib/tools/postgres";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "Postgres EXPLAIN Reader",
+      analyze: readExplain,
+      exportName: "explain-analysis",
+    });
+  }
+</script>

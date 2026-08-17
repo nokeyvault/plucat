@@ -1,0 +1,73 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { POOL_SECTIONS } from "../lib/tools/postgres";
+
+const explainer = {
+  title: "work_mem is per sort node, not per connection",
+  intro:
+    "The arithmetic that decides whether a Postgres server survives a busy afternoon has one term everybody gets wrong, and getting it wrong understates the worst case by whatever the number of sorts in your heaviest query happens to be.",
+  sections: [
+    {
+      heading: "One query can take work_mem several times over",
+      body: "It is allocated per sort or hash node in the plan, not per connection and not per query. A query with two sorts and a hash join takes three allocations, a parallel query takes one per worker on top, and nothing anywhere enforces a total. So the worst case is max_connections times work_mem times nodes per query, and a server sized on max_connections times work_mem has a comfortable-looking margin that does not exist.",
+      example: `200 connections, work_mem 4MB
+
+  sized as 200 x 4MB            =   800 MB   looks fine
+  really   200 x 4MB x 3 nodes  = 2,400 MB   is what happens`,
+    },
+    {
+      heading: "A connection is a process, so more of them is slower",
+      body: "Postgres forks a backend per connection, several megabytes each before any query work. Past roughly two to four active connections per core the server is not doing more work, it is switching between processes that are all waiting on the same resources, and throughput falls while latency climbs. Raising max_connections in response to connection errors is the reflex, and it reliably makes the outage worse.",
+    },
+    {
+      heading: "Application pools multiply by instance count",
+      body: "A pool of twenty per instance across ten instances is two hundred connections, opened eagerly under load. When that exceeds max_connections the last instances to start get FATAL: sorry, too many clients already, so the failure moves around and gets worse as you scale out. That is the point at which a pooler stops being optional.",
+    },
+    {
+      heading: "What PgBouncer costs you",
+      body: "Transaction mode is what makes hundreds of clients share a few dozen backends, because a client holds one only for the length of a transaction. The price is that session state does not survive: SET without LOCAL, advisory locks, LISTEN and NOTIFY, temporary tables, and server-side prepared statements on clients that cannot reuse them. Decide those before switching, not during the incident that made you switch.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "It is arithmetic on the numbers you enter, not a measurement of your server. The per-backend figure is a representative 7 MB and real usage varies with extensions, prepared statements and the connection's history. The sort-node count is the input that moves the answer most and the one most often guessed: get it from EXPLAIN on your heaviest query rather than estimating. It also does not model parallel workers, which multiply work_mem again, so treat the worst case here as a floor.",
+    },
+  ],
+};
+---
+
+<Tool slug="postgres-connection-pool-calculator">
+  <span
+    slot="intro"
+    set:html={"Size a Postgres connection pool against the memory the server actually has. The dominant term is work_mem, which is charged per sort node rather than per connection, and that is the multiplier that turns a comfortable margin into an OOM."}
+  />
+
+  <SpecForm slot="tool" sections={POOL_SECTIONS} filename="pool-plan.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planConnectionPool, POOL_SECTIONS } from "../lib/tools/postgres";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(POOL_SECTIONS, planConnectionPool),
+      checkedBy: "Arithmetic on the settings you entered, not a measurement of your server",
+      filename: () => "pool-plan.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

@@ -395,6 +395,170 @@ export const TOOL_EXAMPLES: Record<string, ToolExample[]> = {
     },
   ],
 
+  "github-actions-linter": [
+    {
+      label: "Fork code running with your secrets",
+      shows: "pull_request_target runs in the base repository's context, so it has your secrets. Checking out the pull request head and building it hands them to whoever opened the pull request, with no approval step for a first-time contributor.",
+      input: `name: CI
+on:
+  pull_request_target:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: npm ci && npm test`,
+      expectFinding: "GHA-PR-TARGET-CHECKOUT",
+    },
+    {
+      label: "A pull request title as a shell command",
+      shows: "The expression is substituted into the script before the shell parses it, so a title containing a semicolon and a command runs that command with the runner's token.",
+      input: `name: Greet
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: greet
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "Thanks for \${{ github.event.pull_request.title }}"`,
+      expectFinding: "GHA-SCRIPT-INJECTION",
+    },
+    {
+      label: "A third-party action on a movable tag",
+      shows: "A tag is a pointer its author controls. The tj-actions compromise reached thousands of repositories by retagging, and every one was pinned this way.",
+      input: `name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: some-vendor/deploy-action@v2`,
+      expectFinding: "GHA-UNPINNED-ACTION",
+    },
+    {
+      label: "No timeout, so six hours is the limit",
+      shows: "A hung job bills the full default. On a macOS runner at the ten times multiplier that is 3,600 charged minutes for one stuck run.",
+      input: `name: CI
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm test`,
+      expectFinding: "GHA-NO-TIMEOUT",
+    },
+  ],
+
+  "postgres-explain-reader": [
+    {
+      label: "The node that hid behind its loop count",
+      shows: "The Index Scan shows 1.598 ms and ran 2,000 times, so it accounted for 3.2 seconds. The Seq Scan shows 45 ms and looks worse. Reading the printed numbers as totals sends you to the wrong node.",
+      input: `Nested Loop  (cost=0.42..8234.19 rows=1 width=64) (actual time=0.031..1612.443 rows=980 loops=1)
+  ->  Seq Scan on orders  (cost=0.00..4521.00 rows=1000 width=32) (actual time=0.010..45.221 rows=980 loops=1)
+        Filter: (status = 'open'::text)
+        Rows Removed by Filter: 199020
+  ->  Index Scan using idx_items_order on items  (cost=0.42..3.70 rows=1 width=32) (actual time=0.800..1.598 rows=1 loops=2000)
+        Index Cond: (order_id = orders.id)
+Planning Time: 0.180 ms
+Execution Time: 1615.220 ms`,
+      expectFinding: "PG-EXPLAIN-LOOPS",
+    },
+    {
+      label: "A sort that went to disk",
+      shows: "external merge means the sort did not fit in work_mem. That is usually an order of magnitude slower, and it also means the row estimate was low enough that the planner sized the sort wrongly.",
+      input: `Sort  (cost=10450.00..10700.00 rows=100000 width=64) (actual time=820.100..960.220 rows=980000 loops=1)
+  Sort Key: created_at DESC
+  Sort Method: external merge  Disk: 215360kB
+  ->  Seq Scan on events  (cost=0.00..3200.00 rows=100000 width=64) (actual time=0.020..210.400 rows=980000 loops=1)
+Planning Time: 0.140 ms
+Execution Time: 1020.880 ms`,
+      expectFinding: "PG-EXPLAIN-SPILLED",
+    },
+    {
+      label: "EXPLAIN with no ANALYZE",
+      shows: "Costs are arbitrary units and rows are guesses. A plan can look excellent and run badly, and this output cannot tell you which is happening.",
+      input: `Hash Join  (cost=1200.00..8400.00 rows=50000 width=96)
+  Hash Cond: (o.customer_id = c.id)
+  ->  Seq Scan on orders o  (cost=0.00..4521.00 rows=200000 width=64)
+  ->  Hash  (cost=800.00..800.00 rows=32000 width=32)
+        ->  Seq Scan on customers c  (cost=0.00..800.00 rows=32000 width=32)`,
+      expectFinding: "PG-EXPLAIN-NO-ANALYZE",
+    },
+  ],
+
+  "jq-filter-tester": [
+    {
+      label: "A stream, not an array",
+      shows: "Three separate results, printed one per line. Every downstream filter runs once per result, which is why piping into a function applies it per item.",
+      input: `filter: .items[] | .name
+{
+    "items": [
+    { "name": "alpha", "active": true },
+    { "name": "beta", "active": false },
+    { "name": "gamma", "active": true }
+  ]
+}`,
+      expectFinding: "JQ-STREAM",
+    },
+    {
+      label: "select matching nothing",
+      shows: "An empty stream rather than an error. A filter that matches nothing and a filter that is wrong produce identical output, which is why an empty result is ambiguous.",
+      input: `filter: .items[] | select(.qty > 1000)
+{
+    "items": [
+    { "name": "alpha", "qty": 3 },
+    { "name": "beta", "qty": 10 }
+  ]
+}`,
+      expectFinding: "JQ-EMPTY-STREAM",
+    },
+    {
+      label: "A misspelled key is null, not an error",
+      shows: "A path that does not exist evaluates to null and a chain through it stays null. Nothing distinguishes a typo from a genuinely absent value.",
+      input: `filter: .meta.regoin
+{
+    "meta": { "region": "eu-west-1" }
+}`,
+      expectFinding: "JQ-NULL-RESULT",
+    },
+    {
+      label: "Real jq that this tester does not implement",
+      shows: "reduce is a jq construct outside the supported subset. It is reported by name rather than ignored, because a playground that silently skips a construct gives an answer that looks right and is not.",
+      input: `filter: reduce .items[] as $x (0; . + $x.qty)
+{
+    "items": [ { "qty": 3 }, { "qty": 10 } ]
+}`,
+      expectFinding: "JQ-SUBSET",
+    },
+  ],
+
   "otel-collector-config-validator": [
     {
       label: "The exporter no pipeline uses",

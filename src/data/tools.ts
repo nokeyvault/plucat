@@ -61,6 +61,20 @@ export const TOOL_CATEGORIES = [
       "Terraform tells you about a syntax error at plan time and about everything else much later. These tools parse HCL in your browser to catch what a plan will not: a dynamic block iterating the wrong collection, a moved block that will not match, a variable with no validation, a provider constraint that lets a major version through. Rules fire only on literal values, so anything behind a variable or a module input is reported as unknown rather than guessed at.",
   },
   {
+    key: "ci",
+    name: "CI and automation",
+    blurb: "The workflow file that runs with your secrets, and the bill it generates.",
+    intro:
+      "A GitHub Actions workflow is a program that runs with a token and your secrets, triggered by events that people outside your repository control. Two configurations turn that into remote code execution and both look like ordinary CI: pull_request_target checking out the fork's code, and untrusted event data interpolated into a shell script. The bill has its own surprises, because minutes are multiplied by platform and rounded up per job, so a macOS matrix leg costs ten times a Linux one.",
+  },
+  {
+    key: "postgres",
+    name: "Postgres",
+    blurb: "Where the memory goes, and where the query time went.",
+    intro:
+      "Two questions, both answerable with arithmetic that almost nobody does. work_mem is allocated per sort or hash node rather than per connection, so a query with three sorts takes it three times and a server sized on connections alone has a margin that does not exist. And in an EXPLAIN plan the time printed on a node is per loop, so a node showing under a millisecond across two thousand loops is where the query actually went.",
+  },
+  {
     key: "docker",
     name: "Docker",
     blurb: "What the image will actually do once it is built and running.",
@@ -4011,6 +4025,90 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "ai",
     keyword: "llm structured output schema checker",
+  },
+  {
+    slug: "github-actions-linter",
+    name: "GitHub Actions Workflow Linter",
+    short: "Actions linter",
+    tagline: "Who else can run code with your secrets",
+    description:
+      "Check a GitHub Actions workflow for script injection, pull_request_target running fork code with your secrets, and actions pinned to a movable ref.",
+    icon: "M12 3v6 M12 15v6 M5 7l4 4 M15 13l4 4 M3 12h6 M15 12h6",
+    status: "live",
+    category: "ci",
+    keyword: "github actions workflow security linter",
+    seeAlso: [
+      {
+        to: "github-actions-minutes-calculator",
+        why: "if the question is the bill rather than the security, because a timeout and a concurrency group are what that costs",
+      },
+    ],
+  },
+  {
+    slug: "github-actions-minutes-calculator",
+    name: "GitHub Actions Minutes and Cost Calculator",
+    short: "Actions minutes",
+    tagline: "macOS is ten Linux minutes",
+    description:
+      "Work out GitHub Actions minutes and cost, with the platform multiplier and the per-job rounding that bills a twenty second job as a full minute.",
+    icon: "M12 8v4l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18",
+    status: "live",
+    category: "ci",
+    keyword: "github actions minutes cost calculator",
+    seeAlso: [
+      {
+        to: "github-actions-linter",
+        why: "because the cheapest minutes are the ones you do not run, and a missing timeout or concurrency group is where they go",
+      },
+    ],
+  },
+  {
+    slug: "postgres-connection-pool-calculator",
+    name: "Postgres Connection Pool Calculator",
+    short: "PG pool sizing",
+    tagline: "work_mem is per sort, not per connection",
+    description:
+      "Size a Postgres connection pool against real memory. work_mem is charged per sort node rather than per connection, which is the term that causes OOM.",
+    icon: "M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0 M4 6v12a8 3 0 0 0 16 0V6 M4 12a8 3 0 0 0 16 0",
+    status: "live",
+    category: "postgres",
+    keyword: "postgres max_connections calculator",
+    seeAlso: [
+      {
+        to: "postgres-explain-reader",
+        why: "to count the sort nodes in your heaviest query, which is the input that moves this calculation most",
+      },
+    ],
+  },
+  {
+    slug: "postgres-explain-reader",
+    name: "Postgres EXPLAIN Plan Reader",
+    short: "EXPLAIN reader",
+    tagline: "Node times are per loop",
+    description:
+      "Read a Postgres EXPLAIN plan and find where the time went. Node times are per loop, so this multiplies them out and names the bad estimates.",
+    icon: "M4 18h16 M7 18V9 M12 18V5 M17 18v-7",
+    status: "live",
+    category: "postgres",
+    keyword: "postgres explain analyze reader",
+    seeAlso: [
+      {
+        to: "postgres-connection-pool-calculator",
+        why: "once you know how many sorts your plan has, because that count multiplies work_mem across every connection",
+      },
+    ],
+  },
+  {
+    slug: "jq-filter-tester",
+    name: "jq Filter Tester",
+    short: "jq tester",
+    tagline: "A filter is a stream, not a value",
+    description:
+      "Run a jq filter against JSON in your browser. Verified against real jq, with anything outside the supported subset reported rather than ignored.",
+    icon: "M8 4h8 M12 4v10 M8 14a4 4 0 0 0 8 0 M6 20h12",
+    status: "live",
+    category: "data",
+    keyword: "jq filter tester online",
   },
   {
     slug: "otel-collector-config-validator",

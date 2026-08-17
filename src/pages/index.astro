@@ -44,10 +44,16 @@ const posts = recentPosts(4);
  *
  * Nothing is lost from the link graph: /tools lists all of them and is linked
  * from the hero, the nav and the footer, and every category page lists its own
- * in full. The hub's job is to show what KINDS of thing are here, and three
- * examples do that as well as six.
+ * in full. The hub's job is to show what KINDS of thing are here, and a couple
+ * of examples do that as well as six.
+ *
+ * Three until 2026-08-17 and then two, for the same measured reason: two more
+ * categories took the count to 19, and 19 times three put the page back on the
+ * 120 kB line. Two is still a clean row on the two-column phone layout and
+ * leaves a gap on the three-column desktop one, which is the cost of the change
+ * and is worth less than the ceiling.
  */
-const HUB_LIMIT = 3;
+const HUB_LIMIT = 2;
 
 const groups = TOOLS_BY_CATEGORY.map((group) => ({
   ...group,

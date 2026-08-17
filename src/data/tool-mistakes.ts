@@ -3651,6 +3651,146 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "github-actions-linter": [
+    {
+      mistake: "Checking out the pull request head under `pull_request_target`",
+      why: "That trigger runs with the base repository's secrets and a writable token by design. Checking out the fork's code and running anything from it hands those secrets to whoever opened the pull request, with no approval step.",
+      instead: "Split it: a `pull_request` workflow builds untrusted code with no secrets, and a `pull_request_target` workflow only reads the result and never checks out the head.",
+    },
+    {
+      mistake: "Interpolating event data straight into `run:`",
+      why: "`${{ }}` is substituted into the script before the shell parses it, so a pull request title containing a semicolon and a command executes that command. Titles, bodies, comments and branch names are all written by strangers.",
+      instead: "Pass it through `env:` and reference `\"$VAR\"` quoted. The shell never re-parses an environment value.",
+    },
+    {
+      mistake: "Pinning a third-party action to a tag",
+      why: "A tag is a pointer its author can move. The tj-actions/changed-files compromise reached thousands of repositories by retagging, and every one was pinned exactly as the documentation suggests.",
+      instead: "Pin to a full 40 character commit SHA with the version in a trailing comment. Dependabot updates SHA pins.",
+    },
+    {
+      mistake: "Leaving the `permissions` block out",
+      why: "The token then gets the repository or organisation default, which on anything created before 2023 is read and write on every scope. The same workflow is therefore safe in one repository and not in another.",
+      instead: "Declare `contents: read` at the top and add exactly what each job needs at the job level.",
+    },
+    {
+      mistake: "Omitting `timeout-minutes`",
+      why: "The default limit is six hours. A hung test or a network call with no deadline bills 360 minutes, which on a macOS runner is 3,600 charged minutes for one stuck job.",
+      instead: "Set it a little above the job's normal duration. Ten to twenty minutes suits most builds.",
+    },
+  ],
+
+  "github-actions-minutes-calculator": [
+    {
+      mistake: "Assuming a matrix costs its leg count",
+      why: "Minutes are multiplied by platform: Linux 1, Windows 2, macOS 10. A three-platform matrix is thirteen times a Linux run, not three, and the multiplier applies to the included allowance as well as the price.",
+      instead: "Run linting, unit tests and builds on Linux, and reserve the other platforms for what genuinely needs them.",
+    },
+    {
+      mistake: "Splitting work into many short parallel jobs",
+      why: "Billing rounds UP per job. Ten twenty-second jobs bill as ten minutes where the same work in one job bills as four.",
+      instead: "Split for wall-clock time when the pieces are minutes long. Below a minute each, splitting costs money and saves nothing.",
+    },
+    {
+      mistake: "Optimising the runner before the run count",
+      why: "The cheapest minutes are the ones that never run. Superseded pushes, pull requests running twice because `push` has no branch filter, and hung jobs billing the full six hours usually outweigh any runner change.",
+      instead: "Add a `concurrency` group, filter the `push` trigger to the branches you merge into, and set `timeout-minutes`.",
+    },
+    {
+      mistake: "Expecting larger runners to draw on the included allowance",
+      why: "They do not. Larger runners are billed from the first minute, on public repositories as well as private ones, and standard runners are free on public repositories entirely.",
+      instead: "Check which runner class a job uses before reading any allowance figure.",
+    },
+    {
+      mistake: "Estimating the run count instead of reading it",
+      why: "Every number here multiplies, so an error in the run count is an error in the answer of the same proportion.",
+      instead: "Take runs, jobs and minutes from the Actions usage report rather than from memory.",
+    },
+  ],
+
+  "postgres-connection-pool-calculator": [
+    {
+      mistake: "Sizing memory as `max_connections` times `work_mem`",
+      why: "`work_mem` is allocated per sort or hash NODE. A query with three sorts takes it three times, and a parallel query takes one per worker on top, so the real worst case is several times the figure that gets budgeted.",
+      instead: "Multiply by the number of sort and hash nodes in your heaviest plan. Count them in `EXPLAIN`.",
+    },
+    {
+      mistake: "Raising `max_connections` when clients get connection errors",
+      why: "A connection is a process. Past a few per core the server is switching between backends that are all waiting, so throughput falls and latency rises. This reliably makes the outage worse.",
+      instead: "Put a pooler in front and keep `max_connections` as a safety limit rather than as a capacity setting.",
+    },
+    {
+      mistake: "Forgetting that application pools multiply by instance count",
+      why: "Twenty connections per instance across ten instances is two hundred, opened eagerly under load. Past `max_connections` the newest instances get `FATAL: sorry, too many clients already`, so the failure moves around and worsens as you scale out.",
+      instead: "Multiply instances by pool size and compare against `max_connections` before scaling out.",
+    },
+    {
+      mistake: "Switching to PgBouncer transaction mode without checking session state",
+      why: "A client gets a different backend per transaction, so `SET` without `LOCAL`, advisory locks, `LISTEN`, temporary tables and server-side prepared statements all break or leak between clients.",
+      instead: "Use `SET LOCAL`, take advisory locks transaction-scoped, and keep a small session-mode pool for anything that genuinely needs session state.",
+    },
+    {
+      mistake: "Setting `shared_buffers` to most of RAM",
+      why: "Postgres relies on the operating system page cache as a second tier, so a very large `shared_buffers` caches the same pages twice and starves the filesystem cache. It also lengthens checkpoints.",
+      instead: "25% of RAM as a starting point, up to about 40% on a dedicated server with a well understood workload.",
+    },
+  ],
+
+  "postgres-explain-reader": [
+    {
+      mistake: "Reading a node's `actual time` as its total",
+      why: "It is per loop. A node showing 0.8 ms at `loops=2000` accounted for 1.6 seconds, which is usually the answer, while the node showing 45 ms at `loops=1` accounted for 45.",
+      instead: "Multiply time by loops on every node before comparing them.",
+    },
+    {
+      mistake: "Treating a bad row estimate as a cosmetic detail",
+      why: "The planner chooses every join method and order from the estimate. When it expects one row and gets a thousand it picks the wrong shape for the whole query, so the slow node is a symptom rather than the cause.",
+      instead: "`ANALYZE` the table, raise the statistics target on the column, and use `CREATE STATISTICS` for correlated columns.",
+    },
+    {
+      mistake: "Assuming a sequential scan is always the problem",
+      why: "It is the right plan when it returns most of the table. What makes it wrong is the ratio: `Rows Removed by Filter` far exceeding rows returned means the whole table was read to discard nearly all of it.",
+      instead: "Compare rows returned against rows removed. Index the filtered column, or use a partial index on exactly that condition.",
+    },
+    {
+      mistake: "Raising `work_mem` globally after seeing a spill to disk",
+      why: "It is charged per sort node across every connection, so a global increase multiplies into the memory worst case for the whole server.",
+      instead: "`SET LOCAL work_mem` inside the transaction that needs it, and fix the low row estimate that made the planner size the sort wrongly.",
+    },
+    {
+      mistake: "Reading `EXPLAIN` without `ANALYZE` and concluding anything about time",
+      why: "The costs are arbitrary units and the rows are guesses. A plan can look excellent and run badly, and that output cannot tell you which.",
+      instead: "`EXPLAIN (ANALYZE, BUFFERS)`, inside a transaction you roll back if the statement writes.",
+    },
+  ],
+
+  "jq-filter-tester": [
+    {
+      mistake: "Expecting `.[]` to give you an array",
+      why: "A jq filter emits a STREAM. `.items[] | .name` produces three separate results, and every downstream filter runs once per result rather than once on the collection.",
+      instead: "Wrap the whole filter in `[ ... ]` to collect the stream into one array.",
+    },
+    {
+      mistake: "Reading an empty output as a broken filter",
+      why: "`select()` emits nothing when its condition is false, and that is not an error. A filter that matches nothing and a filter that is wrong produce identical output.",
+      instead: "Build it left to right, and wrap in `[ ... ]` so an empty result shows as `[]` rather than as nothing.",
+    },
+    {
+      mistake: "Trusting that a path with no error is a path that exists",
+      why: "`.foo` on an object without `foo` is `null`, and a chain through it stays `null`. A misspelled key and a genuinely absent value are indistinguishable.",
+      instead: "Use `has(\"key\")` to tell them apart, and `keys` to see what the object actually contains.",
+    },
+    {
+      mistake: "Assuming a filter that works on one document works on the next",
+      why: "`.foo` on `null` is fine and on a number is fatal, so the same filter is silent on missing data and errors on data of the wrong shape.",
+      instead: "Add `?` for an optional access, or filter by type first: `.items[] | objects | .name`.",
+    },
+    {
+      mistake: "Building an object from a stream and expecting one object",
+      why: "Object construction is a cartesian product over its values. `{n: .items[].name}` produces one object per name, not one object holding all of them.",
+      instead: "Collect first: `{names: [.items[].name]}`.",
+    },
+  ],
+
   "otel-collector-config-validator": [
     {
       mistake: "Assuming a configured component is a running component",

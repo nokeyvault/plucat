@@ -108,6 +108,104 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
   // calls generateRedisConf with hand-written text, and an engine that trusts its
   // caller because today's UI happens to be a dropdown is one UI change from
   // being wrong.
+  "github-actions-minutes-calculator": [
+    {
+      kind: "form",
+      label: "A macOS matrix leg",
+      shows:
+        "The same work as the Linux run, at ten times the charged minutes. The multiplier applies to the included allowance as well as the price, so it is not a rate that softens at volume.",
+      fields: {
+        plan: "team", "runs-per-month": "600", "jobs-per-run": "3",
+        "minutes-per-job": "4", runner: "macos",
+      },
+      expectFinding: "GHA-MULTIPLIER",
+    },
+    {
+      kind: "form",
+      label: "Ten short jobs, ten billed minutes",
+      shows:
+        "Rounding is per job, so twenty second jobs each bill a full minute. The same work in one job would bill a fraction of this.",
+      fields: {
+        plan: "team", "runs-per-month": "500", "jobs-per-run": "10",
+        "minutes-per-job": "0.4", runner: "linux",
+      },
+      expectFinding: "GHA-ROUNDING",
+    },
+    {
+      kind: "form",
+      label: "Comfortably inside the allowance",
+      shows:
+        "A modest Linux workload on Team. Adding one Windows leg would double these minutes and one macOS leg would multiply them by ten.",
+      fields: {
+        plan: "team", "runs-per-month": "100", "jobs-per-run": "2",
+        "minutes-per-job": "3", runner: "linux",
+      },
+      expectFinding: "GHA-WITHIN-ALLOWANCE",
+    },
+    {
+      kind: "form",
+      label: "A public repository",
+      shows:
+        "Standard runners cost nothing on a public repository, whatever the platform. Larger runners are billed even there and draw on no allowance.",
+      fields: {
+        plan: "public", "runs-per-month": "5000", "jobs-per-run": "4",
+        "minutes-per-job": "8", runner: "macos",
+      },
+      expectFinding: "GHA-PUBLIC-FREE",
+    },
+  ],
+
+  "postgres-connection-pool-calculator": [
+    {
+      kind: "form",
+      label: "The sort multiplier that causes the OOM",
+      shows:
+        "400 connections at 8 MB looks like 3.2 GB. With four sort nodes in the heaviest query it is 12.8 GB, and that is the number the server actually has to survive.",
+      fields: {
+        "ram-mb": "12288", cores: "8", "max-connections": "400",
+        "work-mem-mb": "8", "sort-nodes": "4", "app-instances": "4",
+        "pool-per-instance": "20", pgbouncer: false,
+      },
+      expectFinding: "PG-POOL-OOM",
+    },
+    {
+      kind: "form",
+      label: "More clients than the server has slots",
+      shows:
+        "Pools open their maximum under load, so the newest instances get FATAL: sorry, too many clients already. It gets worse as you scale out, which is the opposite of what scaling out is for.",
+      fields: {
+        "ram-mb": "32768", cores: "16", "max-connections": "100",
+        "work-mem-mb": "2", "sort-nodes": "1", "app-instances": "10",
+        "pool-per-instance": "20", pgbouncer: false,
+      },
+      expectFinding: "PG-POOL-DEMAND-EXCEEDS",
+    },
+    {
+      kind: "form",
+      label: "Far more connections than cores",
+      shows:
+        "A connection is a process. Past a few per core the server is switching between backends that are all waiting, so throughput falls while latency rises.",
+      fields: {
+        "ram-mb": "32768", cores: "4", "max-connections": "200",
+        "work-mem-mb": "2", "sort-nodes": "1", "app-instances": "2",
+        "pool-per-instance": "20", pgbouncer: false,
+      },
+      expectFinding: "PG-POOL-TOO-MANY",
+    },
+    {
+      kind: "form",
+      label: "Behind PgBouncer",
+      shows:
+        "Transaction mode decouples client count from backend count. The price is that session state does not survive, which has to be decided before the switch rather than during the incident that forced it.",
+      fields: {
+        "ram-mb": "32768", cores: "16", "max-connections": "100",
+        "work-mem-mb": "4", "sort-nodes": "2", "app-instances": "10",
+        "pool-per-instance": "20", pgbouncer: true,
+      },
+      expectFinding: "PG-PGBOUNCER-MODE",
+    },
+  ],
+
   "cors-preflight-explainer": [
     {
       kind: "form",

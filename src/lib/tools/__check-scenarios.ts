@@ -35,6 +35,8 @@ import { OCI_LABELS_SECTIONS, ociLabelsForm, generateOciLabels } from "./docker-
 import { VRAM_SECTIONS, planVram } from "./llm-vram";
 import { CORS_SECTIONS, analyzeCors } from "./cors";
 import { CHUNKING_SECTIONS, planChunking } from "./rag-chunking";
+import { ACTIONS_COST_SECTIONS, estimateActionsCost } from "./github-actions";
+import { POOL_SECTIONS, planConnectionPool } from "./postgres";
 import { formGeneratorFor } from "./spec-form";
 import type { SpecSection } from "./spec-form";
 
@@ -89,6 +91,8 @@ const FORM_TOOLS: Record<string, FormTool> = {
   "gpu-vram-calculator": reg(VRAM_SECTIONS, formGeneratorFor(VRAM_SECTIONS, planVram), planVram),
   "cors-preflight-explainer": reg(CORS_SECTIONS, formGeneratorFor(CORS_SECTIONS, analyzeCors), analyzeCors),
   "rag-chunking-planner": reg(CHUNKING_SECTIONS, formGeneratorFor(CHUNKING_SECTIONS, planChunking), planChunking),
+  "github-actions-minutes-calculator": reg(ACTIONS_COST_SECTIONS, formGeneratorFor(ACTIONS_COST_SECTIONS, estimateActionsCost), estimateActionsCost),
+  "postgres-connection-pool-calculator": reg(POOL_SECTIONS, formGeneratorFor(POOL_SECTIONS, planConnectionPool), planConnectionPool),
 };
 
 const checkFormScenario = (slug: string, s: FormScenario, where: string): void => {
