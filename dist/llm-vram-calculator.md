@@ -2,7 +2,7 @@
 
 > Weights, KV cache and what actually fits. Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.
 
-- Canonical page: https://www.cloudopstoolkit.com/gpu-vram-calculator/
+- Canonical page: https://www.cloudopstoolkit.com/llm-vram-calculator/
 - Category: AI infrastructure
 - Runs entirely in the browser. Nothing you paste is uploaded, stored or logged.
 
@@ -108,6 +108,7 @@ Produces: `VRAM-TP-INDIVISIBLE`
 
 | Tool | Why |
 |---|---|
+| [What LLM Can I Run on My GPU](https://www.cloudopstoolkit.com/what-llm-can-i-run.md) | if you have the hardware but not the model yet, because that page ranks everything that fits rather than costing one choice |
 | [LLM Context Window Planner](https://www.cloudopstoolkit.com/llm-context-window-planner.md) | if the question is whether a prompt fits the model's context window rather than whether the model fits your card |
 | [vLLM Server Config Generator](https://www.cloudopstoolkit.com/vllm-server-config-generator.md) | to turn the same arithmetic into a command, with the flags that decide whether vLLM starts at all |
 | [Ollama Modelfile Generator](https://www.cloudopstoolkit.com/ollama-modelfile-generator.md) | if you run it through Ollama, because raising num_ctx is what pushes a model off the GPU and it keeps serving from the CPU rather than failing |
@@ -115,7 +116,6 @@ Produces: `VRAM-TP-INDIVISIBLE`
 ## Others in AI infrastructure
 
 - [LLM Model Cost Comparison](https://www.cloudopstoolkit.com/llm-model-cost-comparison.md): Compare LLM model cost side by side across Anthropic, OpenAI, Google and more, with your own rates overriding the table on either side.
-- [Vector Database Sizing Calculator](https://www.cloudopstoolkit.com/vector-database-sizing-calculator.md): Size a vector collection: raw vectors, the HNSW or IVF index, payload, replicas and the build peak. Quantisation shrinks the vectors and not the graph.
 - [LLM Agent Loop Cost Calculator](https://www.cloudopstoolkit.com/llm-agent-cost-calculator.md): Cost a tool-calling agent run. Input tokens grow with the square of the turn count, which is what a cost-per-turn estimate misses, and caching divides it.
 - [LLM Fine-Tuning Cost Calculator](https://www.cloudopstoolkit.com/llm-fine-tuning-cost-calculator.md): Price a fine-tune against a cached few-shot prompt: training, the per-request inference premium, hourly hosting, and the break-even between them.
 

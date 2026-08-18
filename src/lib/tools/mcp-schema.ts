@@ -33,6 +33,33 @@ const parseJson = (text: string): { value: unknown } | { error: string } => {
 };
 
 /**
+ * The four shapes people paste when they mean "my tool list".
+ *
+ * Exported because `mcp-poison.ts` reads the same input, and two parsers that
+ * disagree about what counts as a tool list is a way for one tool to scan
+ * something the other refused. A visitor pastes what their client logged, which
+ * is the whole JSON-RPC envelope as often as it is the array.
+ */
+export const readToolList = (
+  input: string,
+): { tools: unknown[] } | { error: string; detail: string } => {
+  const parsed = parseJson(input);
+  if ("error" in parsed) return { error: "Not valid JSON", detail: parsed.error };
+
+  const v = parsed.value;
+  if (Array.isArray(v)) return { tools: v };
+  if (isObject(v) && Array.isArray(v.tools)) return { tools: v.tools };
+  if (isObject(v) && isObject(v.result) && Array.isArray(v.result.tools))
+    return { tools: v.result.tools };
+  if (isObject(v) && typeof v.name === "string") return { tools: [v] };
+
+  return {
+    error: "No tool array found",
+    detail: "Expected a tools/list response, an object with a tools array, or a bare array of tool definitions.",
+  };
+};
+
+/**
  * JSON Schema keywords that are widely dropped rather than enforced when a
  * schema is handed to a model.
  *
@@ -369,27 +396,13 @@ export function lintToolDefinitions(input: string): AnalysisResult {
   if (input.trim() === "")
     return empty("Paste a tools/list response, or a JSON array of tool definitions.");
 
-  const parsed = parseJson(input);
-  if ("error" in parsed) {
-    return { verdict: bad("Not valid JSON", parsed.error), findings: [] };
+  // Accept a tools/list response, its result, or a bare array. Shared with the
+  // poisoning scanner rather than restated, so both read the same thing.
+  const read = readToolList(input);
+  if ("error" in read) {
+    return { verdict: bad(read.error, read.detail), findings: [] };
   }
-
-  // Accept a tools/list response, its result, or a bare array.
-  let tools: unknown[] = [];
-  const v = parsed.value;
-  if (Array.isArray(v)) tools = v;
-  else if (isObject(v) && Array.isArray(v.tools)) tools = v.tools;
-  else if (isObject(v) && isObject(v.result) && Array.isArray(v.result.tools)) tools = v.result.tools;
-  else if (isObject(v) && typeof v.name === "string") tools = [v];
-  else {
-    return {
-      verdict: bad(
-        "No tool array found",
-        "Expected a tools/list response, an object with a tools array, or a bare array of tool definitions.",
-      ),
-      findings: [],
-    };
-  }
+  const tools = read.tools;
 
   if (tools.length === 0) {
     return { verdict: ok("No tools", "The list is empty."), findings: [] };

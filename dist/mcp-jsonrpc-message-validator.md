@@ -62,13 +62,18 @@ Produces: `MCP-RPC-BATCH`
 
 **Instead.** Return a normal result with `isError: true` and the reason in `content`. Reserve JSON-RPC errors for protocol problems.
 
+## Related, and why
+
+| Tool | Why |
+|---|---|
+| [MCP Structured Output Validator](https://www.cloudopstoolkit.com/mcp-structured-output-validator.md) | when the envelope is valid and the payload inside it is the question, since a schema the server declared is one only the server has to keep |
+
 ## Others in MCP
 
 - [MCP Server Config Validator](https://www.cloudopstoolkit.com/mcp-server-config-validator.md): Validate an MCP server config and find why the server never starts: a relative command path, npx without -y, or env the process never inherits.
 - [MCP Tool Schema Validator](https://www.cloudopstoolkit.com/mcp-tool-schema-validator.md): Validate an MCP tool inputSchema against the JSON Schema subset clients actually support, and catch the keywords that are silently ignored.
 - [MCP Resource URI Validator](https://www.cloudopstoolkit.com/mcp-resource-uri-validator.md): Validate an MCP resource URI or RFC 6570 template, expand it against variables, and catch the scheme and encoding mistakes that return nothing.
 - [MCP Server Config Generator](https://www.cloudopstoolkit.com/mcp-server-config-generator.md): Generate an MCP server config for Claude Desktop, VS Code or .mcp.json, with the absolute-path and env-inheritance traps that stop a server starting.
-- [MCP Tool Definition Linter](https://www.cloudopstoolkit.com/mcp-tool-definition-linter.md): Lint an MCP tools/list response for naming collisions, missing parameter descriptions and the token cost your tool definitions add to every request.
 
 ---
 

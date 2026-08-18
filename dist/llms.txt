@@ -6,7 +6,7 @@
 
 Key facts:
 
-- 357 tools, all free, no sign-up, no account.
+- 360 tools, all free, no sign-up, no account.
 - Everything runs client-side in the browser. There is no backend, no API route
   and no server to send anything to. Nothing pasted into a tool is uploaded,
   stored, or logged, which is what makes it safe to paste an IAM policy, a
@@ -326,7 +326,9 @@ Model Context Protocol servers fail in ways that produce no error: a stray print
 
 - [MCP Server Config Generator](https://www.cloudopstoolkit.com/mcp-server-config-generator): Generate an MCP server config for Claude Desktop, VS Code or .mcp.json, with the absolute-path and env-inheritance traps that stop a server starting.
 - [MCP Server Config Validator](https://www.cloudopstoolkit.com/mcp-server-config-validator): Validate an MCP server config and find why the server never starts: a relative command path, npx without -y, or env the process never inherits.
+- [MCP Structured Output Validator](https://www.cloudopstoolkit.com/mcp-structured-output-validator): Check an MCP tools/call result against the tool's declared outputSchema, plus the text block rule and the difference between isError and a protocol error.
 - [MCP Tool Schema Validator](https://www.cloudopstoolkit.com/mcp-tool-schema-validator): Validate an MCP tool inputSchema against the JSON Schema subset clients actually support, and catch the keywords that are silently ignored.
+- [MCP Tool Poisoning Scanner](https://www.cloudopstoolkit.com/mcp-tool-poisoning-scanner): Scan an MCP tools/list response for hidden instructions: model-directed imperatives, key paths, zero-width characters and payloads buried in parameter defaults.
 - [MCP Tool Definition Linter](https://www.cloudopstoolkit.com/mcp-tool-definition-linter): Lint an MCP tools/list response for naming collisions, missing parameter descriptions and the token cost your tool definitions add to every request.
 - [MCP JSON-RPC Message Validator](https://www.cloudopstoolkit.com/mcp-jsonrpc-message-validator): Validate an MCP JSON-RPC message: the id rules that separate a request from a notification, and the method names the protocol actually defines.
 - [MCP stdio Session Debugger](https://www.cloudopstoolkit.com/mcp-stdio-session-debugger): Debug an MCP stdio session log and find the stdout writes that corrupt the JSON-RPC stream, the framing errors, and an out-of-order handshake.
@@ -353,7 +355,8 @@ The deterministic half of running a model in production: the SSE frames a stream
 - [LLM Fine-Tuning Cost Calculator](https://www.cloudopstoolkit.com/llm-fine-tuning-cost-calculator): Price a fine-tune against a cached few-shot prompt: training, the per-request inference premium, hourly hosting, and the break-even between them.
 - [RAG Chunking and Embedding Planner](https://www.cloudopstoolkit.com/rag-chunking-planner): Plan RAG chunking: how many chunks a corpus becomes, how much overlap adds to the tokens embedded, and whether the retrieved passages fit your context budget.
 - [LLM Token Counter](https://www.cloudopstoolkit.com/llm-token-counter): Count tokens exactly with a real BPE vocabulary running in your browser. Nothing is uploaded, and characters divided by four is off by up to 69%.
-- [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/gpu-vram-calculator): Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.
+- [What LLM Can I Run on My GPU](https://www.cloudopstoolkit.com/what-llm-can-i-run): Pick your GPU or Mac and see which local LLMs actually run on it, ranked, with estimated tokens per second and the quantisation that fits.
+- [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/llm-vram-calculator): Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.
 - [LLM Context Window Planner](https://www.cloudopstoolkit.com/llm-context-window-planner): Plan an LLM context window budget across system prompt, tools, history and output, and find where max_tokens truncates the answer instead of the input.
 - [LLM Prompt Caching Planner](https://www.cloudopstoolkit.com/llm-prompt-caching-planner): Plan LLM prompt caching breakpoints and get the break-even read count: cache writes cost 1.25x at five minutes and 2x at one hour, reads cost 0.1x.
 - [LLM API Cost Calculator](https://www.cloudopstoolkit.com/llm-api-cost-calculator): Calculate LLM API cost from your own token volumes and rates, including cache reads and writes, so the number matches the invoice rather than a guess.
@@ -488,6 +491,10 @@ Cloud waste is mostly a small number of resource types left running: unattached 
 Long-form posts on the failure modes the tools check for. Each one stands on
 its own and links to the tool that finds the problem it describes.
 
+- [MCP error -32000 is not in the MCP specification](https://www.cloudopstoolkit.com/blog/mcp-error-32000-is-not-in-the-spec): What -32000 Connection closed actually is, why it is an SDK code rather than a protocol one, why a single print statement causes most of them, and an ordered way to diagnose it instead of restarting the client again.
+- [MCP structured output is a contract, and most servers keep half of it](https://www.cloudopstoolkit.com/blog/mcp-structured-output-is-a-contract): outputSchema, structuredContent and the backwards-compatibility rule nobody implements. What the specification actually requires, why isError is not a protocol error, and how to make a tool result a program can rely on.
+- [Your agent trusts the tool description, and that is the whole attack](https://www.cloudopstoolkit.com/blog/your-agent-trusts-the-tool-description): MCP tool poisoning explained: which fields of a tool definition reach the model, why reading the description is not a review, why readOnlyHint proves nothing, and what actually reduces the risk once servers are already connected.
+- [Your MCP tools eat the context before any work starts](https://www.cloudopstoolkit.com/blog/your-tools-eat-the-context-before-work-starts): Tool definitions are a fixed cost on every request, not a one-off. Why agents degrade instead of failing when you connect too many servers, what the token arithmetic actually looks like, and the four ways to cut it.
 - [Fargate CPU and memory are a pair, not two numbers](https://www.cloudopstoolkit.com/blog/fargate-cpu-and-memory-are-a-pair): RegisterTaskDefinition rejects most CPU and memory combinations, and the error names one value rather than the pairing. The legal table, why 3 GB with 1 vCPU fails, and the sizing decisions the table quietly makes for you.
 - [How long a Kubernetes rollout actually takes, and why nobody can tell you](https://www.cloudopstoolkit.com/blog/how-long-a-kubernetes-rollout-actually-takes): The number is spread across five fields in three objects, with counts in some and seconds in others. maxUnavailable rounds down while maxSurge rounds up, a default liveness probe gives a container 30 seconds to start, and a PodDisruptionBudget can block a drain forever with no error.
 - [S3 bucket policy examples that work, and the guardrail each one is missing](https://www.cloudopstoolkit.com/blog/s3-bucket-policy-examples): Six working bucket policies: HTTPS-only, CloudFront OAC, cross-account, SSE-KMS enforcement, VPC endpoint and public read. Plus why a Deny on an encryption header does nothing since S3 started encrypting by default.

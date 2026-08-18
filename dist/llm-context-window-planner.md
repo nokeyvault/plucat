@@ -30,7 +30,8 @@
 
 | Tool | Why |
 |---|---|
-| [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/gpu-vram-calculator.md) | if you are running the model yourself, because the limit there is the card's memory rather than the model's window |
+| [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/llm-vram-calculator.md) | if you are running the model yourself, because the limit there is the card's memory rather than the model's window |
+| [What LLM Can I Run on My GPU](https://www.cloudopstoolkit.com/what-llm-can-i-run.md) | if you have not chosen a model yet, because that page starts from the hardware and ranks what fits on it |
 | [LLM Token Counter](https://www.cloudopstoolkit.com/llm-token-counter.md) | if you do not have the token counts yet, because this page takes them as input and will not guess at them |
 
 ## Others in AI infrastructure

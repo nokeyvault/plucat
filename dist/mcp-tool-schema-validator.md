@@ -81,13 +81,18 @@ Produces: `MCP-SCHEMA-RECURSIVE`
 
 **Instead.** A sentence each, naming the format when it is not obvious: "ISO 8601 date, for example 2026-07-30".
 
+## Related, and why
+
+| Tool | Why |
+|---|---|
+| [MCP Structured Output Validator](https://www.cloudopstoolkit.com/mcp-structured-output-validator.md) | for the output side, where a declared schema is a MUST for the server and only a SHOULD for the client to check |
+
 ## Others in MCP
 
 - [MCP Server Config Validator](https://www.cloudopstoolkit.com/mcp-server-config-validator.md): Validate an MCP server config and find why the server never starts: a relative command path, npx without -y, or env the process never inherits.
 - [MCP JSON-RPC Message Validator](https://www.cloudopstoolkit.com/mcp-jsonrpc-message-validator.md): Validate an MCP JSON-RPC message: the id rules that separate a request from a notification, and the method names the protocol actually defines.
 - [MCP Resource URI Validator](https://www.cloudopstoolkit.com/mcp-resource-uri-validator.md): Validate an MCP resource URI or RFC 6570 template, expand it against variables, and catch the scheme and encoding mistakes that return nothing.
 - [MCP Server Config Generator](https://www.cloudopstoolkit.com/mcp-server-config-generator.md): Generate an MCP server config for Claude Desktop, VS Code or .mcp.json, with the absolute-path and env-inheritance traps that stop a server starting.
-- [MCP Tool Definition Linter](https://www.cloudopstoolkit.com/mcp-tool-definition-linter.md): Lint an MCP tools/list response for naming collisions, missing parameter descriptions and the token cost your tool definitions add to every request.
 
 ---
 

@@ -33,6 +33,7 @@
 
 import { load } from "js-yaml";
 import type { AnalysisResult, Finding, Severity, Lens } from "./findings";
+import { fnv1a64 } from "./fnv";
 
 const f = (
   id: string, severity: Severity, lens: Lens, title: string,
@@ -93,21 +94,12 @@ export const anchor = (regex: string): RegExp => new RegExp(`^(?:${regex})$`);
 /**
  * FNV-1a 64-bit, which is what `hashmod` uses.
  *
- * BigInt rather than a pair of 32-bit halves. The 64-bit multiply overflows a
- * double at the first step, so a Number implementation returns plausible
- * garbage: it produces a number, distributes targets, and does not match what
- * Prometheus computes, which is the worst possible failure for a shard key.
+ * Moved to `fnv.ts` and re-exported here, so this module stays the place the
+ * relabel rules read it from while nothing else has to import a module whose
+ * first line pulls in js-yaml. Re-exported rather than relocated silently:
+ * `hashmod` is the reason it exists and this is where a reader looks for it.
  */
-export const fnv1a64 = (input: string): bigint => {
-  const PRIME = 1099511628211n;
-  const MASK = (1n << 64n) - 1n;
-  let hash = 14695981039346656037n;
-  for (const byte of new TextEncoder().encode(input)) {
-    hash ^= BigInt(byte);
-    hash = (hash * PRIME) & MASK;
-  }
-  return hash;
-};
+export { fnv1a64 };
 
 /**
  * Expand $1 and ${1} against a match, the way Go's Regexp.Expand does.

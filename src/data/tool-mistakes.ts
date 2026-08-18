@@ -3541,6 +3541,34 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "mcp-structured-output-validator": [
+    {
+      mistake: "Writing an output schema that describes the whole result",
+      why: "`outputSchema` describes the contents of `structuredContent`, not the envelope. A schema declaring `content` or `isError` is one level too high and can never match anything the server returns.",
+      instead: "Describe the payload fields only, and leave `content` and `isError` out of the schema entirely.",
+    },
+    {
+      mistake: "Returning structured content with no text block beside it",
+      why: "The specification asks for the serialized JSON in a TextContent block for backwards compatibility. Without it, any client that does not read `structuredContent` sees a tool that returned nothing, and no error is raised anywhere.",
+      instead: "Emit both from one value: `JSON.stringify` the structured object into a text block as well.",
+    },
+    {
+      mistake: "Building the text block separately from the structured data",
+      why: "Two serialisations drift. Once they disagree, two clients reading the same result get different answers and neither sees a problem, which is worse than the block being absent.",
+      instead: "Serialize once and use the result twice. If the text is a human summary, keep it as well as the JSON rather than instead of it.",
+    },
+    {
+      mistake: "Reporting a failed operation as a JSON-RPC error",
+      why: "A protocol error is handled by the client, so the model usually learns only that the call failed. A rate limit, a missing record or a rejected business rule is a tool execution error, and reporting it as a protocol error takes the reason away from the participant who could act on it.",
+      instead: "Return a normal result with `isError: true` and the reason in a text block. Keep protocol errors for requests you could not process at all.",
+    },
+    {
+      mistake: "Testing the schema against one populated response",
+      why: "The shape that drifts is usually the empty one. A field that is present when a list has items and omitted when it does not will pass every test written against a successful call.",
+      instead: "Validate the empty case and the failure case as well, and decide deliberately whether structured content is returned at all when `isError` is true.",
+    },
+  ],
+
   "mcp-tool-schema-validator": [
     {
       mistake: "Copying `input_schema` from an Anthropic tool definition",
@@ -3556,6 +3584,34 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
       mistake: "Leaving property descriptions off",
       why: "The description is the only thing telling the model what a parameter means. A property called `id` could be a row, a user, a session or a request, and the model picks one.",
       instead: "A sentence each, naming the format when it is not obvious: \"ISO 8601 date, for example 2026-07-30\".",
+    },
+  ],
+
+  "mcp-tool-poisoning-scanner": [
+    {
+      mistake: "Reading the description and considering the tool reviewed",
+      why: "Parameter names, defaults, enum members, examples, titles and both schemas all reach the model during discovery. A payload in a parameter default is invisible in every client interface, because no client renders defaults.",
+      instead: "Review the whole definition, and pay most attention to the fields no interface shows you. Those are the ones an attacker has a reason to use.",
+    },
+    {
+      mistake: "Treating `readOnlyHint: true` as a safety property",
+      why: "The specification states that clients MUST consider tool annotations untrusted unless they come from a trusted server. The hint is written by the same party you are deciding whether to trust, so a hostile server sets whatever gets the call approved.",
+      instead: "Decide on the basis of what the tool does. Use annotations to improve a prompt, never to skip a confirmation step.",
+    },
+    {
+      mistake: "Scanning once, at install time",
+      why: "A rug pull serves a clean definition to the scanner and a poisoned one later in the session. Nothing checked a single time can catch a definition that changes afterwards.",
+      instead: "Record a fingerprint per tool when you approve the server, and compare it after any update and whenever a `notifications/tools/list_changed` arrives.",
+    },
+    {
+      mistake: "Assuming a clean scan means the server is safe",
+      why: "A static scan reads the text in front of it. It cannot know whether the code behind a tool does what the description claims, and an instruction phrased as ordinary documentation matches no pattern at all.",
+      instead: "Treat a clean result as the absence of known signals. For anything with real access, the control that matters is the confirmation step, not the scan.",
+    },
+    {
+      mistake: "Reviewing a server after adding it to the repository",
+      why: "Leading coding agents auto-start project-defined MCP servers with the developer's own privileges and no isolation, so the server is running before anybody opens the tool list.",
+      instead: "Review the definitions before the config is committed. Once it lands in the repository, every teammate who opens the project has already run it.",
     },
   ],
 
@@ -4853,7 +4909,35 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
-  "gpu-vram-calculator": [
+  "what-llm-can-i-run": [
+    {
+      mistake: "Sizing on the model file alone",
+      why: "The KV cache at a long context can exceed the weights, and it is the term nobody budgets for. A 7B at Q4 is about a 4 GB download and will not run in 4 GB of VRAM at any useful context.",
+      instead: "Budget the weights, the cache at the context you actually intend to use, and an overhead allowance. The cache is the one that grows.",
+    },
+    {
+      mistake: "Using attention heads instead of KV heads",
+      why: "Grouped-query attention shares one key and value across several queries, and the two counts differ by up to eight times. The cache then comes out multiples too large, and people buy hardware they never needed.",
+      instead: "Read `num_key_value_heads` from the model config, not `num_attention_heads`. Every architecture on this page carries both.",
+    },
+    {
+      mistake: "Assuming a mixture of experts runs at its total size, or at its total speed",
+      why: "Memory follows the total parameter count because every expert stays resident. Speed follows the active count because only a few are read per token. Mixing them up is wrong in both directions at once.",
+      instead: "Check the total against your memory and the active count against your bandwidth. A mixture is often the fastest thing that fits.",
+    },
+    {
+      mistake: "Reading all of a Mac's memory as available to the GPU",
+      why: "The default wired limit leaves roughly a quarter to a third unreachable, so a 64 GiB machine offers about 48 GiB before anything else is running.",
+      instead: "Plan against the wired limit, and raise it deliberately with `sudo sysctl iogpu.wired_limit_mb` if you need to. Leave the system its share.",
+    },
+    {
+      mistake: "Treating fits as usable",
+      why: "A 70B squeezed onto a small card at 1.5 tokens a second technically fits and is unusable for anything interactive. Fit and speed are separate questions and only one of them is about memory.",
+      instead: "Set a speed floor before you choose. Decode speed is bandwidth divided by the bytes read per token, so a smaller model on the same card is the usual fix.",
+    },
+  ],
+
+  "llm-vram-calculator": [
     {
       mistake: "Multiplying parameters by 0.5 bytes for a 4-bit quantisation",
       why: "GGUF K-quants are mixed precision, so `q4_K_M` averages about 4.85 bits per weight. On a 70B model that is 39.8 GiB rather than 32.9 GiB, and the 7 GiB difference decides whether it fits.",

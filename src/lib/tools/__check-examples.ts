@@ -175,6 +175,8 @@ import {
 import {
   validateToolSchema, lintToolDefinitions, validateResourceUri,
 } from "./mcp-schema";
+import { scanToolPoisoning } from "./mcp-poison";
+import { checkToolResult } from "./mcp-result";
 import { analyzeMcpOAuth, analyzeMcpTransport } from "./mcp-http";
 import { decodeRateLimitHeaders } from "./llm-rate-limit-headers";
 import { decodeSseStream, convertToolDefinition, checkStrictSchema } from "./llm-wire";
@@ -425,6 +427,8 @@ const ANALYZERS: Record<string, (input: string) => AnalysisResult | Promise<Anal
   "mcp-capability-negotiation-checker": checkCapabilityNegotiation,
   "mcp-tool-schema-validator": validateToolSchema,
   "mcp-tool-definition-linter": lintToolDefinitions,
+  "mcp-tool-poisoning-scanner": scanToolPoisoning,
+  "mcp-structured-output-validator": checkToolResult,
   "mcp-resource-uri-validator": validateResourceUri,
   "llm-sse-stream-decoder": decodeSseStream,
   "llm-tool-definition-converter": convertToolDefinition,

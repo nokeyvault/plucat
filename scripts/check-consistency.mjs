@@ -245,7 +245,14 @@ const CLAIMS = [
   // to loosen the anchor rather than to contort the prose around it. This is
   // the second time on this file: the live-tools anchor lost a hundreds word
   // the same way.
-  ["NEXT-SESSION.md", /\*\*([A-Za-z]+) posts\.?\*\*/,
+  // The capture allows a hyphen, because `numberWord` hyphenates everything
+  // from twenty-one upwards and `[A-Za-z]+` cannot match its own generator's
+  // output. This anchor went blind at the twenty-first post, in the same way
+  // and for the same reason as the two failures recorded above: it reported
+  // that it could no longer verify rather than reporting a wrong number. Third
+  // time on this file, so the rule is worth stating plainly. An anchor has to
+  // accept every string the value it checks can take.
+  ["NEXT-SESSION.md", /\*\*([A-Za-z-]+) posts\.?\*\*/,
     word(blogPosts).charAt(0).toUpperCase() + word(blogPosts).slice(1)],
   ["NEXT-SESSION.md", /(\d+) harnesses, \d+ blog\s*\n?posts/, String(harnesses.length)],
   ["NEXT-SESSION.md", /\d+ harnesses, (\d+) blog\s*\n?posts/, String(blogPosts)],

@@ -171,6 +171,38 @@ const formatted = (value: string) =>
     text-decoration: underline;
     text-underline-offset: 2px;
   }
+  /* Diagrams.
+
+     Inline SVG rather than an image file, for four reasons that all matter on
+     this site. The labels are real text, so an answer engine can quote them and
+     a screen reader can read them, which a picture of a diagram cannot offer.
+     Colours are the site's own theme tokens, so the picture follows light and
+     dark without a second asset. There is no external request, which keeps the
+     no-third-party-subresource rule intact. And the whole thing is a few
+     kilobytes: a photograph of the same diagram was 2.2 MB, roughly twenty
+     times the heaviest page on the site.
+
+     The viewBox is kept narrow deliberately. A 720-wide drawing scaled into a
+     360px screen halves every label, so diagrams here are drawn at about 460
+     units wide and flow downwards rather than across. */
+  .prose-tools figure.diagram {
+    margin: 1.75rem 0;
+  }
+  .prose-tools figure.diagram svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 34rem;
+    margin: 0 auto;
+    font-family: inherit;
+  }
+  .prose-tools figure.diagram figcaption {
+    margin-top: 0.6rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--color-ink-500);
+  }
   .prose-tools a:hover {
     color: var(--color-brand-700);
   }

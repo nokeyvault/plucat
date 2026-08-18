@@ -124,7 +124,8 @@ Produces: `VLLM-KV-HEAD-REPLICATION`
 
 | Tool | Why |
 |---|---|
-| [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/gpu-vram-calculator.md) | for the same arithmetic without the command, including quantisation options vLLM does not serve |
+| [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/llm-vram-calculator.md) | for the same arithmetic without the command, including quantisation options vLLM does not serve |
+| [What LLM Can I Run on My GPU](https://www.cloudopstoolkit.com/what-llm-can-i-run.md) | to pick the model first, because this page assumes you already know which one you are serving |
 | [LiteLLM Proxy Config Generator](https://www.cloudopstoolkit.com/litellm-config-generator.md) | to put a proxy in front of it, which is what gives clients one endpoint and an alias instead of a repository path |
 
 ## Others in AI infrastructure

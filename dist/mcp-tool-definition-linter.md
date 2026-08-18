@@ -69,13 +69,18 @@ Produces: `MCP-LINT-DUPLICATE`
 
 **Instead.** Keep the tool set fixed for the life of a conversation, and serialize it deterministically.
 
+## Related, and why
+
+| Tool | Why |
+|---|---|
+| [MCP Tool Poisoning Scanner](https://www.cloudopstoolkit.com/mcp-tool-poisoning-scanner.md) | before you trust the definitions at all, because this page reads them as documentation and that one reads them as instructions to the model |
+
 ## Others in MCP
 
 - [MCP Server Config Generator](https://www.cloudopstoolkit.com/mcp-server-config-generator.md): Generate an MCP server config for Claude Desktop, VS Code or .mcp.json, with the absolute-path and env-inheritance traps that stop a server starting.
 - [MCP Server Config Validator](https://www.cloudopstoolkit.com/mcp-server-config-validator.md): Validate an MCP server config and find why the server never starts: a relative command path, npx without -y, or env the process never inherits.
+- [MCP Structured Output Validator](https://www.cloudopstoolkit.com/mcp-structured-output-validator.md): Check an MCP tools/call result against the tool's declared outputSchema, plus the text block rule and the difference between isError and a protocol error.
 - [MCP Tool Schema Validator](https://www.cloudopstoolkit.com/mcp-tool-schema-validator.md): Validate an MCP tool inputSchema against the JSON Schema subset clients actually support, and catch the keywords that are silently ignored.
-- [MCP JSON-RPC Message Validator](https://www.cloudopstoolkit.com/mcp-jsonrpc-message-validator.md): Validate an MCP JSON-RPC message: the id rules that separate a request from a notification, and the method names the protocol actually defines.
-- [MCP stdio Session Debugger](https://www.cloudopstoolkit.com/mcp-stdio-session-debugger.md): Debug an MCP stdio session log and find the stdout writes that corrupt the JSON-RPC stream, the framing errors, and an out-of-order handshake.
 
 ---
 

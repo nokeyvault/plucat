@@ -49,14 +49,14 @@ or the redirect and the canonical tag disagree. Uncomment both together once
 
 ## What is here
 
-Three hundred and fifty-seven tools, at the root of the site rather than under a
+Three hundred and sixty tools, at the root of the site rather than under a
 `/tools/` prefix, because on a tools site the tools *are* the site. The build
-emits 406 HTML pages: 357 tool pages, 21 category pages, 20 blog posts and the
+emits 408 HTML pages: 360 tool pages, 21 category pages, 20 blog posts and the
 blog index, the hub, about, contact, privacy, terms, and a 404 that is
 deliberately not in the sitemap.
 
-`src/data/tools.ts` is the source of truth, not this table. It holds 357
-entries, all 357 `live`. The per-category counts below are here so a
+`src/data/tools.ts` is the source of truth, not this table. It holds 360
+entries, all 360 `live`. The per-category counts below are here so a
 table that has drifted out of date says so instead of looking plausible:
 
 | Category | Tools |
@@ -69,8 +69,8 @@ table that has drifted out of date says so instead of looking plausible:
 | Postgres (2) | PG pool sizing, EXPLAIN reader |
 | Docker (36) | Image parser, Dockerfile linter, docker run converter, Compose converter, Logging driver, Non-root user, OCI labels, Hub rate limits, Registry storage, Build context, compose to run, Version migrator, Compose networks, Command explainer, Cache mounts, Secret mounts, Pattern tester, Manifest viewer, Image config, Registry token, HEALTHCHECK, Network subnets, History analyzer, run to compose, CMD vs ENTRYPOINT, Port mapping, -v to --mount, Restart policy, Exit codes, CPU limits, Memory limits, Compose interpolation, Env precedence, Override merge, Multi-stage analyzer, Dockerignore validator |
 | Redis (53) | Hash slot, Hash tags, RESP decoder, RESP3, Command to RESP, Glob tester, URL parser, Memory units, TTL converter, Stream IDs, conf validator, config linter, conf to CONFIG SET, ACL decoder, ACL validator, INFO analyzer, SLOWLOG, CLUSTER NODES, Slot distribution, Notification flags, Memory, Key memory, Encoding cliff, Bitmap, HyperLogLog, Cluster sizing, Persistence size, Replication, Pool sizing, Pipelining, Hit rate, Eviction, Cost, conf generator, ACL generator, maxmemory config, persistence config, Lua generator, TLS config, Sentinel config, cluster config, Compose generator, client config, MEMORY STATS, bigkeys, CLIENT LIST, LATENCY, keyspace, SET builder, ZRANGE builder, SCAN planner, key names, cluster check |
-| MCP (11) | MCP config generator, MCP config validator, MCP schema validator, MCP tool linter, MCP message validator, MCP stdio debugger, MCP handshake checker, MCP URI validator, MCP OAuth, MCP transport, MCP scaffold |
-| AI infrastructure (19) | SSE stream decoder, Tool format converter, Strict schema checker, Chat template, Rate limit headers, LiteLLM config, vLLM config, Ollama Modelfile, Vector sizing, Agent loop cost, Fine-tuning cost, RAG chunk planner, Token counter, VRAM calculator, Context window planner, Prompt caching planner, API cost calculator, Model cost comparison, Rate limit planner |
+| MCP (13) | MCP config generator, MCP config validator, Structured output validator, MCP schema validator, Tool poisoning scanner, MCP tool linter, MCP message validator, MCP stdio debugger, MCP handshake checker, MCP URI validator, MCP OAuth, MCP transport, MCP scaffold |
+| AI infrastructure (20) | SSE stream decoder, Tool format converter, Strict schema checker, Chat template, Rate limit headers, LiteLLM config, vLLM config, Ollama Modelfile, Vector sizing, Agent loop cost, Fine-tuning cost, RAG chunk planner, Token counter, What LLM can I run, VRAM calculator, Context window planner, Prompt caching planner, API cost calculator, Model cost comparison, Rate limit planner |
 | Email and DNS (4) | SPF checker, DMARC checker, DKIM checker, DNS records |
 | Web security (2) | CSP evaluator, CORS explainer |
 | AWS (20) | IAM validator, IAM evaluator, S3 policy analyzer, S3 policy generator, ARN decoder, ECS task definitions, S3 lifecycle, Presigned URLs, Lambda config, SQS visibility, EventBridge patterns, DynamoDB capacity, Resource names, CLI profiles, Trust policy, Access key ids, Assume role, KMS key policy, Security groups, NACL return traffic |

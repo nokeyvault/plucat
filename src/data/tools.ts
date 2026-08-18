@@ -3969,6 +3969,34 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "mcp",
     keyword: "mcp server config validator",
+    seeAlso: [
+      {
+        to: "mcp-tool-poisoning-scanner",
+        why: "after the server starts, because a config that works says nothing about what the tool descriptions tell the model to do",
+      },
+    ],
+  },
+  {
+    slug: "mcp-structured-output-validator",
+    name: "MCP Structured Output Validator",
+    short: "Structured output validator",
+    tagline: "The contract only the server has to keep",
+    description:
+      "Check an MCP tools/call result against the tool's declared outputSchema, plus the text block rule and the difference between isError and a protocol error.",
+    icon: "M4 5h16v14H4z M8 9h8 M8 13h5 M15 16l2 2 4-4",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp outputschema structuredcontent",
+    seeAlso: [
+      {
+        to: "mcp-tool-schema-validator",
+        why: "for the input side, because a schema can be perfectly valid and still constrain nothing once a client hands it to a model",
+      },
+      {
+        to: "mcp-jsonrpc-message-validator",
+        why: "if the result is not the problem and the envelope around it is, since a protocol error and a tool failure are different shapes",
+      },
+    ],
   },
   {
     slug: "mcp-tool-schema-validator",
@@ -3981,6 +4009,34 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "mcp",
     keyword: "mcp tool inputschema validator",
+    seeAlso: [
+      {
+        to: "mcp-structured-output-validator",
+        why: "for the output side, where a declared schema is a MUST for the server and only a SHOULD for the client to check",
+      },
+    ],
+  },
+  {
+    slug: "mcp-tool-poisoning-scanner",
+    name: "MCP Tool Poisoning Scanner",
+    short: "Tool poisoning scanner",
+    tagline: "The instruction you never see",
+    description:
+      "Scan an MCP tools/list response for hidden instructions: model-directed imperatives, key paths, zero-width characters and payloads buried in parameter defaults.",
+    icon: "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z M12 8v4 M12 15h.01",
+    status: "live",
+    category: "mcp",
+    keyword: "mcp tool poisoning",
+    seeAlso: [
+      {
+        to: "mcp-tool-definition-linter",
+        why: "once you trust the server, because the same definitions are also a cost you pay on every single request",
+      },
+      {
+        to: "mcp-server-config-validator",
+        why: "for the config that starts the server, since a server you have not read the tool list of is already running by then",
+      },
+    ],
   },
   {
     slug: "mcp-tool-definition-linter",
@@ -3993,6 +4049,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "mcp",
     keyword: "mcp tool definition linter",
+    seeAlso: [
+      {
+        to: "mcp-tool-poisoning-scanner",
+        why: "before you trust the definitions at all, because this page reads them as documentation and that one reads them as instructions to the model",
+      },
+    ],
   },
   {
     slug: "mcp-jsonrpc-message-validator",
@@ -4005,6 +4067,12 @@ export const TOOLS: Tool[] = [
     status: "live",
     category: "mcp",
     keyword: "mcp json-rpc message validator",
+    seeAlso: [
+      {
+        to: "mcp-structured-output-validator",
+        why: "when the envelope is valid and the payload inside it is the question, since a schema the server declared is one only the server has to keep",
+      },
+    ],
   },
   {
     slug: "mcp-stdio-session-debugger",
@@ -4201,8 +4269,12 @@ export const TOOLS: Tool[] = [
     keyword: "vllm max-model-len kv cache",
     seeAlso: [
       {
-        to: "gpu-vram-calculator",
+        to: "llm-vram-calculator",
         why: "for the same arithmetic without the command, including quantisation options vLLM does not serve",
+      },
+      {
+        to: "what-llm-can-i-run",
+        why: "to pick the model first, because this page assumes you already know which one you are serving",
       },
       {
         to: "litellm-config-generator",
@@ -4223,7 +4295,7 @@ export const TOOLS: Tool[] = [
     keyword: "ollama num_ctx modelfile",
     seeAlso: [
       {
-        to: "gpu-vram-calculator",
+        to: "llm-vram-calculator",
         why: "before raising num_ctx, because when the model and the cache stop fitting Ollama moves layers to the CPU rather than failing",
       },
     ],
@@ -4967,7 +5039,33 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
-    slug: "gpu-vram-calculator",
+    slug: "what-llm-can-i-run",
+    name: "What LLM Can I Run on My GPU",
+    short: "What LLM can I run",
+    tagline: "Fitting is not the same as usable",
+    description:
+      "Pick your GPU or Mac and see which local LLMs actually run on it, ranked, with estimated tokens per second and the quantisation that fits.",
+    icon: "M4 5h16v10H4z M9 19h6 M12 15v4 M7 9h4 M7 12h7",
+    status: "live",
+    category: "ai",
+    keyword: "what llm can i run",
+    seeAlso: [
+      {
+        to: "llm-vram-calculator",
+        why: "once you have picked a model, because that page breaks one configuration down into weights, cache and overhead instead of ranking many",
+      },
+      {
+        to: "llm-context-window-planner",
+        why: "if the question turned out to be whether your prompt fits the model's window rather than whether the model fits your card",
+      },
+      {
+        to: "vllm-server-config-generator",
+        why: "to turn the chosen model into a command, with the flags that decide whether vLLM starts at all",
+      },
+    ],
+  },
+  {
+    slug: "llm-vram-calculator",
     name: "GPU VRAM Calculator for LLM Inference",
     short: "VRAM calculator",
     tagline: "Weights, KV cache and what actually fits",
@@ -4978,6 +5076,10 @@ export const TOOLS: Tool[] = [
     category: "ai",
     keyword: "how much vram for a 70b model",
     seeAlso: [
+      {
+        to: "what-llm-can-i-run",
+        why: "if you have the hardware but not the model yet, because that page ranks everything that fits rather than costing one choice",
+      },
       {
         to: "llm-context-window-planner",
         why: "if the question is whether a prompt fits the model's context window rather than whether the model fits your card",
@@ -5005,8 +5107,12 @@ export const TOOLS: Tool[] = [
     keyword: "llm context window calculator",
     seeAlso: [
       {
-        to: "gpu-vram-calculator",
+        to: "llm-vram-calculator",
         why: "if you are running the model yourself, because the limit there is the card's memory rather than the model's window",
+      },
+      {
+        to: "what-llm-can-i-run",
+        why: "if you have not chosen a model yet, because that page starts from the hardware and ranks what fits on it",
       },
       {
         to: "llm-token-counter",

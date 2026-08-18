@@ -120,7 +120,7 @@ Produces: `OLLAMA-CTX-MEMORY`
 
 | Tool | Why |
 |---|---|
-| [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/gpu-vram-calculator.md) | before raising num_ctx, because when the model and the cache stop fitting Ollama moves layers to the CPU rather than failing |
+| [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/llm-vram-calculator.md) | before raising num_ctx, because when the model and the cache stop fitting Ollama moves layers to the CPU rather than failing |
 
 ## Others in AI infrastructure
 

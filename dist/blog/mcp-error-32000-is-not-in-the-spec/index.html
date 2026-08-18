@@ -1,0 +1,326 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><script>
+      try {
+        var t = localStorage.getItem("cot-theme");
+        if (t === "dark" || t === "light") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {
+        /* Storage can throw in private mode or with cookies blocked. The
+           system preference is a perfectly good answer, so fall through. */
+      }
+    </script><meta name="generator" content="Astro v5.18.2"><!-- Preloaded because the browser cannot otherwise know it needs this until
+         it has downloaded and parsed the stylesheet that declares the
+         @font-face, which is one round trip too late for text that is already
+         laid out. `crossorigin` is REQUIRED even though this is same-origin:
+         fonts are fetched in CORS mode, and a preload without it is treated as
+         a different request, so the font downloads twice and neither hit warms
+         the other. --><link rel="preload" href="/_astro/inter-latin-wght-normal.Dx4kXJAl.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/og.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#fafaf9"><title>MCP error -32000 is not in the MCP specification | CloudOps Toolkit</title><meta name="description" content="What -32000 Connection closed actually is, why it is an SDK code rather than a protocol one, why a single print statement causes most of them, and an ordered way to diagnose it instead of restarting the client again."><link rel="canonical" href="https://www.cloudopstoolkit.com/blog/mcp-error-32000-is-not-in-the-spec"><meta name="robots" content="index, follow"><meta name="googlebot" content="index, follow"><meta property="og:type" content="website"><meta property="og:site_name" content="CloudOps Toolkit"><meta property="og:title" content="MCP error -32000 is not in the MCP specification | CloudOps Toolkit"><meta property="og:description" content="What -32000 Connection closed actually is, why it is an SDK code rather than a protocol one, why a single print statement causes most of them, and an ordered way to diagnose it instead of restarting the client again."><meta property="og:url" content="https://www.cloudopstoolkit.com/blog/mcp-error-32000-is-not-in-the-spec"><meta property="og:locale" content="en_US"><meta property="og:image" content="https://www.cloudopstoolkit.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CloudOps Toolkit: Free browser tools for cloud config"><meta name="twitter:image" content="https://www.cloudopstoolkit.com/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="MCP error -32000 is not in the MCP specification | CloudOps Toolkit"><meta name="twitter:description" content="What -32000 Connection closed actually is, why it is an SDK code rather than a protocol one, why a single print statement causes most of them, and an ordered way to diagnose it instead of restarting the client again."><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"CloudOps Toolkit","url":"https://www.cloudopstoolkit.com/","description":"Free browser tools for Kubernetes, Kafka, Redis, Docker and Terraform config. Validate, generate and decode. Nothing you paste is ever uploaded."}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"MCP error -32000 is not in the MCP specification","description":"What -32000 Connection closed actually is, why it is an SDK code rather than a protocol one, why a single print statement causes most of them, and an ordered way to diagnose it instead of restarting the client again.","datePublished":"2026-08-18","dateModified":"2026-08-18","publisher":{"@type":"Organization","name":"CloudOps Toolkit"}}</script><link rel="stylesheet" href="/_astro/crashloopbackoff-is-not-an-error.nKN-PWSb.css">
+<style>.prose-tools{color:var(--color-ink-700);line-height:1.75}.prose-tools h2{margin-top:2.5rem;margin-bottom:.75rem;font-size:1.25rem;font-weight:700;color:var(--color-ink-900)}.prose-tools h3{margin-top:2rem;margin-bottom:.5rem;font-size:1rem;font-weight:700;color:var(--color-ink-900)}.prose-tools p,.prose-tools ul,.prose-tools ol{margin-bottom:1.1rem}.prose-tools ul,.prose-tools ol{padding-left:1.25rem}.prose-tools ul{list-style:disc}.prose-tools ol{list-style:decimal}.prose-tools li{margin-bottom:.4rem}.prose-tools a{color:var(--color-brand-600);text-decoration:underline;text-underline-offset:2px}.prose-tools figure.diagram{margin:1.75rem 0}.prose-tools figure.diagram svg{display:block;width:100%;height:auto;max-width:34rem;margin:0 auto;font-family:inherit}.prose-tools figure.diagram figcaption{margin-top:.6rem;text-align:center;font-size:.8125rem;line-height:1.5;color:var(--color-ink-500)}.prose-tools a:hover{color:var(--color-brand-700)}.prose-tools strong{color:var(--color-ink-900);font-weight:600}.prose-tools code{border-radius:.25rem;background-color:var(--color-ink-200);padding:.1rem .35rem;font-family:var(--font-mono);font-size:.85em;color:var(--color-brand-700)}.prose-tools pre{margin-bottom:1.25rem;overflow-x:auto;border-radius:.5rem;border:1px solid var(--color-ink-200);background-color:var(--color-ink-50);padding:1rem;font-size:.8125rem;line-height:1.7}.prose-tools pre code{background:none;padding:0;color:var(--color-ink-800)}.prose-tools blockquote{margin-bottom:1.25rem;border-left:2px solid var(--color-brand-500);padding-left:1rem;color:var(--color-ink-600)}.prose-tools table{width:100%;margin-bottom:1.25rem;border-collapse:collapse;font-size:.875rem}.prose-tools th,.prose-tools td{border-bottom:1px solid var(--color-ink-200);padding:.5rem .75rem;text-align:left}.prose-tools th{font-family:var(--font-mono);font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-ink-500)}
+</style></head> <body class="min-h-screen"> <header class="sticky top-0 z-50 border-b border-ink-200/70 bg-white/80 backdrop-blur-md"> <nav class="mx-auto flex h-14 max-w-7xl items-center gap-6 px-6"> <a href="/" class="group flex items-center gap-2 text-base font-semibold tracking-tight text-ink-900"> <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-onfill shadow-sm shadow-brand-600/25" aria-hidden="true"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"> <path d="m5 8 4 4-4 4M12 16h7"></path> </svg> </span> CloudOps Toolkit </a> <div class="hidden items-center gap-6 md:flex"> <div class="relative" data-nav-menu> <button type="button" data-nav-menu-toggle aria-expanded="false" aria-haspopup="true" class="flex items-center gap-1 text-sm font-medium text-ink-600 transition hover:text-ink-900">
+Tools
+<svg class="h-4 w-4 transition-transform" data-nav-menu-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m6 9 6 6 6-6"></path> </svg> </button> <!-- Categories, not tools. Twenty-five entries was a wall rather than
+             a menu, and a category page answers "kubernetes tools" in a way the
+             hub covering everything never could.
+
+             No blurbs and no counts, both removed deliberately. The blurb under
+             every row turned a scannable list into a page of prose, which is
+             the thing that made this feel cluttered: at this size the category
+             name IS the description, and anyone who needs more detail is one
+             click from a page that has room for it. The counts went because
+             they are a number about how much exists, which is not something
+             this site advertises anywhere any more.
+
+             Separators rather than gaps. Two rules of alignment (a divider
+             between the columns, a hairline between rows) do the work that
+             whitespace alone was failing at. --> <div data-nav-menu-panel hidden class="absolute left-0 top-full z-50 w-[21rem] max-w-[calc(100vw-3rem)] pt-2 lg:w-[32rem]"> <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-xl shadow-ink-900/10"> <div class="grid lg:grid-cols-2 lg:divide-x lg:divide-ink-100"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kubernetes </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/observability" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Observability </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Kafka </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Terraform </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ci" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> CI and automation </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/postgres" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Postgres </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Docker </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Redis </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> MCP </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AI infrastructure </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/email" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Email and DNS </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div><div class="divide-y divide-ink-100"> <a href="/category/web" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Web security </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/aws" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> AWS </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/azure" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Azure </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/gcp" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Google Cloud </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Data formats </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Encode &amp; decode </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cryptography </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Identifiers </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Networking &amp; scheduling </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="group/item flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-ink-50"> <span class="text-sm font-medium text-ink-800 transition group-hover/item:text-ink-900"> Cost &amp; compliance </span> <svg class="h-3.5 w-3.5 shrink-0 text-ink-300 transition group-hover/item:translate-x-0.5 group-hover/item:text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> </div> <!-- Points at /tools, not the homepage. This link has said "Browse
+                 every tool" since the dropdown was built, and until 2026-08-01
+                 it went to a hub that shows a fixed six per category and so
+                 linked 69 of them. The label was right and the target was
+                 wrong. --> <a href="/tools" class="flex items-center justify-center gap-1.5 border-t border-ink-200 bg-ink-50 px-4 py-2.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-100 hover:text-ink-900">
+Browse every tool
+<span aria-hidden="true">→</span> </a> </div> </div> </div> <a href="/blog" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> Blog </a><a href="/about" class="text-sm font-medium text-ink-600 transition hover:text-ink-900"> About </a> </div> <div class="ml-auto flex items-center gap-2 sm:gap-3"> <div data-search data-search-dismiss class="relative hidden md:block"> <label class="relative block"> <span class="sr-only">Search every tool</span> <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="11" cy="11" r="8"></circle> <path d="m21 21-4.3-4.3"></path> </svg> <input data-search-input type="search" autocomplete="off" spellcheck="false" placeholder="Search tools" class="w-44 rounded-xl border border-ink-200 bg-white py-2 pl-9 pr-8 text-sm text-ink-900 shadow-sm transition placeholder:text-ink-500 focus:w-64 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10 lg:w-56 lg:focus:w-80"> <button data-search-clear type="button" hidden class="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-500 transition hover:bg-ink-100 hover:text-ink-900">
+Esc
+</button> </label> <div data-search-results hidden class="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-[min(32rem,90vw)] overflow-y-auto rounded-2xl border border-ink-200 bg-white p-4 shadow-xl shadow-ink-900/10"> <p data-search-summary class="text-xs font-semibold uppercase tracking-wide text-ink-500"></p> <div data-search-list class="mt-3 grid gap-2"></div> <p data-search-empty class="mt-2 text-sm leading-relaxed text-ink-600"></p> </div> </div> <!-- Theme toggle. Visible at every width, including mobile, because it
+           sits outside the hamburger: a setting you want is a setting you
+           should not have to open a menu to reach.
+
+           Both icons are in the markup and CSS decides which shows, keyed off
+           the resolved colour scheme. That means the right icon is painted
+           immediately with no JavaScript, which matters because the default
+           state follows the operating system and never touches a script. --> <button type="button" data-theme-toggle class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 text-ink-600 transition hover:border-brand-400 hover:text-brand-600" aria-label="Switch theme"> <svg class="h-[18px] w-[18px] theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <circle cx="12" cy="12" r="4"></circle> <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path> </svg> <svg class="h-[18px] w-[18px] theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path> </svg> </button> </div> <button id="nav-toggle" type="button" class="ml-auto inline-flex items-center justify-center rounded p-2 text-ink-600 transition hover:bg-ink-50 hover:text-ink-900 md:hidden" aria-label="Open menu" aria-controls="mobile-menu" aria-expanded="false"> <svg id="nav-icon-open" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"></path> </svg> <svg id="nav-icon-close" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"> <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"></path> </svg> </button> </nav> <div id="mobile-menu" class="hidden border-t border-ink-200 bg-white md:hidden"> <div class="px-6 py-2"> <div class="divide-y divide-ink-100"> <a href="/category/kubernetes" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kubernetes <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/observability" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Observability <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/kafka" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Kafka <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/terraform" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Terraform <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ci" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> CI and automation <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/postgres" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Postgres <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/docker" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Docker <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/redis" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Redis <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/mcp" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> MCP <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/ai" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AI infrastructure <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/email" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Email and DNS <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/web" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Web security <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/aws" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> AWS <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/azure" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Azure <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/gcp" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Google Cloud <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/data" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Data formats <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/encoding" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Encode &amp; decode <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cryptography" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cryptography <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/secrets" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Identifiers <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/general" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Networking &amp; scheduling <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a><a href="/category/cloud" class="flex items-center justify-between gap-3 py-3 text-sm font-medium text-ink-700 transition hover:text-ink-900"> Cost &amp; compliance <svg class="h-3.5 w-3.5 shrink-0 text-ink-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"> <path d="m9 18 6-6-6-6"></path> </svg> </a> </div> <div class="mt-3 border-t border-ink-200 pt-3"> <a href="/blog" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> Blog </a><a href="/about" class="block rounded px-3 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900"> About </a> </div> </div> </div> </header> <script type="module">const a="cot-theme",r=()=>{const t=document.documentElement.getAttribute("data-theme");return t==="light"||t==="dark"?t:window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"},o=(t,e)=>{t.setAttribute("aria-label",e==="dark"?"Switch to the light theme":"Switch to the dark theme")};for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r()),t.addEventListener("click",()=>{const e=r()==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",e),o(t,e);try{localStorage.setItem(a,e)}catch{}});window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(!document.documentElement.hasAttribute("data-theme"))for(const t of Array.from(document.querySelectorAll("[data-theme-toggle]")))o(t,r())});</script> <script type="module" src="/_astro/Nav.astro_astro_type_script_index_1_lang.hAgnhD8c.js"></script> <script type="module">const c=document.getElementById("nav-toggle"),i=document.getElementById("mobile-menu"),u=document.getElementById("nav-icon-open"),m=document.getElementById("nav-icon-close"),o=e=>{i?.classList.toggle("hidden",!e),u?.classList.toggle("hidden",e),m?.classList.toggle("hidden",!e),c?.setAttribute("aria-expanded",String(e)),c?.setAttribute("aria-label",e?"Close menu":"Open menu")};c?.addEventListener("click",()=>{o(i?.classList.contains("hidden")??!1)});i?.querySelectorAll("a").forEach(e=>{e.addEventListener("click",()=>o(!1))});document.querySelectorAll("[data-nav-menu]").forEach(e=>{const d=e.querySelector("[data-nav-menu-toggle]"),a=e.querySelector("[data-nav-menu-panel]"),r=e.querySelector("[data-nav-menu-chevron]");if(!d||!a)return;let l=0;const n=t=>{window.clearTimeout(l),a.hidden=!t,d.setAttribute("aria-expanded",String(t)),r?.classList.toggle("rotate-180",t)};d.addEventListener("click",()=>n(a.hidden)),e.addEventListener("mouseenter",()=>n(!0)),e.addEventListener("mouseleave",()=>{l=window.setTimeout(()=>n(!1),120)}),e.addEventListener("focusin",()=>n(!0)),e.addEventListener("focusout",t=>{const s=t.relatedTarget;s instanceof Node&&e.contains(s)||n(!1)}),document.addEventListener("keydown",t=>{t.key!=="Escape"||a.hidden||(n(!1),d.focus())}),document.addEventListener("click",t=>{const s=t.target;a.hidden||s instanceof Node&&e.contains(s)||n(!1)})});</script> <main>  <article class="mx-auto max-w-3xl px-6 py-14"> <nav aria-label="Breadcrumb" class="text-sm"> <a href="/blog" class="transition hover:text-brand-700">blog</a> </nav> <h1 class="mt-5 text-4xl font-semibold leading-tight tracking-tight text-ink-900"> MCP error -32000 is not in the MCP specification </h1> <p class="mt-3 text-sm text-ink-500"> 18 August 2026  </p> <a href="/mcp-stdio-session-debugger" class="mt-7 flex items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4 transition hover:border-brand-300 hover:bg-brand-100"> <span> <span class="block text-base font-semibold text-brand-700">MCP stdio Session Debugger</span> <span class="mt-0.5 block text-sm text-ink-600"> The print statement that broke the stream. Runs in your browser.
+</span> </span> <span class="font-mono text-xs text-brand-600" aria-hidden="true">open &rarr;</span> </a> <div class="prose-tools mt-10"> <p>If you search for <code>MCP error -32000</code> you will find a great deal of advice and
+very little agreement, because the code is not defined by the Model Context
+Protocol at all. <strong><code>-32000</code> is an SDK error code meaning the transport closed</strong>,
+and knowing that is most of the diagnosis: it is never “the server is slow” and
+it is never “the model refused”. It is “the process on the other end of the pipe
+is gone”.</p>
+<p>Here is the enum from the published <code>@modelcontextprotocol/sdk</code> package, with
+the SDK’s own comments left in:</p>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="js"><code><span class="line"><span style="color:#6A737D">// SDK error codes</span></span>
+<span class="line"><span style="color:#E1E4E8">ConnectionClosed        </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32000</span></span>
+<span class="line"><span style="color:#E1E4E8">RequestTimeout          </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32001</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D">// Standard JSON-RPC error codes</span></span>
+<span class="line"><span style="color:#E1E4E8">ParseError              </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32700</span></span>
+<span class="line"><span style="color:#E1E4E8">InvalidRequest          </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32600</span></span>
+<span class="line"><span style="color:#E1E4E8">MethodNotFound          </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32601</span></span>
+<span class="line"><span style="color:#E1E4E8">InvalidParams           </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32602</span></span>
+<span class="line"><span style="color:#E1E4E8">InternalError           </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32603</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#6A737D">// MCP-specific error codes</span></span>
+<span class="line"><span style="color:#E1E4E8">UrlElicitationRequired  </span><span style="color:#F97583">=</span><span style="color:#F97583"> -</span><span style="color:#79B8FF">32042</span></span></code></pre>
+<p>Three groups, and the code everybody searches for is in the first one. That
+grouping is the answer to a question people ask constantly: no, you will not
+find <code>-32000</code> in the MCP specification, and no, your server is not required to
+return it. JSON-RPC 2.0 reserves the range <code>-32000</code> to <code>-32099</code> for
+implementation-defined server errors, and the SDK used the first slot in that
+range for “the connection went away”.</p>
+<h2 id="what-it-actually-means">What it actually means</h2>
+<p>The client launched your server as a subprocess, connected to its stdin and
+stdout, and started speaking JSON-RPC. Then the pipe ended. Either the process
+exited, or it wrote something to stdout that was not a JSON-RPC message and the
+framing broke.</p>
+<p>So the useful reframing is: <strong><code>-32000</code> is a process problem, not a protocol
+problem</strong>. Nothing about the message tells you which process problem, which is
+why the error is so unhelpful on its own and why the same code shows up in
+threads with completely unrelated fixes.</p>
+<p>Its neighbour is worth knowing for contrast. <code>-32001</code> is <code>RequestTimeout</code>, and
+that one really does mean the server is alive and did not answer in time. If you
+are getting <code>-32001</code>, stop reading the stdout advice below: your problem is
+duration, not death.</p>
+<h2 id="how-it-shows-up">How it shows up</h2>
+<p>In Claude Desktop, the server appears in the config and does not appear in the
+tool list, or appears and immediately disappears. In Claude Code and Cursor, you
+get the error text with a server name attached and no further detail. In every
+case the tools simply are not there, and the model behaves as if the server was
+never configured, because from its point of view it was not.</p>
+<p>The confusing part is that it is often intermittent. A server that writes a
+banner to stdout only on first run, or only when a cache is cold, will connect
+perfectly most days.</p>
+<h2 id="why-the-first-instinct-is-wrong">Why the first instinct is wrong</h2>
+<p>The first instinct is to restart the client, and the second is to raise a
+timeout. Restarting genuinely does fix a class of these, which is exactly what
+makes it a bad habit: it teaches you that the error is flaky rather than that
+your server is.</p>
+<p>Raising a timeout does nothing at all for <code>-32000</code>. A timeout is <code>-32001</code>. If
+the connection closed, waiting longer for it is waiting for a process that has
+already exited.</p>
+<p>The third instinct, and the most expensive, is to start rewriting the server’s
+tool definitions. Nothing in <code>-32000</code> is about the content of your messages. The
+handshake did not fail on semantics, it failed on transport.</p>
+<h2 id="the-causes-in-the-order-they-actually-occur">The causes, in the order they actually occur</h2>
+<h3 id="1-something-wrote-to-stdout-that-was-not-a-protocol-message">1. Something wrote to stdout that was not a protocol message</h3>
+<p>This is the big one, and it is the reason the stdio transport catches people who
+have written network services for years.</p>
+<figure class="diagram">
+<svg viewBox="0 0 460 250" role="img" aria-labelledby="d2t d2d" xmlns="http://www.w3.org/2000/svg">
+  <title id="d2t">On the stdio transport, stdout is the protocol</title>
+  <desc id="d2d">The client launches the server as a subprocess. The client writes JSON-RPC to the server's stdin and reads JSON-RPC from its stdout. Diagnostics belong on stderr, which the client captures as logs. Anything else written to stdout breaks the message framing and closes the connection.</desc>
+  <rect x="8" y="70" width="120" height="52" rx="6" fill="none" stroke="var(--color-ink-300)" stroke-width="1.5"></rect>
+  <rect x="300" y="70" width="152" height="52" rx="6" fill="none" stroke="var(--color-ink-300)" stroke-width="1.5"></rect>
+  <g font-size="13" fill="var(--color-ink-900)" text-anchor="middle" font-weight="600">
+    <text x="68" y="94">MCP client</text>
+    <text x="376" y="94">your server</text>
+  </g>
+  <text x="68" y="112" font-size="11" fill="var(--color-ink-500)" text-anchor="middle">launches it</text>
+  <text x="376" y="112" font-size="11" fill="var(--color-ink-500)" text-anchor="middle">as a subprocess</text>
+  <g stroke="var(--color-ink-400)" stroke-width="1.5" fill="none">
+    <path d="M130 84 H294" marker-end="url(#a2)"></path>
+    <path d="M294 108 H132" marker-end="url(#a2)"></path>
+  </g>
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--color-ink-400)"></path>
+    </marker>
+  </defs>
+  <g font-size="11.5" text-anchor="middle">
+    <text x="212" y="78" fill="var(--color-ink-600)">stdin: JSON-RPC only</text>
+    <text x="212" y="126" fill="var(--color-ink-600)">stdout: JSON-RPC only</text>
+  </g>
+  <path d="M376 122 V168" stroke="var(--color-ink-400)" stroke-width="1.5" fill="none" stroke-dasharray="4 3" marker-end="url(#a2)"></path>
+  <text x="384" y="146" font-size="11.5" fill="var(--color-ink-600)">stderr</text>
+  <rect x="300" y="168" width="152" height="34" rx="6" fill="var(--color-ink-50)" stroke="var(--color-ink-300)" stroke-width="1.5"></rect>
+  <text x="376" y="189" font-size="11.5" fill="var(--color-ink-700)" text-anchor="middle">client log: put diagnostics here</text>
+  <rect x="8" y="152" width="264" height="66" rx="6" fill="var(--color-ink-50)" stroke="var(--color-brand-500)" stroke-width="1.5"></rect>
+  <g font-size="11.5" fill="var(--color-ink-700)">
+    <text x="22" y="173" font-weight="600" fill="var(--color-ink-900)">One print to stdout and the stream</text>
+    <text x="22" y="190" font-weight="600" fill="var(--color-ink-900)">stops being parseable</text>
+    <text x="22" y="210" fill="var(--color-ink-600)">the client reports error -32000</text>
+  </g>
+  <text x="8" y="30" font-size="12.5" font-weight="600" fill="var(--color-ink-900)">stdio transport</text>
+  <text x="8" y="48" font-size="11.5" fill="var(--color-ink-500)">three pipes, and only one of them is yours</text>
+</svg>
+<figcaption>The stdio transport gives you three pipes. Two belong to the protocol and one belongs to you, and writing to the wrong one closes the connection.</figcaption>
+</figure>
+<p><strong>On stdio, stdout is the wire.</strong> It is not a log stream, it is not a console,
+it is the transport. Every byte your process writes there has to be a framed
+JSON-RPC message. A single <code>print("starting up")</code>, a <code>console.log</code> left in a
+handler, a dependency that prints a deprecation notice, a progress bar, a
+banner: any of them appears in the middle of the stream, the client cannot parse
+it, and the connection dies.</p>
+<p>The traps that catch people who already know this rule:</p>
+<ul>
+<li><strong>A library printing on import</strong>, before any of your code runs.</li>
+<li><strong>A Python warning</strong>, which goes to stderr, and a <code>print</code> inside a dependency,
+which does not.</li>
+<li><strong>Node’s <code>console.log</code> in a callback</strong>, long after startup, so the server
+connects fine and dies twenty minutes later.</li>
+<li><strong>A debugger or profiler</strong> attached through an environment variable.</li>
+<li><strong><code>npm</code> or <code>uv</code> output</strong> when the command in your config is a package runner
+rather than the server itself, and it decides to install something.</li>
+</ul>
+<p>The fix is one line of discipline: <strong>every diagnostic goes to stderr</strong>. Clients
+capture stderr and put it in their logs, so you lose nothing by moving it there.
+In Python, <code>print(..., file=sys.stderr)</code> or a logging handler bound to stderr. In
+Node, <code>console.error</code>, and check that no dependency is writing to stdout on
+import.</p>
+<p>If you want to see this rather than take my word for it, the
+<a href="/mcp-stdio-session-debugger">stdio session debugger</a> reads a captured session
+and points at the frame where the stream stopped being JSON-RPC.</p>
+<h3 id="2-the-command-in-the-config-is-not-runnable-the-way-the-client-runs-it">2. The command in the config is not runnable the way the client runs it</h3>
+<p>Your client does not launch the server from your shell, with your shell’s
+environment, in your project directory. It launches it from wherever it happens
+to be, usually with a much smaller <code>PATH</code> and often as a GUI process with no
+login shell.</p>
+<p>That produces three failures that all look identical:</p>
+<ul>
+<li><strong>A relative path in <code>command</code> or <code>args</code>.</strong> It works when you test it in the
+project root, and the client is not in your project root.</li>
+<li><strong>A binary that is on your <code>PATH</code> only because your shell profile puts it
+there.</strong> Version managers for Node and Python are the usual culprits, and a
+GUI application never sourced your profile.</li>
+<li><strong>A command that prompts.</strong> <code>npx</code> will offer to install a package it does not
+have, and there is no terminal to answer, so it waits and then fails.</li>
+</ul>
+<p>Use an absolute path, or a command that exists on the system <code>PATH</code> without
+help. If you are using a package runner, pass the flag that makes it refuse to
+install rather than prompt.</p>
+<h3 id="3-the-process-started-and-then-exited-on-its-own">3. The process started and then exited on its own</h3>
+<p>Missing environment variable, unreadable config file, database that is not
+running, port already bound. From the outside all of these look the same as the
+first two.</p>
+<p>The difference is that this class leaves evidence, and the evidence is in
+stderr. Your client keeps those logs, and reading them is faster than any
+amount of guessing.</p>
+<h3 id="4-windows-which-fails-in-its-own-ways">4. Windows, which fails in its own ways</h3>
+<p>Worth separating out, because the advice above is written by people on macOS and
+half of it does not transfer.</p>
+<ul>
+<li><strong>The command is not the command.</strong> Node package runners are batch files on
+Windows, so the executable a client needs to spawn is <code>npx.cmd</code>, not <code>npx</code>. A
+spawn without shell resolution finds nothing and the process never starts.</li>
+<li><strong>Spaces in the path.</strong> <code>C:\Program Files\</code> and any user profile with a space
+in the account name break a command that was quoted for a POSIX shell.</li>
+<li><strong>Backslashes in JSON.</strong> A Windows path in a config file needs escaping, and a
+config that fails to parse gives you a server that never appears rather than a
+syntax error you can see.</li>
+</ul>
+<p>The diagnosis is the same as everywhere else, but step one becomes decisive:
+run the exact command, exactly as written in the config, from a directory that
+is not your project.</p>
+<h2 id="which-symptom-means-which-cause">Which symptom means which cause</h2>
+<p>The error text is identical in every case, so match on behaviour instead.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<table><thead><tr><th>What you observe</th><th>Most likely cause</th><th>Fastest test</th></tr></thead><tbody><tr><td>Fails every time, immediately</td><td>Command not runnable as the client runs it</td><td>Run the command by hand from another directory</td></tr><tr><td>Fails every time, after a pause</td><td>Server starts, then exits on a missing dependency</td><td>Read the client’s stderr log for that server</td></tr><tr><td>Works alone, fails with other servers configured</td><td>Client-side startup contention</td><td>Remove the others and reintroduce one at a time</td></tr><tr><td>Works for a while, dies later</td><td>A <code>console.log</code> on a code path that is not startup</td><td>Pipe stdout to a file and search for a line that is not JSON</td></tr><tr><td>Only in one client, fine in the Inspector</td><td>The client, not your server</td><td>Report it upstream with the Inspector result attached</td></tr><tr><td><code>-32001</code> rather than <code>-32000</code></td><td>Not this problem at all</td><td>It is a timeout, so look at duration</td></tr></tbody></table>
+<h2 id="an-ordered-way-to-diagnose-it">An ordered way to diagnose it</h2>
+<p>Do these in order. Each step eliminates a class rather than testing a guess.</p>
+<ol>
+<li><strong>Run the exact command from the config, by hand, from a different
+directory.</strong> Not from your project root. If it fails here, you have your
+answer in the first ten seconds and none of the rest matters.</li>
+<li><strong>Watch what it prints on stdout.</strong> Anything that is not JSON-RPC is the bug.
+Pipe stdout to a file and look at the first bytes: if the file does not start
+with <code>{</code>, stop and fix that.</li>
+<li><strong>Check the client’s stderr log for that server.</strong> Every major client keeps
+one per server. This is where the stack trace is.</li>
+<li><strong>Reproduce it with the MCP Inspector</strong>, which speaks the same stdio
+transport and shows you the exit code and every frame. It removes the client
+from the picture entirely, which tells you which side to keep debugging.</li>
+<li><strong>Only now, look at your handshake.</strong> If the process stays up and the frames
+are clean, the problem is protocol, and it is a different error class with a
+different code.</li>
+</ol>
+<h2 id="what-changed-recently-and-what-did-not">What changed recently, and what did not</h2>
+<p>Two things worth knowing if you are diagnosing this in 2026.</p>
+<p><strong>Some <code>-32000</code> reports are client-side races rather than server bugs.</strong> There
+are open issues against major clients where a server that starts correctly is
+torn down during initialisation under specific conditions, particularly with
+many servers configured at once. If your server passes step 1 and step 4 above
+cleanly and only fails inside one client, you may be looking at the client. That
+is worth knowing before you spend a day on your own code.</p>
+<p><strong>The transport situation is more forgiving than it was, and stdio is not.</strong>
+Remote servers have moved to Streamable HTTP, which fails in visible ways: an
+HTTP status, a CORS error, a 404. Stdio has no status codes. It has a pipe that
+either carries JSON-RPC or does not, and that has not changed and will not.</p>
+<h2 id="when-this-advice-is-wrong">When this advice is wrong</h2>
+<p><strong>If your server is remote, most of this does not apply.</strong> There is no
+subprocess and no stdout to corrupt. A closed connection there is a network,
+proxy or authentication problem, and the useful diagnosis is HTTP-shaped: check
+the status code, check whether the path is the one your client expects, check
+the token audience. The two transports share an error code and share almost
+nothing else.</p>
+<p><strong>If you are getting <code>-32000</code> from a server you did not write and cannot run</strong>,
+skip the diagnosis and check the version pinning. A package runner that resolves
+to a new release on every start is a moving target, and the fastest fix is to
+pin the version and see if the error follows.</p>
+<p><strong>And if a print statement is genuinely the most useful debugging tool you
+have</strong>, do not give it up. Keep printing, print to stderr, and read the client’s
+log for that server. The rule is not “do not log”. The rule is that on stdio,
+stdout belongs to the protocol.</p> </div> <aside class="mt-14 border-t border-ink-200 pt-8"> <h2 class="text-lg font-semibold tracking-tight text-ink-900">Tools for this</h2> <p class="mt-2 text-sm leading-relaxed text-ink-600">
+Everything here runs in your browser. Nothing you paste is uploaded.
+</p> <ul class="mt-5 space-y-3"> <li class="text-sm leading-relaxed text-ink-700"> <a href="/mcp-stdio-session-debugger" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> MCP stdio Session Debugger </a>  the print statement that broke the stream.
+</li> <li class="text-sm leading-relaxed text-ink-700"> <a href="/mcp-oauth-debugger" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> MCP OAuth Flow Debugger </a>  the token that works everywhere.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/mcp-transport-checker" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> MCP Transport Checker </a>  two protocols, one name.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/mcp-server-config-generator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> MCP Server Config Generator </a>  the config, and why yours does not start.
+</li><li class="text-sm leading-relaxed text-ink-700"> <a href="/mcp-server-config-validator" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-600"> MCP Server Config Validator </a>  why the server never came up.
+</li> </ul> <a href="/category/mcp" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All mcp tools
+<span aria-hidden="true">&rarr;</span> </a> </aside> </article>  </main> <footer class="mt-24 border-t border-ink-200 bg-ink-50"> <div class="mx-auto max-w-7xl px-6 py-14"> <div class="flex flex-wrap items-baseline justify-between gap-3"> <h2 class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+Browse by category
+</h2> <a href="/tools" class="text-sm font-medium text-brand-600 transition hover:text-brand-700">
+All tools
+</a> </div> <ul class="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3"> <li> <a href="/category/kubernetes" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kubernetes </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Validate the manifests you have, or generate the one you need. </span> </a> </li><li> <a href="/category/observability" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Observability </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Why the target is not scraped, and why the query returns nothing. </span> </a> </li><li> <a href="/category/kafka" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Kafka </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The config that decides whether a message survives, and the bytes on the wire. </span> </a> </li><li> <a href="/category/terraform" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Terraform </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Check it parses, and format it the way terraform fmt would. </span> </a> </li><li> <a href="/category/ci" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> CI and automation </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The workflow file that runs with your secrets, and the bill it generates. </span> </a> </li><li> <a href="/category/postgres" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Postgres </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Where the memory goes, and where the query time went. </span> </a> </li><li> <a href="/category/docker" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Docker </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> What the image will actually do once it is built and running. </span> </a> </li><li> <a href="/category/redis" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Redis </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which slot a key lands in, and what the bytes on the wire actually say. </span> </a> </li><li> <a href="/category/mcp" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> MCP </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Why the server will not start, and what the client actually sees. </span> </a> </li><li> <a href="/category/ai" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AI infrastructure </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The bytes on the wire, the schema the API accepts, and what it costs. </span> </a> </li><li> <a href="/category/email" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Email and DNS </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The records that decide whether your mail arrives, and whether anything resolves. </span> </a> </li><li> <a href="/category/web" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Web security </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The headers that decide what a browser will let your page do. </span> </a> </li><li> <a href="/category/aws" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> AWS </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Policies and buckets: who can actually reach what. </span> </a> </li><li> <a href="/category/azure" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Azure </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> What the role actually grants, and what the token actually opens. </span> </a> </li><li> <a href="/category/gcp" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Google Cloud </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Who can actually reach it, and which credential never expires. </span> </a> </li><li> <a href="/category/data" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Data formats </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Is it valid, where exactly is it wrong, and what does it become. </span> </a> </li><li> <a href="/category/encoding" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Encode &amp; decode </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Read what an encoded string actually says, and what it cost to get there. </span> </a> </li><li> <a href="/category/cryptography" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cryptography </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Which algorithm for which job, and what each digest is safe for. </span> </a> </li><li> <a href="/category/secrets" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Identifiers </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Generate a value that has to be unique, and understand what it encodes. </span> </a> </li><li> <a href="/category/general" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Networking &amp; scheduling </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> The things you end up looking up on some ad-filled site instead. </span> </a> </li><li> <a href="/category/cloud" class="group block"> <span class="text-sm font-semibold text-ink-900 transition group-hover:text-brand-700"> Cost &amp; compliance </span> <span class="mt-0.5 block text-xs leading-relaxed text-ink-600"> Where the money goes, and how far along your controls already are. </span> </a> </li> </ul> <div class="mt-12 border-t border-ink-200 pt-6"> <p class="text-sm leading-relaxed text-ink-600">
+Free, open to everyone, and paid for with time. Nothing here is sold,
+        and nothing you paste ever leaves your browser.
+</p> <div class="mt-4 flex flex-col gap-3 text-sm text-ink-600 sm:flex-row sm:items-center sm:justify-between"> <p>
+&copy; 2026 CloudOps Toolkit. Everything here runs in your browser.
+</p> <ul class="flex flex-wrap items-center gap-x-1 gap-y-1"> <li class="flex items-center gap-1">  <a href="/privacy" class="transition hover:text-ink-900"> Privacy </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/terms" class="transition hover:text-ink-900"> Terms </a> </li><li class="flex items-center gap-1"> <span aria-hidden="true" class="text-ink-300">&middot;</span> <a href="/contact" class="transition hover:text-ink-900"> Contact </a> </li> </ul> </div> </div> </div> </footer> </body></html> 

@@ -1,0 +1,83 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { WHAT_CAN_I_RUN_SECTIONS } from "../lib/tools/llm-hardware";
+import { LLM_MODELS, MODELS_FETCHED } from "../data/llm-models";
+import { QUANTS_MEASURED } from "../data/llm-quants";
+import { DEVICES, HARDWARE_FETCHED } from "../data/llm-hardware";
+
+const supported = LLM_MODELS.filter((m) => !m.unsupported).length;
+const excluded = LLM_MODELS.length - supported;
+
+const explainer = {
+  title: "Fitting and running are different questions",
+  intro:
+    "Most answers to this stop at whether the weights fit in the card. That is the easy half and it is the half that moves least. What decides whether a model is worth running is the cache it builds at your context length, and the bandwidth it has to read itself through for every token it writes.",
+  sections: [
+    {
+      heading: "The KV cache is sized by KV heads, and it is not one formula any more",
+      body: "Grouped-query attention shares one key and value across several queries, so the cache follows the KV head count and not the attention head count. Llama 3.1 70B has 64 attention heads and 8 KV heads, so an estimate built on 64 is eight times too large. That much is well known. What is newer is that a single model no longer has one kind of layer: Qwen3-Next runs standard attention on one layer in four and linear attention on the rest, Nemotron 3 states a Mamba and attention pattern layer by layer, and Gemma 4 gives its global layers a different head count from its sliding ones. Counting every layer the same way is wrong by a different factor for each of them, so this page holds a per-layer-class figure taken from each model's own config.",
+    },
+    {
+      heading: "A model is held in full and read in part",
+      body: "A mixture of experts keeps every expert in memory and reads only the few selected for each token. Memory follows the total parameter count and speed follows the active one, and swapping those around is wrong in both directions at once. It is also why a mixture is often the right answer on a small card: it will fit the same as a dense model of its size, and decode several times faster. Vendors publish an active count in the model name, and where the number computed from the config disagrees with it, this page uses the computed one and the difference is recorded in NOTES.md.",
+    },
+    {
+      heading: "A four-bit quantisation is not four bits",
+      body: `K-quants are mixed precision by design, keeping the tensors that matter at higher accuracy, so the file is always wider than the name. Rather than quote a number, every width here is measured: the published size of a real GGUF file divided by the parameter count of the model it came from. Q4_K_M lands near 4.84 bits per weight, and it moves by a few percent between models because the high-precision share depends on the vocabulary. The measurement was taken on ${QUANTS_MEASURED}.`,
+    },
+    {
+      heading: "Not all of a Mac is available to the GPU",
+      body: "macOS caps what the GPU may wire down, at roughly two thirds of memory below 36 GiB and three quarters at or above it. A 64 GiB machine therefore offers about 48 GiB to a model before anything else is running, and reading the sticker figure as usable memory is the most common way a Mac plan fails. This page applies the limit and prints the sysctl that raises it.",
+    },
+    {
+      heading: "Speed is bandwidth divided by bytes read",
+      body: "Generating one token reads every active weight once, plus the cache. That is a memory bound rather than a compute one, which is why a large model is slow on a fast card: the arithmetic is trivial and the traffic is not. The figures here assume a runtime reaches 80% of peak bandwidth, which is in the middle of what gets measured and is an assumption rather than a fact. Prefill is the other half and it is compute bound, so a long prompt on a small card is a different complaint from a slow reply.",
+    },
+    {
+      heading: "What this cannot see",
+      body: `This is a memory budget and a bandwidth bound computed from published architecture, not a measurement of your machine. It cannot see allocator behaviour or fragmentation, the savings from Flash Attention or paged attention, speculative decoding or a draft model, batching effects, or thermal and power limits on a laptop. Estimates of this kind usually land within 10 to 15% of measured, and the only authority is running it. ${excluded} of the ${LLM_MODELS.length} models here are excluded from the fit entirely, because they cache a compressed latent rather than keys and values per head and the arithmetic on this page would read several times high. They are named in the report rather than dropped silently. Architectures were fetched from each model's config on ${MODELS_FETCHED}, and the ${DEVICES.length} devices on ${HARDWARE_FETCHED}.`,
+    },
+  ],
+};
+---
+
+<Tool slug="what-llm-can-i-run">
+  <span
+    slot="intro"
+    set:html={`Pick your card or your Mac and get the models that actually run on it, ranked, with an estimated speed beside each one. ${supported} architectures, every one read from the model's own config rather than a table someone typed.`}
+  />
+
+  <SpecForm slot="tool" sections={WHAT_CAN_I_RUN_SECTIONS} filename="what-fits.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { planWhatCanIRun, WHAT_CAN_I_RUN_SECTIONS } from "../lib/tools/llm-hardware";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(WHAT_CAN_I_RUN_SECTIONS, planWhatCanIRun),
+      checkedBy: "Arithmetic on published architecture and memory bandwidth, not a benchmark of your machine",
+      filename: () => "what-fits.txt",
+    });
+  }
+
+  // The second mount. Without it the scenario cards render and their buttons do
+  // nothing, and npm run check counts the tool unservable, which is what catches
+  // the omission.
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

@@ -802,11 +802,50 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
     },
   ],
 
+  // Three hardware profiles that give three different shapes of answer. The
+  // Apple one is the important one: it is the only scenario where the memory
+  // the machine was sold with is not the memory a model may use.
+  "what-llm-can-i-run": [
+    {
+      kind: "form",
+      label: "A 24 GB card at a normal context",
+      shows:
+        "The most common starting point. Plenty runs, and the ranking puts a mixture of experts near the top because it is resident in full and read in part, which is the answer people miss.",
+      fields: {
+        device: "rtx-4090", memory: "24", bandwidth: "1008", count: "1",
+        context: "8192", "kv-quant": "fp16", "min-tps": "10", overhead: "1",
+      },
+      expectFinding: "LLM-RUN-BEST",
+    },
+    {
+      kind: "form",
+      label: "A 192 GB Mac, where a quarter is not yours",
+      shows:
+        "macOS caps what the GPU may wire down, so a machine sold with 192 GiB offers about 144 GiB to a model. Reading the sticker figure as usable memory is the usual way a Mac plan fails.",
+      fields: {
+        device: "m2-ultra", memory: "192", bandwidth: "800", count: "1",
+        context: "32768", "kv-quant": "q8_0", "min-tps": "10", overhead: "1",
+      },
+      expectFinding: "LLM-APPLE-WIRED",
+    },
+    {
+      kind: "form",
+      label: "4 GB asked for a 128k context, where nothing is left",
+      shows:
+        "The cache is what runs this out, not the weights. Even a 1B model caches several gigabytes at 128k tokens, so the answer names the cheapest lever rather than just reporting failure. At 8 GiB the same request succeeds, which is the shape of the problem.",
+      fields: {
+        device: "custom", memory: "4", bandwidth: "360", count: "1",
+        context: "131072", "kv-quant": "fp16", "min-tps": "10", overhead: "1",
+      },
+      expectFinding: "LLM-RUN-NONE",
+    },
+  ],
+
   // Each of these demonstrates one of the four errors the tool exists for, and
   // each one is a configuration somebody actually types. The 128k case is the
   // important one: it is the only scenario where the KV cache is larger than
   // the weights, which is the claim every rule of thumb in circulation misses.
-  "gpu-vram-calculator": [
+  "llm-vram-calculator": [
     {
       kind: "form",
       label: "70B at q4 on one 24 GB card",

@@ -1,0 +1,96 @@
+---
+import Tool from "../layouts/Tool.astro";
+import ToolWorkbench from "../components/ToolWorkbench.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SUPPORTED_KEYWORDS } from "../lib/tools/mcp-result";
+
+const explainer = {
+  title: "A declared schema is a MUST for the server and a SHOULD for the client",
+  intro:
+    "That asymmetry is why this page exists. The specification requires a server to conform to any output schema it declares, and only advises the client to check. So the party obliged to be correct is not the party obliged to notice, and a server that drifts from its own schema breaks nothing visibly: the result flows through, and something downstream reads a field that is not the shape it was promised.",
+  sections: [
+    {
+      heading: "outputSchema describes structuredContent, not the result",
+      body: "This is the mistake that produces a schema which can never match. The envelope is content, structuredContent and isError. The schema describes the contents of structuredContent alone, so a schema whose properties include content or isError is one level too high and will fail against every result the server ever returns. It looks entirely reasonable in review, which is why it survives.",
+    },
+    {
+      heading: "The text block almost nobody emits",
+      body: "The specification says a tool returning structured content SHOULD also return the serialized JSON in a TextContent block. It is a SHOULD, so skipping it breaks no rule, and the consequence is invisible: a client that does not read structuredContent gets a result whose content array is empty or full of prose. The tool ran, the data came back, and the model was handed nothing. This page checks that the block exists AND that it carries the same data, because a mirror that disagrees is worse than one that is missing.",
+    },
+    {
+      heading: "isError is not a JSON-RPC error",
+      body: "Two mechanisms, and choosing the wrong one changes what the model can do about it. A protocol error is handled by the client, and the model usually learns only that the call failed. A tool execution error is a normal result with isError true, delivered to the model as content it can read, so it can see that a rate limit resets in thirty seconds and behave accordingly. If the tool ran and the answer is no, that is isError. Reserve protocol errors for requests you could not process at all.",
+    },
+    {
+      heading: "What this validator checks, and what it does not",
+      body: `The JSON Schema subset here is ${SUPPORTED_KEYWORDS.join(", ")}. That covers the drift that actually happens between a published schema and a returned result: a field that disappeared, a number that became a string, an enum that gained a member, a required key that is only present when the list is non-empty. It does not evaluate the combinators, anyOf, oneOf, allOf, not, or $ref, and when it sees one it says so in a finding rather than passing quietly. A validator that ignores half a schema and reports no violations is the wrong kind of reassurance.`,
+    },
+    {
+      heading: "Paste both halves to check conformance",
+      body: "A result on its own can only be checked against the envelope rules, because there is nothing to compare its shape to. Paste the tool definition alongside it, as an object with tool and result keys, and the structured content is validated against the declared schema as well. A whole JSON-RPC response, a bare result, or a lone tool definition are all accepted too, since those are the things people actually have in front of them.",
+    },
+    {
+      heading: "What this cannot see",
+      body: "Whether the schema describes the right thing. A tool can conform perfectly to a schema that documents the wrong fields, and everything here will pass. It also sees one result: a shape that is stable for a populated response and changes when a collection comes back empty is the most common real defect, and finding it means calling the tool twice and checking both. Nothing here contacts your server, so the results you paste are the only evidence it has.",
+    },
+  ],
+};
+---
+
+<Tool slug="mcp-structured-output-validator">
+  <span
+    slot="intro"
+    set:html={"Paste a <code>tools/call</code> result, with the tool definition beside it, and get the conformance checked: whether the structured content matches the schema the server promised, whether the compatibility text block is there and agrees with it, and whether a failure was reported in a way the model can act on."}
+  />
+
+  <div slot="tool">
+    <ToolWorkbench
+      label="tool definition and result"
+      placeholder={`{
+  "tool": {
+    "name": "get_weather_data",
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "temperature": { "type": "number" },
+        "conditions": { "type": "string" }
+      },
+      "required": ["temperature", "conditions"]
+    }
+  },
+  "result": {
+    "content": [
+      { "type": "text", "text": "{\\"temperature\\": 22.5, \\"conditions\\": \\"Partly cloudy\\"}" }
+    ],
+    "structuredContent": { "temperature": 22.5, "conditions": "Partly cloudy" }
+  }
+}`}
+      accept=".json,application/json,text/plain"
+      runLabel="Check"
+      layout="split"
+      format="json"
+    />
+  </div>
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountWorkbench } from "../lib/tools/workbench";
+  import { checkToolResult } from "../lib/tools/mcp-result";
+
+  const root = document.querySelector<HTMLElement>("[data-tool-root]");
+
+  if (root) {
+    mountWorkbench({
+      root,
+      toolName: "MCP Structured Output Validator",
+      exportName: "mcp-structured-output",
+      analyze: (input) => checkToolResult(input),
+    });
+  }
+</script>
