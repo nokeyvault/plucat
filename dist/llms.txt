@@ -6,7 +6,7 @@
 
 Key facts:
 
-- 360 tools, all free, no sign-up, no account.
+- 362 tools, all free, no sign-up, no account.
 - Everything runs client-side in the browser. There is no backend, no API route
   and no server to send anything to. Nothing pasted into a tool is uploaded,
   stored, or logged, which is what makes it safe to paste an IAM policy, a
@@ -355,6 +355,8 @@ The deterministic half of running a model in production: the SSE frames a stream
 - [LLM Fine-Tuning Cost Calculator](https://www.cloudopstoolkit.com/llm-fine-tuning-cost-calculator): Price a fine-tune against a cached few-shot prompt: training, the per-request inference premium, hourly hosting, and the break-even between them.
 - [RAG Chunking and Embedding Planner](https://www.cloudopstoolkit.com/rag-chunking-planner): Plan RAG chunking: how many chunks a corpus becomes, how much overlap adds to the tokens embedded, and whether the retrieved passages fit your context budget.
 - [LLM Token Counter](https://www.cloudopstoolkit.com/llm-token-counter): Count tokens exactly with a real BPE vocabulary running in your browser. Nothing is uploaded, and characters divided by four is off by up to 69%.
+- [LLM Inference Speed Calculator](https://www.cloudopstoolkit.com/llm-inference-speed-calculator): Estimate local LLM tokens per second: decode bounded by memory bandwidth, prefill bounded by compute, plus time to first token and the layer split when it does not fit.
+- [LLM Quantization Comparison](https://www.cloudopstoolkit.com/llm-quantization-comparison): Compare every GGUF quantisation of a model: measured bits per weight, memory needed at your context, what fits, and what each one decodes at.
 - [What LLM Can I Run on My GPU](https://www.cloudopstoolkit.com/what-llm-can-i-run): Pick your GPU or Mac and see which local LLMs actually run on it, ranked, with estimated tokens per second and the quantisation that fits.
 - [GPU VRAM Calculator for LLM Inference](https://www.cloudopstoolkit.com/llm-vram-calculator): Work out the VRAM a local LLM needs: weights at any quantisation plus the KV cache at your context and batch size, from the real architecture.
 - [LLM Context Window Planner](https://www.cloudopstoolkit.com/llm-context-window-planner): Plan an LLM context window budget across system prompt, tools, history and output, and find where max_tokens truncates the answer instead of the input.
@@ -522,4 +524,3 @@ its own and links to the tool that finds the problem it describes.
 - [About](https://www.cloudopstoolkit.com/about): why the site exists and how it is built.
 - [Privacy](https://www.cloudopstoolkit.com/privacy): the full version of the no-upload claim above.
 - [Full text](https://www.cloudopstoolkit.com/llms-full.txt): every tool description and every post in full.
-- Any tool page also exists as Markdown: append `.md` to its path, so https://www.cloudopstoolkit.com/jq-filter-tester/ is also https://www.cloudopstoolkit.com/jq-filter-tester.md.

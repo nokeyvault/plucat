@@ -1,0 +1,77 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { SPEED_SECTIONS } from "../lib/tools/llm-hardware";
+import { DEVICES, HARDWARE_FETCHED } from "../data/llm-hardware";
+
+const withCompute = DEVICES.filter((d) => d.fp32Tflops !== null).length;
+
+const explainer = {
+  title: "Decode is bandwidth bound, prefill is compute bound, and they are different complaints",
+  intro:
+    "Almost every question about local inference speed is really one of two questions, and the answers point at different hardware. How long until it starts writing is compute. How fast it writes is memory bandwidth. A card that fixes one may do nothing at all for the other.",
+  sections: [
+    {
+      heading: "Generating a token reads the whole model",
+      body: "Every token requires reading every active weight once, plus the cache. That is a memory traffic problem, not an arithmetic one: the maths involved is trivial and the bytes are not. So decode speed is bandwidth divided by bytes read per token, and this is why a 70B is slow on a fast GPU, why quantising the weights speeds generation up rather than only saving memory, and why a newer card with the same memory bandwidth generates at the same rate as the one it replaced.",
+    },
+    {
+      heading: "Prefill is the other half, and it is where a long prompt goes",
+      body: "Processing the prompt happens in parallel across tokens, so it saturates the arithmetic units instead of the memory bus, at roughly two floating point operations per active parameter per token. That is the number that decides time to first token, which is what a user actually experiences as lag. A 4,000 token system prompt on a modest card is seconds of silence before anything appears, and it is paid on every turn that is not served from a cache.",
+    },
+    {
+      heading: "A mixture of experts breaks the link between size and speed",
+      body: "All the experts must be resident, and only a few are read per token. So memory follows the total parameter count and speed follows the active count, and a 30B mixture with 3B active decodes at roughly the rate of a 3B model while occupying the memory of a 30B one. That is the single most useful fact for anyone whose model fits but is too slow, and it is why the active figure is computed from each model's own config here rather than taken from the name.",
+    },
+    {
+      heading: "The offload curve is steep at the top, not linear",
+      body: "When a model does not fit, llama.cpp keeps some layers on the GPU and runs the rest on the CPU. Every token passes through every layer, so the times add and the rates combine harmonically. The practical consequence is dramatic: moving from 70% of layers on the GPU to 90% roughly doubles the speed, because the remaining CPU layers dominate the total. This page solves for the largest --n-gpu-layers that fits and prints the curve, because that is the number you type.",
+    },
+    {
+      heading: "Why some devices have no compute figure",
+      body: `Shader throughput is derived here as cores times boost clock times two, which reproduces the published figure on every NVIDIA part checked: the 4090 at 82.6 TFLOPS, the A100 at 19.5, the H100 SXM at 66.9. It is wrong by exactly two on RDNA 3, whose shaders dual-issue, and no reachable source publishes it for Apple silicon. Rather than apply a per-architecture multiplier that would be a guess for the next architecture, ${withCompute} of the ${DEVICES.length} devices carry a figure and the rest carry none, with prefill skipped rather than estimated. Enter the number yourself and it is used.`,
+    },
+    {
+      heading: "What this cannot see",
+      body: `Every figure here is a bound computed from published architecture and hardware specifications, not a measurement of your machine. It cannot see Flash Attention or paged attention, speculative decoding or a draft model, batching effects, thermal and power limits on a laptop, or what your particular runtime does differently. The two efficiency figures are assumptions and are exposed as fields for that reason. Estimates of this shape usually land within 10 to 15% of measured, and the only authority is running it. Devices were fetched on ${HARDWARE_FETCHED}.`,
+    },
+  ],
+};
+---
+
+<Tool slug="llm-inference-speed-calculator">
+  <span
+    slot="intro"
+    set:html={"Estimate tokens per second for a local model, with prefill and decode reported separately because they are bounded by different things. Includes time to first token, and when the model does not fit, the largest <code>--n-gpu-layers</code> that does plus what the split costs."}
+  />
+
+  <SpecForm slot="tool" sections={SPEED_SECTIONS} filename="llm-speed.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { estimateSpeed, SPEED_SECTIONS } from "../lib/tools/llm-hardware";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(SPEED_SECTIONS, estimateSpeed),
+      checkedBy: "Bandwidth and compute bounds from published figures, not a benchmark of your machine",
+      filename: () => "llm-speed.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

@@ -35,6 +35,8 @@ const PAGES = [
   "oci-image-labels-generator",
   "llm-vram-calculator",
   "what-llm-can-i-run",
+  "llm-inference-speed-calculator",
+  "llm-quantization-comparison",
   "cors-preflight-explainer",
   "rag-chunking-planner",
   "github-actions-minutes-calculator",

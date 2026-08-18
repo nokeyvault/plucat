@@ -370,6 +370,22 @@ const quant = (id: string): Quant => {
   // derivation cannot pass by agreeing with itself.
   const byId = (id: string) => DEVICES.find((d) => d.id === id);
   close("a 4090 is 1008 GB/s", byId("rtx-4090")!.bandwidthGbps, 1008, 0.005);
+
+  // Shader throughput, against the figures the vendors publish. Same argument
+  // as the bandwidth spot checks: a derivation that only agrees with itself
+  // proves nothing.
+  close("a 4090 is about 82.6 TFLOPS", byId("rtx-4090")!.fp32Tflops!, 82.6, 0.01);
+  close("a 5090 is about 104.8 TFLOPS", byId("rtx-5090")!.fp32Tflops!, 104.8, 0.01);
+  close("an A100 80GB is about 19.5 TFLOPS", byId("a100-sxm-80")!.fp32Tflops!, 19.5, 0.01);
+  close("an H100 SXM is about 67 TFLOPS", byId("h100-sxm-80")!.fp32Tflops!, 66.9, 0.01);
+  ok("no AMD card carries a derived figure, because the formula is wrong for RDNA 3",
+    DEVICES.filter((d) => d.vendor === "amd").every((d) => d.fp32Tflops === null));
+  ok("no Apple chip carries one either",
+    DEVICES.filter((d) => d.vendor === "apple").every((d) => d.fp32Tflops === null));
+  ok("every NVIDIA GPU does",
+    DEVICES.filter((d) => d.vendor === "nvidia").every((d) => (d.fp32Tflops ?? 0) > 0));
+  ok("and none carries an fp16 figure, because no reachable source publishes one",
+    DEVICES.every((d) => d.fp16Tflops === null));
   close("an A100 80GB is 2039 GB/s", byId("a100-sxm-80")!.bandwidthGbps, 2039, 0.005);
   close("an H100 SXM is about 3.35 TB/s", byId("h100-sxm-80")!.bandwidthGbps, 3350, 0.01);
   close("a 7900 XTX is 960 GB/s", byId("rx-7900-xtx")!.bandwidthGbps, 960, 0.005);

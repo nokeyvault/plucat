@@ -1,0 +1,163 @@
+---
+import Tool from "../layouts/Tool.astro";
+import SpecForm from "../components/SpecForm.astro";
+import ToolExplainer from "../components/ToolExplainer.astro";
+import { QUANT_COMPARE_SECTIONS, weightBytes, kvCacheBytes, GIB } from "../lib/tools/llm-hardware";
+import { LLM_MODELS, MODELS_FETCHED } from "../data/llm-models";
+import { QUANTS, QUANTS_MEASURED, QUANT_SAMPLE_REPOS } from "../data/llm-quants";
+
+// The static, crawlable table.
+//
+// Decision 5 in NEXT-SESSION.md put it on this page and told the next person to
+// size it against the 120 kB ceiling BEFORE writing it. Every model by every
+// quant is 103 by 15, which is over 1,500 cells and would not fit. This is a
+// deliberate subset: one representative model per size band that people
+// actually ask about, against the eight quantisations in common use.
+//
+// The figure in each cell is TOTAL memory at 8k context with an fp16 cache, not
+// the file size, because the question this page is asked is whether it fits.
+const TABLE_QUANTS = ["Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M", "IQ4_XS", "Q3_K_M", "Q2_K"]
+  .map((id) => QUANTS.find((q) => q.id === id))
+  .filter((q): q is NonNullable<typeof q> => q !== undefined);
+
+const TABLE_MODELS = [
+  "qwen3-0.6b", "llama-3.2-1b-instruct", "gemma-3-1b", "llama-3.2-3b-instruct",
+  "qwen3-4b", "mistral-7b-instruct-v0.3", "llama-3.1-8b-instruct", "qwen3-8b",
+  "gemma-2-9b", "mistral-nemo-12b-instruct", "gemma-3-12b", "phi-4-14b",
+  "qwen3-14b", "mistral-small-3.2-24b", "gemma-3-27b", "qwen3-32b",
+  "qwen2.5-coder-32b", "yi-1.5-34b-chat", "llama-3.3-70b-instruct",
+  "qwen3-30b-a3b-instruct", "gpt-oss-20b", "mixtral-8x7b-instruct",
+]
+  .map((id) => LLM_MODELS.find((m) => m.id === id && !m.unsupported))
+  .filter((m): m is NonNullable<typeof m> => m !== undefined);
+
+const CONTEXT = 8192;
+const rows = TABLE_MODELS.map((model) => ({
+  model,
+  cells: TABLE_QUANTS.map((quant) => {
+    const total = weightBytes(model.paramsTotal ?? 0, quant.bpw)
+      + kvCacheBytes(model, CONTEXT, 1, 2, 1);
+    return (total / GIB).toFixed(1);
+  }),
+}));
+
+const explainer = {
+  title: "A four-bit quantisation is not four bits per weight",
+  intro:
+    "K-quants are mixed precision by design: some tensors are kept at higher accuracy than the name implies, so the file is always wider than the arithmetic suggests. Every width on this page is measured from real GGUF files rather than quoted, because the gap between the nominal number and the real one is routinely the difference between fitting on a card and not.",
+  sections: [
+    {
+      heading: "Measured, not quoted",
+      body: `Each figure is the published size of an actual .gguf file divided by the parameter count of the model it was quantised from, taken across ${QUANT_SAMPLE_REPOS.length} models of different shapes and reported as a median with the spread. Q4_K_M lands near 4.84 bits per weight rather than 4, which on a 70B model is about 7 GB more than a flat four bits would predict. Q8_0 is 8.5 rather than 8, because each block of 32 weights carries a 16-bit scale.`,
+    },
+    {
+      heading: "The same quant is not the same width on every model",
+      body: "The mixed-precision tensors are a fixed set, so their share of the total depends on the shape of the model. A model with a large vocabulary relative to its depth carries proportionally more high-precision weight, and the same quantisation lands a few percent wider on it. That is why this page reports a range beside each median rather than a single authoritative number, and why a figure from one model should not be applied to another without that margin.",
+    },
+    {
+      heading: "Below four bits the trade stops being smooth",
+      body: "Between 8 and 5 bits the quality cost is small and the memory saving is large, which makes it an easy trade. Below about four bits it inverts: quality falls off sharply, and it falls off faster on small models than on large ones, because a small model has less redundancy to lose. The practical rule that follows is worth stating plainly. A larger model at a narrower quant usually beats a smaller model at a wider one, until roughly three bits per weight, after which it usually does not.",
+    },
+    {
+      heading: "The cache is in every number here",
+      body: `The table below reports total memory at ${CONTEXT.toLocaleString("en-US")} tokens with an fp16 cache, not the file size, because a quantisation that fits the weights and not the cache has not fitted. On a small model at long context the cache is the larger of the two terms, which is the thing sizing from a model card cannot show you. Quantising the KV cache to q8_0 halves it and is usually the cheapest lever available.`,
+    },
+    {
+      heading: "What this cannot see",
+      body: `Quality. Everything here is arithmetic about size and speed, and none of it says whether a given quantisation is good enough for your task, which depends on the model, the domain and how much of the answer is a single token. Perplexity comparisons exist and are worth reading; this page deliberately does not repeat them, because they are measurements this repository does not own and cannot check. Widths measured ${QUANTS_MEASURED}, architectures fetched ${MODELS_FETCHED}.`,
+    },
+  ],
+};
+---
+
+<Tool slug="llm-quantization-comparison">
+  <span
+    slot="intro"
+    set:html={"Every quantisation of a model, side by side: the measured bits per weight, the memory it needs at your context, whether it fits, and what it decodes at. Widths come from real GGUF file sizes rather than from the quant's name."}
+  />
+
+  <SpecForm slot="tool" sections={QUANT_COMPARE_SECTIONS} filename="quant-comparison.txt" />
+
+  <ToolExplainer
+    title={explainer.title}
+    intro={explainer.intro}
+    sections={explainer.sections}
+  />
+
+  <section class="mt-12">
+    <h2 class="text-lg font-bold text-ink-900">
+      Memory needed, by model and quantisation
+    </h2>
+    <p class="mt-2 max-w-3xl text-sm text-ink-600">
+      Total GiB at {CONTEXT.toLocaleString("en-US")} tokens of context with an fp16 KV cache,
+      including the weights and the cache and excluding runtime overhead. A representative
+      model per size band; use the calculator above for any of the {LLM_MODELS.length}
+      architectures and any context length.
+    </p>
+
+    <div class="mt-5 overflow-x-auto">
+      <table class="w-full min-w-[38rem] border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-ink-300 text-left">
+            <th class="py-2 pr-4 font-semibold text-ink-900">Model</th>
+            <th class="py-2 pr-4 text-right font-semibold text-ink-900">Params</th>
+            {TABLE_QUANTS.map((q) => (
+              <th class="py-2 pr-4 text-right font-semibold text-ink-900" scope="col">
+                {q.id}
+              </th>
+            ))}
+          </tr>
+          <tr class="border-b border-ink-200 text-left text-xs text-ink-500">
+            <td class="py-1.5 pr-4">bits per weight, measured</td>
+            <td class="py-1.5 pr-4"></td>
+            {TABLE_QUANTS.map((q) => (
+              <td class="py-1.5 pr-4 text-right font-mono">{q.bpw.toFixed(2)}</td>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ model, cells }) => (
+            <tr class="border-b border-ink-100">
+              <th scope="row" class="py-2 pr-4 text-left font-medium text-ink-800">
+                {model.label}
+              </th>
+              <td class="py-2 pr-4 text-right font-mono text-ink-600">
+                {((model.paramsTotal ?? 0) / 1e9).toFixed(1)}B
+              </td>
+              {cells.map((v) => (
+                <td class="py-2 pr-4 text-right font-mono text-ink-700">{v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <p class="mt-4 max-w-3xl text-xs text-ink-500">
+      A mixture of experts holds every expert in memory, so its row reflects the total
+      parameter count rather than the active one. It will decode much faster than a dense
+      model of the same size, which the calculator above reports.
+    </p>
+  </section>
+</Tool>
+
+<script>
+  import { mountFormGenerator } from "../lib/tools/generator";
+  import { compareQuants, QUANT_COMPARE_SECTIONS } from "../lib/tools/llm-hardware";
+  import { formGeneratorFor } from "../lib/tools/spec-form";
+  import { mountToolScenarios } from "../lib/tools/scenario-loader";
+
+  const root = document.querySelector<HTMLElement>("[data-generator]");
+
+  if (root) {
+    mountFormGenerator<string>({
+      root,
+      ...formGeneratorFor(QUANT_COMPARE_SECTIONS, compareQuants),
+      checkedBy: "Widths measured from published GGUF file sizes, not taken from the quant name",
+      filename: () => "quant-comparison.txt",
+    });
+  }
+
+  const scenarios = document.querySelector<HTMLElement>("[data-tool-scenarios]");
+  if (scenarios) mountToolScenarios(scenarios);
+</script>

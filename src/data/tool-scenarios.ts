@@ -703,7 +703,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "The comfortable case. 15 GiB of weights against a 72 GiB budget leaves 57 GiB of KV cache, which is 57 sequences at 8k or one at 467k.",
       fields: {
-        model: "llama-3.1-8b", "gpu-count": "1", "gpu-vram": "80",
+        model: "llama-3.1-8b-instruct", "gpu-count": "1", "gpu-vram": "80",
         "max-model-len": "8192", "max-num-seqs": "256",
         "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
         "prefix-caching": true, host: "127.0.0.1", port: "8000",
@@ -716,7 +716,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "131 GiB of weights against a 72 GiB budget. There is no KV cache to allocate because the model does not fit, and lowering max-model-len cannot help.",
       fields: {
-        model: "llama-3.1-70b", "gpu-count": "1", "gpu-vram": "80",
+        model: "llama-3.1-70b-instruct", "gpu-count": "1", "gpu-vram": "80",
         "max-model-len": "8192", "max-num-seqs": "256",
         "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
         "prefix-caching": true, host: "127.0.0.1", port: "8000",
@@ -729,7 +729,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "Three GPUs does not divide Llama 3.1's 32 attention heads. vLLM refuses, and the constraint is a property of the model rather than of the hardware.",
       fields: {
-        model: "llama-3.1-8b", "gpu-count": "3", "gpu-vram": "24",
+        model: "llama-3.1-8b-instruct", "gpu-count": "3", "gpu-vram": "24",
         "max-model-len": "8192", "max-num-seqs": "64",
         "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
         "prefix-caching": true, host: "127.0.0.1", port: "8000",
@@ -742,7 +742,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "Sixteen GPUs against eight KV heads means the heads are replicated, so the total KV cache doubles. Adding a card can leave less context per card than before.",
       fields: {
-        model: "llama-3.1-8b", "gpu-count": "16", "gpu-vram": "24",
+        model: "llama-3.1-8b-instruct", "gpu-count": "16", "gpu-vram": "24",
         "max-model-len": "8192", "max-num-seqs": "64",
         "gpu-memory-utilization": "0.9", quant: "fp16", "kv-dtype": "auto",
         "prefix-caching": true, host: "127.0.0.1", port: "8000",
@@ -805,6 +805,83 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
   // Three hardware profiles that give three different shapes of answer. The
   // Apple one is the important one: it is the only scenario where the memory
   // the machine was sold with is not the memory a model may use.
+  // Three shapes of answer: it fits and is fast, it fits and is not, and it does
+  // not fit so the layer split decides everything.
+  "llm-inference-speed-calculator": [
+    {
+      kind: "form",
+      label: "An 8B on a 4090, which is the comfortable case",
+      shows:
+        "Decode is bandwidth divided by bytes read per token. The model fits, and the number that decides the speed is the memory bus rather than the shader count.",
+      fields: {
+        model: "llama-3.1-8b-instruct", quant: "Q4_K_M", context: "8192", prompt: "2000",
+        device: "rtx-4090", memory: "24", bandwidth: "1008", tflops: "0",
+        "cpu-bandwidth": "89", efficiency: "0.8", mfu: "0.3", "kv-quant": "fp16", overhead: "1",
+      },
+      expectFinding: "LLM-SPEED-DECODE",
+    },
+    {
+      kind: "form",
+      label: "A 70B on one 24 GB card, where the layer split decides",
+      shows:
+        "It does not fit, so llama.cpp keeps some layers on the GPU. Every token passes through every layer, so the rates combine harmonically and the curve is steep near the top.",
+      fields: {
+        model: "llama-3.3-70b-instruct", quant: "Q4_K_M", context: "4096", prompt: "2000",
+        device: "rtx-4090", memory: "24", bandwidth: "1008", tflops: "0",
+        "cpu-bandwidth": "89", efficiency: "0.8", mfu: "0.3", "kv-quant": "fp16", overhead: "1",
+      },
+      expectFinding: "LLM-SPEED-OFFLOAD",
+    },
+    {
+      kind: "form",
+      label: "An AMD card, where prefill is not estimated",
+      shows:
+        "The shader formula reproduces every NVIDIA figure and is wrong by exactly two on RDNA 3, so those devices carry no compute number and the page says so rather than printing half the truth.",
+      fields: {
+        model: "qwen3-14b", quant: "Q4_K_M", context: "8192", prompt: "2000",
+        device: "rx-7900-xtx", memory: "24", bandwidth: "960", tflops: "0",
+        "cpu-bandwidth": "89", efficiency: "0.8", mfu: "0.3", "kv-quant": "fp16", overhead: "1",
+      },
+      expectFinding: "LLM-SPEED-NO-COMPUTE",
+    },
+  ],
+
+  "llm-quantization-comparison": [
+    {
+      kind: "form",
+      label: "A 32B on a 24 GB card",
+      shows:
+        "Several quantisations fit and the widest of them is the one to take. Memory left unused buys nothing, and accuracy given away does not come back.",
+      fields: {
+        model: "qwen3-32b", device: "rtx-4090", memory: "24", bandwidth: "1008",
+        context: "8192", "kv-quant": "fp16", overhead: "1",
+      },
+      expectFinding: "LLM-QUANT-WIDEST",
+    },
+    {
+      kind: "form",
+      label: "A 70B at 32k on the same card, where none of them fit",
+      shows:
+        "The cache is what runs it out. At 32k tokens no quantisation of a 70B fits in 24 GiB, and squeezing below three bits is worse than choosing a smaller model.",
+      fields: {
+        model: "llama-3.3-70b-instruct", device: "rtx-4090", memory: "24", bandwidth: "1008",
+        context: "32768", "kv-quant": "fp16", overhead: "1",
+      },
+      expectFinding: "LLM-QUANT-NONE",
+    },
+    {
+      kind: "form",
+      label: "A small model, where only the narrow rows are left",
+      shows:
+        "Below about four bits per weight the trade stops being smooth, and it degrades faster on a small model than on a large one.",
+      fields: {
+        model: "qwen3-8b", device: "custom", memory: "6", bandwidth: "360",
+        context: "8192", "kv-quant": "fp16", overhead: "1",
+      },
+      expectFinding: "LLM-QUANT-LOW-BITS",
+    },
+  ],
+
   "what-llm-can-i-run": [
     {
       kind: "form",
@@ -852,7 +929,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "The most-asked configuration, and it does not fit. The weights alone are 39.8 GiB against 24 GiB of card, so the answer is not close and no amount of KV quantisation reaches it.",
       fields: {
-        model: "llama-3.1-70b", quant: "q4_K_M", "kv-quant": "fp16",
+        model: "llama-3.1-70b-instruct", quant: "q4_K_M", "kv-quant": "fp16",
         context: "8192", batch: "1", "gpu-vram": "24", "gpu-count": "1",
       },
       expectFinding: "VRAM-OVERFLOW",
@@ -863,7 +940,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "A small model that is nonetheless memory-bound. At 128k tokens the KV cache is several times the size of the quantised weights, so sizing from the model card is sizing for the wrong number.",
       fields: {
-        model: "llama-3.1-8b", quant: "q4_K_M", "kv-quant": "fp16",
+        model: "llama-3.1-8b-instruct", quant: "q4_K_M", "kv-quant": "fp16",
         context: "131072", batch: "1", "gpu-vram": "24", "gpu-count": "1",
       },
       expectFinding: "VRAM-KV-EXCEEDS-WEIGHTS",
@@ -874,7 +951,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "Splitting further to gain memory and losing it instead. A KV head cannot be split across two devices, so past eight GPUs the heads are replicated and the cache grows with the GPU count.",
       fields: {
-        model: "llama-3.1-70b", quant: "q4_K_M", "kv-quant": "fp16",
+        model: "llama-3.1-70b-instruct", quant: "q4_K_M", "kv-quant": "fp16",
         context: "8192", batch: "1", "gpu-vram": "80", "gpu-count": "16",
       },
       expectFinding: "VRAM-TP-REPLICATES-KV",
@@ -885,7 +962,7 @@ export const TOOL_SCENARIOS: Record<string, ToolScenario[]> = {
       shows:
         "64 attention heads do not divide by 6. Tensor parallelism splits heads across devices, so this fails at startup with an arithmetic error rather than running slowly.",
       fields: {
-        model: "llama-3.1-70b", quant: "q4_K_M", "kv-quant": "fp16",
+        model: "llama-3.1-70b-instruct", quant: "q4_K_M", "kv-quant": "fp16",
         context: "8192", batch: "1", "gpu-vram": "48", "gpu-count": "6",
       },
       expectFinding: "VRAM-TP-INDIVISIBLE",

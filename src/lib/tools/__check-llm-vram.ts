@@ -53,7 +53,53 @@ ok("a zero context is refused", planVram(params({ context: 0 })).findings.length
 // norms, all of which are thousands of parameters against billions, and model
 // cards round. Anything outside 2% is a wrong dimension rather than rounding.
 
-for (const m of MODELS) {
+//
+// The oracle models a dense transformer with a three-matrix gated MLP and
+// standard attention. The generated dataset now carries architectures it does
+// not describe: mixtures with shared experts or dense prefixes, Mamba and
+// linear-attention hybrids, and multimodal checkpoints whose parameter count
+// includes a vision tower. Those are NAMED below rather than silently skipped,
+// which is the same rule the coverage line follows elsewhere in this repo.
+//
+// Three exclusions, each for a stated reason rather than because the number
+// came out wrong:
+//
+//   - **A different MLP or norm structure.** StarCoder2 has a two-matrix MLP
+//     with biases and the Gemma families scale embeddings and add per-layer
+//     structure this expression does not model. They are architectures, not
+//     errors.
+//   - **Mixtures and hybrids**, whose layers are not interchangeable.
+//   - **Tied embeddings.** Whether a published total counts the shared matrix
+//     once or twice varies by publisher, so a mismatch of exactly one embedding
+//     says nothing about the dimensions. That ambiguity is what the byte-level
+//     correction in the fetch script resolves where the checkpoint reveals it,
+//     and it cannot be resolved from the config alone.
+const SHAPE_NOT_MODELLED = ["gemma2", "gemma3", "gemma3_text", "gemma4_text", "starcoder2"];
+
+const RECOMPUTABLE = MODELS.filter((m) =>
+  m.intermediate !== null
+  && !m.experts
+  && !m.tiedEmbeddings
+  && !SHAPE_NOT_MODELLED.includes(m.modelType)
+  && m.kvClasses.length > 0
+  && m.kvClasses.reduce((n, c) => n + c.layers, 0) === m.layers
+  && !(m.note ?? "").includes("vision tower")
+  && !(m.note ?? "").includes("linear or state-space"));
+
+const SKIPPED = MODELS.filter((m) => !RECOMPUTABLE.includes(m));
+console.log(`  recompute oracle: ${RECOMPUTABLE.length} of ${MODELS.length} rows have the shape it models`);
+if (SKIPPED.length > 0)
+  console.log(`  not recomputed (${SKIPPED.length}): ${SKIPPED.map((m) => m.id).join(", ")}`);
+
+// A floor rather than a majority. Excluding tied embeddings costs real
+// coverage, because almost every model under about 4B ties them now, and the
+// ambiguity there is genuine: the recomputation cannot tell a wrong dimension
+// from a publisher counting one matrix twice. What the oracle gives up, the
+// fetch script covers by a different route, comparing the claimed parameter
+// count against the bytes the weights actually occupy.
+ok("the oracle still covers a substantial part of the dataset", RECOMPUTABLE.length >= 35);
+
+for (const m of RECOMPUTABLE) {
   const computed = computedParams(m);
   const error = Math.abs(computed - m.params) / m.params;
   ok(
@@ -65,10 +111,10 @@ for (const m of MODELS) {
 // The oracle has to be able to FAIL, or it is thirteen assertions that a
 // function returns a number. A wrong layer count must break it.
 {
-  const broken = { ...MODELS[2], layers: 78 };
+  const broken = { ...findModel("llama-3.1-70b-instruct")!, layers: 78 };
   const error = Math.abs(computedParams(broken) - broken.params) / broken.params;
   ok("the reconstruction rejects a wrong layer count", error >= 0.02);
-  const wrongHidden = { ...MODELS[1], hidden: 4000 };
+  const wrongHidden = { ...findModel("llama-3.1-8b-instruct")!, hidden: 4000 };
   ok(
     "the reconstruction rejects a wrong hidden size",
     Math.abs(computedParams(wrongHidden) - wrongHidden.params) / wrongHidden.params >= 0.02,
@@ -81,7 +127,7 @@ for (const m of MODELS) {
 //   2 x 80 layers x 8 kv heads x 128 dim x 8192 tokens x 2 bytes
 //   = 2,684,354,560 bytes = 2.5 GiB exactly.
 {
-  const m = findModel("llama-3.1-70b")!;
+  const m = findModel("llama-3.1-70b-instruct")!;
   const bytes = kvCacheBytes(m, 8192, 1, 16, m.kvHeads);
   ok("70B KV cache at 8k fp16 is exactly 2.5 GiB", bytes === 2_684_354_560);
   ok("and that is 2.5 GiB", bytes / GIB === 2.5);
@@ -99,7 +145,7 @@ for (const m of MODELS) {
 
 // --- weights ----------------------------------------------------------------
 {
-  const m = findModel("llama-3.1-70b")!;
+  const m = findModel("llama-3.1-70b-instruct")!;
   const q4 = findQuant(QUANTS, "q4_K_M")!;
   const fp16 = findQuant(QUANTS, "fp16")!;
   ok("fp16 weights are two bytes per parameter", weightBytes(m, fp16.bpw) === m.params * 2);
@@ -117,7 +163,7 @@ for (const m of MODELS) {
 
 // --- tensor-parallel KV replication -----------------------------------------
 {
-  const m = findModel("llama-3.1-70b")!;
+  const m = findModel("llama-3.1-70b-instruct")!;
   ok("8 GPUs against 8 KV heads does not replicate", effectiveKvHeads(m, 8) === 8);
   ok("4 GPUs against 8 KV heads does not replicate", effectiveKvHeads(m, 4) === 8);
   ok("16 GPUs against 8 KV heads replicates to 16", effectiveKvHeads(m, 16) === 16);
@@ -127,7 +173,7 @@ for (const m of MODELS) {
 
 // A 70B at q4 on one 24 GiB card cannot fit. This must be reported.
 {
-  const r = run({ model: "llama-3.1-70b", quant: "q4_K_M", context: 8192, "gpu-count": 1, "gpu-vram": 24 });
+  const r = run({ model: "llama-3.1-70b-instruct", quant: "q4_K_M", context: 8192, "gpu-count": 1, "gpu-vram": 24 });
   fires("70B q4 on one 24GB card", r, "VRAM-OVERFLOW");
   ok("and the verdict says it does not fit", r.verdict.title.startsWith("Does not fit"));
   // The verdict is `ok: true` deliberately: the OUTPUT is well formed. A false
@@ -138,14 +184,14 @@ for (const m of MODELS) {
 
 // The same model across 4 x 24 GiB fits.
 {
-  const r = run({ model: "llama-3.1-70b", quant: "q4_K_M", context: 8192, "gpu-count": 4, "gpu-vram": 24 });
+  const r = run({ model: "llama-3.1-70b-instruct", quant: "q4_K_M", context: 8192, "gpu-count": 4, "gpu-vram": 24 });
   silent("70B q4 across 4 cards", r, "VRAM-OVERFLOW");
   ok("and the verdict says it fits", r.verdict.title.startsWith("Fits"));
 }
 
 // An 8B at q4 on a 24 GiB card fits easily and must NOT warn.
 {
-  const r = run({ model: "llama-3.1-8b", quant: "q4_K_M", context: 8192, "gpu-count": 1, "gpu-vram": 24 });
+  const r = run({ model: "llama-3.1-8b-instruct", quant: "q4_K_M", context: 8192, "gpu-count": 1, "gpu-vram": 24 });
   silent("8B q4 on a 24GB card", r, "VRAM-OVERFLOW");
   silent("8B q4 on a 24GB card", r, "VRAM-TIGHT");
   silent("8B q4 at 8k", r, "VRAM-KV-EXCEEDS-WEIGHTS");
@@ -154,7 +200,7 @@ for (const m of MODELS) {
 // The same 8B at 128k context: the KV cache overtakes the weights. This is the
 // finding the tool exists for and it must fire on exactly this case.
 {
-  const r = run({ model: "llama-3.1-8b", quant: "q4_K_M", context: 131072, "gpu-count": 1, "gpu-vram": 24 });
+  const r = run({ model: "llama-3.1-8b-instruct", quant: "q4_K_M", context: 131072, "gpu-count": 1, "gpu-vram": 24 });
   fires("8B q4 at 128k context", r, "VRAM-KV-EXCEEDS-WEIGHTS");
   const detail = find(r, "VRAM-KV-EXCEEDS-WEIGHTS");
   ok("and it names both figures", (detail?.title ?? "").includes("GiB"));
@@ -162,7 +208,7 @@ for (const m of MODELS) {
 
 // GQA is reported for a GQA model and the no-GQA variant for one without.
 {
-  const gqa = run({ model: "llama-3.1-70b", context: 8192 });
+  const gqa = run({ model: "llama-3.1-70b-instruct", context: 8192 });
   fires("a GQA model", gqa, "VRAM-GQA");
   silent("a GQA model", gqa, "VRAM-NO-GQA");
   ok(
@@ -170,7 +216,7 @@ for (const m of MODELS) {
     (find(gqa, "VRAM-GQA")?.detail ?? "").includes("8 times"),
   );
 
-  const noGqa = run({ model: "phi-3-mini", context: 8192 });
+  const noGqa = run({ model: "phi-3.5-mini-3.8b", context: 8192 });
   fires("phi-3 mini, which has no GQA", noGqa, "VRAM-NO-GQA");
   silent("phi-3 mini", noGqa, "VRAM-GQA");
 }
@@ -187,26 +233,26 @@ for (const m of MODELS) {
 // Tensor parallelism.
 {
   // 64 heads across 6 GPUs does not divide.
-  fires("6 GPUs on a 64-head model", run({ model: "llama-3.1-70b", "gpu-count": 6 }), "VRAM-TP-INDIVISIBLE");
-  silent("8 GPUs on a 64-head model", run({ model: "llama-3.1-70b", "gpu-count": 8 }), "VRAM-TP-INDIVISIBLE");
-  silent("a single GPU", run({ model: "llama-3.1-70b", "gpu-count": 1 }), "VRAM-TP-INDIVISIBLE");
+  fires("6 GPUs on a 64-head model", run({ model: "llama-3.1-70b-instruct", "gpu-count": 6 }), "VRAM-TP-INDIVISIBLE");
+  silent("8 GPUs on a 64-head model", run({ model: "llama-3.1-70b-instruct", "gpu-count": 8 }), "VRAM-TP-INDIVISIBLE");
+  silent("a single GPU", run({ model: "llama-3.1-70b-instruct", "gpu-count": 1 }), "VRAM-TP-INDIVISIBLE");
 
-  fires("16 GPUs against 8 KV heads", run({ model: "llama-3.1-70b", "gpu-count": 16 }), "VRAM-TP-REPLICATES-KV");
-  silent("8 GPUs against 8 KV heads", run({ model: "llama-3.1-70b", "gpu-count": 8 }), "VRAM-TP-REPLICATES-KV");
+  fires("16 GPUs against 8 KV heads", run({ model: "llama-3.1-70b-instruct", "gpu-count": 16 }), "VRAM-TP-REPLICATES-KV");
+  silent("8 GPUs against 8 KV heads", run({ model: "llama-3.1-70b-instruct", "gpu-count": 8 }), "VRAM-TP-REPLICATES-KV");
 }
 
 // The always-on notes.
 {
-  const r = run({ model: "llama-3.1-8b" });
+  const r = run({ model: "llama-3.1-8b-instruct" });
   fires("every run", r, "VRAM-GIB-NOT-GB");
   fires("every run", r, "VRAM-ESTIMATE-ONLY");
-  fires("a model with a note", run({ model: "mixtral-8x7b" }), "VRAM-MODEL-NOTE");
-  silent("a model without one", run({ model: "llama-3.1-8b" }), "VRAM-MODEL-NOTE");
+  fires("a model with a note", run({ model: "gemma-2-9b" }), "VRAM-MODEL-NOTE");
+  silent("a model without one", run({ model: "llama-3.1-8b-instruct" }), "VRAM-MODEL-NOTE");
 }
 
 // --- maxContext solves rather than approximates ------------------------------
 {
-  const m = findModel("llama-3.1-8b")!;
+  const m = findModel("llama-3.1-8b-instruct")!;
   const input = {
     model: m, quantBpw: 4.85, kvBpw: 16, context: 8192, batch: 1,
     gpuCount: 1, gpuGib: 24, overheadGib: 1,
@@ -224,13 +270,13 @@ for (const m of MODELS) {
   ok("and one token more does not", over > budget);
 
   // A model that cannot fit at all returns 0 rather than a negative length.
-  const huge = { ...input, model: findModel("llama-3.1-405b")!, quantBpw: 16 };
+  const huge = { ...input, model: findModel("qwen3-235b-a22b-instruct")!, quantBpw: 16 };
   ok("an impossible model returns zero context", maxContext(huge, budget) === 0);
 }
 
 // --- the rendered panel ------------------------------------------------------
 {
-  const r = run({ model: "llama-3.1-70b", quant: "q4_K_M", context: 8192, "gpu-count": 4, "gpu-vram": 24 });
+  const r = run({ model: "llama-3.1-70b-instruct", quant: "q4_K_M", context: 8192, "gpu-count": 4, "gpu-vram": 24 });
   const panel = r.formatted ?? "";
   ok("the panel names the model", panel.includes("Llama 3.1 70B"));
   ok("the panel shows a weights line", /Weights\s+[\d.]+ GiB/.test(panel));

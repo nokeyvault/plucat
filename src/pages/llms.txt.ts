@@ -85,11 +85,12 @@ export const GET: APIRoute = ({ site }) => {
     `- [About](${origin}/about): why the site exists and how it is built.`,
     `- [Privacy](${origin}/privacy): the full version of the no-upload claim above.`,
     `- [Full text](${origin}/llms-full.txt): every tool description and every post in full.`,
-    // Every tool also has a chrome-free Markdown variant at /SLUG.md, which is
-    // the right granularity for a client that has landed on one page rather
-    // than one that wants the whole site.
-    `- Any tool page also exists as Markdown: append \`.md\` to its path, so`
-      + ` ${origin}/jq-filter-tester/ is also ${origin}/jq-filter-tester.md.`,
+    // There was a third line here, advertising a chrome-free Markdown variant of
+    // every tool page at /SLUG.md. The route was removed on 2026-08-18: the
+    // content it carried is present in full in the HTML page and again in
+    // llms-full.txt, nothing on the site read it, and nothing advertised it
+    // except this line, so it was a third copy of the same words earning
+    // nothing. See NEXT-SESSION.md before reinstating it.
     "",
   );
 

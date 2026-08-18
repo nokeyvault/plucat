@@ -4909,6 +4909,62 @@ export const TOOL_MISTAKES: Record<string, ToolMistake[]> = {
     },
   ],
 
+  "llm-inference-speed-calculator": [
+    {
+      mistake: "Buying a faster GPU to make generation faster",
+      why: "Decode reads every active weight once per token, so it is bounded by memory bandwidth rather than by arithmetic. A card with more compute and the same bandwidth generates at the same rate.",
+      instead: "Compare memory bandwidth, not TFLOPS, for generation. Compute is what improves prefill and time to first token.",
+    },
+    {
+      mistake: "Quoting one tokens-per-second number for a model",
+      why: "Prefill and decode are bounded by different resources and differ by orders of magnitude. A model that processes 3,000 prompt tokens a second may generate 40.",
+      instead: "State both, and say which one your complaint is about. Lag before the first token is prefill; slow writing is decode.",
+    },
+    {
+      mistake: "Assuming offload cost is proportional to the layers moved",
+      why: "Every token passes through every layer, so the times add and the rates combine harmonically. The last few layers on the CPU dominate the total, which is why 90% on the GPU can be twice the speed of 70%.",
+      instead: "Solve for the largest `--n-gpu-layers` that fits and use it. Freeing memory for a few more layers is worth more than the count suggests.",
+    },
+    {
+      mistake: "Sizing a mixture of experts by its total parameters",
+      why: "All experts are resident and only a few are read per token, so memory follows the total and speed follows the active count. Treating them as one number is wrong in both directions.",
+      instead: "Check the total against your memory and the active count against your bandwidth.",
+    },
+    {
+      mistake: "Treating the efficiency figures as measurements",
+      why: "The bandwidth efficiency and compute utilisation used here are assumptions, and real runtimes vary with batch size, attention implementation and thermal headroom.",
+      instead: "Set them from your own measurements if you have any. Estimates of this shape usually land within 10 to 15%, which is not the same as being right.",
+    },
+  ],
+
+  "llm-quantization-comparison": [
+    {
+      mistake: "Multiplying parameters by 0.5 bytes for a 4-bit quantisation",
+      why: "K-quants are mixed precision, so Q4_K_M measures about 4.84 bits per weight. On a 70B model that is roughly 7 GB more than a flat four bits predicts, which is the difference between fitting on two 24 GB cards and not.",
+      instead: "Use the measured width for the quantisation you are actually running. Even Q8_0 is 8.5 bits, because every block of 32 weights carries a scale.",
+    },
+    {
+      mistake: "Applying one model's measured width to another",
+      why: "The high-precision tensors are a fixed set, so their share depends on the shape of the model. The same quant lands a few percent wider on a model with a large vocabulary relative to its depth.",
+      instead: "Treat the figure as a median with a range around it, and leave that margin when a decision is close.",
+    },
+    {
+      mistake: "Comparing quantisations on file size alone",
+      why: "The KV cache is not in the file. At long context it can exceed the weights, so two quants that look far apart on disk can be nearly identical in what they need to run.",
+      instead: "Compare total memory at the context you intend to serve, which is what the table on this page reports.",
+    },
+    {
+      mistake: "Assuming the quality cost scales smoothly with the bits",
+      why: "From 8 to 5 bits the cost is small. Below about four it falls off sharply, and faster on small models than large ones, because a small model has less redundancy to lose.",
+      instead: "Prefer a larger model at a narrower quant down to roughly three bits per weight. Below that, prefer the smaller model at a wider one.",
+    },
+    {
+      mistake: "Picking the narrowest quantisation that fits",
+      why: "Memory left unused buys nothing. Accuracy given away does not come back.",
+      instead: "Take the widest quantisation that fits at your real context and batch size.",
+    },
+  ],
+
   "what-llm-can-i-run": [
     {
       mistake: "Sizing on the model file alone",

@@ -87,21 +87,35 @@ TechPowerUp id for them and the id is what selects the page:
 - NVIDIA GeForce RTX 4060 Ti 16 GB
 - NVIDIA GeForce RTX 3060 12 GB
 
+Two more were resolved on 2026-08-18 and are now included: the RTX 5070 Ti and
+the RTX 4070 Ti SUPER.
+
 Also absent: every workstation card, L40S, H200, MI300X and Intel Arc. The
 Custom option covers all of them, and it is the honest fallback until the ids
 are pinned by hand.
 
-## 4. No compute throughput at all, so prefill is not offered
+## 4. RESOLVED 2026-08-18 for NVIDIA. Compute throughput
 
-No fp16 or fp32 TFLOPS figure could be sourced for any device: it is not in the
-Open Graph description and Wikidata does not carry it. `fp16Tflops` is `null` on
-every row.
+Shader throughput is now DERIVED, and only where the derivation is validated:
 
-The engine implements `prefillTokensPerSec` and `timeToFirstToken` and the
-harness pins both, but `/what-llm-can-i-run` reports decode speed only. Prefill
-and time-to-first-token are the missing half of the speed story and the spec is
-right that a user with a long prompt cares about them more. **A source for
-per-device throughput is the single highest-value gap in this dataset.**
+```
+TFLOPS = cores x boost clock x 2      (a fused multiply-add is two operations)
+```
+
+Both terms come from the same fetched Open Graph description as the memory
+figures. The formula reproduces the published number on every NVIDIA part
+checked: RTX 4090 at 82.6, RTX 5090 at 104.8, A100 80GB at 19.5, H100 SXM at
+66.9.
+
+**It is wrong by exactly two on RDNA 3**, whose shaders dual-issue: the formula
+gives 30.7 for a 7900 XTX against a published 61.4. Rather than add a
+per-architecture multiplier that would be a guess for the next architecture,
+AMD and Apple rows carry `null`, `/llm-inference-speed-calculator` skips prefill
+for them and says why, and the field accepts the number by hand.
+
+`fp16Tflops` remains `null` everywhere. No reachable source publishes dense fp16
+throughput, and tensor-core rates are a marketing surface with too many
+qualifiers to derive.
 
 ## 5. Gated repositories are read through mirrors
 
@@ -122,17 +136,24 @@ whole Command R family (`c4ai-command-r-v01`, `c4ai-command-r-plus`,
 Both were found by the calibration gate in `fetch-llm-quants.mjs`, which rejects
 a model whose unquantised GGUF does not measure 16 bits per weight:
 
-- **Qwen3 0.6B**: the safetensors index totals 0.75B, and the file holds 0.596B.
-  It counts the tied embedding twice. Every quant measured against it read a
-  fifth narrow, so it is excluded from the bits-per-weight measurement. **Its
-  row in `llm-models.ts` still carries the 0.75B figure**, so its weights are
-  overstated by about 20%. Any other tied-embedding model may have the same
-  problem, and the way to detect it is exactly this: an unquantised GGUF that
-  does not measure 16 bits per weight.
+- **Qwen3 0.6B: FIXED 2026-08-18.** The index totalled 0.75B against the 0.596B
+  a runtime holds, because embeddings are tied and the checkpoint writes the
+  output projection separately anyway, so the same matrix is counted twice. The
+  fetch script now reads the safetensors HEADER over a range request, which
+  names every tensor without downloading any weights, and subtracts one
+  embedding matrix where a tied model stores an `lm_head` of its own. The row
+  reads 596,049,920, matching the GGUF measurement exactly. Granite 4.1 8B was
+  corrected the same way.
+
+  A second, independent correction compares the parameters the index claims at
+  each dtype against the bytes the weights actually occupy, and prefers the
+  bytes. That one caught DeepSeek V4 Flash, DeepSeek V4 Pro and Kimi K3.
 - **Gemma 3 12B**: its total includes a vision tower the text-only GGUF leaves
-  out, measuring 15.45 bits per weight. The same applies to the other
-  multimodal Gemma 3 and Gemma 4 rows, so their weight figures are high by a few
-  percent for text-only use.
+  out, measuring 15.45 bits per weight. The same applies to the other multimodal
+  Gemma 3 and Gemma 4 rows, so their weight figures are high by a few percent
+  for text-only use. NOT corrected, because the split is not derivable from the
+  config, but every affected row now carries a note saying the count covers the
+  whole checkpoint including the vision tower.
 
 ## 7. Active parameter counts that disagree with their own model name
 

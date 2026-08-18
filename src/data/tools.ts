@@ -5039,6 +5039,50 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
+    slug: "llm-inference-speed-calculator",
+    name: "LLM Inference Speed Calculator",
+    short: "Inference speed",
+    tagline: "Two bounds, and only one is the GPU",
+    description:
+      "Estimate local LLM tokens per second: decode bounded by memory bandwidth, prefill bounded by compute, plus time to first token and the layer split when it does not fit.",
+    icon: "M13 3l-8 10h6l-2 8 8-10h-6l2-8z",
+    status: "live",
+    category: "ai",
+    keyword: "llm tokens per second calculator",
+    seeAlso: [
+      {
+        to: "what-llm-can-i-run",
+        why: "to pick the model first, because this page assumes you already know which one you are running",
+      },
+      {
+        to: "llm-quantization-comparison",
+        why: "because reading fewer bytes per token is the main lever on decode speed, and that page prices every option",
+      },
+    ],
+  },
+  {
+    slug: "llm-quantization-comparison",
+    name: "LLM Quantization Comparison",
+    short: "Quantisation comparison",
+    tagline: "Q4_K_M is not four bits",
+    description:
+      "Compare every GGUF quantisation of a model: measured bits per weight, memory needed at your context, what fits, and what each one decodes at.",
+    icon: "M4 19h4V9H4v10z M10 19h4V5h-4v14z M16 19h4v-7h-4v7z",
+    status: "live",
+    category: "ai",
+    keyword: "q4_k_m bits per weight",
+    seeAlso: [
+      {
+        to: "llm-vram-calculator",
+        why: "to break one chosen quantisation down into weights, cache and overhead instead of comparing many",
+      },
+      {
+        to: "llm-inference-speed-calculator",
+        why: "because a narrower quantisation is fewer bytes read per token, which is what decode speed is bounded by",
+      },
+    ],
+  },
+  {
     slug: "what-llm-can-i-run",
     name: "What LLM Can I Run on My GPU",
     short: "What LLM can I run",
@@ -5050,6 +5094,10 @@ export const TOOLS: Tool[] = [
     category: "ai",
     keyword: "what llm can i run",
     seeAlso: [
+      {
+        to: "llm-inference-speed-calculator",
+        why: "once a model is chosen, because fitting and being fast enough to use are separate questions",
+      },
       {
         to: "llm-vram-calculator",
         why: "once you have picked a model, because that page breaks one configuration down into weights, cache and overhead instead of ranking many",
@@ -5076,6 +5124,10 @@ export const TOOLS: Tool[] = [
     category: "ai",
     keyword: "how much vram for a 70b model",
     seeAlso: [
+      {
+        to: "llm-quantization-comparison",
+        why: "to compare every quantisation at once rather than costing the one you already picked",
+      },
       {
         to: "what-llm-can-i-run",
         why: "if you have the hardware but not the model yet, because that page ranks everything that fits rather than costing one choice",

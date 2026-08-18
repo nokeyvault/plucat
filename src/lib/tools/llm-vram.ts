@@ -55,21 +55,47 @@ const gib = (bytes: number): string => `${(bytes / GIB).toFixed(2)} GiB`;
 const gibNum = (bytes: number): number => bytes / GIB;
 
 // --- the architecture table --------------------------------------------------
+//
+// SOURCED, not written. Until 2026-08-18 this file carried eleven architectures
+// typed out by hand, and `scripts/fetch-llm-models.mjs` now generates 103 from
+// each model's own config.json. Keeping both was the real hazard: two engines
+// that are each correct and disagree about which models exist, so the same
+// question gets a different answer on two pages of one site.
+//
+// The shape below is preserved because `llm-serving.ts` reads it, so that page
+// gained ninety more models and the sliding-window arithmetic without being
+// touched. What changed underneath is the cache: `kvCacheBytes` no longer
+// multiplies layers by heads, it delegates to the per-layer-class model in
+// `llm-hardware.ts`, because a 2026 model can mix full attention, sliding
+// windows and linear layers in one stack and one formula is wrong for all
+// three.
+
+import { LLM_MODELS, MODELS_FETCHED } from "../../data/llm-models";
+import {
+  kvCacheBytes as classedKvCacheBytes,
+  type LlmModel,
+  type KvClass,
+} from "./llm-hardware";
 
 export interface ModelArch {
   id: string;
   label: string;
-  /** Total parameters, from the published model card. */
+  /** Total parameters, all of which have to be resident. */
   params: number;
+  /** Parameters read per token. Equal to `params` on a dense model. */
+  paramsActive: number;
   layers: number;
   hidden: number;
-  heads: number;
   /** Fewer than `heads` means grouped-query attention, and a smaller KV cache. */
+  heads: number;
   kvHeads: number;
   headDim: number;
-  intermediate: number;
+  intermediate: number | null;
   vocab: number;
-  /** Input and output embeddings share weights, so the matrix is counted once. */
+  /** The config's own `model_type`, used to say which shapes an oracle models. */
+  modelType: string;
+  /** The Hugging Face repository the architecture was read from. */
+  repo: string;
   tiedEmbeddings: boolean;
   /**
    * Mixture-of-experts models: parameters are large and only some are active,
@@ -77,82 +103,46 @@ export interface ModelArch {
    * it, because "active parameters" is what gets advertised.
    */
   experts?: number;
+  /** What each layer caches per token, which is no longer one number. */
+  kvClasses: KvClass[];
+  maxContext: number | null;
   note?: string;
 }
 
-/** The date every row below was checked against its published config. */
-export const ARCH_CHECKED = "2026-08-17";
+/** The date every row was fetched from its own config. */
+export const ARCH_CHECKED = MODELS_FETCHED;
+
+const adapt = (m: LlmModel): ModelArch => ({
+  id: m.id,
+  label: m.label,
+  params: m.paramsTotal ?? 0,
+  paramsActive: m.paramsActive ?? m.paramsTotal ?? 0,
+  layers: m.layers,
+  hidden: m.hidden,
+  heads: m.heads,
+  kvHeads: m.kvHeads,
+  headDim: m.headDim,
+  intermediate: m.intermediate,
+  vocab: m.vocab,
+  modelType: m.modelType,
+  repo: m.repo,
+  tiedEmbeddings: m.tiedEmbeddings,
+  experts: m.experts ?? undefined,
+  kvClasses: m.kvClasses,
+  maxContext: m.maxContext,
+  note: (m.notes ?? [])[0],
+});
 
 /**
- * Architectures, from each model's published config.
+ * Every model whose cache this page can size.
  *
- * Every row is verified by RECOMPUTING its parameter count from the dimensions
- * and comparing against the published total, in `__check-llm-vram.ts`. That is
- * a real oracle rather than a typo check: a wrong layer count or a wrong
- * intermediate size moves the computed total by billions of parameters, so a
- * row that reproduces its own advertised size is almost certainly right, and
- * the KV arithmetic that matters depends on the same numbers.
+ * The latent-attention family is excluded rather than estimated: the standard
+ * expression reads DeepSeek V3 several times too high, and a number that wrong
+ * is worse than no entry.
  */
-export const MODELS: ModelArch[] = [
-  {
-    id: "llama-3.2-3b", label: "Llama 3.2 3B", params: 3.21e9,
-    layers: 28, hidden: 3072, heads: 24, kvHeads: 8, headDim: 128,
-    intermediate: 8192, vocab: 128256, tiedEmbeddings: true,
-  },
-  {
-    id: "llama-3.1-8b", label: "Llama 3.1 8B", params: 8.03e9,
-    layers: 32, hidden: 4096, heads: 32, kvHeads: 8, headDim: 128,
-    intermediate: 14336, vocab: 128256, tiedEmbeddings: false,
-  },
-  {
-    id: "llama-3.1-70b", label: "Llama 3.1 70B", params: 70.55e9,
-    layers: 80, hidden: 8192, heads: 64, kvHeads: 8, headDim: 128,
-    intermediate: 28672, vocab: 128256, tiedEmbeddings: false,
-  },
-  {
-    id: "llama-3.1-405b", label: "Llama 3.1 405B", params: 405.85e9,
-    layers: 126, hidden: 16384, heads: 128, kvHeads: 8, headDim: 128,
-    intermediate: 53248, vocab: 128256, tiedEmbeddings: false,
-  },
-  {
-    id: "mistral-7b", label: "Mistral 7B v0.3", params: 7.25e9,
-    layers: 32, hidden: 4096, heads: 32, kvHeads: 8, headDim: 128,
-    intermediate: 14336, vocab: 32768, tiedEmbeddings: false,
-  },
-  {
-    id: "mixtral-8x7b", label: "Mixtral 8x7B", params: 46.7e9,
-    layers: 32, hidden: 4096, heads: 32, kvHeads: 8, headDim: 128,
-    intermediate: 14336, vocab: 32000, tiedEmbeddings: false, experts: 8,
-    note: "Mixture of experts. About 13B parameters are active per token and all 46.7B are resident, so VRAM follows the total and speed follows the active count.",
-  },
-  {
-    id: "qwen2.5-7b", label: "Qwen2.5 7B", params: 7.62e9,
-    layers: 28, hidden: 3584, heads: 28, kvHeads: 4, headDim: 128,
-    intermediate: 18944, vocab: 152064, tiedEmbeddings: false,
-  },
-  {
-    id: "qwen2.5-32b", label: "Qwen2.5 32B", params: 32.76e9,
-    layers: 64, hidden: 5120, heads: 40, kvHeads: 8, headDim: 128,
-    intermediate: 27648, vocab: 152064, tiedEmbeddings: false,
-  },
-  {
-    id: "qwen2.5-72b", label: "Qwen2.5 72B", params: 72.71e9,
-    layers: 80, hidden: 8192, heads: 64, kvHeads: 8, headDim: 128,
-    intermediate: 29568, vocab: 152064, tiedEmbeddings: false,
-  },
-  {
-    id: "gemma-2-9b", label: "Gemma 2 9B", params: 9.24e9,
-    layers: 42, hidden: 3584, heads: 16, kvHeads: 8, headDim: 256,
-    intermediate: 14336, vocab: 256000, tiedEmbeddings: true,
-    note: "A 256-dimension head is twice the usual 128, so its KV cache per layer is larger than the head count alone suggests.",
-  },
-  {
-    id: "phi-3-mini", label: "Phi-3 mini 3.8B", params: 3.82e9,
-    layers: 32, hidden: 3072, heads: 32, kvHeads: 32, headDim: 96,
-    intermediate: 8192, vocab: 32064, tiedEmbeddings: false,
-    note: "No grouped-query attention: 32 KV heads for 32 attention heads. Its KV cache per parameter is therefore much larger than a Llama-style model of the same size.",
-  },
-];
+export const MODELS: ModelArch[] = LLM_MODELS
+  .filter((m) => !m.unsupported && m.paramsTotal)
+  .map(adapt);
 
 export const findModel = (id: string): ModelArch | undefined =>
   MODELS.find((m) => m.id === id);
@@ -160,17 +150,20 @@ export const findModel = (id: string): ModelArch | undefined =>
 /**
  * Parameter count recomputed from the dimensions.
  *
- * Exported because the harness asserts it against the published total for every
- * row. It is a transformer parameter count, not a general one: embeddings,
- * attention projections, a three-matrix gated MLP, and RMSNorm pairs.
+ * Kept because it is a real oracle: the dimensions never feed into the
+ * published total, so a row that reproduces its own advertised size is almost
+ * certainly right. It models ONE architecture, a dense transformer with a
+ * three-matrix gated MLP, so the harness applies it only to rows of that shape
+ * and names the ones it skips rather than dropping them silently.
  */
 export const computedParams = (m: ModelArch): number => {
   const qDim = m.heads * m.headDim;
   const kvDim = m.kvHeads * m.headDim;
+  const intermediate = m.intermediate ?? 0;
 
   const attention = m.hidden * qDim + 2 * (m.hidden * kvDim) + qDim * m.hidden;
   // Gated MLP: gate, up and down. An MoE model has one of these per expert.
-  const mlpOne = 3 * m.hidden * m.intermediate;
+  const mlpOne = 3 * m.hidden * intermediate;
   const mlp = mlpOne * (m.experts ?? 1) + (m.experts ? m.hidden * m.experts : 0);
   const norms = 2 * m.hidden;
 
@@ -248,9 +241,28 @@ export interface VramBreakdown {
  * **kvHeads, not heads.** On Llama 3.1 70B that is 8 rather than 64, an eight
  * fold difference, and it is the error this tool exists to stop people making.
  */
+/**
+ * KV cache bytes.
+ *
+ * Delegates to the per-layer-class model rather than multiplying layers by
+ * heads, because that expression is only right for a stack where every layer
+ * is full attention. Gemma 2 caps half its layers at a 4096 window, Qwen3-Next
+ * caches on one layer in four, and Gemma 4 gives its global layers a different
+ * head count: one formula over all of them is wrong by a different factor for
+ * each.
+ *
+ * The signature is unchanged, so `llm-serving.ts` reads the corrected figure
+ * without knowing anything happened. `kvHeads` is still the count AFTER
+ * tensor-parallel replication, and it is applied as a ratio against the model's
+ * own count.
+ */
 export const kvCacheBytes = (
   m: ModelArch, context: number, batch: number, bitsPerElement: number, kvHeads: number,
-): number => 2 * m.layers * kvHeads * m.headDim * context * batch * (bitsPerElement / 8);
+): number => {
+  const replication = m.kvHeads > 0 ? kvHeads / m.kvHeads : 1;
+  const model = { ...m, paramsTotal: m.params } as unknown as LlmModel;
+  return classedKvCacheBytes(model, context, batch, bitsPerElement / 8, 1) * replication;
+};
 
 export const weightBytes = (m: ModelArch, bpw: number): number => m.params * (bpw / 8);
 
@@ -324,7 +336,7 @@ export function planVram(input: string): AnalysisResult {
     return empty("Pick a model, a quantisation and a context length.");
 
   const p = parseParams(input);
-  const model = findModel(str(p, "model", "llama-3.1-70b")) ?? MODELS[2];
+  const model = findModel(str(p, "model", "llama-3.1-70b-instruct")) ?? MODELS[2];
   const quant = findQuant(QUANTS, str(p, "quant", "q4_K_M")) ?? QUANTS[5];
   const kvQuant = findQuant(KV_QUANTS, str(p, "kv-quant", "fp16")) ?? KV_QUANTS[0];
 
@@ -509,10 +521,10 @@ export function planVram(input: string): AnalysisResult {
 export const VRAM_SECTIONS: SpecSection[] = [
   {
     legend: "Model",
-    hint: `Architectures checked against published configs on ${ARCH_CHECKED}. Layer counts and head counts do not change once a model ships, which is why they are safe to bundle when a price list is not.`,
+    hint: `${MODELS.length} architectures, each read from its own config.json on ${ARCH_CHECKED}. Layer counts and head counts do not change once a model ships, which is why they are safe to bundle when a price list is not.`,
     fields: [
       {
-        name: "model", label: "Model", type: "select", value: "llama-3.1-70b",
+        name: "model", label: "Model", type: "select", value: "llama-3.1-70b-instruct",
         options: MODELS.map((m) => ({ value: m.id, label: m.label })),
       },
     ],

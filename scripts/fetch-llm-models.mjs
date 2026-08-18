@@ -169,19 +169,59 @@ const getJson = async (url) => {
 };
 
 const load = async (repo) => {
-  if (cache[repo] && (offline || cache[repo].config)) return cache[repo];
+  // A cached entry is reused only when it carries everything the current
+  // version of this script needs. Adding a field and reading straight from a
+  // cache written before it existed is how a new check silently never runs.
+  const complete = cache[repo] && cache[repo].config && cache[repo].weightBytes !== undefined && cache[repo].files !== undefined;
+  if (complete || (offline && cache[repo])) return cache[repo];
   if (offline) return cache[repo] ?? null;
   const source = `https://huggingface.co/${repo}/raw/main/config.json`;
   const [cfg, api] = await Promise.all([
     getJson(source),
-    getJson(`https://huggingface.co/api/models/${repo}`),
+    getJson(`https://huggingface.co/api/models/${repo}?blobs=true`),
   ]);
   cache[repo] = {
     repo, source, config: cfg.body, configStatus: cfg.status,
     safetensors: api.body?.safetensors ?? null,
+    // Actual bytes on disk, used to cross-examine the parameter count below.
+    files: (api.body?.siblings ?? []).map((f) => f.rfilename).filter((n) => /\.safetensors$/.test(n)).sort(),
+    weightBytes: (api.body?.siblings ?? [])
+      .filter((f) => /\.safetensors$/.test(f.rfilename) && f.size)
+      .reduce((n, f) => n + f.size, 0) || null,
   };
   writeFileSync(CACHE, JSON.stringify(cache));
   return cache[repo];
+};
+
+
+/**
+ * Tensor names from a safetensors file, without downloading the weights.
+ *
+ * The format puts an 8-byte little-endian header length at offset zero,
+ * followed by a JSON header naming every tensor. A range request for the first
+ * megabyte is therefore enough to see what a multi-gigabyte checkpoint
+ * contains, which is the only way to answer the question below.
+ */
+const tensorNames = async (repo, filename) => {
+  const key = `tensors:${repo}:${filename}`;
+  if (cache[key] !== undefined) return cache[key];
+  if (offline) return null;
+  try {
+    const res = await fetch(`https://huggingface.co/${repo}/resolve/main/${filename}`, {
+      headers: { Range: "bytes=0-1048575", "user-agent": "cloudopstoolkit-dev" },
+    });
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    const length = Number(new DataView(buf.buffer, buf.byteOffset, 8).getBigUint64(0, true));
+    if (!Number.isFinite(length) || length <= 0 || length + 8 > buf.length) return null;
+    const header = JSON.parse(buf.subarray(8, 8 + length).toString("utf8"));
+    const names = Object.keys(header).filter((k) => k !== "__metadata__");
+    cache[key] = names;
+    writeFileSync(CACHE, JSON.stringify(cache));
+    return names;
+  } catch {
+    return null;
+  }
 };
 
 // --- deriving a row ----------------------------------------------------------
@@ -284,7 +324,7 @@ const kvClasses = (c, type, layers, kvHeads, headDim) => {
   return { classes, unsupported: null, notes };
 };
 
-const derive = (family, label, rec) => {
+const derive = async (family, label, rec) => {
   const c0 = rec.config;
   const c = c0.text_config ?? c0;
   const type = c.model_type ?? c0.model_type;
@@ -306,7 +346,60 @@ const derive = (family, label, rec) => {
   const moeInter = c.moe_intermediate_size ?? intermediate;
   const denseFirst = c.first_k_dense_replace ?? 0;
 
-  const paramsTotal = rec.safetensors?.total ?? null;
+  // The parameter count, cross-examined against the bytes actually on disk.
+  //
+  // `safetensors.total` is the index's own sum, and on some repositories it
+  // counts a tensor the file does not separately hold. Qwen3 0.6B is the case
+  // in this set: it reports 0.75B against the 0.596B its weights occupy,
+  // because the tied embedding is counted twice, and every figure derived from
+  // it, the file size and the VRAM alike, was a fifth too large.
+  //
+  // The check needs no extra source. The index states how many parameters exist
+  // at each dtype, so the bytes those parameters must occupy is arithmetic, and
+  // the real file sizes are published beside them. When the two disagree by
+  // more than a rounding error, the bytes are the thing that exists.
+  const DTYPE_BYTES = { F64: 8, F32: 4, BF16: 2, F16: 2, F8_E4M3: 1, F8_E5M2: 1, I8: 1, U8: 1, I64: 8, I32: 4 };
+  const indexTotal = rec.safetensors?.total ?? null;
+  const byDtype = rec.safetensors?.parameters ?? {};
+  const expectedBytes = Object.entries(byDtype)
+    .reduce((n, [dtype, count]) => n + count * (DTYPE_BYTES[dtype] ?? 2), 0);
+  const actualBytes = rec.weightBytes ?? null;
+
+  let paramsTotal = indexTotal;
+  let paramsNote = null;
+
+  // Tied embeddings, counted twice.
+  //
+  // `tie_word_embeddings: true` means the output projection IS the embedding
+  // matrix. Several checkpoints still write both tensors to disk, so the index
+  // counts the same weights twice and the figure is high by exactly one
+  // embedding matrix. Qwen3 0.6B is the clearest case: 0.75B in the index,
+  // 0.596B once tied, which is why it is called 0.6B.
+  //
+  // Guessing is not necessary. The safetensors header names every tensor, and a
+  // range request reads it without downloading the weights, so this asks the
+  // checkpoint whether it holds a separate `lm_head` and subtracts only when it
+  // does.
+  const tied = c.tie_word_embeddings ?? c0.tie_word_embeddings ?? false;
+  if (tied && indexTotal && vocab && hidden) {
+    const first = (rec.files ?? []).find((f) => /\.safetensors$/.test(f)) ?? null;
+    const names = first ? await tensorNames(rec.repo, first) : null;
+    if (names && names.some((n) => /(^|\.)lm_head\./.test(n))) {
+      paramsTotal = indexTotal - vocab * hidden;
+      paramsNote = `Embeddings are tied, and the checkpoint stores the output projection separately anyway, so the index counts one matrix twice. ${(indexTotal / 1e9).toFixed(2)}B becomes ${(paramsTotal / 1e9).toFixed(2)}B once tied, which is what a runtime holds.`;
+    }
+  }
+  if (!paramsNote && indexTotal && expectedBytes > 0 && actualBytes) {
+    const ratio = actualBytes / expectedBytes;
+    // Only correct downwards, and only well outside the noise. A repository
+    // holding an extra file, or one sharded oddly, can read slightly high, and
+    // inflating a parameter count on that basis would be the same mistake in
+    // the other direction.
+    if (ratio < 0.97) {
+      paramsTotal = Math.round(indexTotal * ratio);
+      paramsNote = `The safetensors index reports ${(indexTotal / 1e9).toFixed(2)}B parameters, and the weights occupy ${(actualBytes / 1e9).toFixed(2)} GB, which is ${(ratio * 100).toFixed(0)}% of what that count would need. The figure here is the one the bytes support.`;
+    }
+  }
   const kv = kvClasses(c, type, layers, kvHeads, headDim);
 
   // Active parameters, for the speed model. Memory follows the total, speed
@@ -345,7 +438,8 @@ const derive = (family, label, rec) => {
     experts, expertsPerTok: perTok, activeClaimed,
     layers, hidden, heads, kvHeads, headDim, vocab, intermediate, maxContext,
     tiedEmbeddings: c.tie_word_embeddings ?? c0.tie_word_embeddings ?? false,
-    kvClasses: kv.classes, unsupported: kv.unsupported, notes: kv.notes,
+    kvClasses: kv.classes, unsupported: kv.unsupported,
+    notes: [...kv.notes, ...(paramsNote ? [paramsNote] : []), ...(c0.text_config ? ["The parameter count covers the whole checkpoint, including the vision tower, so a text-only build of this model is smaller than the weights figure here."] : [])],
     activeNote,
     verified: Boolean(paramsTotal && layers && kvHeads && headDim && maxContext),
   };
@@ -424,7 +518,7 @@ if (process.argv.includes("--discover")) {
   for (const [family, label, repo] of MODELS) {
     const rec = await load(repo);
     if (!rec?.config) { failed.push(repo); continue; }
-    rows.push(derive(family, label, rec));
+    rows.push(await derive(family, label, rec));
   }
 
   const stamp = new Date().toISOString().slice(0, 10);
@@ -437,6 +531,12 @@ if (process.argv.includes("--discover")) {
   if (failed.length) console.log(`\ncould not fetch (${failed.length}): ${failed.join(", ")}`);
   if (unverified.length) console.log(`\nincomplete (${unverified.length}): ${unverified.map((r) => r.repo).join(", ")}`);
   if (unsupported.length) console.log(`\nKV formula does not apply (${unsupported.length}): ${unsupported.map((r) => `${r.label} [${r.unsupported}]`).join(", ")}`);
+  const corrected = rows.filter((r) => (r.notes ?? []).some((n) => /the bytes support/.test(n)));
+  if (corrected.length) {
+    console.log(`
+parameter count corrected against the weight bytes (${corrected.length}):`);
+    for (const r of corrected) console.log(`  ${r.repo}`);
+  }
   if (mismatched.length) {
     console.log(`\nactive parameter count disagrees with the repository name:`);
     for (const r of mismatched) console.log(`  ${r.repo}: ${r.activeNote}`);

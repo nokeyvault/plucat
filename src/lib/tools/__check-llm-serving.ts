@@ -24,7 +24,7 @@ import {
   litellmModelString, vllmFit, findLiteLlmProvider,
   LITELLM_PROVIDERS, HF_PATHS, OLLAMA_DEFAULT_NUM_CTX,
 } from "./llm-serving";
-import { MODELS } from "./llm-vram";
+import { MODELS, findModel } from "./llm-vram";
 import type { AnalysisResult } from "./findings";
 
 let checks = 0;
@@ -141,44 +141,58 @@ lacks("no cache option", litellm(""), "type: redis");
 // =============================================================================
 
 const vllm = (extra: string) => generateVllmCommand(
-  `model: llama-3.1-8b\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 256\ngpu-memory-utilization: 0.9\nquant: fp16\nkv-dtype: auto\nhost: 127.0.0.1\nport: 8000\n${extra}`,
+  `model: llama-3.1-8b-instruct\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 256\ngpu-memory-utilization: 0.9\nquant: fp16\nkv-dtype: auto\nhost: 127.0.0.1\nport: 8000\n${extra}`,
 );
 
 ok("empty input is a refusal", generateVllmCommand("").verdict.ok === false);
-ok("every architecture has a Hugging Face path", MODELS.every((m) => HF_PATHS[m.id] !== undefined));
+// Every row can name a repository, whether or not it has an override. The map
+// used to be the only source and had to cover the table; it is now a correction
+// for models read through a mirror, so the assertion is that nothing is left
+// without a path rather than that everything is listed.
+ok("every architecture resolves to a repository",
+  MODELS.every((m) => (HF_PATHS[m.id] ?? m.repo ?? "").includes("/")));
+ok("a gated model names its canonical publisher, not the mirror it was read from",
+  HF_PATHS["llama-3.1-8b-instruct"] === "meta-llama/Llama-3.1-8B-Instruct");
 has("a Llama 3.1 8B command", vllm(""), "vllm serve meta-llama/Llama-3.1-8B-Instruct");
 has("a custom path", vllm("hf-path: my-org/my-model"), "vllm serve my-org/my-model");
 
 // --- the memory arithmetic, by hand -------------------------------------------------
 {
-  // Llama 3.1 8B: 8.03e9 params at fp16 = 16.06e9 bytes.
+  // Llama 3.1 8B: 8,030,261,248 params at fp16 = 16,060,522,496 bytes.
+  //
+  // The exact count, not 8.03e9. The architecture table used to be typed by
+  // hand with a rounded figure, and it is generated from the safetensors index
+  // now, so the parameter count is exact and a rounded literal here misses by
+  // half a megabyte. The count is read from the row for that reason; the KV
+  // arithmetic below stays hand-worked, because that is the part being tested.
   // Budget: 0.9 x 80 GiB = 72 GiB = 77,309,411,328 bytes.
   // KV per token per sequence: 2 x 32 layers x 8 kvHeads x 128 headDim x 2 bytes
   //   = 131,072 bytes, which is 128 KiB. That is THE number: with kvHeads read
   //   as heads (32) it would be 512 KiB and every conclusion below moves by 4x.
-  const fit = vllmFit(readVllmSpec("model: llama-3.1-8b\ngpu-count: 1\ngpu-vram: 80\ngpu-memory-utilization: 0.9\nmax-model-len: 8192\nmax-num-seqs: 256\nquant: fp16\nkv-dtype: auto"));
+  const params8b = findModel("llama-3.1-8b-instruct")!.params;
+  const fit = vllmFit(readVllmSpec("model: llama-3.1-8b-instruct\ngpu-count: 1\ngpu-vram: 80\ngpu-memory-utilization: 0.9\nmax-model-len: 8192\nmax-num-seqs: 256\nquant: fp16\nkv-dtype: auto"));
   ok("the fit is computed", fit !== null);
   if (fit !== null) {
-    near("fp16 weights", fit.weights, 8.03e9 * 2, 1);
+    near("fp16 weights", fit.weights, params8b * 2, 1);
     near("the budget", fit.budget, 0.9 * 80 * GIB, 1);
-    near("what is left for the KV cache", fit.kvAvailable, 0.9 * 80 * GIB - 8.03e9 * 2, 1);
+    near("what is left for the KV cache", fit.kvAvailable, 0.9 * 80 * GIB - params8b * 2, 1);
     // 256 sequences x 8192 tokens x 131,072 bytes = 274,877,906,944 bytes = 256 GiB.
     near("the KV cache 256 x 8192 needs", fit.kvRequested, 256 * 8192 * 131072, 1);
     ok("which does not fit in 57 GiB", fit.kvRequested > fit.kvAvailable);
     // Sequences that fit: 61,249,411,328 / (8192 x 131072) = 57.0
     near("sequences that fit at 8192 tokens", fit.concurrentSequences,
-      Math.floor((0.9 * 80 * GIB - 8.03e9 * 2) / (8192 * 131072)), 0);
+      Math.floor((0.9 * 80 * GIB - params8b * 2) / (8192 * 131072)), 0);
     // One sequence at a time: 61,249,411,328 / 131,072 = 467,286 tokens.
     near("the longest context at one sequence", fit.maxLenAtOne,
-      Math.floor((0.9 * 80 * GIB - 8.03e9 * 2) / 131072), 0);
+      Math.floor((0.9 * 80 * GIB - params8b * 2) / 131072), 0);
     ok("so one sequence fits at 8192", fit.fits);
   }
 }
 {
   // fp8 KV halves the cache, so both the sequence count and the max length
   // double. Checked as a RATIO rather than a value, because that is the claim.
-  const auto = vllmFit(readVllmSpec("model: llama-3.1-8b\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 1\nkv-dtype: auto"));
-  const fp8 = vllmFit(readVllmSpec("model: llama-3.1-8b\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 1\nkv-dtype: fp8"));
+  const auto = vllmFit(readVllmSpec("model: llama-3.1-8b-instruct\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 1\nkv-dtype: auto"));
+  const fp8 = vllmFit(readVllmSpec("model: llama-3.1-8b-instruct\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 1\nkv-dtype: fp8"));
   // Within one token, because both sides are floored independently and
   // floor(2x) and 2*floor(x) differ by at most one.
   ok("fp8 KV doubles the context that fits",
@@ -189,7 +203,7 @@ has("a custom path", vllm("hf-path: my-org/my-model"), "vllm serve my-org/my-mod
   // the budget is 72 GiB, so the weights alone do not fit and there is no KV
   // cache at all. The finding must be about the weights and NOT about the
   // context, because lowering max-model-len cannot help.
-  const r = generateVllmCommand("model: llama-3.1-70b\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 256\ngpu-memory-utilization: 0.9\nquant: fp16");
+  const r = generateVllmCommand("model: llama-3.1-70b-instruct\ngpu-count: 1\ngpu-vram: 80\nmax-model-len: 8192\nmax-num-seqs: 256\ngpu-memory-utilization: 0.9\nquant: fp16");
   fires("70B fp16 on one 80 GiB card", r, "VLLM-WEIGHTS-DO-NOT-FIT");
   silent("70B fp16 on one 80 GiB card", r, "VLLM-KV-TOO-SMALL");
 }
@@ -216,8 +230,8 @@ silent("max-num-seqs the cache can hold", vllm("max-num-seqs: 8"), "VLLM-CONCURR
   // cache DOUBLES. Adding GPUs making things worse is the counterintuitive part.
   fires("more GPUs than KV heads", vllm("gpu-count: 16\ngpu-vram: 24"), "VLLM-KV-HEAD-REPLICATION");
   silent("as many GPUs as KV heads", vllm("gpu-count: 8\ngpu-vram: 24"), "VLLM-KV-HEAD-REPLICATION");
-  const one = vllmFit(readVllmSpec("model: llama-3.1-8b\ngpu-count: 8\ngpu-vram: 24\nmax-model-len: 4096\nmax-num-seqs: 1"));
-  const two = vllmFit(readVllmSpec("model: llama-3.1-8b\ngpu-count: 16\ngpu-vram: 24\nmax-model-len: 4096\nmax-num-seqs: 1"));
+  const one = vllmFit(readVllmSpec("model: llama-3.1-8b-instruct\ngpu-count: 8\ngpu-vram: 24\nmax-model-len: 4096\nmax-num-seqs: 1"));
+  const two = vllmFit(readVllmSpec("model: llama-3.1-8b-instruct\ngpu-count: 16\ngpu-vram: 24\nmax-model-len: 4096\nmax-num-seqs: 1"));
   ok("and the replication doubles the per-token cost",
     one !== null && two !== null && two.kvRequested === one.kvRequested * 2);
 }
@@ -246,7 +260,7 @@ silent("the default utilisation", vllm(""), "VLLM-UTILIZATION-HIGH");
   ok("but no memory table is", !(r.formatted ?? "").includes("left for the KV cache"));
 }
 {
-  const r = generateVllmCommand("model: llama-3.1-8b\napi-key-var: sk-REALSECRET");
+  const r = generateVllmCommand("model: llama-3.1-8b-instruct\napi-key-var: sk-REALSECRET");
   lacks("a key pasted into the variable field", r, "sk-REALSECRET");
   has("a key pasted into the variable field", r, "SK_REALSECRET");
 }
@@ -308,7 +322,7 @@ lacks("num_predict left at -1", ollama(""), "num_predict");
     litellm("deployments: 2\ndrop-params: on"),
     generateLiteLlmConfig("alias: s\nprovider: azure\nmodel: d"),
     vllm("host: 0.0.0.0\ngpu-memory-utilization: 0.98"),
-    generateVllmCommand("model: llama-3.1-70b\ngpu-count: 1\ngpu-vram: 80"),
+    generateVllmCommand("model: llama-3.1-70b-instruct\ngpu-count: 1\ngpu-vram: 80"),
     ollama("num-parallel: 4\nhost: 0.0.0.0\nnum-ctx: 65536"),
     ollama(""),
   ];

@@ -376,18 +376,33 @@ export function generateLiteLlmConfig(input: string): AnalysisResult {
  * cannot have one, and a wrong entry costs a corrected command rather than a
  * wrong memory calculation.
  */
+/**
+ * Canonical repository names, where they differ from the one the architecture
+ * was read from.
+ *
+ * This used to be the ONLY source of a path, and a map keyed on eleven
+ * hand-written model ids. The architecture table is generated now and every row
+ * carries the repository it came from, so this is an override rather than a
+ * lookup: it exists because gated repositories are read through mirrors, and
+ * `vllm serve unsloth/Meta-Llama-3.1-8B-Instruct` would be a working command
+ * that names the wrong publisher. Anything not listed falls back to the row's
+ * own repository, so a model added by the fetch script needs no entry here.
+ */
 export const HF_PATHS: Record<string, string> = {
-  "llama-3.2-3b": "meta-llama/Llama-3.2-3B-Instruct",
-  "llama-3.1-8b": "meta-llama/Llama-3.1-8B-Instruct",
-  "llama-3.1-70b": "meta-llama/Llama-3.1-70B-Instruct",
-  "llama-3.1-405b": "meta-llama/Llama-3.1-405B-Instruct",
-  "mistral-7b": "mistralai/Mistral-7B-Instruct-v0.3",
-  "mixtral-8x7b": "mistralai/Mixtral-8x7B-Instruct-v0.1",
-  "qwen2.5-7b": "Qwen/Qwen2.5-7B-Instruct",
-  "qwen2.5-32b": "Qwen/Qwen2.5-32B-Instruct",
-  "qwen2.5-72b": "Qwen/Qwen2.5-72B-Instruct",
+  "llama-3.2-1b-instruct": "meta-llama/Llama-3.2-1B-Instruct",
+  "llama-3.2-3b-instruct": "meta-llama/Llama-3.2-3B-Instruct",
+  "llama-3.1-8b-instruct": "meta-llama/Llama-3.1-8B-Instruct",
+  "llama-3.1-70b-instruct": "meta-llama/Llama-3.1-70B-Instruct",
+  "llama-3.3-70b-instruct": "meta-llama/Llama-3.3-70B-Instruct",
+  "llama-4-scout-17b-16e": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+  "gemma-2-2b": "google/gemma-2-2b-it",
   "gemma-2-9b": "google/gemma-2-9b-it",
-  "phi-3-mini": "microsoft/Phi-3-mini-4k-instruct",
+  "gemma-2-27b": "google/gemma-2-27b-it",
+  "gemma-3-270m": "google/gemma-3-270m",
+  "gemma-3-1b": "google/gemma-3-1b-it",
+  "gemma-3-4b": "google/gemma-3-4b-it",
+  "gemma-3-12b": "google/gemma-3-12b-it",
+  "gemma-3-27b": "google/gemma-3-27b-it",
 };
 
 export interface VllmSpec {
@@ -411,7 +426,7 @@ export interface VllmSpec {
 export const readVllmSpec = (input: string): VllmSpec => {
   const p = parseParams(input);
   return {
-    model: str(p, "model", "llama-3.1-8b"),
+    model: str(p, "model", "llama-3.1-8b-instruct"),
     hfPath: str(p, "hf-path", ""),
     servedName: str(p, "served-name", ""),
     gpuCount: Math.max(1, Math.round(num(p, "gpu-count", 1))),
@@ -506,7 +521,7 @@ export function generateVllmCommand(input: string): AnalysisResult {
   const quant = findQuant(QUANTS, s.quant) ?? QUANTS[0];
   const findings: Finding[] = [];
 
-  const path = s.hfPath.trim() !== "" ? s.hfPath.trim() : (HF_PATHS[s.model] ?? s.model);
+  const path = s.hfPath.trim() !== "" ? s.hfPath.trim() : (HF_PATHS[s.model] ?? findModel(s.model)?.repo ?? s.model);
   const served = s.servedName.trim() !== "" ? s.servedName.trim() : "";
 
   const args: string[] = [`vllm serve ${path}`];
@@ -907,7 +922,7 @@ export const VLLM_SECTIONS: SpecSection[] = [
     hint: `Architectures checked against published configs on ${ARCH_CHECKED}. The memory check needs them, so it is skipped for a model not in this list.`,
     fields: [
       {
-        name: "model", label: "Model", type: "select", value: "llama-3.1-8b",
+        name: "model", label: "Model", type: "select", value: "llama-3.1-8b-instruct",
         options: ARCHITECTURES.map((m) => ({ value: m.id, label: m.label })),
       },
       { name: "hf-path", label: "Hugging Face path, if different", type: "text", placeholder: "from the model" },

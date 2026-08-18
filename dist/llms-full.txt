@@ -1,6 +1,6 @@
 # CloudOps Toolkit: full text
 
-> 360 free browser-based developer tools for cloud configuration,
+> 362 free browser-based developer tools for cloud configuration,
 > plus 24 long-form posts. Everything runs client-side; nothing
 > pasted into a tool is uploaded, stored or logged.
 
@@ -2334,6 +2334,22 @@ Summary: Exact, in your browser, or not at all.
 Search intent: token counter
 
 Count tokens exactly with a real BPE vocabulary running in your browser. Nothing is uploaded, and characters divided by four is off by up to 69%.
+
+### LLM Inference Speed Calculator
+
+URL: https://www.cloudopstoolkit.com/llm-inference-speed-calculator
+Summary: Two bounds, and only one is the GPU.
+Search intent: llm tokens per second calculator
+
+Estimate local LLM tokens per second: decode bounded by memory bandwidth, prefill bounded by compute, plus time to first token and the layer split when it does not fit.
+
+### LLM Quantization Comparison
+
+URL: https://www.cloudopstoolkit.com/llm-quantization-comparison
+Summary: Q4_K_M is not four bits.
+Search intent: q4_k_m bits per weight
+
+Compare every GGUF quantisation of a model: measured bits per weight, memory needed at your context, what fits, and what each one decodes at.
 
 ### What LLM Can I Run on My GPU
 

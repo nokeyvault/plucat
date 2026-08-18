@@ -37,7 +37,7 @@ import type { AnalysisResult, Finding, Severity, Lens } from "./findings";
 import { parseParams } from "./redis-capacity";
 import type { SpecSection } from "./spec-form";
 import { LLM_MODELS, MODELS_FETCHED } from "../../data/llm-models";
-import { QUANTS, QUANTS_MEASURED } from "../../data/llm-quants";
+import { QUANTS, QUANTS_MEASURED, QUANT_SAMPLE_REPOS } from "../../data/llm-quants";
 import { DEVICES, HARDWARE_FETCHED } from "../../data/llm-hardware";
 
 // --- units -------------------------------------------------------------------
@@ -127,7 +127,17 @@ export interface Device {
   memGib: number;
   /** Peak theoretical memory bandwidth, GB per second. */
   bandwidthGbps: number;
-  /** Dense fp16 throughput in TFLOPS, where a figure could be sourced. */
+  /**
+   * Shader throughput in TFLOPS, derived as cores x boost clock x 2.
+   *
+   * NVIDIA only, and the restriction is deliberate. The formula reproduces the
+   * published figure on every NVIDIA part checked, and is wrong by exactly two
+   * on RDNA 3, whose shaders dual-issue. A per-architecture multiplier would be
+   * a guess for the next architecture, so everything else carries null and the
+   * page asks rather than printing half the truth.
+   */
+  fp32Tflops: number | null;
+  /** Dense fp16 throughput, which no reachable source publishes. Always null today. */
   fp16Tflops: number | null;
   unifiedMemory: boolean;
   source: string;
@@ -626,6 +636,379 @@ export function planWhatCanIRun(input: string): AnalysisResult {
     findings,
     formatted: lines.join("\n"),
     formattedLabel: "What fits",
+    formattedApply: false,
+  };
+}
+
+// --- shared field builders ---------------------------------------------------
+//
+// The model and device pickers are identical on three pages now, so they are
+// built once. A second copy that drifted would put a different model list on
+// two pages that answer the same question.
+
+const modelField = (value: string) => ({
+  name: "model", label: "Model", type: "select" as const, value,
+  options: LLM_MODELS.filter((m) => !m.unsupported).map((m) => ({ value: m.id, label: m.label })),
+  hint: `${LLM_MODELS.filter((m) => !m.unsupported).length} architectures, each read from its own config on ${MODELS_FETCHED}. The ${LLM_MODELS.filter((m) => m.unsupported).length} latent-attention models are left out, because the cache arithmetic here would read several times high for them.`,
+});
+
+const deviceField = () => ({
+  name: "device", label: "Device", type: "select" as const, value: "rtx-4090",
+  options: [
+    ...DEVICES.map((d) => ({ value: d.id, label: `${d.label}, ${d.memGib} GiB` })),
+    { value: "custom", label: "Custom: enter the numbers below" },
+  ],
+});
+
+const findModel = (id: string): LlmModel | undefined =>
+  LLM_MODELS.find((m) => m.id === id && !m.unsupported);
+
+/** Memory a device really offers, after the Apple wired limit. */
+const usableMem = (device: Device | undefined, fallback: number): number =>
+  device ? (device.unifiedMemory ? appleWiredLimitGib(device.memGib) : device.memGib) : fallback;
+
+// --- quantisation comparison --------------------------------------------------
+
+export const QUANT_COMPARE_SECTIONS: SpecSection[] = [
+  {
+    legend: "Model",
+    hint: `Widths measured from real GGUF files on ${QUANTS_MEASURED}, not quoted from a table.`,
+    fields: [modelField("qwen3-32b")],
+  },
+  {
+    legend: "Where you want to run it",
+    fields: [
+      deviceField(),
+      {
+        name: "memory", label: "Memory, GiB", type: "number", min: 1, value: 24,
+        hint: "Used when the device is Custom.",
+      },
+      {
+        name: "bandwidth", label: "Memory bandwidth, GB/s", type: "number", min: 1, value: 1008,
+        hint: "Used when the device is Custom. Decode speed follows this.",
+      },
+      {
+        name: "context", label: "Context length, tokens", type: "number", min: 1, value: 8192,
+        hint: "The cache is counted at this length in every row, because a quant that fits at 4k and not at 32k has not really fitted.",
+      },
+      {
+        name: "kv-quant", label: "KV cache precision", type: "select", value: "fp16",
+        options: KV_WIDTHS.map((k) => ({ value: k.id, label: k.label })),
+      },
+      {
+        name: "overhead", label: "Overhead allowance, GiB", type: "number", min: 0, value: 1,
+        hint: "Context, allocator and activation buffers.",
+      },
+    ],
+  },
+];
+
+export function compareQuants(input: string): AnalysisResult {
+  if (input.trim() === "") return empty("Pick a model and the device you want to run it on.");
+
+  const p = parseParams(input);
+  const model = findModel(text(p, "model", "qwen3-32b")) ?? LLM_MODELS.find((m) => !m.unsupported)!;
+  const device = DEVICES.find((d) => d.id === text(p, "device", "rtx-4090"));
+  const context = Math.max(1, num(p, "context", 8192));
+  const overheadGib = Math.max(0, num(p, "overhead", 1));
+  const kv = KV_WIDTHS.find((k) => k.id === text(p, "kv-quant", "fp16")) ?? KV_WIDTHS[0];
+  const memGib = usableMem(device, Math.max(1, num(p, "memory", 24)));
+  const bandwidth = device ? device.bandwidthGbps : Math.max(1, num(p, "bandwidth", 1008));
+
+  const findings: Finding[] = [];
+  const base = { kvBytesPerElem: kv.bytes, context, batch: 1, gpuCount: 1, memGib, overheadGib };
+  const kvBytes = kvCacheBytes(model, context, 1, kv.bytes, 1);
+
+  const rows = QUANTS.map((quant) => {
+    const fit = computeFit({ ...base, model, quant });
+    const activeBytes = weightBytes(model.paramsActive ?? model.paramsTotal ?? 0, quant.bpw);
+    return {
+      quant,
+      fit,
+      tps: decodeTokensPerSec(activeBytes, kvBytes, bandwidth, 0.8),
+      band: bandOf(fit),
+    };
+  });
+
+  const fitting = rows.filter((r) => r.fit.fits);
+  const widest = fitting[0];
+
+  const lines: string[] = [];
+  lines.push(`${model.label} at ${context.toLocaleString("en-US")} tokens, on ${device ? device.label : `${memGib} GiB at ${bandwidth} GB/s`}`);
+  lines.push(`${((model.paramsTotal ?? 0) / 1e9).toFixed(1)}B parameters, KV cache ${gib(kvBytes)} at ${kv.label}`);
+  lines.push("");
+  lines.push("  quant      bits   weights    total    fits   tok/s");
+  for (const r of rows) {
+    lines.push(
+      `  ${r.quant.id.padEnd(9)} ${r.quant.bpw.toFixed(2).padStart(5)}  ${gib(r.fit.weights).padStart(9)}  ${gib(r.fit.total).padStart(9)}  ${(r.fit.fits ? "yes" : "no").padStart(4)}  ${r.tps.toFixed(0).padStart(6)}`,
+    );
+  }
+  lines.push("");
+  lines.push(`Widths are the MEDIAN measured across ${QUANT_SAMPLE_REPOS.length} models. The same quant lands a few`);
+  lines.push("percent wider or narrower on a different model, because the mixed-precision");
+  lines.push("share depends on how much of the model is embeddings.");
+
+  if (widest) {
+    findings.push(f(
+      "LLM-QUANT-WIDEST", "info", "reliability",
+      `${widest.quant.id} is the most accurate quantisation that fits`,
+      model.label,
+      `${gib(widest.fit.total)} of the ${memGib.toFixed(1)} GiB available, at about ${widest.tps.toFixed(0)} tokens a second. ${fitting.length} of the ${rows.length} quantisations here fit at this context.`,
+      "Take the widest that fits. Dropping further costs accuracy and buys memory you are not using.",
+    ));
+  } else {
+    findings.push(f(
+      "LLM-QUANT-NONE", "high", "reliability",
+      "No quantisation of this model fits",
+      model.label,
+      `Even the narrowest here needs ${gib(rows[rows.length - 1].fit.total)} against ${memGib.toFixed(1)} GiB. At ${context.toLocaleString("en-US")} tokens the cache alone is ${gib(kvBytes)}.`,
+      "Shorten the context, quantise the KV cache, or pick a smaller model. Below about 3 bits per weight a smaller model at a wider quant is usually better than this one squeezed further.",
+    ));
+  }
+
+  // The cliff worth naming: the bottom of the table is not a smooth trade.
+  const low = fitting.filter((r) => r.quant.bpw < 3.6);
+  if (low.length > 0 && fitting.length > low.length) {
+    findings.push(f(
+      "LLM-QUANT-LOW-BITS", "medium", "reliability",
+      "The narrowest rows here are not a smooth trade",
+      low.map((r) => r.quant.id).join(", "),
+      "Quality falls off sharply below roughly four bits per weight, and it falls off faster on small models than on large ones. A 70B at three bits is often better than a 13B at eight; a 3B at two bits is usually worse than not running it.",
+      "If a wider quant fits, take it. If only these fit, compare against a smaller model at Q4_K_M before settling.",
+    ));
+  }
+
+  // The reason this page measures rather than quotes.
+  const q4 = QUANTS.find((q) => q.id === "Q4_K_M");
+  if (q4) {
+    findings.push(f(
+      "LLM-QUANT-NOT-FOUR-BITS", "info", "validity",
+      `Q4_K_M is ${q4.bpw.toFixed(2)} bits per weight, not 4`,
+      "measured",
+      `K-quants keep some tensors at higher precision, so the file is always wider than the name. Across the models measured it ranged ${q4.low.toFixed(2)} to ${q4.high.toFixed(2)}. Sizing this model at a flat 4 bits would understate the weights by ${gib(weightBytes(model.paramsTotal ?? 0, q4.bpw) - weightBytes(model.paramsTotal ?? 0, 4))}.`,
+      "Use the measured width. The gap is routinely the difference between fitting and not.",
+    ));
+  }
+
+  if (device && !device.verified) {
+    findings.push(f(
+      "LLM-QUANT-UNVERIFIED-DEVICE", "low", "validity",
+      "This device's bandwidth was read from prose rather than a specification",
+      device.label,
+      device.note ?? "",
+      "The fit column depends only on the memory size, which is firmer. The speed column depends on the bandwidth, so check it before relying on it.",
+    ));
+  }
+
+  return {
+    verdict: {
+      ok: true,
+      title: widest ? `${fitting.length} of ${rows.length} quantisations fit` : "Nothing fits at this context",
+      detail: `Every width measured from real GGUF files on ${QUANTS_MEASURED}, rather than taken from the quant's name.`,
+    },
+    findings,
+    formatted: lines.join("\n"),
+    formattedLabel: "Every quantisation, side by side",
+    formattedApply: false,
+  };
+}
+
+// --- inference speed -----------------------------------------------------------
+
+export const SPEED_SECTIONS: SpecSection[] = [
+  {
+    legend: "What you are running",
+    fields: [
+      modelField("llama-3.1-8b-instruct"),
+      {
+        name: "quant", label: "Quantisation", type: "select", value: "Q4_K_M",
+        options: QUANTS.map((q) => ({ value: q.id, label: `${q.id} (${q.bpw.toFixed(2)} bpw)` })),
+      },
+      {
+        name: "context", label: "Context length, tokens", type: "number", min: 1, value: 8192,
+        hint: "The cache is read on every token, so this affects decode speed as well as memory.",
+      },
+      {
+        name: "prompt", label: "Prompt length, tokens", type: "number", min: 0, value: 2000,
+        hint: "Used for time to first token, which is the number a long prompt actually costs you.",
+      },
+    ],
+  },
+  {
+    legend: "The hardware",
+    hint: `Devices fetched ${HARDWARE_FETCHED}. Compute figures are derived for NVIDIA parts only, for the reason given in the results.`,
+    fields: [
+      deviceField(),
+      { name: "memory", label: "Memory, GiB", type: "number", min: 1, value: 24 },
+      { name: "bandwidth", label: "Memory bandwidth, GB/s", type: "number", min: 1, value: 1008 },
+      {
+        name: "tflops", label: "Compute, TFLOPS", type: "number", min: 0, value: 0,
+        hint: "Leave at zero to use the derived figure for the selected device. Prefill is skipped when neither is available.",
+      },
+      {
+        name: "cpu-bandwidth", label: "System memory bandwidth, GB/s", type: "number", min: 1, value: 89,
+        hint: "Used when the model does not fit and layers spill to the CPU. Dual-channel DDR5-5600 is about 89, DDR4-3200 about 51.",
+      },
+    ],
+  },
+  {
+    legend: "Assumptions, which are yours to set",
+    fields: [
+      {
+        name: "efficiency", label: "Bandwidth efficiency", type: "number", min: 0.1, value: 0.8,
+        hint: "The fraction of peak bandwidth a real runtime reaches. 0.8 is the middle of what gets measured.",
+      },
+      {
+        name: "mfu", label: "Compute utilisation for prefill", type: "number", min: 0.05, value: 0.3,
+        hint: "Model FLOPS utilisation. 0.3 is defensible for a single stream.",
+      },
+      {
+        name: "kv-quant", label: "KV cache precision", type: "select", value: "fp16",
+        options: KV_WIDTHS.map((k) => ({ value: k.id, label: k.label })),
+      },
+      { name: "overhead", label: "Overhead allowance, GiB", type: "number", min: 0, value: 1 },
+    ],
+  },
+];
+
+export function estimateSpeed(input: string): AnalysisResult {
+  if (input.trim() === "") return empty("Pick a model and a device.");
+
+  const p = parseParams(input);
+  const model = findModel(text(p, "model", "llama-3.1-8b-instruct")) ?? LLM_MODELS.find((m) => !m.unsupported)!;
+  const quant = QUANTS.find((q) => q.id === text(p, "quant", "Q4_K_M")) ?? QUANTS[0];
+  const device = DEVICES.find((d) => d.id === text(p, "device", "rtx-4090"));
+  const context = Math.max(1, num(p, "context", 8192));
+  const prompt = Math.max(0, num(p, "prompt", 2000));
+  const overheadGib = Math.max(0, num(p, "overhead", 1));
+  const efficiency = Math.min(1, Math.max(0.1, num(p, "efficiency", 0.8)));
+  const mfu = Math.min(1, Math.max(0.05, num(p, "mfu", 0.3)));
+  const kv = KV_WIDTHS.find((k) => k.id === text(p, "kv-quant", "fp16")) ?? KV_WIDTHS[0];
+
+  const memGib = usableMem(device, Math.max(1, num(p, "memory", 24)));
+  const bandwidth = device ? device.bandwidthGbps : Math.max(1, num(p, "bandwidth", 1008));
+  const cpuBandwidth = Math.max(1, num(p, "cpu-bandwidth", 89));
+  const entered = num(p, "tflops", 0);
+  const tflops = entered > 0 ? entered : (device?.fp32Tflops ?? 0);
+
+  const findings: Finding[] = [];
+  const fit = computeFit({ model, quant, kvBytesPerElem: kv.bytes, context, batch: 1, gpuCount: 1, memGib, overheadGib });
+  const kvBytes = kvCacheBytes(model, context, 1, kv.bytes, 1);
+  const activeBytes = weightBytes(model.paramsActive ?? model.paramsTotal ?? 0, quant.bpw);
+
+  const decode = decodeTokensPerSec(activeBytes, kvBytes, bandwidth, efficiency);
+  const prefill = prefillTokensPerSec(model.paramsActive ?? model.paramsTotal ?? 0, tflops, mfu);
+  const ttft = timeToFirstToken(prompt, prefill);
+
+  const lines: string[] = [];
+  lines.push(`${model.label} at ${quant.id}, ${context.toLocaleString("en-US")} tokens of context`);
+  lines.push(`on ${device ? device.label : `${memGib} GiB at ${bandwidth} GB/s`}`);
+  lines.push("");
+  lines.push(`Decode        ${decode.toFixed(1)} tokens/sec`);
+  lines.push(`  bytes read per token: ${gib(activeBytes + kvBytes)} (${gib(activeBytes)} weights + ${gib(kvBytes)} cache)`);
+  lines.push(`  at ${(efficiency * 100).toFixed(0)}% of ${bandwidth} GB/s`);
+  lines.push("");
+  if (prefill > 0) {
+    lines.push(`Prefill       ${prefill.toFixed(0)} tokens/sec`);
+    lines.push(`  time to first token on a ${prompt.toLocaleString("en-US")} token prompt: ${ttft.toFixed(2)} s`);
+    lines.push(`  at ${(mfu * 100).toFixed(0)}% of ${tflops} TFLOPS`);
+  } else {
+    lines.push("Prefill       not estimated: no compute figure for this device");
+    lines.push("  enter one above, or pick a device that carries a derived figure");
+  }
+  lines.push("");
+
+  if (!fit.fits) {
+    const layers = maxGpuLayers({ model, quant, kvBytesPerElem: kv.bytes, context, batch: 1, gpuCount: 1, memGib, overheadGib });
+    const fraction = layers / Math.max(1, model.layers);
+    const cpuTps = decodeTokensPerSec(activeBytes, kvBytes, cpuBandwidth, efficiency);
+    const mixed = offloadTokensPerSec(fraction, decode, cpuTps);
+    lines.push(`Does not fit. Short by ${gib(-fit.headroom)}.`);
+    lines.push(`  --n-gpu-layers ${layers}  of ${model.layers}`);
+    lines.push(`  effective speed with that split: ${mixed.toFixed(1)} tokens/sec`);
+    lines.push(`  all on the CPU would be ${cpuTps.toFixed(1)} tokens/sec`);
+    lines.push("");
+    lines.push("  The curve is steep near the top, so a few more layers on the GPU");
+    lines.push("  is worth far more than the layer count suggests:");
+    for (const pct of [0.5, 0.7, 0.8, 0.9, 0.95, 1]) {
+      const at = offloadTokensPerSec(pct, decode, cpuTps);
+      lines.push(`    ${(pct * 100).toFixed(0).padStart(3)}% on GPU  ${at.toFixed(1).padStart(6)} tokens/sec`);
+    }
+    lines.push("");
+
+    findings.push(f(
+      "LLM-SPEED-OFFLOAD", "high", "reliability",
+      `Only ${layers} of ${model.layers} layers fit, so the rest run on the CPU`,
+      model.label,
+      `Every token passes through every layer, so the rates combine harmonically rather than averaging: ${(fraction * 100).toFixed(0)}% on a device doing ${decode.toFixed(0)} tokens a second, with the rest at ${cpuTps.toFixed(1)}, gives about ${mixed.toFixed(1)} overall.`,
+      `Run with --n-gpu-layers ${layers}. Freeing enough memory for a few more layers is the highest-value change available, because the last layers on the CPU cost more than all the layers on the GPU.`,
+    ));
+  } else {
+    findings.push(f(
+      "LLM-SPEED-DECODE", "info", "reliability",
+      `About ${decode.toFixed(0)} tokens a second, and it is bandwidth that decides that`,
+      model.label,
+      `Generating one token reads ${gib(activeBytes + kvBytes)}: every active weight once, plus the cache. Dividing that into ${bandwidth} GB/s at ${(efficiency * 100).toFixed(0)}% is the bound. Arithmetic is not what limits decode.`,
+      "To go faster, read less: a narrower quantisation, a smaller model, a shorter context, or a quantised KV cache. A faster GPU with the same memory bandwidth will not help.",
+    ));
+  }
+
+  if (decode < 5) {
+    findings.push(f(
+      "LLM-SPEED-UNUSABLE", "high", "reliability",
+      "This fits and is too slow to chat with",
+      model.label,
+      `${decode.toFixed(1)} tokens a second is roughly ${(decode * 0.75).toFixed(1)} words a second. Reading speed is around 10 tokens a second, so this will feel like waiting rather than reading.`,
+      "Fine for a batch job that runs unattended. For anything interactive, drop a quantisation level or a model size.",
+    ));
+  }
+
+  if (model.experts && model.paramsActive && model.paramsTotal) {
+    findings.push(f(
+      "LLM-SPEED-MOE", "info", "cost",
+      "A mixture of experts decodes far faster than its size suggests",
+      model.label,
+      `${(model.paramsTotal / 1e9).toFixed(0)}B parameters have to be resident, and about ${(model.paramsActive / 1e9).toFixed(1)}B are read per token. Memory follows the first number and speed follows the second.`,
+      "If a dense model of this size is too slow, this is the trade that fixes it. It does not reduce what has to fit.",
+    ));
+  }
+
+  if (prefill <= 0) {
+    findings.push(f(
+      "LLM-SPEED-NO-COMPUTE", "medium", "validity",
+      "No compute figure, so prefill and time to first token are not estimated",
+      device ? device.label : "custom device",
+      "Shader throughput is derived as cores times boost clock times two, which reproduces the published figure on every NVIDIA part checked and is wrong by exactly two on RDNA 3, whose shaders dual-issue. Rather than ship a figure that is half the truth for AMD and absent for Apple, those devices carry none.",
+      "Enter the number yourself if you have it. Decode speed above is unaffected: it is bounded by memory bandwidth, not by compute.",
+    ));
+  } else if (ttft > 5) {
+    findings.push(f(
+      "LLM-SPEED-TTFT", "medium", "reliability",
+      `A ${prompt.toLocaleString("en-US")} token prompt waits about ${ttft.toFixed(1)} seconds before the first token`,
+      model.label,
+      "Prefill is compute bound rather than bandwidth bound, so it is the half of the speed story that a bigger GPU actually improves. A long system prompt pays this on every turn that is not served from a cache.",
+      "Shorten the prompt, or cache the fixed prefix if your runtime supports it. Note that the estimate assumes the whole prompt is processed, which prompt caching is precisely designed to avoid.",
+    ));
+  }
+
+  lines.push(`Model architectures fetched ${MODELS_FETCHED}, widths measured ${QUANTS_MEASURED}, devices ${HARDWARE_FETCHED}.`);
+  lines.push("These are bounds computed from published figures, not a benchmark. Estimates of");
+  lines.push("this kind usually land within 10 to 15% of measured, and the only authority is");
+  lines.push("running it.");
+
+  return {
+    verdict: {
+      ok: true,
+      title: fit.fits
+        ? `About ${decode.toFixed(0)} tokens a second`
+        : `Needs ${gib(-fit.headroom)} more, or a layer split`,
+      detail: prefill > 0
+        ? `Decode is bandwidth bound, prefill is compute bound, and they are different questions.`
+        : `Decode only: no compute figure is available for this device.`,
+    },
+    findings,
+    formatted: lines.join("\n"),
+    formattedLabel: "Speed estimate",
     formattedApply: false,
   };
 }

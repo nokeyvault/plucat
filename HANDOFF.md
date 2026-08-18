@@ -32,13 +32,13 @@ an outbound href to nuvozy.com, configured in `src/consts.ts`.
 
 ## What is built
 
-**Three hundred and sixty live tools**, at the **root** of the site rather than under
-`/tools/`, because here the tools are the site. **413 built pages**: 360 tool
+**Three hundred and sixty-two live tools**, at the **root** of the site rather than under
+`/tools/`, because here the tools are the site. **415 built pages**: 362 tool
 pages, the hub, about, contact, privacy, terms, the blog index, 24 blog posts,
 21 category pages under `/category/<key>/`, and a 404 page. The sitemap carries
 405 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **360 entries, all `live`**, and `src/lib/tools/` holds **212 analysis modules** plus
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **362 entries, all `live`**, and `src/lib/tools/` holds **212 analysis modules** plus
 **111 harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
@@ -122,7 +122,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 360 live, 413 HTML files, 212 modules, 111 harnesses, and
+measured state is 362 live, 415 HTML files, 212 modules, 111 harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 

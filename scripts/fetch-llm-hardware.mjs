@@ -59,7 +59,9 @@ const TRANSFERS = {
 const GPUS = [
   ["rtx-5090", "NVIDIA GeForce RTX 5090", "consumer-gpu", { find: "GeForce RTX 5090" }],
   ["rtx-5080", "NVIDIA GeForce RTX 5080", "consumer-gpu", { find: "GeForce RTX 5080" }],
+  ["rtx-5070-ti", "NVIDIA GeForce RTX 5070 Ti", "consumer-gpu", { find: "GeForce RTX 5070 Ti" }],
   ["rtx-4090", "NVIDIA GeForce RTX 4090", "consumer-gpu", { find: "GeForce RTX 4090" }],
+  ["rtx-4070-ti-super", "NVIDIA GeForce RTX 4070 Ti SUPER", "consumer-gpu", { find: "GeForce RTX 4070 Ti SUPER" }],
   ["rtx-4080-super", "NVIDIA GeForce RTX 4080 SUPER", "consumer-gpu", { find: "GeForce RTX 4080 Super" }],
   ["rtx-4070-ti", "NVIDIA GeForce RTX 4070 Ti", "consumer-gpu", { find: "GeForce RTX 4070 Ti" }],
   ["rtx-4060-ti-16", "NVIDIA GeForce RTX 4060 Ti 16 GB", "consumer-gpu", { find: "GeForce RTX 4060 Ti" }],
@@ -149,6 +151,8 @@ const parseOg = (html) => {
   };
 };
 
+const vendorOf = (label) => (label.startsWith("AMD") ? "amd" : label.startsWith("Apple") ? "apple" : "nvidia");
+
 const rows = [];
 const problems = [];
 
@@ -172,11 +176,29 @@ for (const [id, label, kind, where] of GPUS) {
   if (!transfers) { problems.push(`${label}: no transfer rate defined for ${og.memType}`); continue; }
   const bandwidth = (og.memClock * transfers * og.busBits) / 8 / 1000;
 
+  // Shader throughput, for the compute-bound half of the speed model.
+  //
+  //   TFLOPS = cores x boost clock x 2      (a fused multiply-add is two ops)
+  //
+  // Derived for NVIDIA ONLY, and that restriction is the whole point. The
+  // formula reproduces the published figure on every NVIDIA part checked:
+  // 4090 16384 x 2520 x 2 = 82.6, 5090 21760 x 2407 x 2 = 104.8,
+  // A100 6912 x 1410 x 2 = 19.5, H100 SXM 16896 x 1980 x 2 = 66.9.
+  //
+  // It is wrong by exactly two on RDNA 3, because those shaders dual-issue and
+  // the 7900 XTX publishes 61.4 rather than the 30.7 this gives. Rather than
+  // add a per-architecture multiplier that would be a guess for the next
+  // architecture, non-NVIDIA parts carry null and the page asks for the number.
+  // A missing figure is honest; a figure that is half the truth is not.
+  const fp32Tflops = vendorOf(label) === "nvidia" && og.cores && og.coreClock
+    ? Math.round((og.cores * og.coreClock * 2) / 1000) / 1000
+    : null;
+
   rows.push({
     id, label, vendor: label.startsWith("AMD") ? "amd" : "nvidia", kind,
     memGib: Math.round(og.memMb / 1024),
     bandwidthGbps: Math.round(bandwidth),
-    fp16Tflops: null,
+    fp32Tflops, fp16Tflops: null,
     unifiedMemory: false,
     source: url,
     verified: true,
@@ -195,7 +217,7 @@ for (const [id, label, page, memGib, re, group, fixed] of APPLE) {
   const at = text.indexOf(m[0]);
   rows.push({
     id, label, vendor: "apple", kind: "apple",
-    memGib, bandwidthGbps: value, fp16Tflops: null, unifiedMemory: true,
+    memGib, bandwidthGbps: value, fp32Tflops: null, fp16Tflops: null, unifiedMemory: true,
     source: `https://en.wikipedia.org/wiki/${page}`,
     verified: false,
     note: `Read from prose rather than a specification table: "${text.slice(at, at + 120).replace(/\s+/g, " ").replace(/"/g, "'")}".`,
@@ -222,7 +244,8 @@ writeFileSync(OUT, [
   ...rows.map((r) => [
     `  {`,
     `    id: ${str(r.id)}, label: ${str(r.label)}, vendor: ${str(r.vendor)}, kind: ${str(r.kind)},`,
-    `    memGib: ${r.memGib}, bandwidthGbps: ${r.bandwidthGbps}, fp16Tflops: ${r.fp16Tflops ?? "null"},`,
+    `    memGib: ${r.memGib}, bandwidthGbps: ${r.bandwidthGbps},
+    fp32Tflops: ${r.fp32Tflops ?? "null"}, fp16Tflops: ${r.fp16Tflops ?? "null"},`,
     `    unifiedMemory: ${r.unifiedMemory}, verified: ${r.verified},`,
     `    source: ${str(r.source)},`,
     `    note: ${str(r.note)},`,
@@ -234,7 +257,7 @@ writeFileSync(OUT, [
 
 console.log(`${rows.length} devices written to src/data/llm-hardware.ts\n`);
 for (const r of rows)
-  console.log(`  ${r.id.padEnd(16)} ${String(r.memGib).padStart(4)} GiB  ${String(r.bandwidthGbps).padStart(6)} GB/s  ${r.verified ? "" : "unverified"}`);
+  console.log(`  ${r.id.padEnd(18)} ${String(r.memGib).padStart(4)} GiB  ${String(r.bandwidthGbps).padStart(6)} GB/s  ${String(r.fp32Tflops ?? "-").padStart(7)} TFLOPS  ${r.verified ? "" : "unverified"}`);
 if (problems.length) {
   console.log(`\nnot included:`);
   for (const p of problems) console.log(`  ${p}`);
