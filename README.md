@@ -1,8 +1,7 @@
 # CloudOps Toolkit
 
 Free browser-side developer tools for cloud config, plus a blog. A standalone
-static site, built by the team behind [Nuvozy](https://www.nuvozy.com) and
-deployed independently of it.
+static site.
 
 **Want to try the tools without hosting anything?** Use them free at
 **<https://www.cloudopstoolkit.com/>**. There is nothing to install or deploy.
