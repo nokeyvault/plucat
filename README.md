@@ -4,11 +4,14 @@ Free browser-side developer tools for cloud config, plus a blog. A standalone
 static site, built by the team behind [Nuvozy](https://www.nuvozy.com) and
 deployed independently of it.
 
+**Want to try the tools without hosting anything?** Use them free at
+**<https://www.cloudopstoolkit.com/>**. There is nothing to install or deploy.
+
 > **Name and domain: CloudOps Toolkit, at `cloudopstoolkit.com`.** Everything user-facing reads
 > from `SITE_NAME` in `src/consts.ts` and every absolute URL from `SITE_URL`
 > there or the `site` in `astro.config.mjs`, which takes `SITE` from the
-> environment for preview and staging hosts. The domain purchase and DNS are
-> not done yet, so nothing is live at it.
+> environment for preview and staging hosts. The site is live at
+> <https://www.cloudopstoolkit.com/>.
 
 ```bash
 npm install
@@ -144,9 +147,9 @@ live cloud accounts, narrowed to what a file can honestly say without seeing
 the account. Every tool page ends with that distinction and links back:
 config describes what you meant to build, a scan describes what is running.
 
-**Nuvozy does not link here yet, deliberately**: `cloudopstoolkit.com` is not live and
-this site has not launched, so a nav item there would ship broken. Adding it is
-a one-line change on that side and needs nothing from this repo.
+**Nuvozy did not link here before launch, deliberately**: a nav item there would
+have shipped broken. `cloudopstoolkit.com` is now live, so adding the link is a
+one-line change on that side and needs nothing from this repo.
 
 This project is **standalone**. It shares no code, build or dependencies with
 the product site, and deploys on its own as static files. The only connection
