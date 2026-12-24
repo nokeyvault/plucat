@@ -38,7 +38,7 @@ pages, the hub, about, contact, privacy, terms, the blog index, 24 blog posts,
 21 category pages under `/category/<key>/`, and a 404 page. The sitemap carries
 405 URLs: the 404 is
 excluded on purpose, and is reached through the `ErrorDocument` line in
-`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **362 entries, all `live`**, and `src/lib/tools/` holds **212 analysis modules** plus
+`public/.htaccess` rather than by being linked or indexed. `src/data/tools.ts` holds **362 entries, all `live`**, and `src/lib/tools/` holds **213 analysis modules** plus
 **111 harnesses**, of which thirty-two are committed.
 
 Count them with `ls src/lib/tools/__check*.ts`, not `__check-*.ts`. The hyphenated
@@ -122,7 +122,7 @@ README all sat on stale counts at once, exactly as the engine README's own
 `src/data/tools.ts` and `src/pages/` on 2026-07-27 and cross-checked against
 the HTML files in `dist/`. Re-derived twice more the same day: after the last
 five Kubernetes tools landed, and again after the first seven Kafka ones. Current
-measured state is 362 live, 415 HTML files, 212 modules, 111 harnesses, and
+measured state is 362 live, 415 HTML files, 213 modules, 111 harnesses, and
 every number in this file came from that pass rather than from arithmetic on the
 previous one.
 
@@ -286,7 +286,7 @@ original build, are listed in `src/lib/tools/README.md`.
 
 **Coverage is the open engineering gap**, and it is much narrower than it was. As
 of 2026-08-18 there are **111** `__check*.ts` harnesses in
-`src/lib/tools/`, against 212 modules. The table below is the reason to keep
+`src/lib/tools/`, against 213 modules. The table below is the reason to keep
 widening it: `netpol.ts` had shipped with three live defects, two of them page
 crashes, and it got them because it was one of the modules with no harness.
 
@@ -533,7 +533,7 @@ candidate list and seeing them missing.
   session added roughly 30 pages and 36 modules and did not survive to update the
   documentation.
 - The Layout table in `src/lib/tools/README.md` was 42 of 72 modules and now
-  covers all 212, with all 111 harnesses. Something does enforce it now:
+  covers all 213, with all 111 harnesses. Something does enforce it now:
   `node scripts/check-consistency.mjs` compares the table rows against
   `ls src/lib/tools/*.ts` and reports anything with no row. That is how the
   discrepancy between twenty-seven and twenty-eight surfaced. The same script

@@ -948,6 +948,122 @@ if (existsSync(p("dist"))) {
   console.log("ok  storage keys: dist/ is not built, skipped");
 }
 
+// --- no third-party subresource ---------------------------------------------
+//
+// Point 3 of the client-side rules in src/lib/tools/README.md: no CDN script,
+// no external stylesheet, no remote font, NO ANALYTICS, no embedded iframe. The
+// reasoning there is the one that matters: a third party that *loads on the
+// page* sees the visitor's IP and the URL whether or not it is asked to, which
+// is a different thing from a request the visitor chose to make.
+//
+// It was documented and UNCHECKED until 2026-08-20. That combination has one
+// precedent here and it is not encouraging: the em dash ban was also documented
+// and unchecked, and six came back into shipped output. The rule this guards is
+// load-bearing for the site's central claim, and the pressure on it is real and
+// specific: the growth plan wants traffic numbers, and the obvious way to get
+// them is a script tag. Search Console verifies by DNS record and needs none,
+// so the honest answer is to make the cheap wrong option fail the build.
+//
+// Three things it deliberately does NOT flag:
+//
+//   1. `<a href>` to another origin. That is a navigation the visitor chose,
+//      and the Nuvozy footer credit is one. Only SUBRESOURCES are the concern.
+//   2. `rel="canonical"`, og: and JSON-LD URLs. Metadata naming a URL, not
+//      fetching one.
+//   3. Our own absolute URLs. SITE_URL is written into canonical tags and the
+//      sitemap, so cloudopstoolkit.com is not a third party to itself.
+//
+// It reads only what EXECUTES for the network-call half, for the same reason
+// the storage check does: privacy.astro describes in prose the things it does
+// not do, and a naive scan reports the page that documents the promise as the
+// page that breaks it.
+if (existsSync(p("dist"))) {
+  const OWN_HOST = /(^|\.)cloudopstoolkit\.com$/;
+  const shipped = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(js|css|html)$/.test(entry.name)) shipped.push(full);
+    }
+  };
+  walk(p("dist"));
+
+  const shortName = (f) => f.slice(ROOT.length + 1).split("\\").join("/");
+  const external = (url) => {
+    const m = /^(?:https?:)?\/\/([^/?#]+)/.exec(url.trim());
+    if (!m) return false;                       // relative, so same origin
+    return !OWN_HOST.test(m[1].replace(/:\d+$/, ""));
+  };
+
+  const subresources = new Set();
+  const connections = new Set();
+
+  for (const file of shipped) {
+    const raw = readFileSync(file, "utf8");
+    const where = shortName(file);
+    const isHtml = file.endsWith(".html");
+
+    if (isHtml) {
+      // A tag that FETCHES something. Escaped markup inside a code sample does
+      // not match, because "&lt;script" is not "<script".
+      for (const m of raw.matchAll(
+        /<(script|img|iframe|video|audio|source|track|embed)\s[^>]*\ssrc\s*=\s*["']([^"']+)["']/gi,
+      )) {
+        if (external(m[2])) subresources.add(`<${m[1].toLowerCase()} src> ${m[2]} in ${where}`);
+      }
+      for (const m of raw.matchAll(/<object\s[^>]*\sdata\s*=\s*["']([^"']+)["']/gi)) {
+        if (external(m[1])) subresources.add(`<object data> ${m[1]} in ${where}`);
+      }
+      // A <link> is only a subresource for the rel values that fetch or connect.
+      for (const m of raw.matchAll(/<link\s[^>]*>/gi)) {
+        const tag = m[0];
+        const rel = (/\srel\s*=\s*["']([^"']+)["']/i.exec(tag) || [, ""])[1].toLowerCase();
+        const href = (/\shref\s*=\s*["']([^"']+)["']/i.exec(tag) || [, ""])[1];
+        if (!href || !external(href)) continue;
+        if (/stylesheet|preload|prefetch|modulepreload|preconnect|dns-prefetch|prerender/.test(rel)) {
+          subresources.add(`<link rel="${rel}"> ${href} in ${where}`);
+        }
+      }
+    }
+
+    // Stylesheets, and any inline <style>, can pull a font or an image.
+    const css = file.endsWith(".css")
+      ? raw
+      : isHtml
+        ? [...raw.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n")
+        : "";
+    for (const m of css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+      if (external(m[1])) subresources.add(`css url() ${m[1]} in ${where}`);
+    }
+    for (const m of css.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)["']/g)) {
+      if (external(m[1])) subresources.add(`css @import ${m[1]} in ${where}`);
+    }
+
+    // A call made from script. No tool takes the documented third-party
+    // exception today; if one ever does, its row in the engine README has to
+    // record it, and this list is where the build will say so.
+    const source = isHtml
+      ? [...raw.matchAll(/<script(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g)]
+          .map((m) => m[1])
+          .join("\n")
+      : file.endsWith(".js") ? raw : "";
+    for (const m of source.matchAll(
+      /(?:fetch|importScripts|EventSource|WebSocket|\.open)\s*\(\s*(?:["'`]|[^,)]*,\s*["'`])((?:https?:)?\/\/[^"'`]+)/g,
+    )) {
+      if (external(m[1])) connections.add(`${m[1]} in ${where}`);
+    }
+    for (const m of source.matchAll(/import\s*\(\s*["'`]((?:https?:)?\/\/[^"'`]+)/g)) {
+      if (external(m[1])) connections.add(`dynamic import ${m[1]} in ${where}`);
+    }
+  }
+
+  report("third-party subresources in shipped output, which the client-side rules ban", [...subresources]);
+  report("outbound network calls in shipped script, which need the documented exception", [...connections]);
+} else {
+  console.log("ok  third-party subresources: dist/ is not built, skipped");
+}
+
 // --- the font preload actually preloads the font ----------------------------
 //
 // A preload is the one performance hint that can silently cost more than it
